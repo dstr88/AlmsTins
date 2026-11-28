@@ -50,6 +50,21 @@ const CARDS = [
     note: 'Another firm’s claim on the same receivable is never listed here.',
   },
   {
+    h: 'Emails about each claim',
+    p: 'Inside "Your signed records": for each of your claims, what Almstins emailed about it and when, in four groups with a count and dates. Scheduled is the reminders and lapse notices, Interested parties the daily summaries of anonymous update requests, Client your client’s requests, and Lender acted the emails your client got when you acted. A last line gives the next scheduled email, labelled as a forecast. "Download signed statement" makes a signed record as of that moment, timestamped to Bitcoin, which checks at almstins.com/verify-record.',
+    note: 'Roles, dates, email types and template versions only: no addresses, no email text, no notes. Sent is not read. Your client sees the same statement for every claim on the invoice.',
+  },
+  {
+    h: 'Update requests',
+    p: 'When a claim of yours passes its promised date with no update from you, or lapses, anyone holding the receivable ID can press "Ask the lender to update". You get one email a day listing every claim asked about and on how many days. It never says who asked; Almstins does not record it. Your client can ask about any open claim at any time, with an optional note of up to 280 characters that only you see. That request is emailed to you at once and says it came from your client.',
+    note: 'The record shows "Update requested on" and the number of days, counting days, not clicks. Updating the claim is the answer: settled, extended or unpaid.',
+  },
+  {
+    h: 'Your client hears when you act',
+    p: 'When you release a claim, extend its promised date or mark it unpaid, or the receivable is marked settled, Almstins emails your client once: the invoice number, the amount, the day the claim was recorded and, for an extension, the new date. The reason you give for an extension is not in the email; it stays off the public record.',
+    note: 'It goes to your client’s account email, or else the address you invited them at. An address that opted out of these notices gets nothing, and test or withdrawn records email nobody.',
+  },
+  {
     h: 'The paperwork',
     p: 'The promissory note or contract your client brought in. PDF or photo, 5 MB each, as many as you need. Fingerprinted the moment it lands.',
     note: 'Shown to whoever you ask to confirm, then deleted. See below.',
@@ -220,7 +235,7 @@ const LIMITS = [
         <li><div class="fn">4</div><div><b>Decide</b><span>Headroom, the debtor's answer, and the paperwork are all on screen together.</span></div></li>
         <li><div class="fn">5</div><div><b>Advance, and register the claim</b><span>This consumes the headroom, so the next lender to check sees it.</span></div></li>
         <li><div class="fn">6</div><div><b>Ask your client to confirm receipt</b><span>"Ask client" on the claim row. Until he answers, the claim is your word alone.</span></div></li>
-        <li><div class="fn">7</div><div><b>When the debtor pays, mark the claim settled</b><span>The headroom returns, so no dead claim outlives the payment.</span></div></li>
+        <li><div class="fn">7</div><div><b>When the debtor pays, mark the claim settled</b><span>The headroom returns, so no dead claim outlives the payment. Your client is emailed that the claim was released.</span></div></li>
       </ol>
     </section>
 
