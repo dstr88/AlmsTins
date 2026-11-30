@@ -131,7 +131,7 @@ export const en: AgenticsCopy = {
         tag: 'Live',
         live: true,
         title: 'The agent asks before it sends',
-        body: 'One request with the address. The answer is proven, mismatch, unanchored or unknown. The rule for your agent is simple: proceed only on proven, and hold everything else for a person. An outage is never a pass.',
+        body: 'One request with the address. The answer is proven, mismatch, unanchored or unknown, with one sentence saying what is at stake and what to do. The rule for your agent is simple: proceed only on proven, and hold everything else for a person. An outage is never a pass.',
       },
       {
         tag: 'Opening soon',
