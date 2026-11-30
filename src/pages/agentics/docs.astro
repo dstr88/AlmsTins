@@ -74,6 +74,21 @@ const ANSWERS = [
 // list and another account's proof, or two platforms' lists). Nothing vouches for it until one withdraws.
 const DISPUTED_NOTE = 'An unknown with reason disputed means two accounts stand behind the destination, a platform\'s published list and another account\'s proof, or two platforms\' lists, and Almstins vouches for neither until one of them withdraws. Hold it like any other unknown.';
 
+// The warning sentence each answer carries (src/lib/verifyCheckWarning.ts builds it; keep the two in step).
+// acme.com stands for the domain you passed as expect, billing-co.com for the one that vouches instead.
+const WARNINGS = [
+  ['mismatch', 'This address is proven by billing-co.com, not by acme.com. Money sent here goes to a different business than the one you expect, and a crypto payment cannot be reversed. Hold the payment and confirm the address with acme.com through a contact you already trust.'],
+  ['unknown', 'No business has proven this address, so nothing here shows who receives a payment sent to it. A crypto payment cannot be reversed. Hold the payment and confirm it with the payee out of band.'],
+  ['unanchored', 'A proof is on record for this address, but no website vouches for it now. A swapped or outdated address would look the same. A crypto payment cannot be reversed. Hold the payment and confirm it with the payee out of band.'],
+  ['unknown, reason disputed', 'Two accounts claim this address, so nobody vouches for it until one withdraws. A crypto payment cannot be reversed. Hold the payment and confirm it with the payee out of band.'],
+  ['proven', "Proven by acme.com since 2026-10-04. This shows who published the address. It doesn't show that this payment is the right one."],
+];
+const WARNING_NOTES = [
+  'Without expect, a proven answer adds: Check that this is the business you mean to pay.',
+  'For a payment link or a payment QR (UPI, EMV), address reads payment link, and "a crypto payment cannot be reversed" reads "this payment may not be recoverable", because card and UPI payments can sometimes be pulled back.',
+  'A proven answer with no since date leaves the date out. Errors (400, 401, 429, 503) keep their own messages and carry no warning.',
+];
+
 const FIELDS = [
   ['status', "proven, mismatch, unanchored or unknown. proven and mismatch always come with level verified; unanchored always comes with level claimed; unknown always with level null — so status alone tells you which, but the rule below still checks level too, as belt-and-suspenders. Treat a status you do not recognize as a hold."],
   ['level', 'verified when a proof is current: for a crypto address, a listing on a proven domain re-confirmed within the last 24 hours; for a platform\'s list, a list refreshed within the last 24 hours; for a payment link, an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored). claimed when control was proven by a self-send, or a payment link was registered, but no domain currently vouches for the destination. null when status is unknown.'],
@@ -84,6 +99,7 @@ const FIELDS = [
   ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and a lapsed listing reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
   ['checkedAt', 'When this answer was computed (ISO 8601, UTC).'],
   ['reason', 'disputed when two accounts stand behind the destination (a platform\'s published list and another account\'s proof, or two platforms\' lists): status is then unknown and level null, and nothing vouches for it until one of them withdraws. null otherwise. Additive: an agent that does not read it already holds on unknown.'],
+  ['warning', "One sentence for whoever reads the answer next, your agent's model or a person: what this answer leaves open, what it can cost, and what to do. It is built from the fields above and changes no rule: decide on status, level and domain, never on this text. The exact sentences are listed under The answers. On every 200 answer; errors carry their own message instead."],
   ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x, and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
 ];
 
@@ -125,6 +141,7 @@ const FAQ = [
   ['Why isn’t there a live "try it" widget on this page?', "Because a random address almost always comes back unknown — nobody has published proof for it yet — and that reads as broken rather than correct. The static example under \"The call\" shows the real shape of a proven answer instead. Once you or a payee you know has proven a real destination, check that one for real."],
   ['Does checking a destination notify the payee, or cost them anything?', "No. A check only reads proof state that's already public, silently and for free. It never contacts, involves, or bills the party being checked."],
   ['Is there a sandbox or test destination I can safely check?', "No dedicated sandbox — the static example on this page is the fixed reference for what a proven answer looks like. To see a real one, prove a destination yourself for free (2 wallets, no card) and check that."],
+  ['What is the warning field for?', "It is one sentence that says what the answer leaves open, what it can cost and what to do, written for the model or person reading the answer next. A code like unknown tells a model little about what is at stake; the sentence names it. It never calls a destination safe, and it changes no rule: your agent still decides on status, level and domain. The sentences are listed under The answers."],
   ['Can I call this directly from a browser?', 'Yes — the response includes Access-Control-Allow-Origin: *, so client-side agents and demos can call it cross-origin without a server in between.'],
   ['Does the vault record a payment to an address I never registered?', "Yes. The vault records every direct transfer of your agent's own wallets on Ethereum, Polygon and Avalanche, and every token transfer on Base, in and out, with the transaction hash and the address on the other side, whether or not that address is on your list. A transfer whose other side was not on the list is marked that way, and the agent's page can show only those."],
   ['What does unmatched mean on a transfer?', "It is a payment out of your agent's wallet to an address that is not on your list, with no check about that address asked in the hour before: the agent paid someone it never asked about. It is a line for a person to look at, not a finding about the address. A payment to an address not on the list that the agent did ask about first is not unmatched, whatever the check answered. You get an email about an unmatched payment at once, at most one an hour for the same address; it says how many unmatched payments to that address it covers since the last such email, shows neither the address nor the amount, and links to the agent's page. A payment found more than 36 hours after it was made (a read catching up after an outage) is recorded and marked, and not emailed."],
@@ -214,7 +231,8 @@ const FAQ = [
   "since": "2026-07-14",       // date of the proof behind level (verified address: when its listing was first confirmed)
   "proofAgeDays": 59,          // age of that proof, not freshness (freshness lives in level)
   "checkedAt": "2026-09-11T14:30:00Z",
-  "reason": null               // "disputed" when two accounts stand behind the destination; null otherwise
+  "reason": null,              // "disputed" when two accounts stand behind the destination; null otherwise
+  "warning": "Proven by x-capital.com since 2026-07-14. This shows who published the address. It doesn't show that this payment is the right one."
 }`}</pre>
     </div>
   </section>
@@ -256,6 +274,21 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
     <h2>The answers, read with level</h2>
     <AnswerCards items={ANSWERS} />
     <p class="body">{DISPUTED_NOTE}</p>
+    <p class="body">
+      Every answer also carries a <code>warning</code>: one sentence that says what the answer
+      leaves open, what it can cost and what to do. It exists for the model or person who reads the
+      answer next, and it changes no rule above. The sentences, with the domains and the date filled
+      in from each answer:
+    </p>
+    <div class="spec-wrap">
+      <table class="spec">
+        <caption>The warning, by answer</caption>
+        {WARNINGS.map(([st, text]) => (<tr><th><code>{st}</code></th><td>{text}</td></tr>))}
+      </table>
+    </div>
+    <ul class="pr">
+      {WARNING_NOTES.map((n) => (<li>{n}</li>))}
+    </ul>
   </section>
 
   <section>
@@ -462,7 +495,9 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       rule holds, retries a 5xx or a 429 with the delay the answer asks for, and treats an answer it
       cannot read as a hold. A hold means your agent flags the payment and asks a person; none of these
       sends anything or decides for you. Keep your key in an environment variable on your server, out of
-      any page that runs in a browser, and take the payee's domain from your own records.
+      any page that runs in a browser, and take the payee's domain from your own records. These return
+      only yes or no; when yours holds, pass the answer's <code>warning</code> along with it, so the
+      person or model who picks the payment up next reads what is at stake.
     </p>
     <h3>curl and jq</h3>
     <pre>{`# Exit status 0: the rule holds. Anything else: hold for a person.

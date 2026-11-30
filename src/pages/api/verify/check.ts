@@ -50,6 +50,9 @@
  * anonymous calls never get the field and are never screened or recorded, and a failure there never
  * changes the public answer.
  *
+ * Every 200 answer also carries `warning`: one sentence naming the hazard, what it costs and what
+ * to do, built from the fields above by src/lib/verifyCheckWarning.ts. It never calls anything safe.
+ *
  * Every answer, anonymous or keyed, also adds one to a per-day total (src/lib/checkCounts.ts): the
  * UTC day, anonymous or keyed, and the status. Nothing about the call is kept, no address, no
  * payment link, no IP, no key. The answer never waits for the count, and a failed count changes
@@ -65,6 +68,7 @@ import { authenticateAgentKey } from '@/lib/agentKeys';
 import type { VaultBlock } from '@/lib/agentVault/checkLog';
 import { json } from '@/lib/http';
 import { countCheck } from '@/lib/checkCounts';
+import { checkWarning } from '@/lib/verifyCheckWarning';
 
 const HEADERS = {
   'Content-Type': 'application/json',
@@ -173,6 +177,16 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   const checkedAt = new Date();
 
+  // The sentence naming the hazard, its cost and the action, from the fields above only.
+  const warning = checkWarning({
+    status,
+    reason: disputed ? 'disputed' : null,
+    domain: anchored ? provingDomain : null,
+    expect,
+    since,
+    isQrValue,
+  });
+
   // One more on the day's total; nothing about this call is kept (src/lib/checkCounts.ts).
   void countCheck({ caller: keyId ? 'keyed' : 'anonymous', status, now: checkedAt });
 
@@ -213,6 +227,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     proofAgeDays,
     checkedAt: checkedAt.toISOString(),
     reason: disputed ? 'disputed' : null,
+    warning,
     ...(vault ? { vault } : {}),
   }, 200, { headers: HEADERS });
 };
