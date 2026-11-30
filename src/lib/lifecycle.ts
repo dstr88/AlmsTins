@@ -737,10 +737,12 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 	// "test / CI environment with no outbound calls".
 	if (!opts?.skipPricing) {
 		try {
-			const { priceMissingTransactionsForTenant } = await import('./priceMissingTransactionsForTenant');
+			const { startBackgroundPricingPass } = await import('./priceMissingTransactionsForTenant');
 			// Run in background — don't block the lifecycle response.
-			// Fire-and-forget with a warning on failure.
-			priceMissingTransactionsForTenant(tenantId, { limit: 500 }).catch((err: unknown) => {
+			// Fire-and-forget with a warning on failure. At most one pass at a time per tenant and at
+			// most one every 10 minutes; a CoinGecko 429 starts a 15-minute cool-down; misses are
+			// remembered (see priceMissingTransactionsForTenant.ts).
+			startBackgroundPricingPass(tenantId, { limit: 500 }).catch((err: unknown) => {
 				console.warn('[lifecycle] background pricing pass failed:', err);
 			});
 		} catch (err) {

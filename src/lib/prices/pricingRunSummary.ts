@@ -20,7 +20,20 @@ export type SkipReason =
   | 'db_error'
   | 'update_noop'
   | 'spam_unverified'
+  // Not asked of the provider at all (on-chain pricing pass, src/lib/priceMissingTransactionsForTenant.ts):
+  | 'spam_web_address' // the symbol is a web address (WWW.X.XYZ, X.COM): a scam airdrop
+  | 'rate_limited' // CoinGecko answered 429 earlier in this pass, or a cool-down is in force
+  | 'remembered_no_id' // CoinGecko had no ID for this symbol recently
+  | 'remembered_no_price' // CoinGecko had no price for this coin and day recently
   | 'unknown';
+
+/** Reasons a row was held back without a provider call; the one-line summary always lists them. */
+export const NOT_ASKED_REASONS: readonly SkipReason[] = [
+  'spam_web_address',
+  'rate_limited',
+  'remembered_no_id',
+  'remembered_no_price',
+];
 
 export type ProviderCallKind =
   | 'spot'
@@ -137,13 +150,22 @@ export function trackUniqueAssetRequest(summary: PricingRunSummary, assetKey: st
 
 // Pretty, human log line (optional)
 export function formatPricingRunOneLiner(summary: PricingRunSummary) {
+  const notAsked = new Set<string>(NOT_ASKED_REASONS);
+  const notAskedReasons = NOT_ASKED_REASONS
+    .map((k) => [k, (summary.skippedByReason[k] ?? 0) + (summary.rejectedByReason[k] ?? 0)] as const)
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(', ');
+
   const topSkipReasons = Object.entries(summary.skippedByReason)
+    .filter(([k]) => !notAsked.has(k))
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
     .slice(0, 5)
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
 
   const topRejectedReasons = Object.entries(summary.rejectedByReason)
+    .filter(([k]) => !notAsked.has(k))
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
     .slice(0, 5)
     .map(([k, v]) => `${k}=${v}`)
@@ -157,6 +179,7 @@ export function formatPricingRunOneLiner(summary: PricingRunSummary) {
   return `pricing run ${summary.runId}: priced=${summary.pricedCount}, attempted=${summary.attemptedCount}, skipped=${summary.skippedCount}, rejected=${summary.rejectedCount}` +
     (topSkipReasons ? ` (top skips: ${topSkipReasons})` : '') +
     (topRejectedReasons ? ` (top rejects: ${topRejectedReasons})` : '') +
+    (notAskedReasons ? ` (not asked: ${notAskedReasons})` : '') +
     (providerCalls ? ` | calls: ${providerCalls}` : '') +
     ` | uniqueAssets=${summary.uniqueAssetsRequested}` +
     (summary.durationMs != null ? ` | ${summary.durationMs}ms` : '');

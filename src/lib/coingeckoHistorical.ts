@@ -167,7 +167,22 @@ type RangePayload = {
   prices?: Array<[number, number]>;
 };
 
-function isPublic365DayLimit(err: any) {
+/**
+ * Why a price lookup came back empty, when CoinGecko said so: 'rate_limited' (HTTP 429) or
+ * 'history_limit' (the date is past the plan's history window). The on-chain pricing pass uses it to
+ * stop at the first rate limit and to remember a history-limit miss longer than an ordinary one.
+ */
+export type ProviderLimit = 'rate_limited' | 'history_limit';
+type PriceOpts = { coinId: string; timestampUtcIso: string; onProviderLimit?: (kind: ProviderLimit) => void };
+
+/** HTTP 429 from CoinGecko. */
+export const isCoingeckoRateLimit = (err: unknown): boolean => (err as any)?.status === 429;
+
+/** The limit a failed request ran into, if any. */
+const providerLimitOf = (err: unknown): ProviderLimit | null =>
+  isPublic365DayLimit(err) ? 'history_limit' : isCoingeckoRateLimit(err) ? 'rate_limited' : null;
+
+export function isPublic365DayLimit(err: any) {
   const status = err?.status;
   const code = err?.body?.error?.status?.error_code ?? err?.body?.error_code;
   const msg =
@@ -212,10 +227,7 @@ const getRangeWindow = (targetMs: number) => {
   return { fromSec: Math.floor((targetMs - sixHoursMs) / 1000), toSec: Math.floor((targetMs + sixHoursMs) / 1000) };
 };
 
-const getRangePrice = async (opts: {
-  coinId: string;
-  timestampUtcIso: string;
-}): Promise<HistoricalPriceResult | null> => {
+const getRangePrice = async (opts: PriceOpts): Promise<HistoricalPriceResult | null> => {
   const d = new Date(opts.timestampUtcIso);
   if (Number.isNaN(d.getTime())) return null;
 
@@ -282,6 +294,8 @@ const getRangePrice = async (opts: {
       }
       return payload;
     } catch (err) {
+      const limit = providerLimitOf(err);
+      if (limit) opts.onProviderLimit?.(limit);
       if (isPublic365DayLimit(err)) return null;
       const status = (err as any)?.status;
       if (status === 401 || status === 403 || status === 429) return null;
@@ -307,10 +321,7 @@ const getRangePrice = async (opts: {
   }
 };
 
-const getHistoryPrice = async (opts: {
-  coinId: string;
-  timestampUtcIso: string;
-}): Promise<HistoricalPriceResult | null> => {
+const getHistoryPrice = async (opts: PriceOpts): Promise<HistoricalPriceResult | null> => {
   const d = new Date(opts.timestampUtcIso);
   if (Number.isNaN(d.getTime())) return null;
 
@@ -373,6 +384,8 @@ const getHistoryPrice = async (opts: {
       }
       return payload;
     } catch (err) {
+      const limit = providerLimitOf(err);
+      if (limit) opts.onProviderLimit?.(limit);
       if (isPublic365DayLimit(err)) return null;
       const status = (err as any)?.status;
       if (status === 401 || status === 403 || status === 429) return null;
@@ -412,21 +425,29 @@ export function coingeckoReaches(timestampUtcIso: string): boolean {
  * CoinGecko range endpoint preferred; history is fallback.
  * Returns null for known “can’t price” cases.
  */
-export async function getUsdUnitPriceAtTimestampCoinGecko(opts: {
-  coinId: string;
-  timestampUtcIso: string;
-}): Promise<HistoricalPriceResult | null> {
+export async function getUsdUnitPriceAtTimestampCoinGecko(opts: PriceOpts): Promise<HistoricalPriceResult | null> {
   if (!coingeckoReaches(opts.timestampUtcIso)) {
     // The public and demo plans only allow historical queries within 365 days.
     return null;
   }
 
-  const range = await getRangePrice(opts);
+  // A range request that hit a rate limit or the history limit means the history request would too:
+  // it is not sent.
+  let limited: ProviderLimit | null = null;
+  const onProviderLimit = (kind: ProviderLimit) => {
+    limited = kind;
+    opts.onProviderLimit?.(kind);
+  };
+
+  const range = await getRangePrice({ ...opts, onProviderLimit });
   if (range) return range;
+  if (limited) return null;
 
   try {
-    return await getHistoryPrice(opts);
+    return await getHistoryPrice({ ...opts, onProviderLimit });
   } catch (e) {
+    const limit = providerLimitOf(e);
+    if (limit) opts.onProviderLimit?.(limit);
     if (isPublic365DayLimit(e)) return null;
     const status = (e as any)?.status;
     if (status === 401 || status === 403 || status === 429) return null;
