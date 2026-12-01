@@ -1,6 +1,7 @@
 /**
  * anchorNow: stamp one receivables record's digest into Bitcoin (OpenTimestamps) right after it
- * was written, and keep the pending receipt on the record. The upgrade-anchors cron later pulls
+ * was written, through the shared time stamper (src/lib/anchoring/server/stampRecord.ts), and
+ * keep the pending receipt on the record. The upgrade-anchors cron later pulls
  * the Bitcoin confirmation down, so the record's timestamp becomes permanent without anyone
  * opening a page.
  *
@@ -22,8 +23,9 @@
  * leaves Almstins; no key, no identity.
  */
 import { getAttestationTenant, getRecordForAnchor, setRecordAnchor, type AnchorRecordKind } from '@/lib/receivablesRegistry';
-import { OpenTimestampsAnchor } from '@/lib/rwaProof/anchorOpenTimestamps';
-import type { AnchorReceipt } from '@/lib/rwaProof/types';
+import {
+  stampRecord, STAMP_TIMEOUT_MS as SHARED_STAMP_TIMEOUT_MS, type StampAccessor, type StampResult,
+} from '@/lib/anchoring/server/stampRecord';
 import { createFixedWindowLimiter, type FixedWindowLimiter } from '@/lib/rateLimit';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -50,29 +52,21 @@ export function newCronStampLimiter(): FixedWindowLimiter {
   return createFixedWindowLimiter({ windowMs: HOUR_MS, max: CRON_STAMPS_PER_TENANT });
 }
 
-/** How long one stamp may take before it is reported as not anchored. The calendars are external;
- *  a hung one must not hold a person's request (or the cron) open. */
-export const STAMP_TIMEOUT_MS = 15_000;
+/** How long one stamp may take before it is reported as not anchored (the shared stamper's). */
+export const STAMP_TIMEOUT_MS = SHARED_STAMP_TIMEOUT_MS;
 
-export type AnchorNowResult =
-  | { anchored: true; anchor: AnchorReceipt }
-  | { anchored: false; anchorError?: string };
+export type AnchorNowResult = StampResult;
 
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('anchor_timeout')), ms);
-  });
-  try {
-    return await Promise.race([work, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+/** How the shared stamper reaches the receivables records: the registry's tenant-scoped reads and writes. */
+const RECEIVABLES: StampAccessor<AnchorRecordKind> = {
+  read: (tenantId, kind, id) => getRecordForAnchor(tenantId, kind, id),
+  write: (tenantId, kind, id, anchorJson) => setRecordAnchor(tenantId, kind, id, anchorJson),
+};
 
 /**
- * Stamp the record `kind`/`id` owned by `tenantId` (always the session's tenant, or the row's own
- * tenant in the cron; never a tenant named in a request body) and store the pending receipt.
+ * Stamp the receivables record `kind`/`id` owned by `tenantId` (always the session's tenant, or the
+ * row's own tenant in the cron; never a tenant named in a request body), through the shared time
+ * stamper (src/lib/anchoring/server/stampRecord.ts).
  *
  *   { anchored: true, anchor }               stamped now (or already carried a receipt)
  *   { anchored: false, anchorError: 'rate_limited' }   over the tenant's budget; nothing sent
@@ -86,21 +80,7 @@ export async function anchorNow(
   limiter: FixedWindowLimiter,
   opts: { timeoutMs?: number } = {},
 ): Promise<AnchorNowResult> {
-  if (limiter.hit(`tenant:${tenantId}`)) return { anchored: false, anchorError: 'rate_limited' };
-  try {
-    const record = await getRecordForAnchor(tenantId, kind, id);
-    if (!record) return { anchored: false };
-    // Never replace a receipt the record already carries: it may be the confirmed one.
-    if (record.anchorJson) return { anchored: true, anchor: JSON.parse(record.anchorJson) as AnchorReceipt };
-    const receipt = await withTimeout(
-      new OpenTimestampsAnchor().stamp(record.digest.toLowerCase()),
-      opts.timeoutMs ?? STAMP_TIMEOUT_MS,
-    );
-    await setRecordAnchor(tenantId, kind, id, JSON.stringify(receipt));
-    return { anchored: true, anchor: receipt };
-  } catch (err) {
-    return { anchored: false, anchorError: String((err as Error)?.message || err) };
-  }
+  return stampRecord(RECEIVABLES, tenantId, kind, id, limiter, opts);
 }
 
 /** How long the person answering a link waits for the stamp before the page answers anyway. Their

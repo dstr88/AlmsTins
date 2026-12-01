@@ -137,10 +137,13 @@ import { withdrawnWriteMessage } from '@/lib/receivables/withdrawn';
 import {
   ANCHOR_SPEC,
   ANCHOR_KINDS,
-  CONFIRMED_RECEIPT_LIKE,
   isAnchorKind,
   type AnchorRecordKind,
 } from '@/lib/receivables/anchorSpec';
+import {
+  listPending, listUnanchored, readRecordForAnchor, writeRecordAnchor, noteAttempt, clearAttempts,
+  type AnchorSource, type PendingAnchor as QueuedPending, type UnanchoredRecord as QueuedUnanchored,
+} from '@/lib/anchoring/server/anchorQueue';
 
 import { answerReadWindow, todayUtc, type AnswerWindowBasis } from '@/lib/receivables/answerWindow';
 
@@ -3292,6 +3295,17 @@ function anchorKindReady(kind: AnchorRecordKind): boolean {
   return !ANCHOR_SPEC[kind].addedColumns || columnsEnsured;
 }
 
+/** The receivables records as the shared timestamp component sees them
+ *  (src/lib/anchoring/server/anchorQueue.ts): ANCHOR_SPEC's kinds, their tables, and this product's
+ *  attempt bookkeeping. The scans, reads and writes below all go through it. */
+const RECEIVABLES_ANCHORS: AnchorSource<AnchorRecordKind> = {
+  kinds: ANCHOR_SPEC,
+  order: ANCHOR_KINDS,
+  attemptsTable: 'receivable_anchor_attempts',
+  ensure: () => ensureReceivablesTables(),
+  ready: anchorKindReady,
+};
+
 /**
  * A record's digest + current anchor receipt, scoped to the tenant that owns it. The
  * digest is what gets stamped into Bitcoin; the anchor endpoint orchestrates the
@@ -3302,17 +3316,8 @@ function anchorKindReady(kind: AnchorRecordKind): boolean {
 export async function getRecordForAnchor(
   tenantId: string, kind: AnchorRecordKind, id: string,
 ): Promise<{ digest: string; anchorJson: string | null } | null> {
-  await ensureReceivablesTables();
-  if (!isAnchorKind(kind) || !anchorKindReady(kind)) return null;
-  const { table, digestColumn, anchorColumn } = ANCHOR_SPEC[kind];
-  const r = await db.execute({
-    sql: `SELECT ${digestColumn} AS digest, ${anchorColumn} AS anchor_json FROM ${table} WHERE id = ? AND tenant_id = ? LIMIT 1`,
-    args: [String(id || '').trim(), tenantId],
-  });
-  if (!r.rows.length) return null;
-  const row = r.rows[0] as any;
-  if (row.digest == null) return null;
-  return { digest: String(row.digest), anchorJson: row.anchor_json != null ? String(row.anchor_json) : null };
+  if (!isAnchorKind(kind)) return null;
+  return readRecordForAnchor(RECEIVABLES_ANCHORS, tenantId, kind, id);
 }
 
 /**
@@ -3608,19 +3613,11 @@ export async function getAnswerProofSource(
 export async function setRecordAnchor(
   tenantId: string, kind: AnchorRecordKind, id: string, anchorJson: string,
 ): Promise<void> {
-  await ensureReceivablesTables();
-  if (!isAnchorKind(kind) || !anchorKindReady(kind)) return;
-  const { table, digestColumn, anchorColumn } = ANCHOR_SPEC[kind];
-  await db.execute({
-    sql: `UPDATE ${table} SET ${anchorColumn} = ? WHERE id = ? AND tenant_id = ? AND ${digestColumn} IS NOT NULL`,
-    args: [anchorJson, String(id || '').trim(), tenantId],
-  });
+  if (!isAnchorKind(kind)) return;
+  await writeRecordAnchor(RECEIVABLES_ANCHORS, tenantId, kind, id, anchorJson);
 }
 
-export interface PendingAnchor { kind: AnchorRecordKind; id: string; tenantId: string; anchorJson: string }
-
-/** Rows one kind's scan may return: enough to fill a whole run if no other kind has work. */
-const scanLimit = (limit: number) => Math.max(1, Math.min(500, Math.floor(limit) || 1));
+export type PendingAnchor = QueuedPending<AnchorRecordKind>;
 
 /**
  * Every still-pending anchor across the registry tables (cross-tenant maintenance).
@@ -3636,47 +3633,10 @@ const scanLimit = (limit: number) => Math.max(1, Math.min(500, Math.floor(limit)
  * taking a slot on every run; records never asked about come first of all, newest first.
  */
 export async function listPendingAnchors(limit = 100): Promise<PendingAnchor[]> {
-  await ensureReceivablesTables();
-  const perKind: PendingAnchor[][] = [];
-  for (const kind of ANCHOR_KINDS) {
-    if (!anchorKindReady(kind)) continue;
-    const { table, anchorColumn } = ANCHOR_SPEC[kind];
-    const r = await db.execute({
-      sql: `SELECT t.id, t.tenant_id, t.${anchorColumn} AS anchor_json
-            FROM ${table} t
-            LEFT JOIN receivable_anchor_attempts a ON a.record_id = t.id AND a.kind = ?
-            WHERE t.${anchorColumn} IS NOT NULL AND t.${anchorColumn} NOT LIKE ?
-            ORDER BY a.last_attempt_at ASC NULLS FIRST, t.created_at DESC
-            LIMIT ${scanLimit(limit)}`,
-      args: [kind, CONFIRMED_RECEIPT_LIKE],
-    });
-    const rows: PendingAnchor[] = [];
-    for (const row of r.rows as any[]) {
-      const aj = String(row.anchor_json);
-      if (anchoredAtOf(aj)) continue; // already confirmed — nothing to pull
-      rows.push({ kind, id: String(row.id), tenantId: String(row.tenant_id), anchorJson: aj });
-    }
-    perKind.push(rows);
-  }
-  return takeTurns(perKind, limit);
+  return listPending(RECEIVABLES_ANCHORS, limit);
 }
 
-/** Interleave lists one item at a time (a, b, c, a, b, ...) up to `limit` items. */
-function takeTurns<T>(lists: T[][], limit: number): T[] {
-  const out: T[] = [];
-  for (let i = 0; out.length < limit && lists.some((l) => i < l.length); i++) {
-    for (const l of lists) {
-      if (i < l.length && out.length < limit) out.push(l[i]);
-    }
-  }
-  return out;
-}
-
-export interface UnanchoredRecord { kind: AnchorRecordKind; id: string; tenantId: string }
-
-/** How many unstamped rows of one kind the cron batch looks at, so that tenants beyond the first
- *  few rows still get their turn. */
-const UNANCHORED_SCAN = 500;
+export type UnanchoredRecord = QueuedUnanchored<AnchorRecordKind>;
 
 /**
  * Records of the cron-stamped kinds (ANCHOR_SPEC cronStamps: re-verifications, and discharges and
@@ -3692,59 +3652,18 @@ const UNANCHORED_SCAN = 500;
  * asked first.
  */
 export async function listUnanchoredRecords(limit = 20, perTenant = 10): Promise<UnanchoredRecord[]> {
-  await ensureReceivablesTables();
-  const perKind: UnanchoredRecord[][] = [];
-  for (const kind of ANCHOR_KINDS) {
-    const spec = ANCHOR_SPEC[kind];
-    if (!spec.cronStamps || !anchorKindReady(kind)) continue;
-    const r = await db.execute({
-      sql: `SELECT t.id, t.tenant_id
-            FROM ${spec.table} t
-            LEFT JOIN receivable_anchor_attempts a ON a.record_id = t.id AND a.kind = ?
-            WHERE t.${spec.anchorColumn} IS NULL AND t.${spec.digestColumn} IS NOT NULL
-              AND t.${spec.writtenAtColumn} IS NOT NULL
-            ORDER BY a.last_attempt_at ASC NULLS FIRST, t.${spec.writtenAtColumn} ASC
-            LIMIT ${UNANCHORED_SCAN}`,
-      args: [kind],
-    });
-    perKind.push((r.rows as any[]).map((row) => ({ kind, id: String(row.id), tenantId: String(row.tenant_id) })));
-  }
-  // Kinds take turns, then each tenant's share is capped and the tenants take turns, in the order
-  // their first record came up.
-  const cap = Math.max(1, Math.floor(perTenant) || 1);
-  const byTenant = new Map<string, UnanchoredRecord[]>();
-  for (const rec of takeTurns(perKind, Number.MAX_SAFE_INTEGER)) {
-    const mine = byTenant.get(rec.tenantId) ?? [];
-    if (!byTenant.has(rec.tenantId)) byTenant.set(rec.tenantId, mine);
-    if (mine.length < cap) mine.push(rec);
-  }
-  return takeTurns([...byTenant.values()], limit);
+  return listUnanchored(RECEIVABLES_ANCHORS, limit, perTenant);
 }
 
 /** Note that the cron just asked about this record's timestamp, so it rotates to the back of the
  *  next scan. Bookkeeping only, keyed by kind and record ID (no tenant data); never throws. */
 export async function recordAnchorAttempt(kind: AnchorRecordKind, id: string): Promise<void> {
-  try {
-    await ensureReceivablesTables();
-    await db.execute({
-      sql: `INSERT INTO receivable_anchor_attempts (kind, record_id, last_attempt_at, attempts)
-            VALUES (?, ?, ?, 1)
-            ON CONFLICT (kind, record_id) DO UPDATE
-            SET last_attempt_at = excluded.last_attempt_at, attempts = receivable_anchor_attempts.attempts + 1`,
-      args: [kind, String(id), nowUtc()],
-    });
-  } catch { /* bookkeeping only */ }
+  await noteAttempt(RECEIVABLES_ANCHORS, kind, id);
 }
 
 /** Forget a record's attempts once its timestamp is stamped or confirmed. Never throws. */
 export async function clearAnchorAttempts(kind: AnchorRecordKind, id: string): Promise<void> {
-  try {
-    await ensureReceivablesTables();
-    await db.execute({
-      sql: `DELETE FROM receivable_anchor_attempts WHERE kind = ? AND record_id = ?`,
-      args: [kind, String(id)],
-    });
-  } catch { /* bookkeeping only */ }
+  await clearAttempts(RECEIVABLES_ANCHORS, kind, id);
 }
 
 // ── Invitations ───────────────────────────────────────────────────────────────

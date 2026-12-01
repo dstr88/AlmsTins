@@ -259,6 +259,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
   <script>
     import { formatMoney } from '@/lib/format';
     import { copyText } from '@/lib/clipboard';
+    import { cairnStampNote } from '@/lib/cairn/stampView';
     const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
     const val = (id: string) => ($(id)?.value ?? '').trim();
     function esc(s: unknown) {
@@ -738,13 +739,13 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       const closeItem = closure ? `
         <div class="tr-item tr-item--close">
           <div>${esc(closure.statement)}</div>
-          <div class="when">${esc(String(closure.closedAt).slice(0, 10))}${closure.anchored ? ' · stamped to Bitcoin' : ''}${closure.signed ? ' · signed' : ''} · ${esc(closure.signerRole)}</div>
+          <div class="when">${esc(String(closure.closedAt).slice(0, 10))}${esc(cairnStampNote(closure))}${closure.signed ? ' · signed' : ''} · ${esc(closure.signerRole)}</div>
         </div>` : '';
       box.innerHTML = closeItem + rows.map((a: any) => `
         <div class="tr-item${String(a.statement).startsWith('DISPUTED') ? ' tr-item--disputed' : a.role === 'funder' ? ' tr-item--paid' : ''}">
           <div>${esc(a.statement)}</div>
           ${a.findings ? `<div class="found"><b>What the inspector found</b>${esc(a.findings)}</div>` : ''}
-          <div class="when">${esc(a.attestedAt)}${a.anchored ? ' · stamped to Bitcoin' : ''} · signed</div>
+          <div class="when">${esc(a.attestedAt)}${esc(cairnStampNote(a))} · signed</div>
         </div>`).join('');
     }
 
