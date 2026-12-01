@@ -28,6 +28,14 @@ import {
 import {
   CLOSE_KINDS, isCloseKind, milestoneAgingOf, type CloseKind, type MilestoneAgingState,
 } from '@/lib/cairn/aging';
+import { receiptAnchoredAt } from '@/lib/anchoring/anchorTable';
+import {
+  listPending, listUnanchored, readRecordForAnchor, writeRecordAnchor, noteAttempt, clearAttempts,
+  type AnchorSource, type PendingAnchor, type UnanchoredRecord,
+} from '@/lib/anchoring/server/anchorQueue';
+import { stampRecord, type StampAccessor, type StampResult } from '@/lib/anchoring/server/stampRecord';
+import { createFixedWindowLimiter, type FixedWindowLimiter } from '@/lib/rateLimit';
+import { CAIRN_ANCHOR_KINDS, CAIRN_ANCHOR_SPEC, type CairnAnchorKind } from '@/lib/cairn/anchorSpec';
 
 /** Timestamp matching the columns' to_char(now() … 'YYYY-MM-DD HH24:MI:SS') default. */
 const nowUtc = (): string => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -114,6 +122,8 @@ export interface ClosureSummary {
   digest: string;
   signed: boolean;
   anchored: boolean;
+  /** The Bitcoin block time once the anchor cron has recorded the confirmation, else null. */
+  anchoredAt: string | null;
 }
 
 export interface ProjectSummary {
@@ -221,6 +231,16 @@ const ENSURE_CAIRN_ATTESTATIONS_SQL = `
 const ENSURE_CAIRN_ATTESTATIONS_IDX =
   `CREATE INDEX IF NOT EXISTS cairn_attestations_project ON cairn_attestations (project_id)`;
 
+const ENSURE_CAIRN_ANCHOR_ATTEMPTS_SQL = `
+  CREATE TABLE IF NOT EXISTS cairn_anchor_attempts (
+    kind            TEXT NOT NULL,
+    record_id       TEXT NOT NULL,
+    last_attempt_at TEXT NOT NULL,
+    attempts        INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (kind, record_id)
+  )
+`;
+
 let ensured = false;
 export async function ensureCairnTables(): Promise<void> {
   if (ensured) return;
@@ -263,7 +283,63 @@ export async function ensureCairnTables(): Promise<void> {
   await db.execute({ sql: ENSURE_CAIRN_SHARE_IDX, args: [] });
   // A link can be limited to one milestone (an inspector's): NULL means the whole project.
   await db.execute({ sql: `ALTER TABLE cairn_share_links ADD COLUMN IF NOT EXISTS milestone_id TEXT`, args: [] });
+  // The anchor cron's bookkeeping for this desk's timestamps (src/lib/anchoring/server/anchorQueue.ts).
+  await db.execute({ sql: ENSURE_CAIRN_ANCHOR_ATTEMPTS_SQL, args: [] });
   ensured = true;
+}
+
+// ── Bitcoin timestamps, through the shared time stamper ────────────────────────
+//
+// The sealed schedule, every milestone answer and the closure are stamped when they are written,
+// through the same stamper the receivables records use (src/lib/anchoring/server/stampRecord.ts).
+// The anchor cron then confirms each receipt, and stamps any record whose first attempt failed.
+
+/** This desk's records as the shared timestamp component sees them. */
+const CAIRN_ANCHORS: AnchorSource<CairnAnchorKind> = {
+  kinds: CAIRN_ANCHOR_SPEC,
+  order: CAIRN_ANCHOR_KINDS,
+  attemptsTable: 'cairn_anchor_attempts',
+  ensure: () => ensureCairnTables(),
+  ready: () => true, // ensureCairnTables adds every column these kinds use
+};
+
+const CAIRN_STAMP_ACCESS: StampAccessor<CairnAnchorKind> = {
+  read: (tenantId, kind, id) => readRecordForAnchor(CAIRN_ANCHORS, tenantId, kind, id),
+  write: (tenantId, kind, id, anchorJson) => writeRecordAnchor(CAIRN_ANCHORS, tenantId, kind, id, anchorJson),
+};
+
+/** Stamps written on this desk: 30 an hour per tenant. One over the budget is left for the cron. */
+const cairnStampLimiter = createFixedWindowLimiter({ windowMs: 60 * 60 * 1000, max: 30 });
+
+/** Stamp one of this desk's records now, under its tenant. Never throws; true when stamped. */
+async function stampCairnRecord(tenantId: string, kind: CairnAnchorKind, id: string): Promise<boolean> {
+  const res = await stampRecord(CAIRN_STAMP_ACCESS, tenantId, kind, id, cairnStampLimiter);
+  return res.anchored;
+}
+
+/** For the anchor cron: this desk's still-pending receipts. */
+export function listCairnPendingAnchors(limit = 100): Promise<PendingAnchor<CairnAnchorKind>[]> {
+  return listPending(CAIRN_ANCHORS, limit);
+}
+/** For the anchor cron: this desk's records with no stamp yet (a draft schedule never). */
+export function listCairnUnanchored(limit = 20, perTenant = 10): Promise<UnanchoredRecord<CairnAnchorKind>[]> {
+  return listUnanchored(CAIRN_ANCHORS, limit, perTenant);
+}
+/** For the anchor cron: stamp a record under the cron's per-run budget. */
+export function stampCairnForCron(
+  tenantId: string, kind: CairnAnchorKind, id: string, limiter: FixedWindowLimiter,
+): Promise<StampResult> {
+  return stampRecord(CAIRN_STAMP_ACCESS, tenantId, kind, id, limiter);
+}
+/** For the anchor cron: store a receipt (a confirmed one) on a record. */
+export function setCairnRecordAnchor(tenantId: string, kind: CairnAnchorKind, id: string, anchorJson: string): Promise<void> {
+  return writeRecordAnchor(CAIRN_ANCHORS, tenantId, kind, id, anchorJson);
+}
+export function recordCairnAnchorAttempt(kind: CairnAnchorKind, id: string): Promise<void> {
+  return noteAttempt(CAIRN_ANCHORS, kind, id);
+}
+export function clearCairnAnchorAttempts(kind: CairnAnchorKind, id: string): Promise<void> {
+  return clearAttempts(CAIRN_ANCHORS, kind, id);
 }
 
 // The signed close of a project (tier T5, D13 and D14). `completed` needs two signatures already on
@@ -659,14 +735,9 @@ export async function sealProject(
     args: [JSON.stringify(manifest), signature ? JSON.stringify(signature) : null, digest, nowUtc(), String(p.id)],
   });
 
-  // Stamp the sealed schedule's digest to Bitcoin while the moment is fresh (non-fatal).
-  let anchored = false;
-  try {
-    const { OpenTimestampsAnchor } = await import('@/lib/rwaProof/anchorOpenTimestamps');
-    const receipt = await new OpenTimestampsAnchor().stamp(digest.toLowerCase());
-    await db.execute({ sql: `UPDATE cairn_projects SET anchor_json = ? WHERE id = ?`, args: [JSON.stringify(receipt), String(p.id)] });
-    anchored = true;
-  } catch { /* anchor later; the signature already binds the content */ }
+  // Stamp the sealed schedule's digest to Bitcoin while the moment is fresh (non-fatal; the cron
+  // stamps it later if this attempt fails).
+  const anchored = await stampCairnRecord(String(p.tenant_id ?? tenantId), 'cairn_seal', String(p.id));
 
   await touchProject(String(p.id));
   return { ok: true, digest, milestones: schedule.length, anchored };
@@ -780,6 +851,7 @@ export async function getClosure(tenantId: string, projectId: string): Promise<C
     digest: String(row.digest),
     signed: row.signature_json != null,
     anchored: row.anchor_json != null,
+    anchoredAt: receiptAnchoredAt(row.anchor_json),
   };
 }
 
@@ -851,6 +923,8 @@ export interface AttestationSummary {
   attestedAt: string;
   digest: string;
   anchored: boolean;
+  /** The Bitcoin block time once the anchor cron has recorded the confirmation, else null. */
+  anchoredAt: string | null;
 }
 
 export interface AttestRequestRow {
@@ -1092,17 +1166,9 @@ export async function attestByToken(
   }
   await touchProject(req.projectId);
 
-  // Stamp the digest to Bitcoin now, while the moment is fresh; the pending receipt fixes
-  // the date and upgrades to a confirmed proof later (cron integration lands in Phase 3).
-  // Non-fatal by design: the signed record stands on its own if the calendar is down.
-  try {
-    const { OpenTimestampsAnchor } = await import('@/lib/rwaProof/anchorOpenTimestamps');
-    const receipt = await new OpenTimestampsAnchor().stamp(digest.toLowerCase());
-    await db.execute({
-      sql: `UPDATE cairn_attestations SET anchor_json = ? WHERE id = ?`,
-      args: [JSON.stringify(receipt), attestationId],
-    });
-  } catch { /* anchor later; the signature already binds the content */ }
+  // Stamp the answer to Bitcoin now, while the moment is fresh. Non-fatal: the signed record stands
+  // on its own, and the anchor cron stamps it later if this attempt fails.
+  await stampCairnRecord(fromTenant, 'cairn_attestation', attestationId);
 
   return { ok: true, attestationId, milestoneId: req.milestoneId };
 }
@@ -1129,23 +1195,11 @@ export async function listAttestations(tenantId: string, projectId: string): Pro
     attestedAt: String(row.attested_at),
     digest: String(row.digest),
     anchored: row.anchor_json != null,
+    anchoredAt: receiptAnchoredAt(row.anchor_json),
   }));
 }
 
 // ── The funder's signatures (tier T5): the tranche paid, and the close ──────────
-
-/** Stamp a digest to Bitcoin now, non-fatal: the signed record stands on its own if the calendar is
- *  down. The cron that upgrades receipts does not cover the work paper yet. */
-async function stampNow(table: 'cairn_attestations' | 'cairn_closures', id: string, digest: string): Promise<boolean> {
-  try {
-    const { OpenTimestampsAnchor } = await import('@/lib/rwaProof/anchorOpenTimestamps');
-    const receipt = await new OpenTimestampsAnchor().stamp(digest.toLowerCase());
-    await db.execute({ sql: `UPDATE ${table} SET anchor_json = ? WHERE id = ?`, args: [JSON.stringify(receipt), id] });
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 export type TrancheResult =
   | { ok: true; attestationId: string; milestoneId: string; digest: string; signed: boolean; anchored: boolean; paidAt: string }
@@ -1209,7 +1263,7 @@ export async function acknowledgeTranche(
     args: [paidAt, amount, String(m.id), tenantId],
   });
   await touchProject(String(m.project_id));
-  const anchored = await stampNow('cairn_attestations', attestationId, digest);
+  const anchored = await stampCairnRecord(tenantId, 'cairn_attestation', attestationId);
   return { ok: true, attestationId, milestoneId: String(m.id), digest, signed: !!signature, anchored, paidAt };
 }
 
@@ -1295,7 +1349,7 @@ export async function closeProject(
     args: [closedAt, String(p.id)],
   });
   await touchProject(String(p.id));
-  const anchored = await stampNow('cairn_closures', closureId, digest);
+  const anchored = await stampCairnRecord(tenantId, 'cairn_closure', closureId);
   return { ok: true, closureId, kind: input.kind, digest, signed: !!signature, anchored, closedAt };
 }
 

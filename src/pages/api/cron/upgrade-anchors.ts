@@ -1,7 +1,10 @@
 /**
  * GET /api/cron/upgrade-anchors
  *
- * Two passes over the receivables registry, hourly:
+ * Passes over every product's Bitcoin-timestamped records, hourly. Each product is a CronSource
+ * below (receivables, and since Dec 1, 2026 the milestone desk); both are fed through the same
+ * shared component (src/lib/anchoring/): the same scans, the same stamper, the same rules. The
+ * sources take turns in each pass, so neither can crowd out the other.
  *
  * 1. Upgrade. Pulls Bitcoin confirmations down for every record whose anchor is still
  *    pending, and persists the confirmed receipt — so a claim's timestamp becomes
@@ -12,9 +15,9 @@
  *    rotates to the back of the queue instead of taking a slot every hour.
  *
  * 2. Stamp. Re-verifications ("Verify now" runs) are not stamped when they are recorded, and a
- *    discharge or settlement whose stamp failed or was rate limited when it was recorded has
- *    none yet; this pass stamps a batch of them (anchorNow), which the next run's upgrade pass
- *    confirms. At most MAX_STAMPS_PER_RUN a run and CRON_STAMPS_PER_TENANT per tenant a run,
+ *    record of another cron-stamped kind whose stamp failed or was rate limited when it was
+ *    recorded has none yet; this pass stamps a batch of them through the shared stamper, which the
+ *    next run's upgrade pass confirms. At most MAX_STAMPS_PER_RUN a run and CRON_STAMPS_PER_TENANT per tenant a run,
  *    with the tenants taking turns (listUnanchoredRecords), and no new stamp after
  *    STAMP_BUDGET_MS.
  *
@@ -37,13 +40,62 @@ import {
   setRecordAnchor,
   recordAnchorAttempt,
   clearAnchorAttempts,
-  type PendingAnchor,
+  type AnchorRecordKind,
 } from '@/lib/receivablesRegistry';
+import {
+  ensureCairnTables,
+  listCairnPendingAnchors,
+  listCairnUnanchored,
+  setCairnRecordAnchor,
+  recordCairnAnchorAttempt,
+  clearCairnAnchorAttempts,
+  stampCairnForCron,
+} from '@/lib/cairnRegistry';
+import type { CairnAnchorKind } from '@/lib/cairn/anchorSpec';
+import { takeTurns } from '@/lib/anchoring/anchorTable';
+import type { StampResult } from '@/lib/anchoring/server/stampRecord';
+import type { FixedWindowLimiter } from '@/lib/rateLimit';
 import { OpenTimestampsAnchor } from '@/lib/rwaProof/anchorOpenTimestamps';
 import type { AnchorReceipt } from '@/lib/rwaProof/types';
 import { anchorNow, newCronStampLimiter, CRON_STAMPS_PER_TENANT } from '@/lib/receivables/server/anchorNow';
 import { backfillWithin } from '@/lib/receivables/server/fingerprintBackfill';
 import { json } from '@/lib/http';
+
+/** One product's timestamped records, as this cron drives them. */
+interface CronSource {
+  /** Set up the product's tables first, if it has its own. A failure skips the source this run. */
+  ensure?(): Promise<void>;
+  listPending(limit: number): Promise<Array<{ kind: string; id: string; tenantId: string; anchorJson: string }>>;
+  listUnanchored(limit: number, perTenant: number): Promise<Array<{ kind: string; id: string; tenantId: string }>>;
+  setAnchor(tenantId: string, kind: string, id: string, anchorJson: string): Promise<void>;
+  stamp(tenantId: string, kind: string, id: string, limiter: FixedWindowLimiter): Promise<StampResult>;
+  noteAttempt(kind: string, id: string): Promise<void>;
+  clearAttempts(kind: string, id: string): Promise<void>;
+  /** True for the source whose listing failure fails the run (the original behaviour). */
+  required?: boolean;
+}
+
+const RECEIVABLES: CronSource = {
+  required: true,
+  listPending: (limit) => listPendingAnchors(limit),
+  listUnanchored: (limit, perTenant) => listUnanchoredRecords(limit, perTenant),
+  setAnchor: (t, k, id, a) => setRecordAnchor(t, k as AnchorRecordKind, id, a),
+  stamp: (t, k, id, limiter) => anchorNow(t, k as AnchorRecordKind, id, limiter),
+  noteAttempt: (k, id) => recordAnchorAttempt(k as AnchorRecordKind, id),
+  clearAttempts: (k, id) => clearAnchorAttempts(k as AnchorRecordKind, id),
+};
+
+const MILESTONE_DESK: CronSource = {
+  ensure: () => ensureCairnTables(),
+  listPending: (limit) => listCairnPendingAnchors(limit),
+  listUnanchored: (limit, perTenant) => listCairnUnanchored(limit, perTenant),
+  setAnchor: (t, k, id, a) => setCairnRecordAnchor(t, k as CairnAnchorKind, id, a),
+  stamp: (t, k, id, limiter) => stampCairnForCron(t, k as CairnAnchorKind, id, limiter),
+  noteAttempt: (k, id) => recordCairnAnchorAttempt(k as CairnAnchorKind, id),
+  clearAttempts: (k, id) => clearCairnAnchorAttempts(k as CairnAnchorKind, id),
+};
+
+const SOURCES: readonly CronSource[] = [RECEIVABLES, MILESTONE_DESK];
 
 export const prerender = false;
 
@@ -67,13 +119,24 @@ export const GET: APIRoute = async ({ request }) => {
 
   const started = Date.now();
 
-  // ── 1. Upgrade pending receipts ─────────────────────────────────────────
-  let pending: PendingAnchor[] = [];
-  try {
-    pending = await listPendingAnchors(MAX_PER_RUN);
-  } catch (err) {
-    return json({ ok: false, error: 'list_failed', detail: String((err as Error)?.message || err) }, 500);
+  // Sources with their own tables set them up first; one that cannot is skipped this run.
+  const live: CronSource[] = [];
+  for (const src of SOURCES) {
+    try { if (src.ensure) await src.ensure(); live.push(src); } catch { /* scanned next run */ }
   }
+
+  // ── 1. Upgrade pending receipts ─────────────────────────────────────────
+  // Each source lists up to a full run; the sources then take turns filling it.
+  type Tagged<T> = T & { src: CronSource };
+  const pendingLists: Tagged<{ kind: string; id: string; tenantId: string; anchorJson: string }>[][] = [];
+  for (const src of live) {
+    try {
+      pendingLists.push((await src.listPending(MAX_PER_RUN)).map((p) => ({ ...p, src })));
+    } catch (err) {
+      if (src.required) return json({ ok: false, error: 'list_failed', detail: String((err as Error)?.message || err) }, 500);
+    }
+  }
+  const pending = takeTurns(pendingLists, MAX_PER_RUN);
 
   const anchor = new OpenTimestampsAnchor();
   let checked = 0, confirmed = 0, failed = 0;
@@ -86,43 +149,46 @@ export const GET: APIRoute = async ({ request }) => {
       // Only persist when Bitcoin has actually confirmed it — a still-pending
       // receipt is left as-is and asked again next run.
       if (upgraded && (upgraded as { anchoredAt?: string }).anchoredAt) {
-        await setRecordAnchor(p.tenantId, p.kind, p.id, JSON.stringify(upgraded));
-        await clearAnchorAttempts(p.kind, p.id);
+        await p.src.setAnchor(p.tenantId, p.kind, p.id, JSON.stringify(upgraded));
+        await p.src.clearAttempts(p.kind, p.id);
         confirmed++;
       } else {
-        await recordAnchorAttempt(p.kind, p.id);
+        await p.src.noteAttempt(p.kind, p.id);
       }
     } catch {
       failed++; // transient calendar/network issue — retried next run
-      await recordAnchorAttempt(p.kind, p.id);
+      await p.src.noteAttempt(p.kind, p.id);
     }
   }
 
   // ── 2. Stamp a batch of unstamped records ───────────────────────────────
   let stamped = 0, stampFailed = 0, stampLimited = 0;
   let stampError: string | undefined;
-  try {
-    const toStamp = await listUnanchoredRecords(MAX_STAMPS_PER_RUN, CRON_STAMPS_PER_TENANT);
-    const limiter = newCronStampLimiter(); // this run's per-tenant budget
-    for (const r of toStamp) {
-      if (Date.now() - started > STAMP_BUDGET_MS) break;
-      const res = await anchorNow(r.tenantId, r.kind, r.id, limiter);
-      if (res.anchored) {
-        stamped++;
-        await clearAnchorAttempts(r.kind, r.id);
-      } else if (res.anchorError === 'rate_limited') {
-        // Over this run's budget for the tenant (the listing already caps each tenant, so this is
-        // a backstop). Nothing was sent, so nothing is noted; the record waits for a later run.
-        stampLimited++;
-      } else {
-        // The calendars failed or timed out: noted, so the record rotates behind the ones not yet
-        // tried instead of taking the first slot every run.
-        stampFailed++;
-        await recordAnchorAttempt(r.kind, r.id);
-      }
+  const stampLists: Tagged<{ kind: string; id: string; tenantId: string }>[][] = [];
+  for (const src of live) {
+    try {
+      stampLists.push((await src.listUnanchored(MAX_STAMPS_PER_RUN, CRON_STAMPS_PER_TENANT)).map((r) => ({ ...r, src })));
+    } catch {
+      if (src.required) stampError = 'list_failed';
     }
-  } catch {
-    stampError = 'list_failed';
+  }
+  const limiter = newCronStampLimiter(); // this run's per-tenant budget, shared by every source
+  for (const r of takeTurns(stampLists, MAX_STAMPS_PER_RUN)) {
+    if (Date.now() - started > STAMP_BUDGET_MS) break;
+    const res = await r.src.stamp(r.tenantId, r.kind, r.id, limiter);
+    if (res.anchored) {
+      stamped++;
+      await r.src.clearAttempts(r.kind, r.id);
+    } else if (res.anchorError === 'rate_limited') {
+      // Over this run's budget for the tenant (the listing already caps each tenant, so this is
+      // a backstop). Nothing was sent, so nothing is noted; the record waits for a later run.
+      stampLimited++;
+    } else {
+      // The calendars failed or timed out: noted, so the record rotates behind the ones not yet
+      // tried instead of taking the first slot every run.
+      stampFailed++;
+      await r.src.noteAttempt(r.kind, r.id);
+    }
   }
 
   // ── 3. Fingerprint backfill ─────────────────────────────────────────────
