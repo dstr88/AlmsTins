@@ -10,6 +10,7 @@
  */
 import type { APIRoute } from 'astro';
 import { readConfirmRequest, confirmByToken, type ConfirmOutcome } from '@/lib/receivablesRegistry';
+import { anchorAnswerNow } from '@/lib/receivables/server/anchorNow';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -39,5 +40,9 @@ export const POST: APIRoute = async ({ request }) => {
     noOffsets: body.noOffsets === true,
     notAlreadyPaid: body.notAlreadyPaid === true,
   });
-  return result.ok ? json(result) : json(result, result.error === 'withdrawn' ? 410 : 400);
+  if (!result.ok) return json(result, result.error === 'withdrawn' ? 410 : 400);
+  // The answer is saved and signed; stamp it to Bitcoin now, under the tenant that sent the link.
+  // A slow or refused stamp does not fail the answer: the anchor cron retries it.
+  const { anchored } = await anchorAnswerNow(result.attestationId);
+  return json({ ...result, anchored });
 };
