@@ -35,17 +35,22 @@ export interface AnchorSpecEntry {
    *  every column add has applied (receivableColumnsEnsured()). */
   readonly addedColumns: boolean;
   /** True when the anchor cron stamps this kind's unstamped records itself, in batches:
-   *  re-verifications (never stamped when they are recorded), and discharges and settlements
-   *  (stamped when they are recorded, so the cron only retries a stamp that failed or was rate
-   *  limited then). The other kinds are stamped through /api/verify/receivables/anchor, and
-   *  diligence acceptances (kind attestation) also when they are recorded. */
+   *  re-verifications (never stamped when they are recorded), and discharges, settlements and
+   *  attestations (stamped when they are recorded, so the cron only retries a stamp that failed or
+   *  was rate limited then). Attestations include the answers given by link (a debtor's
+   *  confirmation, a client's receipt or offer answer, a record confirmation), whose answerer has
+   *  no account and so cannot use /api/verify/receivables/anchor. Receivables and claims are
+   *  stamped through that route by the signed-in owner. */
   readonly cronStamps: boolean;
 }
 
 export const ANCHOR_SPEC = {
   receivable: { table: 'receivables', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: false },
   claim: { table: 'receivable_claims', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: false },
-  attestation: { table: 'receivable_attestations', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: false },
+  // Attestations (Dec 1, 2026): answers given by link are stamped in-request (anchorAnswerNow);
+  // the cron retries a stamp that failed then, and stamps the answers recorded before this
+  // existed, which had no stamp at all.
+  attestation: { table: 'receivable_attestations', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: true },
   reverification: { table: 'receivable_reverifications', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: true },
   claim_discharge: { table: 'receivable_claims', digestColumn: 'discharge_digest', anchorColumn: 'discharge_anchor_json', manifestColumn: 'discharge_json', signatureColumn: 'discharge_signature_json', writtenAtColumn: 'discharge_recorded_at', addedColumns: true, cronStamps: true },
   settlement: { table: 'receivables', digestColumn: 'settlement_digest', anchorColumn: 'settlement_anchor_json', manifestColumn: 'settlement_json', signatureColumn: 'settlement_signature_json', writtenAtColumn: 'settlement_recorded_at', addedColumns: true, cronStamps: true },

@@ -4,15 +4,15 @@
  * the Bitcoin confirmation down, so the record's timestamp becomes permanent without anyone
  * opening a page.
  *
- * One helper for every place that stamps at write time (diligence-accept, discharge, settle)
- * and for the cron's batches, instead of a copy of the stamping code and a limiter in each route.
+ * One helper for every place that stamps at write time (diligence-accept, discharge, settle, the
+ * answers given by link through anchorAnswerNow) and for the cron's batches, instead of a copy of
+ * the stamping code and a limiter in each route.
  *
  * Fail-soft by design. The signed record is already saved when this runs; a stamp that is rate
  * limited, slow or refused by the calendars leaves the record without a timestamp for now, and
  * the result says so plainly ({ anchored: false, anchorError }) instead of pretending. It never
  * throws. Who stamps it later depends on the kind (ANCHOR_SPEC cronStamps): the upgrade-anchors
- * cron retries discharges and settlements (and stamps re-verifications); a diligence acceptance
- * (kind attestation) can still be stamped through /api/verify/receivables/anchor.
+ * cron retries discharges, settlements and attestations (and stamps re-verifications).
  *
  * Rate-limited per tenant: every stamp is a request to the public OpenTimestamps calendars, a
  * shared resource one account must not be able to hammer. Limits are per process (they reset on
@@ -21,7 +21,7 @@
  * Server-only: it reaches the database through the registry. Only the record's 32-byte digest
  * leaves Almstins; no key, no identity.
  */
-import { getRecordForAnchor, setRecordAnchor, type AnchorRecordKind } from '@/lib/receivablesRegistry';
+import { getAttestationTenant, getRecordForAnchor, setRecordAnchor, type AnchorRecordKind } from '@/lib/receivablesRegistry';
 import { OpenTimestampsAnchor } from '@/lib/rwaProof/anchorOpenTimestamps';
 import type { AnchorReceipt } from '@/lib/rwaProof/types';
 import { createFixedWindowLimiter, type FixedWindowLimiter } from '@/lib/rateLimit';
@@ -100,5 +100,33 @@ export async function anchorNow(
     return { anchored: true, anchor: receipt };
   } catch (err) {
     return { anchored: false, anchorError: String((err as Error)?.message || err) };
+  }
+}
+
+/** How long the person answering a link waits for the stamp before the page answers anyway. Their
+ *  answer is already saved; a slower stamp is left to the anchor cron. */
+export const ANSWER_STAMP_TIMEOUT_MS = 8_000;
+
+/**
+ * Stamp an answer given by link (a debtor's confirmation, a client's receipt or offer answer, a
+ * record confirmation) right after it is saved. The answerer has no account, so the answer is
+ * filed under the tenant that sent the link and stamped under that tenant's budget, shared with
+ * the other evidence it records (evidenceStampLimiter). Each link answers once, so the stamps a
+ * tenant can draw this way are bounded by the links it sent.
+ *
+ * Returns only whether the answer is stamped: the answer routes are public, and neither the
+ * tenant nor the receipt belongs in their response. A stamp that is slow, refused or over budget
+ * is retried by the anchor cron (ANCHOR_SPEC attestation cronStamps). Never throws.
+ */
+export async function anchorAnswerNow(attestationId: string): Promise<{ anchored: boolean }> {
+  try {
+    const tenantId = await getAttestationTenant(attestationId);
+    if (!tenantId) return { anchored: false };
+    const res = await anchorNow(tenantId, 'attestation', attestationId, evidenceStampLimiter, {
+      timeoutMs: ANSWER_STAMP_TIMEOUT_MS,
+    });
+    return { anchored: res.anchored };
+  } catch {
+    return { anchored: false };
   }
 }

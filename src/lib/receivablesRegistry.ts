@@ -3316,6 +3316,21 @@ export async function getRecordForAnchor(
 }
 
 /**
+ * The tenant an attestation is filed under, or null when there is no such attestation. Answers
+ * given by link are filed under the tenant that sent the link, since the answerer has no account;
+ * the answer routes use this to stamp the answer under that tenant without ever putting the
+ * tenant's ID in a public response.
+ */
+export async function getAttestationTenant(attestationId: string): Promise<string | null> {
+  await ensureReceivablesTables();
+  const r = await db.execute({
+    sql: `SELECT tenant_id FROM receivable_attestations WHERE id = ? LIMIT 1`,
+    args: [String(attestationId || '').trim()],
+  });
+  return r.rows.length ? String((r.rows[0] as any).tenant_id) : null;
+}
+
+/**
  * Everything a record's proof file is built from: the signed manifest, its signature, digest and
  * timestamp receipt, exactly as stored. Scoped to the tenant that owns the record, like
  * getRecordForAnchor, and null in the same cases (not found, not this tenant's, nothing signed

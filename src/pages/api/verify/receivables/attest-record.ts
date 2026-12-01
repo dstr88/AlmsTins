@@ -9,6 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import { confirmRecordByToken, readRecordRequest, type RecordOutcome } from '@/lib/receivablesRegistry';
+import { anchorAnswerNow } from '@/lib/receivables/server/anchorNow';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -36,7 +37,12 @@ export const POST: APIRoute = async ({ request }) => {
     correction: body.correction ? String(body.correction) : null,
   });
 
-  if (result.ok) return json(result);
+  if (result.ok) {
+    // The answer is saved and signed; stamp it to Bitcoin now, under the tenant that sent the link.
+    // A slow or refused stamp does not fail the answer: the anchor cron retries it.
+    const { anchored } = await anchorAnswerNow(result.attestationId);
+    return json({ ...result, anchored });
+  }
   const status =
     result.error === 'not_found' ? 404
     : ['expired', 'revoked', 'used', 'wrong_kind', 'withdrawn'].includes(result.error) ? 410
