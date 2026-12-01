@@ -203,7 +203,6 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
       <div class="row">
         <button id="copy-id" class="small">Copy ID</button>
         <button id="copy-link" class="small ghost">Copy financier link</button>
-        <button id="copy-buyer" class="small ghost">Copy debtor link</button>
         <button id="go-track" class="small ghost">Track it</button>
       </div>
       <p class="handoff__why" id="anchor-status">&#9203; Timestamping the promise to Bitcoin&hellip;</p>
@@ -266,6 +265,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     import { readTransportDoc } from '@/components/receivables/TransportDocField/transportDocField.client';
     import { TRANSPORT_DOC_REQUIRED } from '@/lib/receivables/copy/transportDoc';
     import { ANCHOR_AFTER_WRITE } from '@/lib/receivables/copy/anchor';
+    import { CLIENT_DEBTOR_PENDING_TITLE, CLIENT_DEBTOR_PENDING_BODY } from '@/lib/receivables/copy/confirmRetired';
     import { anchorAfterWrite } from '@/lib/receivables/client/anchorAfterWrite';
     import { copyText } from '@/lib/receivables/client/copyText';
     import { statusPillHtml } from '@/components/receivables/StatusPill/statusPill';
@@ -356,7 +356,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
       const when = buyerAck?.date || r.acknowledgedAt || '';
       document.getElementById('t-ev')!.innerHTML = acked
         ? `<div class="ev good"><div>&#10003;</div><div><div class="ev__t">Your buyer confirmed the debt</div><div class="ev__d">${esc(buyerAck ? buyerAck.label : r.buyer)} acknowledged this${when ? ' on ' + esc(String(when).slice(0, 10)) : ''}. This is what a financier leans on hardest.</div></div></div>`
-        : `<div class="ev missing"><div>!</div><div><div class="ev__t">Your buyer has not confirmed yet</div><div class="ev__d">Until they acknowledge it, a financier is trusting your paperwork alone. Send them the ID and ask them to confirm.</div></div></div>`;
+        : `<div class="ev missing"><div>!</div><div><div class="ev__t">${esc(CLIENT_DEBTOR_PENDING_TITLE)}</div><div class="ev__d">${esc(CLIENT_DEBTOR_PENDING_BODY)}</div></div></div>`;
 
       const claims = r.claims || [];
       document.getElementById('t-claims')!.innerHTML = claims.length === 0
@@ -429,8 +429,6 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     document.getElementById('copy-id')?.addEventListener('click', (e) => copyText(e.currentTarget as HTMLElement, lastId, { restoreMs: 1400 }));
     document.getElementById('copy-link')?.addEventListener('click', (e) =>
       copyText(e.currentTarget as HTMLElement, `${location.origin}/verify/desk?id=${encodeURIComponent(lastId)}`, { restoreMs: 1400 }));
-    document.getElementById('copy-buyer')?.addEventListener('click', (e) =>
-      copyText(e.currentTarget as HTMLElement, `${location.origin}/verify/confirm?id=${encodeURIComponent(lastId)}`, { restoreMs: 1400 }));
     document.getElementById('go-track')?.addEventListener('click', () => { $('t-id').value = lastId; track(lastId); });
 
     loadMine();

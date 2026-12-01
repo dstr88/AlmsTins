@@ -3904,6 +3904,12 @@ export async function acceptInvite(
   if ((bound.rows[0] as any)?.claim_id || (bound.rows[0] as any)?.offer_id) {
     return { ok: false, error: 'not_an_invitation' };
   }
+  // A debtor's confirmation request (role 'buyer' on one receivable) is answered on
+  // /verify/authenticate with no account. Accepting it here would spend the token, so the
+  // debtor's real answer page would then say it was already answered.
+  if (invite.role === 'buyer' && invite.receivableId) {
+    return { ok: false, error: 'not_an_invitation' };
+  }
 
   const claimed = await db.execute({
     sql: `UPDATE receivable_invites

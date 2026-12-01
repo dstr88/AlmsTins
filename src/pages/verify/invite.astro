@@ -11,11 +11,15 @@ import Analytics from '@/components/Analytics.astro';
 import '@/styles/tokens.css';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { readInvite } from '@/lib/receivablesRegistry';
+import { debtorRequestPath } from '@/lib/receivables/inviteRoute';
 
 export const prerender = false;
 
 const token = Astro.url.searchParams.get('token') ?? '';
 const invite = token ? await readInvite(token) : { ok: false as const, error: 'not_found' as const };
+// A debtor's confirmation request is answered on its own page, with no account.
+const debtorPath = debtorRequestPath(invite, token);
+if (debtorPath) return Astro.redirect(debtorPath, 302);
 const session = await requireTenantSession(Astro.request);
 
 const ROLE_COPY: Record<string, { title: string; blurb: string; desk: string }> = {
