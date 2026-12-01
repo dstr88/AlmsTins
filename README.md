@@ -11,12 +11,12 @@ tax software, and its year-end output is a record of what happened, not advice.
 
 ## Stack
 
-- [Astro 5](https://astro.build) in server mode on the Node adapter, with React islands.
+- [Astro 7](https://astro.build) in server mode on the Node adapter, with React islands.
 - Postgres on Render. `src/lib/db.ts` exports one `db` client (`execute` and `batch`), and every
   query names `tenant_id`.
 - Auth.js for sign-in (email link, Google, GitHub).
 - Vitest for unit tests, Playwright for end-to-end tests.
-- Node 20 (`.node-version`, the same file Render reads).
+- Node 24 (`.node-version`, the same file Render reads).
 
 ## Layout
 
