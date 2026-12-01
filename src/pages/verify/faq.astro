@@ -7,11 +7,9 @@ import Analytics from '@/components/Analytics.astro';
 // role desks, so it is gated the same way they are rather than public like the
 // guide or run sheet.
 //
-// Deliberately does not mention /verify/confirm — that page currently writes the
-// same role:'buyer' attestation shape as the real debtor-confirmation flow but
-// skips its checklist, and pointing users at it here would just spread a known-broken
-// shortcut further. Send debtors through the desk's own "ask the debtor to confirm"
-// link instead (backed by authenticate.astro).
+// A debtor confirms only through the single-use link the financier sends from the desk
+// (authenticate.astro). /verify/confirm is now a plain page that says so; it takes no
+// confirmations, so this FAQ never points anyone at it.
 import '@/styles/tokens.css';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getAuthSession } from '@/lib/authSession';
@@ -58,6 +56,7 @@ const FUNDER_FAQ = [
 const CLIENT_FAQ = [
   ['What is the receivable ID, and how do I share it?', "It's both the identifier and the key: whoever holds it can look up the receivable's status. Copying it and handing it to a financier is the act that gives them access, so treat it the way you'd treat an account number: share it only with the financier you intend to work with."],
   ["Can I revoke it once I've shared it?", "No. It doesn't expire on its own, and there's no way to un-share a copy once it's been sent. Don't post it anywhere public, and only hand it to financiers you actually intend to work with."],
+  ['How do I get my debtor to confirm?', "Your financier asks them. From the financing desk, the financier sends the debtor a confirmation request by email. It works once, needs no account, and asks for the debtor's own reference number before they answer. When they confirm, the Client Portal shows it on your receivable."],
   ['What does "mark settled" do?', "It records that the debtor paid and closes the receivable out. It's your confirmation, not the financier's."],
   ['Do I need to do anything once a financier claims against my receivable?', "Not automatically. Their claim shows up on your record on its own. If they've registered an advance, they may separately ask you to confirm the money actually reached you; that confirmation is what turns their claim from their own word into something both sides have signed."],
   ['Can I keep a copy of what I confirmed?', "Yes. Open the same emailed link again after you answer. It shows Download your answer and Download the receivable: one file each, with the Almstins signature and Bitcoin timestamp, which anyone can check at almstins.com/verify-record. The link stays readable until six months after the receivable's due date, or after a later date the financier extends it to. It can't be used to answer again."],

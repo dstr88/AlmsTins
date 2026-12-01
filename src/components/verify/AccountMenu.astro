@@ -25,7 +25,7 @@ interface Props {
   tenantId: string;
   email?: string | null;
   /** Which desk is showing, so the menu links to the others ('landing' = the /receivables landing). */
-  current: 'client' | 'desk' | 'confirm' | 'project' | 'landing';
+  current: 'client' | 'desk' | 'project' | 'landing';
 }
 const { tenantId, email = null, current } = Astro.props;
 
@@ -35,7 +35,6 @@ const avatar = avatars[Math.floor(Math.random() * avatars.length)];
 const DESKS = [
   { key: 'client',  href: '/verify/client',  label: 'Client Portal',  who: 'supplier' },
   { key: 'desk',    href: '/verify/desk',    label: 'Financing Desk', who: 'financier' },
-  { key: 'confirm', href: '/verify/confirm', label: 'Confirm a debt', who: 'buyer' },
   { key: 'project', href: '/verify/cairn',   label: 'Milestone Desk', who: 'financier' },
 ];
 

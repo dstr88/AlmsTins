@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-01',
+    label: 'Tuesday',
+    entries: [
+      { kind: 'fix', what: '"Confirm a debt" is gone from the account menu, and the Client Portal no longer copies a debtor link.',
+        why: 'That page stopped recording confirmations on October 12, when a debtor’s confirmation moved to the single-use link the financier sends from the desk, and its button failed every time after that. A debtor who opens an old copied link now reads how to ask for a confirmation request instead of meeting a sign-in page and an error. On the Client Portal, a receivable the debtor has not confirmed now says that your financier sends the request. A debtor’s request link opened on the invitation page now goes straight to the answer page. Before, accepting it there as an account invitation used it up before the debtor could answer.' },
+    ],
+  },
+  {
     date: '2026-11-28',
     label: 'Saturday',
     entries: [
