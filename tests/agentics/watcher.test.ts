@@ -664,8 +664,9 @@ describe('where the read left off: one cursor per wallet', () => {
     expect(watcher.CONFIRMATION_LAG_S).toEqual({ ethereum: 180, polygon: 600, avalanche: 60, base: 300 });
   });
 
-  it('only Base limits how far one read goes', () => {
-    expect(watcher.MAX_READ_SPAN_S).toEqual({ base: 3 * 24 * 60 * 60 });
+  it('only Base limits how far one read goes: 26 hours, a day\'s pass plus the overlap and an hour to spare', () => {
+    expect(watcher.MAX_READ_SPAN_S).toEqual({ base: 26 * 60 * 60 });
+    expect(watcher.MAX_READ_SPAN_S.base).toBeGreaterThan(24 * 60 * 60 + watcher.CURSOR_OVERLAP_S);
   });
 });
 
@@ -681,7 +682,7 @@ describe('a wallet on Base: token transfers only, a stretch at a time', () => {
     await makeDestination(A, tin.id, D2, 'trusted', 1000, 'ethereum');
     explorer.add('base', WALLET, 'tokentx', baseUsdc(1, 2000, WALLET, D1, '0.01'), baseUsdc(2, 2001, WALLET, D2, '0.02'), baseUsdc(3, 2002, D2, WALLET, '1'));
     explorer.add('base', WALLET, 'txlist', nativeRow({ hash: 4, block: 2003, from: WALLET, to: D1, value: units('1') })); // never asked for
-    nowMs += 120 * 1000; // Base waits five minutes
+    nowMs = (blockTime(0) + 20 * 60 * 60) * 1000; // within one 26-hour stretch of the registration
     const report = await watcher.runTinPass(A, tin, deps());
     expect(new Set(explorer.pages().map((p) => p.action))).toEqual(new Set(['tokentx']));
     expect(explorer.pages().every((p) => p.chain === 'base')).toBe(true);
@@ -693,10 +694,10 @@ describe('a wallet on Base: token transfers only, a stretch at a time', () => {
     expect(report.wallets[0]).toMatchObject({ chain: 'base', status: 'complete', recorded: 3, unmatched: 1 });
   });
 
-  it('a wallet far behind reads three days at a time, says partial, and catches up over the next reads', async () => {
+  it('a wallet far behind reads 26 hours at a time, says partial, and catches up over the next reads', async () => {
     const tin = await makeTin();
     await makeWallet(A, tin.id, WALLET, 0, 'base');
-    const span = 3 * 24 * 60 * 60;
+    const span = 26 * 60 * 60;
     const lateBlock = Math.ceil((span + 3600) / 12) + 10; // past the first stretch
     explorer.add('base', WALLET, 'tokentx', baseUsdc(1, 100, WALLET, D1, '1'), baseUsdc(2, lateBlock, WALLET, D1, '2'));
     nowMs = (blockTime(0) + 10 * 24 * 60 * 60) * 1000; // ten days after the registration
@@ -708,10 +709,25 @@ describe('a wallet on Base: token transfers only, a stretch at a time', () => {
 
     const second = await watcher.runTinPass(A, tin, deps());
     expect(second.wallets[0]).toMatchObject({ status: 'partial', reason: 'span_limit', recorded: 1 });
-    await watcher.runTinPass(A, tin, deps());
-    const fourth = await watcher.runTinPass(A, tin, deps());
-    expect(fourth.wallets[0]).toMatchObject({ status: 'complete', reason: null });
+    // Each read moves the cursor on 25 hours (the stretch, less the hour of overlap): ten days take ten reads.
+    let reads = 2;
+    let last = second;
+    while (last.wallets[0].status !== 'complete' && reads < 20) {
+      last = await watcher.runTinPass(A, tin, deps());
+      reads += 1;
+    }
+    expect(last.wallets[0]).toMatchObject({ status: 'complete', reason: null });
+    expect(reads).toBe(10);
     expect(compact().map((e) => e.amount)).toEqual(['1', '2']);
+  });
+
+  it('a Base wallet a day behind, the daily case, is read in one go', async () => {
+    const tin = await makeTin();
+    await makeWallet(A, tin.id, WALLET, 0, 'base');
+    explorer.add('base', WALLET, 'tokentx', baseUsdc(1, 100, WALLET, D1, '1'));
+    nowMs = (blockTime(0) + 25 * 60 * 60) * 1000; // a day and the overlap after the registration
+    const report = await watcher.runTinPass(A, tin, deps());
+    expect(report.wallets[0]).toMatchObject({ status: 'complete', reason: null, recorded: 1 });
   });
 
   it('an Ethereum wallet as far behind is read to the newest confirmed block in one go, as before', async () => {

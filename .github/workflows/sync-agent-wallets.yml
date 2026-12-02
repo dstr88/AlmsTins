@@ -3,7 +3,7 @@ name: Sync Agent Wallets
 # Daily: the Agent Vault reads the chain for every agent's own wallets and records each direct
 # transfer, in both directions, with what the registry says about the other side. The day is one
 # pass made of as many calls as it takes: each call reads the wallets the pass has not read yet,
-# least recently read first, for about nine minutes, and answers whether the pass is done. This job
+# least recently read first, for about seven and a half minutes, and answers whether the pass is done. This job
 # calls again until it is. Runs after the weekly wallet syncs so it never shares their hour.
 #
 # Agent Reports runs as the second job, once the pass is done, so a day's report is never made
@@ -28,7 +28,7 @@ concurrency:
 jobs:
   sync-agent-wallets:
     runs-on: ubuntu-latest
-    # GitHub stops any job at six hours. Five hours is about 32 nine-minute calls, a few thousand light
+    # GitHub stops any job at six hours. Five hours is about 32 calls of up to ten minutes, a few thousand light
     # wallets, against one call today; it leaves the reports job room inside the day.
     timeout-minutes: 300
     outputs:

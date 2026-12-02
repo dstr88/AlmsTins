@@ -121,8 +121,9 @@ describe('what it does and answers', () => {
 
     const [deps, opts] = watcher.runSyncCall.mock.calls[0];
     expect(deps).toBe(watcher.defaultWatchDeps);
-    expect(opts.deadlineAt).toBeGreaterThanOrEqual(before + 8 * 60_000);
-    expect(opts.deadlineAt).toBeLessThanOrEqual(Date.now() + 9 * 60_000);
+    // Seven and a half minutes: a Base scan begun just before it may run two more (SCAN_BUDGET_MS), inside the ten.
+    expect(opts.deadlineAt).toBeGreaterThanOrEqual(before + 7 * 60_000);
+    expect(opts.deadlineAt).toBeLessThanOrEqual(Date.now() + 7.5 * 60_000);
   });
 
   it('a failure is a plain 500 that names nothing, and is logged by name and code only', async () => {

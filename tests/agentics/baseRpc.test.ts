@@ -161,7 +161,11 @@ beforeEach(() => {
   sleeps.length = 0;
   clock = 1_000_000;
   vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.spyOn(console, 'info').mockImplementation(() => {});
 });
+
+/** Each eth_getLogs call as [fromBlock, toBlock, side], in the order the calls went out. */
+const windows = () => getLogs().map((c) => [Number.parseInt(c.params[0].fromBlock, 16), Number.parseInt(c.params[0].toBlock, 16), c.params[0].topics[1] === null ? 2 : 1]);
 
 describe('decoding', () => {
   it('reads an ERC-20 Transfer log, lowercase, with the amount as a decimal string', () => {
@@ -232,21 +236,61 @@ describe('token transfers as tokentx rows', () => {
     ]);
   });
 
-  it('reads the range in windows of at most 2,000 blocks, edge to edge', async () => {
-    await reader().tokenTransfers(q({ startBlock: 1_000, endBlock: 5_500 }));
-    const ranges = getLogs().slice(0, 3).map((c) => [Number.parseInt(c.params[0].fromBlock, 16), Number.parseInt(c.params[0].toBlock, 16)]);
-    expect(ranges).toEqual([[1_000, 2_999], [3_000, 4_999], [5_000, 5_500]]);
-    expect(getLogs()).toHaveLength(6);
+  it('reads the range in windows of at most 1,000 blocks (the CDP node\'s cap), edge to edge, both sides of a window before the next', async () => {
+    await reader({ inFlight: 1 }).tokenTransfers(q({ startBlock: 1_000, endBlock: 3_500 }));
+    expect(windows()).toEqual([
+      [1_000, 1_999, 1], [1_000, 1_999, 2],
+      [2_000, 2_999, 1], [2_000, 2_999, 2],
+      [3_000, 3_500, 1], [3_000, 3_500, 2],
+    ]);
   });
 
-  it('halves the window when the node refuses it as too wide, and keeps reading', async () => {
+  it('keeps up to four calls out at once, still one gap apart, and the answer is the same', async () => {
+    node.logs.push(
+      transferLog({ block: 1_200, hash: 1, index: 0, from: WALLET, to: OTHER, value: 1n }),
+      transferLog({ block: 3_300, hash: 2, index: 0, from: THIRD, to: WALLET, value: 2n }),
+    );
+    // Each answer lands only after every call that was out together has been sent: with four allowed out,
+    // the fourth call goes out before the first is answered.
+    let out = 0;
+    let most = 0;
+    const slow = (async (url: string, init: RequestInit) => {
+      out += 1;
+      most = Math.max(most, out);
+      await new Promise((r) => setTimeout(r, 1));
+      out -= 1;
+      return fakeFetch(url, init);
+    }) as unknown as typeof fetch;
+    const rows = await reader({ fetch: slow, minGapMs: 0 }).tokenTransfers(q({ startBlock: 1_000, endBlock: 3_500 }));
+    expect(rows?.map((r) => r.hash)).toEqual([txHash(1), txHash(2)]);
+    expect(most).toBe(4);
+    expect(getLogs()).toHaveLength(6);
+    // Both sides of the first window went out before any of the second.
+    expect(windows().slice(0, 2).map((w) => w[0])).toEqual([1_000, 1_000]);
+    expect(new Set(windows().slice(0, 2).map((w) => w[2]))).toEqual(new Set([1, 2]));
+  });
+
+  it('a gap is booked between every two calls, the ones out together included', async () => {
+    await reader({ minGapMs: 100 }).tokenTransfers(q({ startBlock: 1_000, endBlock: 3_500 }));
+    // Six calls, four out at once at first: every start after the first was booked a gap after the one before.
+    expect(sleeps.filter((ms) => ms === 100).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('splits a window the node refuses as too wide, and keeps every later window that narrow', async () => {
     node.maxRange = 600;
     node.logs.push(transferLog({ block: 2_900, hash: 1, index: 0, from: WALLET, to: OTHER, value: 1n }));
     const rows = await reader().tokenTransfers(q({ startBlock: 1_000, endBlock: 3_000 }));
     expect(rows?.map((r) => r.hash)).toEqual([txHash(1)]);
-    const widths = getLogs().map((c) => Number.parseInt(c.params[0].toBlock, 16) - Number.parseInt(c.params[0].fromBlock, 16) + 1);
-    expect(widths.slice(0, 3)).toEqual([2_000, 1_000, 500]);
-    expect(Math.max(...widths.slice(2))).toBeLessThanOrEqual(600); // and stays narrow, the receiving side too
+    const widths = windows().map(([from, to]) => to - from + 1);
+    // The four calls out at first were 1,000 wide and refused; each came back as two halves.
+    expect(widths.slice(0, 4)).toEqual([1_000, 1_000, 1_000, 1_000]);
+    expect(Math.max(...widths.slice(4))).toBeLessThanOrEqual(600); // and stays narrow, the receiving side too
+    expect(widths.slice(4)).toContain(500);
+    // Every block of the range was asked for on both sides, once.
+    for (const side of [1, 2]) {
+      const covered = windows().filter((w) => w[2] === side && w[1] - w[0] + 1 <= 600).flatMap(([from, to]) => Array.from({ length: to - from + 1 }, (_, i) => from + i)).sort((a, b) => a - b);
+      expect(covered).toEqual(Array.from({ length: 2_001 }, (_, i) => 1_000 + i));
+    }
   });
 
   it('keeps one row for a log both queries find (a send to itself), and sorts by block, then log index', async () => {
@@ -332,7 +376,7 @@ describe('what could not be read is null, never an empty list', () => {
 
   it('a rate limit that does not lift, after the retries, with a growing pause', async () => {
     node.intercept = (m) => (m === 'eth_getLogs' ? rpcError(-32011, 'request limit reached', 429) : null);
-    expect(await reader({ backoffMs: 100 }).tokenTransfers(q())).toBeNull();
+    expect(await reader({ backoffMs: 100, inFlight: 1 }).tokenTransfers(q())).toBeNull();
     expect(getLogs()).toHaveLength(3);
     // The retry pauses (100, then 200) among the gate's own spacing.
     expect(sleeps.indexOf(100)).toBeGreaterThanOrEqual(0);
@@ -348,8 +392,16 @@ describe('what could not be read is null, never an empty list', () => {
 
   it('a dropped connection is retried; one that stays down is null', async () => {
     node.intercept = (m) => (m === 'eth_getLogs' ? 'throw' : null);
-    expect(await reader().tokenTransfers(q())).toBeNull();
+    expect(await reader({ inFlight: 1 }).tokenTransfers(q())).toBeNull();
     expect(getLogs()).toHaveLength(3);
+  });
+
+  it('one failed call ends the scan: the calls out with it finish, the rest of the range is never asked for, and the answer is null', async () => {
+    // The third of twenty calls fails for good; the calls already out (and one or two a worker started
+    // before the failure reached it) finish, and the other windows are never asked for.
+    node.intercept = (m) => (m === 'eth_getLogs' && node.calls.filter((c) => c.method === 'eth_getLogs').length === 3 ? rpcError(-32000, 'internal failure') : null);
+    expect(await reader({ attempts: 1 }).tokenTransfers(q({ startBlock: 0, endBlock: 9_999 }))).toBeNull();
+    expect(getLogs().length).toBeLessThan(10);
   });
 
   it('a node that never answers times out and is null, without hanging', async () => {
@@ -372,6 +424,14 @@ describe('what could not be read is null, never an empty list', () => {
   it('a scan that runs past its time budget', async () => {
     expect(await reader({ scanBudgetMs: 1_000, minGapMs: 400 }).tokenTransfers(q({ startBlock: 0, endBlock: 90_000 }))).toBeNull();
     expect(getLogs().length).toBeLessThan(10);
+  });
+
+  it("a day of Base (450,000 blocks, 900 calls) fits the two-minute budget at the gap, with time to spare", async () => {
+    // Every call answers at once, so the clock moves only by the gate: 899 gaps of 100 ms.
+    const rows = await reader({ inFlight: 1 }).tokenTransfers(q({ startBlock: 1_000_000, endBlock: 1_449_999 }));
+    expect(rows).toEqual([]);
+    expect(getLogs()).toHaveLength(900);
+    expect(clock - 1_000_000).toBe(899 * 100);
   });
 
   it('a failed scan is not kept: the next ask reads again', async () => {
@@ -398,6 +458,13 @@ describe('pacing', () => {
     await reader({ minGapMs: 250 }).tokenTransfers(q({ startBlock: 1_000, endBlock: 1_100 }));
     expect(getLogs()).toHaveLength(2);
     expect(sleeps).toContain(250);
+  });
+
+  it('the gap is a tenth of a second: ten calls a second, two thirds of what the CDP node allows for eth_getLogs', async () => {
+    const { RPC_MIN_GAP_MS, LOG_WINDOW_BLOCKS, LOG_CALLS_IN_FLIGHT } = await import('../../src/lib/agentVault/baseRpc');
+    expect(RPC_MIN_GAP_MS).toBe(100);
+    expect(LOG_WINDOW_BLOCKS).toBe(1_000);
+    expect(LOG_CALLS_IN_FLIGHT).toBe(4);
   });
 });
 

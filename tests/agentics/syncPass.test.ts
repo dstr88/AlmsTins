@@ -81,7 +81,7 @@ describe('a pass with no wallets', () => {
     await store.insertTin(A, { label: 'No wallet', agentKeyId: null, at: stored(0) });
     const r = await sync.runSyncCall(deps());
     expect(r).toEqual({
-      done: true, remaining: 0, tins: 0, wallets: 0, complete: 0, partial: 0, unavailable: 0, failed: 0, recorded: 0, truncated: false,
+      done: true, remaining: 0, tins: 0, wallets: 0, complete: 0, partial: 0, unavailable: 0, failed: 0, recorded: 0, truncated: false, spans: 0,
       pass_wallets: 0, pass_complete: 0, pass_partial: 0, pass_unavailable: 0, pass_failed: 0, pass_recorded: 0,
     });
     expect(explorer.calls).toEqual([]);
@@ -246,6 +246,71 @@ describe('the tin pass reads the wallets it is given', () => {
   });
 });
 
+describe('a Base wallet far behind: stretch after stretch in one pass', () => {
+  // Base reads 26 hours at a time (watcher MAX_READ_SPAN_S) and moves its cursor on 25 (the hour of overlap stays).
+  async function baseAgent(tenant: string, address: string) {
+    const tin = await store.insertTin(tenant, { label: 'Base agent', agentKeyId: null, at: stored(0) });
+    const { wallet } = await store.insertWallet(tenant, { tinId: tin.id, chain: 'base', address, at: stored(0) });
+    return { tin, wallet };
+  }
+  const basePages = () => explorer.pages().filter((p) => p.chain === 'base').length;
+
+  it('every other due wallet gets its first read before the second stretch; the stretches go on until the wallet is current', async () => {
+    const a = await baseAgent(A, W1); // listed first (never read, tenant A), and 66 hours behind: three stretches
+    await agent(B, [W2]);
+    nowMs = (blockTime(0) + 66 * 60 * 60) * 1000;
+    const r = await sync.runSyncCall(deps());
+    // Round one: W1 a stretch, W2 in full. Round two: W1 a stretch. Round three: W1 to the end.
+    expect(readOrder()).toEqual([W1, W2, W1]);
+    expect(basePages()).toBe(3);
+    expect(r).toMatchObject({ done: true, remaining: 0, truncated: false, spans: 2, tins: 4, wallets: 4, complete: 2, partial: 2 });
+    // The pass counts the wallet once, by how it ended.
+    expect(r).toMatchObject({ pass_wallets: 2, pass_complete: 2, pass_partial: 0, pass_failed: 0 });
+    expect(reads().find((r) => r.wallet_id === a.wallet.id)).toMatchObject({ status: 'complete', spans: 2 });
+    expect(onlyNumbers(r)).toBe(true);
+  });
+
+  it('a second call the same day has nothing left: the stretches were read once', async () => {
+    await baseAgent(A, W1);
+    nowMs = (blockTime(0) + 66 * 60 * 60) * 1000;
+    await sync.runSyncCall(deps());
+    explorer.calls.length = 0;
+    expect(await sync.runSyncCall(deps())).toMatchObject({ done: true, wallets: 0, spans: 0 });
+    expect(basePages()).toBe(0);
+  });
+
+  it('after ten stretches the wallet is partial and done for the day; tomorrow carries on from its cursor', async () => {
+    const a = await baseAgent(A, W1);
+    nowMs = (blockTime(0) + 15 * 24 * 60 * 60) * 1000; // fifteen days behind: more than the cap covers
+    const today = await sync.runSyncCall(deps());
+    expect(basePages()).toBe(sync.MAX_SPANS_PER_PASS);
+    expect(today).toMatchObject({ done: true, remaining: 0, spans: sync.MAX_SPANS_PER_PASS - 1, pass_wallets: 1, pass_partial: 1, pass_complete: 0 });
+    expect(reads().find((r) => r.wallet_id === a.wallet.id)).toMatchObject({ status: 'partial', spans: sync.MAX_SPANS_PER_PASS });
+    expect(typeof reads()[0].read_at).toBe('string');
+
+    // Ten stretches moved the cursor on 250 hours; a day later 134 remain: five stretches and a last read to the end.
+    nowMs += DAY_MS;
+    explorer.calls.length = 0;
+    const tomorrow = await sync.runSyncCall(deps());
+    expect(basePages()).toBe(6);
+    expect(tomorrow).toMatchObject({ done: true, spans: 5, pass_wallets: 1, pass_complete: 1, pass_partial: 0 });
+    expect(reads().find((r) => r.wallet_id === a.wallet.id)).toMatchObject({ status: 'complete', spans: 5 });
+  });
+
+  it('a deadline between two stretches leaves the wallet due with its count, and the next call reads on', async () => {
+    const a = await baseAgent(A, W1);
+    nowMs = (blockTime(0) + 66 * 60 * 60) * 1000;
+    // The clock jumps 100 s after every page: the first stretch lands, and the next round finds the deadline past.
+    const cut = await sync.runSyncCall(slowDeps(100_000), { deadlineAt: nowMs + 50_000 });
+    expect(cut).toMatchObject({ done: false, remaining: 1, truncated: true, spans: 1 });
+    expect(reads().find((r) => r.wallet_id === a.wallet.id)).toMatchObject({ status: 'span', spans: 1, read_at: null });
+    nowMs = (blockTime(0) + 66 * 60 * 60) * 1000;
+    const rest = await sync.runSyncCall(deps());
+    expect(rest).toMatchObject({ done: true, spans: 1, pass_complete: 1 });
+    expect(reads().find((r) => r.wallet_id === a.wallet.id)).toMatchObject({ status: 'complete', spans: 2 });
+  });
+});
+
 describe('the schema', () => {
   it('is keyed by tenant_id, one row per wallet, bookkeeping only', () => {
     const table = sync.AGENT_WALLET_READS_DDL[0];
@@ -253,5 +318,8 @@ describe('the schema', () => {
     expect(table).toMatch(/PRIMARY KEY \(tenant_id, wallet_id\)/);
     const cols = [...table.matchAll(/^\s{4}(\w+)\s/gm)].map((m) => m[1]).filter((c) => c !== 'PRIMARY');
     expect(cols).toEqual(['tenant_id', 'tin_id', 'wallet_id', 'pass_day', 'read_at', 'status', 'recorded']);
+    // The stretch count came later (Dec 2026), so it is an ALTER that a table from before it also runs.
+    expect(sync.AGENT_WALLET_READS_DDL).toHaveLength(2);
+    expect(sync.AGENT_WALLET_READS_DDL[1]).toBe('ALTER TABLE agent_wallet_reads ADD COLUMN IF NOT EXISTS spans INTEGER NOT NULL DEFAULT 0');
   });
 });
