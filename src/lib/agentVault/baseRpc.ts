@@ -39,12 +39,21 @@ export const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11
 const DECIMALS_CALL = '0x313ce567';
 const SYMBOL_CALL = '0x95d89b41';
 
-/** Blocks per eth_getLogs call at first (about 67 minutes of Base); halved when a node refuses it. */
+/** Blocks per eth_getLogs call at first (under seven minutes of Base); halved when a node refuses it. */
 export const LOG_WINDOW_BLOCKS = 2_000;
-/** Base makes a block every two seconds; the first guess of blockAt, corrected by reading headers. */
-export const BASE_BLOCK_TIME_S = 2;
-/** Headers blockAt reads, at most, to settle on a block; more and it says it cannot (null). */
-export const BLOCK_AT_MAX_READS = 12;
+/**
+ * Base makes five blocks a second (one every 200 ms). Only blockAt's first guess rests on this: from
+ * the second header on it measures the chain's own pace, so a change in Base's block time costs a
+ * read or two, never the answer. (Until Dec 2026 this said two seconds, Base's original block time,
+ * and the search stepped back one block per second: on the real chain it never reached the target.)
+ */
+export const BASE_BLOCK_TIME_S = 0.2;
+/**
+ * Headers blockAt reads, at most, to settle on a block; more and it says it cannot (null). A search
+ * takes two or three reads to bound the time, one or two to interpolate between the bounds, and
+ * log2(blocks a second) to pick the last of the blocks that share the second: six to eight on Base.
+ */
+export const BLOCK_AT_MAX_READS = 16;
 /** The least time between two calls' starts, for the whole process. */
 export const RPC_MIN_GAP_MS = 250;
 /** One call's limit, request and body. */
@@ -300,23 +309,37 @@ export function createBaseRpcReader(opts: BaseRpcOptions = {}): BaseRpcReader {
       // Known bounds: `lo` was mined at or before atSec (none yet: -1), `hi` after it.
       let lo = { number: -1, timestamp: Number.NEGATIVE_INFINITY };
       let hi = latest;
-      // The first guess assumes two-second blocks; later ones use the pace measured between the bounds.
-      let guess = latest.number - Math.ceil((latest.timestamp - atSec) / BASE_BLOCK_TIME_S);
+      // Blocks per second: the constant for the first guess only, then measured between headers read
+      // from the chain itself, so the search follows the pace Base actually runs at.
+      let perSec = 1 / BASE_BLOCK_TIME_S;
+      let back = 0; // the last step taken back while no lower bound was known
+      let guess = latest.number - Math.ceil((latest.timestamp - atSec) * perSec);
       for (let reads = 0; reads < BLOCK_AT_MAX_READS && hi.number - lo.number > 1; reads += 1) {
         const g = Math.min(hi.number - 1, Math.max(lo.number + 1, guess));
         const h = { number: g, timestamp: await blockTime(g) };
+        const gapBefore = hi.number - lo.number;
         if (h.timestamp <= atSec) lo = h;
         else hi = h;
         if (hi.number - lo.number <= 1) break;
         if (lo.number < 0) {
-          // Blocks were closer together than guessed. A block's time is at least one second after the
-          // one before it, so going back one block per second cannot overshoot: this lands at or before.
-          guess = hi.number - (hi.timestamp - atSec);
+          // Every block read so far came after the time: the chain runs faster than guessed. Measure
+          // its pace between the newest header and this one, and step back by that pace with a quarter
+          // of margin, at least twice the last step, so the lower bound is found in a few reads.
+          if (hi.number < latest.number && latest.timestamp > hi.timestamp) perSec = (latest.number - hi.number) / (latest.timestamp - hi.timestamp);
+          back = Math.max(1, 2 * back, Math.ceil((hi.timestamp - atSec) * perSec * 1.25));
+          guess = hi.number - back;
+        } else if (hi.timestamp - lo.timestamp <= 1) {
+          // The bounds sit in the second of atSec and the one after. Which of the blocks that share
+          // a second is its last cannot be interpolated from timestamps, so bisect: log2(blocks a
+          // second) reads.
+          guess = Math.floor((lo.number + hi.number) / 2);
         } else {
-          const perSec = (hi.number - lo.number) / Math.max(1, hi.timestamp - lo.timestamp);
-          guess = lo.number + Math.floor((atSec - lo.timestamp) * perSec);
-          // Past a few reads, halve the gap so a lopsided guess cannot crawl.
-          if (reads >= 4) guess = Math.floor((lo.number + hi.number) / 2);
+          // Both bounds known: aim at the last block of the second atSec, at the pace measured between
+          // them (several blocks share a second, so aiming at its start would crawl one block a read).
+          perSec = (hi.number - lo.number) / (hi.timestamp - lo.timestamp);
+          guess = lo.number + Math.ceil((atSec + 1 - lo.timestamp) * perSec) - 1;
+          // A read that did not halve the gap was lopsided: bisect the next one so no guess can crawl.
+          if (hi.number - lo.number > gapBefore / 2) guess = Math.floor((lo.number + hi.number) / 2);
         }
       }
       if (hi.number - lo.number > 1) return null;
