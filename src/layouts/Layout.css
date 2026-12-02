@@ -117,6 +117,43 @@ nav {
 	font-size: 0.9rem;
 }
 
+/* Wider than the phone drawer: page links wrap to a second row when the window
+   is too narrow for one, while language and Account stay together top right.
+   Without this the row ran off the right edge between 721px and about 1200px
+   and Account (with Log out) could only be reached by scrolling sideways. */
+@media (min-width: 721px) {
+	.chrome__header {
+		gap: 1rem;
+	}
+
+	.chrome__header > div:first-child {
+		flex-shrink: 0;
+	}
+
+	#nav-drawer {
+		flex: 1 1 auto;
+		min-width: 0;
+		justify-content: flex-end;
+		align-items: flex-start;
+	}
+
+	.nav-links {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.25rem 0.5rem;
+		min-width: 0;
+	}
+
+	.nav-tools {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		flex-shrink: 0;
+	}
+}
+
 /* Demo links in mobile nav — hidden on desktop */
 .nav-demo-links {
 	display: none;
@@ -607,6 +644,13 @@ main {
 	}
 	.chrome__header.nav-open nav {
 		display: flex;
+	}
+
+	/* The drawer lists links, language and Account as before: the two
+	   wrappers used on wider screens take no part in its layout. */
+	.nav-links,
+	.nav-tools {
+		display: contents;
 	}
 
 	/* Full-width nav links */
