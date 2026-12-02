@@ -402,21 +402,58 @@ describe('pacing', () => {
 });
 
 describe('blockAt: the block mined at or before a time', () => {
-  it('lands on the block from the two-second guess and checks the next one', async () => {
+  const headerReads = () => node.calls.filter((c) => c.method === 'eth_getBlockByNumber').length;
+
+  it('finds the block on a chain ten times slower than the first guess (two-second blocks)', async () => {
     const r = reader();
     expect(await r.blockAt(GENESIS + 4_001)).toBe(2_000);
     expect(await r.blockAt(GENESIS + 4_000)).toBe(2_000);
-    expect(node.calls.filter((c) => c.method === 'eth_getBlockByNumber').length).toBeLessThanOrEqual(6);
+    expect(headerReads()).toBeLessThanOrEqual(8);
   });
 
-  it('corrects the guess when blocks were not two seconds apart', async () => {
-    // One-second blocks up to 50,000, two-second blocks after: the first guess is far off.
+  it("finds the block on Base's real pace, five blocks a second, in a few reads", async () => {
+    // Five blocks share each second; the block mined at or before a time is the last of its second.
+    // Dec 2026: the old search assumed at least a second per block and went back one block per
+    // second, so from 300 s back it crawled a fifth of the way per read and gave up (null).
+    node.latest = 2_000_000;
+    node.blockSeconds = (n) => GENESIS + Math.floor(n / 5);
+    const latestSec = GENESIS + 400_000;
+    const r = reader();
+    expect(await r.blockAt(latestSec - 300)).toBe(5 * 399_700 + 4);
+    expect(headerReads()).toBeLessThanOrEqual(8);
+    expect(await r.blockAt(latestSec - 3 * 24 * 3600)).toBe(5 * (400_000 - 259_200) + 4); // three days back
+    expect(headerReads()).toBeLessThanOrEqual(16);
+  });
+
+  it('follows a chain far faster than the first guess, and one whose pace changed', async () => {
+    // Fifty blocks a second: the first guess lands after the time, so the search measures the pace
+    // between the headers it has and steps back by it.
+    node.latest = 2_000_000;
+    node.blockSeconds = (n) => GENESIS + Math.floor(n / 50);
+    expect(await reader().blockAt(GENESIS + 40_000 - 600)).toBe(50 * 39_400 + 49);
+    expect(headerReads()).toBeLessThanOrEqual(12); // about six of them pick the last of fifty blocks in one second
+    // One-second blocks up to 50,000, two-second blocks after.
+    node = makeNode();
     node.blockSeconds = (n) => (n <= 50_000 ? GENESIS + n : GENESIS + 50_000 + (n - 50_000) * 2);
     const r = reader();
     expect(await r.blockAt(GENESIS + 30_000)).toBe(30_000);
     const t = GENESIS + 50_000 + 2 * 20_000 + 1; // between blocks 70,000 and 70,001
     expect(await r.blockAt(t)).toBe(70_000);
-    expect(node.calls.filter((c) => c.method === 'eth_getBlockByNumber').length).toBeLessThanOrEqual(2 * 13);
+    expect(headerReads()).toBeLessThanOrEqual(2 * 12);
+  });
+
+  it('never reads more headers than the cap, and says null rather than guess past it', async () => {
+    // A chain whose pace jumps around defeats interpolation; the bisection fallback still settles
+    // within the cap, and whatever happens the cap holds.
+    node.latest = 100_000;
+    node.blockSeconds = (n) => GENESIS + Math.floor(n / 5) + (n > 50_000 ? (n - 50_000) * 3 : 0);
+    const r = reader();
+    const found = await r.blockAt(GENESIS + 10_000 + 60_000);
+    expect(headerReads()).toBeLessThanOrEqual(1 + 16);
+    if (found !== null) {
+      expect(node.blockSeconds(found)).toBeLessThanOrEqual(GENESIS + 70_000);
+      expect(node.blockSeconds(found + 1)).toBeGreaterThan(GENESIS + 70_000);
+    }
   });
 
   it('a time after the newest block is the newest block', async () => {
