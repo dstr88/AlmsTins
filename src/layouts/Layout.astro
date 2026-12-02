@@ -268,6 +268,8 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
 				</div>
 				<button id="nav-toggle" class="nav-toggle" aria-label={tNav.chrome.ariaOpenMenu} aria-expanded="false" aria-controls="nav-drawer">☰</button>
 				<nav id="nav-drawer">
+				<!-- Page links: wrap to a second row when the window is too narrow; language and Account stay top right -->
+				<div class="nav-links">
 				{petroNav.tradfiNav ? (
 					/* TradfiTins-only nav */
 					<>
@@ -303,7 +305,10 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
 				{petroNav.navLink && (
 					<a href="/dashboard/petro-tins" class={`nav-link nav-link--admin ${isActive('/dashboard/petro-tins') ? 'active' : ''}`}>⛽ PetroTins</a>
 				)}
+				</div>
 
+					<!-- Language and Account: kept together on the first row, top right -->
+					<div class="nav-tools">
 					<!-- Language switcher -->
 					<div class="lang-switch" role="group" aria-label="Language">
 						<button type="button" class={`lang-opt ${navLang === 'en' ? 'active' : ''}`} data-setlang="en">EN</button>
@@ -417,6 +422,7 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
 							<LogoutButton class="account-logout" next={logoutRedirect}>{tNav.chrome.logOut}</LogoutButton>
 						</div>
 					</details>
+					</div>
 					{isDemo && (
 						<div class="nav-demo-links">
 							<a href={demoSignupHref ?? '/'} class="nav-link nav-demo-signup">{tNav.chrome.demoSignup}</a>
