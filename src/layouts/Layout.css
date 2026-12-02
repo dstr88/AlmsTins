@@ -1,7 +1,7 @@
 /* ── Global reset / base ─────────────────────────────────────────────── */
 @import "../styles/tokens.css";
 
-:global(*) {
+* {
 	box-sizing: border-box;
 }
 
@@ -208,17 +208,12 @@ main {
 	display: flex;
 }
 
-:global(.hero-bleed) {
+.hero-bleed {
 	width: 100vw;
 	margin-left: 50%;
 	transform: translateX(-50%);
 	padding: 0;
 	max-width: none;
-}
-
-:global(html),
-:global(body) {
-	overflow-x: hidden;
 }
 
 /* ── Account dropdown ────────────────────────────────────────────────── */

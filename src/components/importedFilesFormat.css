@@ -156,10 +156,11 @@
 	object-fit: contain;
 }
 
-.tx-icon-svg :global(svg) {
+.tx-icon-svg svg {
 	display: block;
 	height: 1.2rem;
 	width: 1.2rem;
+	color: var(--loss);
 	fill: var(--loss);
 	stroke: var(--loss);
 }

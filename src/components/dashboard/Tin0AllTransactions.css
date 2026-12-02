@@ -259,10 +259,11 @@
 	object-fit: contain;
 }
 
-.tx-icon-svg :global(svg) {
+.tx-icon-svg svg {
 	display: block;
 	height: 1.2rem;
 	width: 1.2rem;
+	color: var(--loss);
 	fill: var(--loss);
 	stroke: var(--loss);
 }
@@ -307,83 +308,6 @@
 .tx-saved.is-visible {
 	opacity: 0.65;
 }
-
-/* ── Transaction groups (global) ─────────────────────────────────────── */
-:global(.tx-group) {
-	border: 1px solid #000;
-	background: rgba(0, 0, 0, 0.14);
-	border-radius: 0.9rem;
-	padding: 0.75rem;
-	display: flex;
-	flex-direction: column;
-	gap: 0.6rem;
-}
-
-:global(.tx-group__header) {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.45rem 0.75rem;
-	align-items: baseline;
-	padding: 0.45rem 0.6rem;
-	border-radius: 0.65rem;
-	background: rgba(0, 0, 0, 0.30);
-	border: 1px solid rgba(255, 255, 255, 0.12);
-	font-size: 0.82rem;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-	color: rgba(255, 255, 255, 0.90);
-}
-
-:global(.tx-group__header strong) {
-	font-weight: 800;
-	letter-spacing: 0.08em;
-}
-
-:global(.tx-pl.is-profit) {
-	color: var(--gain);
-}
-
-:global(.tx-pl.is-loss) {
-	color: var(--loss);
-}
-
-:global(.tx-lotline) {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4rem 0.8rem;
-	align-items: baseline;
-	padding: 0.35rem 0.55rem;
-	border-radius: 0.6rem;
-	background: rgba(255, 255, 255, 0.04);
-	border: 1px dashed rgba(255, 255, 255, 0.18);
-	font-size: 0.78rem;
-	color: rgba(255, 255, 255, 0.80);
-	letter-spacing: 0.04em;
-}
-
-:global(.tx-lotline__label) {
-	font-weight: 800;
-	text-transform: uppercase;
-	opacity: 0.85;
-}
-
-:global(.tx-lotline__muted) {
-	opacity: 0.75;
-}
-
-:global(.tx-group .tx-card) {
-	background: rgba(0, 0, 0, 0.10);
-	border-color: rgba(255, 255, 255, 0.10);
-}
-
-:global(.tx-group .tx-card[data-direction="in"]) {
-	margin-left: 0.35rem;
-}
-
-:global(.tx-group .tx-lotline + .tx-card) {
-	margin-top: -0.25rem;
-}
-
 
 /* ── NA badge (cost basis unavailable) ───────────────────────────────── */
 .tx-na {

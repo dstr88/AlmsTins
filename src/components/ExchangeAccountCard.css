@@ -172,7 +172,7 @@
 	font-size: 0.75rem;
 }
 
-:global(.exchange-batch-row) {
+.exchange-batch-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -183,30 +183,30 @@
 	border: 1px solid var(--border-subtle);
 }
 
-:global(.exchange-batch-row__info) {
+.exchange-batch-row__info {
 	display: flex;
 	flex-direction: column;
 	gap: 0.1rem;
 	min-width: 0;
 }
 
-:global(.exchange-batch-row__count) {
+.exchange-batch-row__count {
 	font-size: 0.8rem;
 	font-weight: 600;
 	color: var(--text-primary);
 }
 
-:global(.exchange-batch-row__range) {
+.exchange-batch-row__range {
 	font-size: 0.75rem;
 	color: var(--text-secondary);
 }
 
-:global(.exchange-batch-row__imported) {
+.exchange-batch-row__imported {
 	font-size: 0.7rem;
 	color: var(--text-muted);
 }
 
-:global(.exchange-batch-row__delete) {
+.exchange-batch-row__delete {
 	flex-shrink: 0;
 }
 
