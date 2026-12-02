@@ -7,7 +7,7 @@
  *
  * The day is one pass made of as many calls as it takes (src/lib/agentVault/syncPass.ts): each call
  * reads the wallets the pass has not read yet, least recently read first, stops starting new reads
- * after about nine minutes, and answers `done` and how many are `remaining`. The workflow calls
+ * after seven and a half minutes, and answers `done` and how many are `remaining`. The workflow calls
  * again until `done`. The answer is numbers and true/false only: the workflow prints it in a public
  * log, so it names no wallet and no account.
  *
@@ -23,8 +23,12 @@ import { json } from '@/lib/http';
 
 export const prerender = false;
 
-/** The workflow gives the request ten minutes; the run stops starting work a minute before that. */
-const RUN_BUDGET_MS = 9 * 60_000;
+/**
+ * The workflow gives the request ten minutes. The run stops starting work at seven and a half, because
+ * a Base scan that has begun runs to its own two-minute budget (src/lib/agentVault/baseRpc.ts
+ * SCAN_BUDGET_MS) before it can be stopped: 7.5 + 2 stays inside the ten.
+ */
+const RUN_BUDGET_MS = 7.5 * 60_000;
 
 export const GET: APIRoute = async ({ request }) => {
   const secret = process.env.CRON_SECRET;

@@ -10,11 +10,16 @@
  * chain's own coin (ETH) moving on Base is not read.
  *
  * How it reads:
- *   - One gate for the process: calls start at least RPC_MIN_GAP_MS apart (the public endpoint
- *     allows a handful a second), each with a timeout, retried with a growing pause on a rate limit,
- *     a 5xx answer or a dropped connection.
- *   - Logs are asked for in windows of LOG_WINDOW_BLOCKS, once with the wallet as sender and once as
- *     receiver. A node that refuses a window as too wide gets one half as wide, down to one block.
+ *   - One gate for the process: calls start at least RPC_MIN_GAP_MS apart, each with a timeout,
+ *     retried with a growing pause on a rate limit, a 5xx answer or a dropped connection. The gap is
+ *     set for the Coinbase Developer Platform node (BASE_RPC_URL on Render): 7,500 billing units
+ *     every five seconds, eth_getLogs at 100 units, so fifteen log calls a second; ten a second
+ *     leaves a third for the header reads, the token calls and a Live page read in the middle of a pass.
+ *   - Logs are asked for in windows of LOG_WINDOW_BLOCKS (the CDP node's cap), once with the wallet as
+ *     sender and once as receiver, window by window so both sides advance together, with up to
+ *     LOG_CALLS_IN_FLIGHT calls out at once: the pace is then the gate's, not the node's answer time.
+ *     A node that refuses a window as too wide gets it in two halves, and every later window is that
+ *     narrow, down to one block.
  *   - Only standard ERC-20 transfers: three topics and a 32-byte amount. An ERC-721 transfer (four
  *     topics) is skipped. A log is named by its transaction and log index, so the sender and the
  *     receiver query finding one log (a send to itself) keep it once.
@@ -39,8 +44,19 @@ export const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11
 const DECIMALS_CALL = '0x313ce567';
 const SYMBOL_CALL = '0x95d89b41';
 
-/** Blocks per eth_getLogs call at first (under seven minutes of Base); halved when a node refuses it. */
-export const LOG_WINDOW_BLOCKS = 2_000;
+/**
+ * Blocks per eth_getLogs call at first: the CDP node's documented cap (200 seconds of Base at five
+ * blocks a second); halved when a node refuses it. A normal day's read, 25 hours of chain with the
+ * watcher's overlap, is 450 windows and 900 calls.
+ */
+export const LOG_WINDOW_BLOCKS = 1_000;
+/**
+ * Log calls out at once during a scan. Calls still start RPC_MIN_GAP_MS apart; this only keeps a node
+ * that answers slower than the gap from setting the pace (four in flight cover an answer time of up to
+ * four gaps). Not measured against the CDP node yet (Dec 2026): raise it if the per-scan log line
+ * shows a day's read taking much longer than its 900 gaps.
+ */
+export const LOG_CALLS_IN_FLIGHT = 4;
 /**
  * Base makes five blocks a second (one every 200 ms). Only blockAt's first guess rests on this: from
  * the second header on it measures the chain's own pace, so a change in Base's block time costs a
@@ -54,14 +70,18 @@ export const BASE_BLOCK_TIME_S = 0.2;
  * log2(blocks a second) to pick the last of the blocks that share the second: six to eight on Base.
  */
 export const BLOCK_AT_MAX_READS = 16;
-/** The least time between two calls' starts, for the whole process. */
-export const RPC_MIN_GAP_MS = 250;
+/** The least time between two calls' starts, for the whole process: ten a second (see the header). */
+export const RPC_MIN_GAP_MS = 100;
 /** One call's limit, request and body. */
 export const RPC_TIMEOUT_MS = 10_000;
 /** Tries per call, and the pause after the first failed one (doubled each time). */
 export const RPC_ATTEMPTS = 3;
 export const RPC_BACKOFF_MS = 1_000;
-/** One wallet's scan, all calls together: past this it stops and says it could not read (null). */
+/**
+ * One wallet's scan, all calls together: past this it stops and says it could not read (null). A
+ * day's read fits with room to spare (900 calls at the gap is 90 seconds); the watcher caps a Base
+ * read at 26 hours (MAX_READ_SPAN_S) so no read asks for more than that.
+ */
 export const SCAN_BUDGET_MS = 120_000;
 /** How long one scan serves the pages of its listing. */
 export const SCAN_CACHE_TTL_MS = 5 * 60_000;
@@ -84,6 +104,7 @@ export interface BaseRpcOptions {
   backoffMs?: number;
   windowBlocks?: number;
   scanBudgetMs?: number;
+  inFlight?: number;
 }
 
 export interface BaseRpcReader {
@@ -221,6 +242,7 @@ export function createBaseRpcReader(opts: BaseRpcOptions = {}): BaseRpcReader {
   const backoffMs = opts.backoffMs ?? RPC_BACKOFF_MS;
   const windowBlocks = Math.max(1, opts.windowBlocks ?? LOG_WINDOW_BLOCKS);
   const scanBudgetMs = opts.scanBudgetMs ?? SCAN_BUDGET_MS;
+  const inFlight = Math.max(1, opts.inFlight ?? LOG_CALLS_IN_FLIGHT);
 
   // The gate: each call takes the next free start time before it waits, so calls made together are spaced too.
   let nextStartAt = 0;
@@ -385,53 +407,98 @@ export function createBaseRpcReader(opts: BaseRpcOptions = {}): BaseRpcReader {
 
   const scans = new Map<string, { at: number; rows: Promise<Row[] | null> }>();
 
-  /** Every ERC-20 transfer log with the wallet in topic `side` (1 sender, 2 receiver), in windows. */
+  /** One eth_getLogs call to make: a window of blocks, with the wallet in topic `side` (1 sender, 2 receiver). */
+  interface LogTask {
+    from: number;
+    to: number;
+    side: 1 | 2;
+  }
+
+  /**
+   * Every ERC-20 transfer log with the wallet on either side of the range, read window by window
+   * (both sides of a window before the next window) with up to `inFlight` calls out at once. Null
+   * when a call failed or the budget ran out; the calls still out finish on their own and are dropped.
+   */
   async function transferLogs(
     wallet: string,
-    side: 1 | 2,
     range: { startBlock: number; endBlock: number; deadline: number; window: number },
-  ): Promise<TransferLog[] | null> {
-    const { startBlock, endBlock, deadline } = range;
-    const topics = side === 1 ? [TRANSFER_TOPIC, addressTopic(wallet)] : [TRANSFER_TOPIC, null, addressTopic(wallet)];
+  ): Promise<{ logs: TransferLog[]; calls: number } | null> {
+    const topicsFor = (side: 1 | 2) => (side === 1 ? [TRANSFER_TOPIC, addressTopic(wallet)] : [TRANSFER_TOPIC, null, addressTopic(wallet)]);
     const out: TransferLog[] = [];
-    let from = startBlock;
-    while (from <= endBlock) {
-      if (now() >= deadline) return null;
-      const to = Math.min(endBlock, from + range.window - 1);
-      let logs: unknown;
-      try {
-        logs = await call('eth_getLogs', [{ fromBlock: toHex(from), toBlock: toHex(to), topics }]);
-      } catch (err) {
-        // A narrower window stays narrow for the rest of the scan, both directions.
-        if (err instanceof BaseRpcError && err.kind === 'range' && range.window > 1) {
-          range.window = Math.max(1, Math.floor(range.window / 2));
-          continue;
-        }
-        return null;
-      }
-      if (!Array.isArray(logs)) return null;
-      for (const log of logs) {
-        const t = readTransferLog(log);
-        // The node filtered on the topic; a log without the wallet on that side is not this wallet's.
-        if (t && (side === 1 ? t.from : t.to) === wallet) out.push(t);
-      }
-      from = to + 1;
+    // Windows to read: the halves of a refused window first, then the next window not yet asked for.
+    const pending: LogTask[] = [];
+    let nextFrom = range.startBlock;
+    let calls = 0;
+    let failed = false;
+
+    function take(): LogTask | null {
+      const split = pending.shift();
+      if (split) return split;
+      if (nextFrom > range.endBlock) return null;
+      const from = nextFrom;
+      const to = Math.min(range.endBlock, from + range.window - 1);
+      // The sender side of a window goes out first, its receiver side next, before the window after.
+      pending.push({ from, to, side: 2 });
+      nextFrom = to + 1;
+      return { from, to, side: 1 };
     }
-    return out;
+
+    async function worker(): Promise<void> {
+      for (;;) {
+        if (failed) return;
+        if (now() >= range.deadline) {
+          failed = true;
+          return;
+        }
+        const task = take();
+        if (!task) return;
+        let logs: unknown;
+        try {
+          calls += 1;
+          logs = await call('eth_getLogs', [{ fromBlock: toHex(task.from), toBlock: toHex(task.to), topics: topicsFor(task.side) }]);
+        } catch (err) {
+          if (err instanceof BaseRpcError && err.kind === 'range' && task.to > task.from) {
+            // Too wide for the node: read it in two halves, and every later window that narrow too.
+            const mid = Math.floor((task.from + task.to) / 2);
+            pending.unshift({ from: task.from, to: mid, side: task.side }, { from: mid + 1, to: task.to, side: task.side });
+            range.window = Math.min(range.window, Math.max(1, mid - task.from + 1));
+            continue;
+          }
+          failed = true;
+          return;
+        }
+        if (!Array.isArray(logs)) {
+          failed = true;
+          return;
+        }
+        for (const log of logs) {
+          const t = readTransferLog(log);
+          // The node filtered on the topic; a log without the wallet on that side is not this wallet's.
+          if (t && (task.side === 1 ? t.from : t.to) === wallet) out.push(t);
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: inFlight }, () => worker()));
+    return failed ? null : { logs: out, calls };
   }
 
   async function scan(wallet: string, startBlock: number, endBlock: number): Promise<Row[] | null> {
-    const deadline = now() + scanBudgetMs;
+    const started = now();
+    const deadline = started + scanBudgetMs;
     const range = { startBlock, endBlock, deadline, window: windowBlocks };
     try {
-      const sent = await transferLogs(wallet, 1, range);
-      if (!sent) return null;
-      const received = await transferLogs(wallet, 2, range);
-      if (!received) return null;
+      const read = await transferLogs(wallet, range);
+      if (!read) {
+        // The one figure the Render log needs to see whether the pace holds: no wallet, no block number.
+        console.info('[agent-vault] base scan gave up', { blocks: endBlock - startBlock + 1, elapsedMs: now() - started, window: range.window });
+        return null;
+      }
 
       const byId = new Map<string, TransferLog>();
-      for (const t of [...sent, ...received]) byId.set(`${t.hash}:${t.logIndex}`, t);
+      for (const t of read.logs) byId.set(`${t.hash}:${t.logIndex}`, t);
       const logs = [...byId.values()].sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+      console.info('[agent-vault] base scan', { blocks: endBlock - startBlock + 1, calls: read.calls, elapsedMs: now() - started, window: range.window, logs: logs.length });
 
       for (const t of logs) if (t.timeStamp !== null && !blockTimes.has(t.blockNumber)) boundedSet(blockTimes, BLOCK_CACHE_LIMIT, t.blockNumber, t.timeStamp);
       const rows: Row[] = [];

@@ -59,11 +59,14 @@ export const CURSOR_OVERLAP_S = 60 * 60;
  */
 export const CONFIRMATION_LAG_S: Readonly<Record<VaultChain, number>> = { ethereum: 180, polygon: 600, avalanche: 60, base: 300 };
 /**
- * The longest stretch one read covers, per chain; no limit where unset. Base's RPC is read a few
- * thousand blocks per call, so a wallet far behind catches up a stretch per read (three days, more
- * than a day's pass adds) instead of a read too long to finish. A shortened read is `partial`.
+ * The longest stretch one read covers, per chain; no limit where unset. Base's RPC is read a
+ * thousand blocks (200 seconds of chain) per call, two calls a window, so one read is kept to what
+ * fits the scan budget (./baseRpc.ts SCAN_BUDGET_MS): 26 hours is a day's pass plus the overlap, with
+ * an hour to spare for a late pass, about 940 calls. A shortened read is `partial` (reason
+ * `span_limit`), and the daily pass reads such a wallet again, stretch after stretch, until it is
+ * current (./syncPass.ts), so a wallet far behind catches up inside one pass rather than a stretch a day.
  */
-export const MAX_READ_SPAN_S: Readonly<Partial<Record<VaultChain, number>>> = { base: 3 * 24 * 60 * 60 };
+export const MAX_READ_SPAN_S: Readonly<Partial<Record<VaultChain, number>>> = { base: 26 * 60 * 60 };
 
 export interface WatchDeps {
   explorer: ExplorerDeps;

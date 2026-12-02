@@ -1,8 +1,8 @@
 /**
  * The day's read of the chain, in as many calls as it takes.
  *
- * The daily job is a web request with a ten-minute limit on the host, and one call reads about nine
- * minutes of wallets. So the day is one logical PASS, named by its UTC date, made of repeated calls:
+ * The daily job is a web request with a ten-minute limit on the host, and one call reads about seven
+ * and a half minutes of wallets. So the day is one logical PASS, named by its UTC date, made of repeated calls:
  * each call reads the wallets the pass has not read yet, least recently read first, until its
  * deadline, and answers how many are left. The workflow calls again until none are (`done`). Every
  * wallet is read once in a pass before any is read twice, and a later call knows what is left
@@ -20,6 +20,12 @@
  *     pass, as before; a failed one goes red (the pass's `failed` count) and is not read again today.
  *   - cut by a call's deadline: not done (status `cut`). It keeps its place in the order, and the
  *     next call reads on from its cursor; what it recorded before the cut stays counted.
+ *   - shortened by the chain's read span (Base reads 26 hours at a time, ./watcher.ts
+ *     MAX_READ_SPAN_S): not done either (status `span`), for up to MAX_SPANS_PER_PASS stretches in a
+ *     pass. A call that has read every other due wallet lists again and reads it on from its cursor,
+ *     while it has time, so a wallet far behind catches up inside the pass instead of a stretch a
+ *     day. Past the cap it is `partial` and done for the day, so one wallet far behind cannot take
+ *     the day's calls from the others; tomorrow's pass carries on.
  * Reading a wallet twice changes nothing: the cursor only moves forward and a transfer is written
  * once (./watchState.ts, ./events.ts).
  *
@@ -38,8 +44,13 @@ import { defaultWatchDeps, runTinPass, type PassOptions, type WalletStatus, type
 
 /** The most due wallets one call lists; a call that reads them all lists again on the next call. */
 export const MAX_DUE_ROWS = 5_000;
+/**
+ * Stretches of a span-limited chain (Base, 26 hours each) one pass reads of one wallet before it counts
+ * the wallet done for the day: about ten days of chain, roughly sixteen minutes of calls.
+ */
+export const MAX_SPANS_PER_PASS = 10;
 
-/** The table, in creation order. Migration 0071 holds the same statement. */
+/** The table, in creation order. Migration 0071 holds the same statements. */
 export const AGENT_WALLET_READS_DDL: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS agent_wallet_reads (
     tenant_id      TEXT NOT NULL,
@@ -51,6 +62,7 @@ export const AGENT_WALLET_READS_DDL: readonly string[] = [
     recorded       INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (tenant_id, wallet_id)
   )`,
+  `ALTER TABLE agent_wallet_reads ADD COLUMN IF NOT EXISTS spans INTEGER NOT NULL DEFAULT 0`,
 ];
 
 let ensurePromise: Promise<void> | null = null;
@@ -73,37 +85,49 @@ export function ensureAgentWalletReadsTable(): Promise<void> {
 /** The pass a time belongs to: its UTC date, YYYY-MM-DD. */
 export const passDayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
-/** How a wallet's read ended in a pass: as the watcher said, or `cut` by a call's deadline (not done). */
-export type ReadStatus = WalletStatus | 'cut';
+/**
+ * How a wallet's read ended in a pass: as the watcher said, or one of the two "not done yet" states,
+ * `cut` by a call's deadline or `span` (a stretch read, more to come).
+ */
+export type ReadStatus = WalletStatus | 'cut' | 'span';
+
+/** The states that keep a wallet due in its pass, and its place in the order. */
+const NOT_DONE: ReadonlySet<ReadStatus> = new Set<ReadStatus>(['cut', 'span']);
 
 export interface DueWallet {
   tenantId: string;
   tinId: string;
   walletId: string;
-  /** What this wallet recorded earlier in the same pass, before a deadline cut its read; 0 otherwise. */
+  /** What this wallet recorded earlier in the same pass, before a cut or an earlier stretch; 0 otherwise. */
   carried: number;
+  /** Stretches of this wallet the pass has read so far (a span-limited chain); 0 otherwise. */
+  spans: number;
 }
 
 /** Live wallets of live tins that have no finished read in this pass (FROM and WHERE of the two queries below). */
 const DUE = `FROM agent_wallets w LEFT JOIN agent_wallet_reads r ON r.tenant_id = w.tenant_id AND r.wallet_id = w.id
           WHERE w.deleted_at IS NULL
             AND EXISTS (SELECT 1 FROM agent_tins t WHERE t.id = w.tin_id AND t.tenant_id = w.tenant_id AND t.deleted_at IS NULL)
-            AND (r.pass_day IS NULL OR r.pass_day <> ? OR r.status = 'cut')`;
+            AND (r.pass_day IS NULL OR r.pass_day <> ? OR r.status IN ('cut', 'span'))`;
 
 /** The wallets this pass has not read yet, least recently read first (never read before all), at most `limit`. */
 export async function listDueWallets(passDay: string, limit: number): Promise<DueWallet[]> {
   await ensureAgentWalletReadsTable();
   const r = await db.execute({
-    sql: `SELECT w.tenant_id, w.tin_id, w.id, r.pass_day, r.status, r.recorded ${DUE}
+    sql: `SELECT w.tenant_id, w.tin_id, w.id, r.pass_day, r.status, r.recorded, r.spans ${DUE}
           ORDER BY r.read_at ASC NULLS FIRST, w.tenant_id ASC, w.tin_id ASC, w.created_at ASC, w.id ASC LIMIT ?`,
     args: [passDay, limit],
   });
-  return (r.rows as any[]).map((row) => ({
-    tenantId: String(row.tenant_id),
-    tinId: String(row.tin_id),
-    walletId: String(row.id),
-    carried: row.pass_day === passDay && row.status === 'cut' ? Number(row.recorded) || 0 : 0,
-  }));
+  return (r.rows as any[]).map((row) => {
+    const inPass = row.pass_day === passDay && NOT_DONE.has(String(row.status) as ReadStatus);
+    return {
+      tenantId: String(row.tenant_id),
+      tinId: String(row.tin_id),
+      walletId: String(row.id),
+      carried: inPass ? Number(row.recorded) || 0 : 0,
+      spans: inPass ? Number(row.spans) || 0 : 0,
+    };
+  });
 }
 
 /** How many wallets this pass has not read yet. */
@@ -114,30 +138,32 @@ export async function countDueWallets(passDay: string): Promise<number> {
 }
 
 /**
- * Records how one wallet's read ended in this pass and what it newly recorded in the pass (`recorded`
- * includes what was carried from before a cut). A finished read sets when it ended; a cut one leaves
- * that as it was, so the wallet keeps its place at the front of the order.
+ * Records how one wallet's read ended in this pass, what it newly recorded in the pass (`recorded`
+ * includes what was carried from before a cut or an earlier stretch) and how many stretches the pass
+ * has read of it. A finished read sets when it ended; a cut or span one leaves that as it was, so the
+ * wallet keeps its place at the front of the order.
  */
 export async function markWalletRead(
   w: Pick<DueWallet, 'tenantId' | 'tinId' | 'walletId'>,
   passDay: string,
-  read: { status: ReadStatus; recorded: number; atMs: number },
+  read: { status: ReadStatus; recorded: number; atMs: number; spans?: number },
 ): Promise<void> {
   await ensureAgentWalletReadsTable();
-  if (read.status === 'cut') {
+  const spans = read.spans ?? 0;
+  if (NOT_DONE.has(read.status)) {
     await db.execute({
-      sql: `INSERT INTO agent_wallet_reads (tenant_id, tin_id, wallet_id, pass_day, read_at, status, recorded)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (tenant_id, wallet_id) DO UPDATE SET tin_id = excluded.tin_id, pass_day = excluded.pass_day, status = excluded.status, recorded = excluded.recorded`,
-      args: [w.tenantId, w.tinId, w.walletId, passDay, null, read.status, read.recorded],
+      sql: `INSERT INTO agent_wallet_reads (tenant_id, tin_id, wallet_id, pass_day, read_at, status, recorded, spans)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (tenant_id, wallet_id) DO UPDATE SET tin_id = excluded.tin_id, pass_day = excluded.pass_day, status = excluded.status, recorded = excluded.recorded, spans = excluded.spans`,
+      args: [w.tenantId, w.tinId, w.walletId, passDay, null, read.status, read.recorded, spans],
     });
     return;
   }
   await db.execute({
-    sql: `INSERT INTO agent_wallet_reads (tenant_id, tin_id, wallet_id, pass_day, read_at, status, recorded)
-          VALUES (?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT (tenant_id, wallet_id) DO UPDATE SET tin_id = excluded.tin_id, pass_day = excluded.pass_day, read_at = excluded.read_at, status = excluded.status, recorded = excluded.recorded`,
-    args: [w.tenantId, w.tinId, w.walletId, passDay, new Date(read.atMs).toISOString(), read.status, read.recorded],
+    sql: `INSERT INTO agent_wallet_reads (tenant_id, tin_id, wallet_id, pass_day, read_at, status, recorded, spans)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT (tenant_id, wallet_id) DO UPDATE SET tin_id = excluded.tin_id, pass_day = excluded.pass_day, read_at = excluded.read_at, status = excluded.status, recorded = excluded.recorded, spans = excluded.spans`,
+    args: [w.tenantId, w.tinId, w.walletId, passDay, new Date(read.atMs).toISOString(), read.status, read.recorded, spans],
   });
 }
 
@@ -154,13 +180,14 @@ const emptyTotals = (): PassTotals => ({ wallets: 0, complete: 0, partial: 0, un
 
 /**
  * Adds one read to a set of totals. An idle wallet (nothing to read yet) counts as complete, as the job
- * always has; one a deadline cut counts as partial until a later call finishes it.
+ * always has; one a deadline cut, or read a stretch with more to come, counts as partial until a later
+ * read finishes it.
  */
 function addRead(t: PassTotals, status: ReadStatus, recorded: number): void {
   t.wallets += 1;
   t.recorded += recorded;
   if (status === 'complete' || status === 'idle') t.complete += 1;
-  else if (status === 'partial' || status === 'cut') t.partial += 1;
+  else if (status === 'partial' || NOT_DONE.has(status)) t.partial += 1;
   else if (status === 'unavailable') t.unavailable += 1;
   else t.failed += 1;
 }
@@ -190,6 +217,8 @@ export interface SyncCallSummary {
   recorded: number;
   /** True when this call's deadline came before every due wallet was read. Normal: the next call goes on. */
   truncated: boolean;
+  /** Stretches this call read of wallets on a span-limited chain that had more to read (status `span`). */
+  spans: number;
   /** The whole pass so far (readPassTotals): what the health rule judges. A wallet still cut counts as partial. */
   pass_wallets: number;
   pass_complete: number;
@@ -205,6 +234,18 @@ function logFailure(stage: string, err: unknown): void {
 }
 
 /**
+ * How a wallet's read counts for the pass. A read the deadline cut is `cut`. A read the chain's span
+ * shortened is `span` (more to come) while the pass has read fewer than MAX_SPANS_PER_PASS stretches
+ * of the wallet; at the cap it stays `partial`, done for the day.
+ */
+export function readStatusFor(report: { status: WalletStatus; reason: string | null }, spansBefore: number): ReadStatus {
+  if (report.status !== 'partial') return report.status;
+  if (report.reason === 'deadline') return 'cut';
+  if (report.reason === 'span_limit' && spansBefore + 1 < MAX_SPANS_PER_PASS) return 'span';
+  return report.status;
+}
+
+/**
  * One call of the day's pass: read the due wallets, least recently read first, until the deadline,
  * then answer what is left and the pass's totals. Numbers and true/false only, so the answer can be
  * printed in a public log without naming anyone.
@@ -215,44 +256,58 @@ export async function runSyncCall(deps: WatchDeps = defaultWatchDeps, opts: Pick
   const call = emptyTotals();
   let tins = 0;
   let truncated = false;
+  let spans = 0;
 
-  // Due wallets in order, with one tin's wallets that come up together kept together.
-  const groups: DueWallet[][] = [];
-  for (const w of await listDueWallets(passDay, MAX_DUE_ROWS)) {
-    const last = groups[groups.length - 1];
-    if (last && last[0].tenantId === w.tenantId && last[0].tinId === w.tinId) last.push(w);
-    else groups.push([w]);
-  }
+  // Round after round while time remains: the first lists every due wallet; a later one holds only the
+  // wallets a stretch left unfinished (status `span`), which the round before gave their next stretch.
+  // Each round moves every such wallet's cursor or counts it against the cap, so the rounds end.
+  for (;;) {
+    // Due wallets in order, with one tin's wallets that come up together kept together.
+    const groups: DueWallet[][] = [];
+    for (const w of await listDueWallets(passDay, MAX_DUE_ROWS)) {
+      const last = groups[groups.length - 1];
+      if (last && last[0].tenantId === w.tenantId && last[0].tinId === w.tinId) last.push(w);
+      else groups.push([w]);
+    }
+    if (!groups.length) break;
 
-  for (const group of groups) {
-    if (deps.now() >= deadlineAt) {
-      truncated = true;
-      break;
+    let continued = 0;
+    for (const group of groups) {
+      if (deps.now() >= deadlineAt) {
+        truncated = true;
+        break;
+      }
+      const { tenantId, tinId } = group[0];
+      const tin = await getTin(tenantId, tinId);
+      if (!tin) continue; // removed since the listing; the next listing leaves it out
+      let reads: Array<{ wallet: DueWallet; status: ReadStatus; recorded: number; stretch: 0 | 1 }>;
+      try {
+        const pass = await runTinPass(tenantId, tin, deps, { deadlineAt, walletIds: group.map((w) => w.walletId) });
+        const byId = new Map(pass.wallets.map((r) => [r.walletId, r]));
+        reads = group.flatMap((wallet) => {
+          const r = byId.get(wallet.walletId);
+          if (!r) return [];
+          // A stretch read counts toward the cap whether it left more to read (`span`) or reached the cap (`partial`).
+          const stretch = r.status === 'partial' && r.reason === 'span_limit' ? 1 : 0;
+          return [{ wallet, status: readStatusFor(r, wallet.spans), recorded: r.recorded, stretch }];
+        });
+      } catch (err) {
+        // The tin could not be read at all (its registry, its cursors): each of its wallets failed for this pass.
+        logFailure('tin', err);
+        reads = group.map((wallet) => ({ wallet, status: 'failed' as const, recorded: 0, stretch: 0 as const }));
+      }
+      tins += 1;
+      for (const r of reads) {
+        addRead(call, r.status, r.recorded);
+        if (r.status === 'cut') truncated = true;
+        if (r.status === 'span') {
+          continued += 1;
+          spans += 1;
+        }
+        await markWalletRead(r.wallet, passDay, { status: r.status, recorded: r.wallet.carried + r.recorded, atMs: deps.now(), spans: r.wallet.spans + r.stretch });
+      }
     }
-    const { tenantId, tinId } = group[0];
-    const tin = await getTin(tenantId, tinId);
-    if (!tin) continue; // removed since the listing; the next listing leaves it out
-    let reads: Array<{ wallet: DueWallet; status: ReadStatus; recorded: number }>;
-    try {
-      const pass = await runTinPass(tenantId, tin, deps, { deadlineAt, walletIds: group.map((w) => w.walletId) });
-      const byId = new Map(pass.wallets.map((r) => [r.walletId, r]));
-      reads = group.flatMap((wallet) => {
-        const r = byId.get(wallet.walletId);
-        if (!r) return [];
-        const cut = r.status === 'partial' && r.reason === 'deadline';
-        return [{ wallet, status: cut ? ('cut' as const) : r.status, recorded: r.recorded }];
-      });
-    } catch (err) {
-      // The tin could not be read at all (its registry, its cursors): each of its wallets failed for this pass.
-      logFailure('tin', err);
-      reads = group.map((wallet) => ({ wallet, status: 'failed' as const, recorded: 0 }));
-    }
-    tins += 1;
-    for (const r of reads) {
-      addRead(call, r.status, r.recorded);
-      if (r.status === 'cut') truncated = true;
-      await markWalletRead(r.wallet, passDay, { status: r.status, recorded: r.wallet.carried + r.recorded, atMs: deps.now() });
-    }
+    if (truncated || !continued) break;
   }
 
   const remaining = await countDueWallets(passDay);
@@ -263,6 +318,7 @@ export async function runSyncCall(deps: WatchDeps = defaultWatchDeps, opts: Pick
     tins,
     ...call,
     truncated,
+    spans,
     pass_wallets: pass.wallets,
     pass_complete: pass.complete,
     pass_partial: pass.partial,
