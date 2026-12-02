@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { mountClaimAging, type ClaimAgingHost } from '../../src/components/receivables/ClaimAging/claimAging.client';
 import {
 	ACTION_CANCEL, ACTION_EXTEND, ACTION_SETTLED, ACTION_UNPAID, CHAIN_HEADING,
@@ -96,7 +96,7 @@ const claim = (over: Record<string, unknown> = {}) => ({
 const record = (over: Record<string, unknown> = {}, claims: unknown[] = [claim()]) =>
 	({ id: RID, settled: false, claims, ...over });
 
-let host: ClaimAgingHost & { refresh: ReturnType<typeof vi.fn> };
+let host: ClaimAgingHost & { refresh: Mock<() => void> };
 
 beforeEach(() => {
 	posts = [];
@@ -105,7 +105,7 @@ beforeEach(() => {
 	fakeFetch.mockClear();
 	vi.stubGlobal('document', { createElement: (tag: string) => el(tag) });
 	vi.stubGlobal('fetch', fakeFetch);
-	host = { refresh: vi.fn(), signInHref: '/verify/login?next=/verify/desk', formatAmount: (n: number) => `NGN ${n}` };
+	host = { refresh: vi.fn<() => void>(), signInHref: '/verify/login?next=/verify/desk', formatAmount: (n: number) => `NGN ${n}` };
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 

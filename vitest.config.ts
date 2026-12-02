@@ -2,6 +2,12 @@ import { defineConfig } from 'vitest/config';
 import path from 'node:path';
 
 export default defineConfig({
+	// Vitest 5 runs on Vite 8, which compiles with oxc and reads "jsx": "preserve" from Astro's
+	// tsconfig, so .tsx components reached the tests uncompiled. Tests that render components
+	// set React as a global and expect classic React.createElement output, as under Vitest 2.
+	oxc: {
+		jsx: { runtime: 'classic' },
+	},
 	test: {
 		environment: 'node',
 		include: ['tests/**/*.test.ts'],
