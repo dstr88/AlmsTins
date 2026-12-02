@@ -4,6 +4,11 @@ import type { Transfer } from '../../src/lib/agentVault/transfers';
 import { addr } from '../helpers/agentVault';
 import { COPYCAT_USDC, USDC_ETHEREUM, blockTime } from '../helpers/fakeExplorer';
 
+// The app's CoinGecko helper, mocked for the "behind the default" block below. Vitest hoists
+// these above the imports either way; Vitest 5 requires them written at the top level too.
+const gecko = vi.hoisted(() => ({ price: vi.fn() }));
+vi.mock('@/lib/coingeckoHistorical', () => ({ getUsdUnitPriceAtTimestampCoinGecko: gecko.price }));
+
 /**
  * What a transfer was worth when it happened. The ledger is append-only, so these rules lean toward
  * "no value on record" over a made-up one. The price lookups are replaced; nothing here uses the network.
@@ -147,8 +152,6 @@ describe('memoizePricing asks once per coin and day', () => {
 });
 
 describe('the app\'s CoinGecko helper, behind the default', () => {
-  const gecko = vi.hoisted(() => ({ price: vi.fn() }));
-  vi.mock('@/lib/coingeckoHistorical', () => ({ getUsdUnitPriceAtTimestampCoinGecko: gecko.price }));
   beforeEach(() => gecko.price.mockReset());
 
   it('asks for noon UTC of the day and answers the unit price', async () => {

@@ -8,7 +8,7 @@ import path from 'node:path';
  * bar too (DB-free suites stub '@/lib/db'; see tests/verify/nameUnique.test.ts).
  *
  * Standalone on purpose: mergeConfig would ADD these include/exclude lists to the base ones
- * instead of replacing them. Keep `resolve.alias` in step with vitest.config.ts.
+ * instead of replacing them. Keep `oxc` and `resolve.alias` in step with vitest.config.ts.
  *
  * Excluded, and why:
  *   - tests/e2e/**: Playwright specs, run by .github/workflows/playwright.yml.
@@ -22,6 +22,12 @@ import path from 'node:path';
  * Remove an exclusion only once that file runs green here without secrets.
  */
 export default defineConfig({
+	// Keep in step with vitest.config.ts: Vitest 5 runs on Vite 8, which compiles with oxc and
+	// reads "jsx": "preserve" from Astro's tsconfig, so .tsx components would reach the tests
+	// uncompiled. The render tests expect classic React.createElement output.
+	oxc: {
+		jsx: { runtime: 'classic' },
+	},
 	test: {
 		environment: 'node',
 		include: ['tests/**/*.test.ts'],

@@ -20,12 +20,12 @@
     "seed:addresses": "node src/scripts/seedKnownAddresses.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.80.0",
+    "@anthropic-ai/sdk": "^1.16.0",
     "@astrojs/node": "^11.1.14",
     "@astrojs/react": "^7.1.9",
     "@auth/core": "^0.41.3",
     "@bgd-labs/aave-address-book": "^4.44.22",
-    "@google-analytics/data": "^5.2.1",
+    "@google-analytics/data": "^7.3.0",
     "@libsql/client": "^0.17.0",
     "@noble/ed25519": "^3.1.0",
     "@noble/hashes": "^2.2.0",
@@ -60,11 +60,12 @@
     "@types/node": "^24.5.2",
     "@types/pdf-parse": "^1.1.5",
     "typescript": "^5.9.3",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "@auth/core": {
       "nodemailer": "$nodemailer"
-    }
+    },
+    "ws": "^8.23.1"
   }
 }

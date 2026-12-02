@@ -498,7 +498,9 @@ d('the daily limit of recorded checks, on a real Postgres', () => {
     expect(answers.filter((a) => a?.logged === true)).toHaveLength(1);
     expect(answers.filter((a) => a?.reason === 'log_limit')).toHaveLength(29);
     expect((await markers()).filter((m) => m.occurred_at.startsWith(next))).toHaveLength(1);
-  });
+    // It fills a whole day's quota on a real Postgres and then races thirty checks: 2.1 s on
+    // a passing CI run, and over the default 5 s on a slower runner. The limit is for hangs.
+  }, 20_000);
 
   it('the UTC day is the UTC day: the first millisecond of tomorrow starts a clean count', async () => {
     const answer = await ask('2026-10-21T00:00:00.000Z');
