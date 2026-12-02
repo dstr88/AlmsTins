@@ -89,13 +89,16 @@ export const GET: APIRoute = async ({ request }) => {
 
 	// Turso cache — stale-while-revalidate
 	try {
+		// With allowStale, getCache answers a wrapper: the stored payload is under
+		// `value`. Sending the wrapper itself gave the page `{ value: null, ... }`
+		// with no `ok`, so the Health Check stayed empty on every cache hit.
 		const turso = await getCache<object & { updatedAt?: string }>(TURSO_KEY(tenantId), {
 			allowStale: true,
 			staleMaxAgeSeconds: STALE_MAX_AGE,
 		});
-		if (turso) {
-			memCache.set(memKey, { data: turso, expiresAt: Date.now() + CACHE_TTL * 1000 });
-			return new Response(JSON.stringify({ ...turso, cached: true }), {
+		if (turso.value) {
+			memCache.set(memKey, { data: turso.value, expiresAt: Date.now() + CACHE_TTL * 1000 });
+			return new Response(JSON.stringify({ ...turso.value, cached: true, stale: turso.isStale }), {
 				status: 200,
 				headers: { 'Content-Type': 'application/json' },
 			});
