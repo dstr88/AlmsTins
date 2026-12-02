@@ -16,35 +16,39 @@
   width: 100%;
   background: none;
   border: none;
-  padding: 0.75rem 1rem;
+  padding: 0.9rem 3rem;
   display: flex;
   align-items: center;
   gap: 0.75rem;
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 1.1rem;
   font-weight: 600;
   cursor: pointer;
   text-align: left;
 }
 .dt-monthly-header:hover { background: var(--surface-hover); }
 .dt-monthly-meta {
-  font-size: 0.75rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
   font-weight: 400;
   flex: 1;
 }
-.dt-monthly-chevron { color: var(--text-muted); font-size: 0.8rem; transition: transform 0.2s; }
+.dt-monthly-chevron { color: var(--text-muted); font-size: 1rem; transition: transform 0.2s; }
 .dt-monthly-chevron.open { transform: rotate(90deg); }
 .dt-monthly-body {
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--border-subtle);
 }
+/* Columns sit side by side from the left (bill, tin, amount, Log) rather than the bill name
+   stretching to push the rest against the right edge. */
 .dt-monthly-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(10rem, 18rem) minmax(6rem, 9rem) 8rem auto;
+  justify-content: start;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 1rem;
+  column-gap: 1.25rem;
+  padding: 0.7rem 3rem;
   border-bottom: 1px solid var(--border-subtle);
 }
 .dt-monthly-row:last-child { border-bottom: none; }
@@ -52,21 +56,20 @@
 .dt-monthly-check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  flex: 1;
+  gap: 0.6rem;
   min-width: 0;
   cursor: pointer;
 }
-.dt-monthly-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
+.dt-monthly-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 .dt-monthly-desc {
-  font-size: 0.85rem;
+  font-size: 1.05rem;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .dt-monthly-tin-name {
-  font-size: 0.7rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
   white-space: nowrap;
 }
@@ -74,10 +77,10 @@
   background: var(--surface-card-2);
   border: 1px solid var(--border-bright);
   border-radius: 6px;
-  padding: 0.3rem 0.6rem;
+  padding: 0.35rem 0.6rem;
   color: var(--text-primary);
-  font-size: 0.85rem;
-  width: 100px;
+  font-size: 1rem;
+  width: 100%;
   text-align: right;
   box-sizing: border-box;
 }
@@ -87,8 +90,8 @@
   border: 1px solid var(--accent-glow);
   color: var(--accent);
   border-radius: 6px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.78rem;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -96,14 +99,27 @@
 }
 .dt-monthly-log-btn:hover { background: var(--accent-glow); }
 .dt-monthly-logged-badge {
-  font-size: 0.75rem;
+  font-size: 0.95rem;
   color: var(--gain);
   font-weight: 600;
   flex-shrink: 0;
 }
 .dt-monthly-empty {
-  padding: 1rem;
-  font-size: 0.85rem;
+  padding: 1rem 3rem;
+  font-size: 1rem;
   color: var(--text-muted);
   text-align: center;
+}
+
+/* Phones: 3rem a side leaves too little room, so the bill name takes its own line above
+   the tin, amount and Log. */
+@media (max-width: 720px) {
+  .dt-monthly-header { padding: 0.8rem 1rem; }
+  .dt-monthly-row {
+    grid-template-columns: 1fr 7rem auto;
+    row-gap: 0.35rem;
+    padding: 0.7rem 1rem;
+  }
+  .dt-monthly-check { grid-column: 1 / -1; }
+  .dt-monthly-empty { padding: 1rem; }
 }
