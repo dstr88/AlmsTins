@@ -1,5 +1,6 @@
 ---
 import '@/styles/dialog.css';
+import '../../components/petro-tins/MonthlyCheckin.css';
 import Layout from '../../layouts/Layout.astro';
 import NetWorthHero from '../../components/dashboard/NetWorthHero.astro';
 import PetroTinsGrid from '../../components/petro-tins/PetroTinsGrid';
@@ -232,109 +233,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
     }
     @media (min-width: 900px) {
       .dt-content { padding: 2rem 2.5rem 0; }
-    }
-
-    /* Monthly check-in panel */
-    .dt-monthly-panel {
-      background: var(--surface-card);
-      border: 1px solid var(--border-bright);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .dt-monthly-header {
-      width: 100%;
-      background: none;
-      border: none;
-      padding: 0.75rem 1rem;
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      color: var(--text-primary);
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      text-align: left;
-    }
-    .dt-monthly-header:hover { background: var(--surface-hover); }
-    .dt-monthly-meta {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      font-weight: 400;
-      flex: 1;
-    }
-    .dt-monthly-chevron { color: var(--text-muted); font-size: 0.8rem; transition: transform 0.2s; }
-    .dt-monthly-chevron.open { transform: rotate(90deg); }
-    .dt-monthly-body {
-      display: flex;
-      flex-direction: column;
-      border-top: 1px solid var(--border-subtle);
-    }
-    .dt-monthly-row {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0.6rem 1rem;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-    .dt-monthly-row:last-child { border-bottom: none; }
-    .dt-monthly-row.logged { opacity: 0.5; pointer-events: none; }
-    .dt-monthly-check {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex: 1;
-      min-width: 0;
-      cursor: pointer;
-    }
-    .dt-monthly-check input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
-    .dt-monthly-desc {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .dt-monthly-tin-name {
-      font-size: 0.7rem;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .dt-monthly-amount-input {
-      background: var(--surface-card-2);
-      border: 1px solid var(--border-bright);
-      border-radius: 6px;
-      padding: 0.3rem 0.6rem;
-      color: var(--text-primary);
-      font-size: 0.85rem;
-      width: 100px;
-      text-align: right;
-      box-sizing: border-box;
-    }
-    .dt-monthly-amount-input:focus { outline: 2px solid var(--accent-glow); border-color: var(--accent); }
-    .dt-monthly-log-btn {
-      background: var(--accent-soft);
-      border: 1px solid var(--accent-glow);
-      color: var(--accent);
-      border-radius: 6px;
-      padding: 0.3rem 0.7rem;
-      font-size: 0.78rem;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .dt-monthly-log-btn:hover { background: var(--accent-glow); }
-    .dt-monthly-logged-badge {
-      font-size: 0.75rem;
-      color: var(--gain);
-      font-weight: 600;
-      flex-shrink: 0;
-    }
-    .dt-monthly-empty {
-      padding: 1rem;
-      font-size: 0.85rem;
-      color: var(--text-muted);
-      text-align: center;
     }
 
     /* Summary bar */

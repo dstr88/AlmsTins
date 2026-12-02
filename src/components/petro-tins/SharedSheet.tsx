@@ -1,12 +1,20 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { SplitsTin, PetroTinEntry } from './types';
 import ExpenseGrid, { evalFormula, type GridRow } from './ExpenseGrid';
+import { writeToApi } from './saveResult';
 import './SharedSheet.css';
 
 interface Props {
   tin: SplitsTin;
   budgetEntries: PetroTinEntry[];
+  /** Reloads everything on the page: tins, the budget register and every sheet. */
   onRefresh: () => void;
+  /**
+   * Reloads only the shared sheets, skipping the tins read. Enough after a change that
+   * cannot touch a tin or the register (renames, amounts, deleting a row or a person).
+   * Falls back to onRefresh when the page does not pass it.
+   */
+  onRefreshSheets?: () => void;
   onDelete: (id: string) => void;
 }
 
@@ -18,7 +26,41 @@ interface Props {
  * spare takes its place. The "＋ Add person" button under the grids takes you to that
  * spare, and each person's grid carries a labeled Delete.
  */
-export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }: Props) {
+export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSheets, onDelete }: Props) {
+  const refreshSheets = onRefreshSheets ?? onRefresh;
+
+  /**
+   * Rows and people taken off the screen the moment a delete is confirmed. The server then
+   * catches up in the background; before, the sheet waited for the delete and a reload of
+   * the whole page, which took several seconds, so a delete looked like it had not worked.
+   * If the server refuses, the row or person comes back and the reason shows above the grids.
+   */
+  const [hiddenRows, setHiddenRows] = useState<ReadonlySet<string>>(new Set());
+  const [hiddenPeople, setHiddenPeople] = useState<ReadonlySet<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+
+  const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {
+    const next = new Set(set);
+    if (on) next.add(id); else next.delete(id);
+    return next;
+  };
+
+  async function removeNow(kind: 'row' | 'person', id: string, body: Record<string, unknown>) {
+    const hide = kind === 'row' ? setHiddenRows : setHiddenPeople;
+    hide(s => toggle(s, id, true));
+    setError(null);
+    const r = await writeToApi('/api/petro-tins/splits', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) {
+      hide(s => toggle(s, id, false));
+      setError(r.message);
+      return;
+    }
+    refreshSheets();
+  }
+
   const owed = useMemo(() => {
     const map: Record<string, Record<string, number>> = {};
     for (const person of tin.people) {
@@ -62,7 +104,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
    */
   function rowsFor(personId: string): GridRow[] {
     const base = tin.bills
-      .filter(b => b.assignments.some(a => a.personId === personId))
+      .filter(b => !hiddenRows.has(b.id) && b.assignments.some(a => a.personId === personId))
       .map(b => {
         const a = b.assignments.find(x => x.personId === personId);
         let raw = String(a?.value ?? '');
@@ -103,7 +145,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
       action: 'set_assignment', billId, personId, type: 'flat', value,
       breakdown: JSON.stringify([{ label: entry, value }]),
     });
-    onRefresh();
+    refreshSheets();
   }
 
   async function setDeposit(personId: string, billId: string, amount: number) {
@@ -141,7 +183,8 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
         });
       }
     }
-    onRefresh();
+    // A deposit on the new line posts to the budget register, so the whole page reloads.
+    if (deposit > 0) onRefresh(); else refreshSheets();
   }
 
   const rowRef = useRef<HTMLDivElement>(null);
@@ -163,8 +206,10 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
         <button className="sh__x" title="Delete this tin" onClick={() => onDelete(tin.id)}>✕</button>
       </div>
 
+      {error && <p className="sh__error" role="alert">{error}</p>}
+
       <div className="sh__row" ref={rowRef}>
-        {tin.people.map(person => {
+        {tin.people.filter(person => !hiddenPeople.has(person.id)).map(person => {
           const rows = rowsFor(person.id);
           const lookup = rows.map(r => ({ id: r.id, name: r.name, amount: r.amount }));
           return (
@@ -174,24 +219,22 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
               rows={rows}
               carried={tin.carriedBalances[person.id] ?? 0}
               budgetEntries={budgetEntries}
-              onRename={async next => { await api({ action: 'update_person', personId: person.id, name: next }); onRefresh(); }}
+              onRename={async next => { await api({ action: 'update_person', personId: person.id, name: next }); refreshSheets(); }}
               onRemove={async () => {
                 if (!confirm(`Delete ${person.name}? This removes their whole sheet: every row, deposit and carried balance on it.`)) return;
-                await api({ action: 'delete_person', personId: person.id });
-                onRefresh();
+                await removeNow('person', person.id, { action: 'delete_person', personId: person.id });
               }}
               onItemName={async (billId, next) => {
                 const row = rows.find(r => r.id === billId);
                 await api({ action: 'update_bill', billId, name: next, amount: row?.amount ?? 0 });
-                onRefresh();
+                refreshSheets();
               }}
               onAmount={(billId, raw) => saveAmount(person.id, billId, raw, lookup)}
               onDeposit={(billId, amount) => setDeposit(person.id, billId, amount)}
               onAddRow={(name, raw, deposit) => addRow(person.id, name, raw, lookup, deposit)}
               onRemoveRow={async (billId, name) => {
                 if (!confirm(`Remove "${name}"?`)) return;
-                await api({ action: 'delete_bill', billId });
-                onRefresh();
+                await removeNow('row', billId, { action: 'delete_bill', billId });
               }}
             />
           );
@@ -205,7 +248,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onDelete }:
           rows={[]}
           budgetEntries={budgetEntries}
           locked
-          onRename={async next => { await api({ action: 'add_person', splitsId: tin.id, name: next, isOwner: false }); onRefresh(); }}
+          onRename={async next => { await api({ action: 'add_person', splitsId: tin.id, name: next, isOwner: false }); refreshSheets(); }}
         />
       </div>
 

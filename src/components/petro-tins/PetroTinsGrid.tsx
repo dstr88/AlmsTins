@@ -43,6 +43,20 @@ export default function PetroTinsGrid() {
     }
   }, []);
 
+  /** Reloads only the shared sheets, skipping the larger tins read that load() waits on too.
+   *  For changes that leave every tin and the budget register as they were. */
+  const loadSheets = useCallback(async () => {
+    const res = await fetch('/api/petro-tins/splits');
+    if (res.status === 401 || res.status === 404) {
+      setSignedOut(true);
+      return;
+    }
+    if (res.ok) {
+      const data = await res.json();
+      setSplitsTins(data.splits ?? []);
+    }
+  }, []);
+
   // Scroll to #splits after data loads if hash is present
   useEffect(() => {
     if (!loading && !scrolledToHash.current && window.location.hash === '#splits') {
@@ -216,6 +230,7 @@ export default function PetroTinsGrid() {
                 tin={tin}
                 budgetEntries={tins.filter(t => t.type === 'budget' && !t.isSlush).flatMap(t => t.entries ?? [])}
                 onRefresh={load}
+                onRefreshSheets={loadSheets}
                 onDelete={async (id) => {
                   if (!confirm('Delete this splits tin and all its data?')) return;
                   await fetch('/api/petro-tins/splits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_splits', splitsId: id }) });

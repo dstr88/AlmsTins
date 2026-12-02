@@ -8,6 +8,12 @@
 }
 .sh__x:hover { color: var(--loss); }
 
+/* A delete the server refused: the row is back on the grid and this says why. */
+.sh__error {
+  margin: 0 0 0.75rem; padding: 0.4rem 0.6rem; border-radius: 4px; font-size: 0.85rem;
+  color: var(--loss); background: var(--loss-bg); border: 1px solid var(--loss-border);
+}
+
 /* Three abreast on a normal screen; drops to two then one as it narrows. */
 .sh__row {
   display: grid;
