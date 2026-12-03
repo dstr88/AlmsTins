@@ -315,7 +315,11 @@ export const items: FaqItem[] = [
           If your collateral value drops too far and Aave liquidates your position, part
           of your collateral is seized to repay part of the debt. Almstins adds each
           liquidation to your records, with the collateral seized and its value at the
-          time, for you and your tax professional.
+          time, for you and your tax professional. It checks once a day, and when the
+          liquidation email switch under the Aave tin is on, you get an email the same day
+          naming the chain, the collateral seized, its value, the debt repaid and the
+          penalty. The email goes to your alert email if you set one, otherwise to the
+          email you sign in with.
         </p>`,
   },
   {
