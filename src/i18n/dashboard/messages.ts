@@ -3,7 +3,10 @@
 // the dialog's own strings, which src/layouts/Layout.astro hands to the client renderer
 // (src/lib/messagesInboxRender.ts) through define:vars, so every value is a plain string.
 // `{address}` and `{date}` are filled in by the renderer. Kind labels are keyed by the `kind`
-// column of account_messages; an unknown kind shows `kindFallback`.
+// column of account_messages, one label per kind in MESSAGE_KINDS (src/lib/accountMessages.ts;
+// tests/messages/messagesCopy.test.ts keeps the two lists equal); an unknown kind shows
+// `kindFallback`. The monthly digest is not an email (it writes the monthly_digests table for the
+// in-app check-up), so it has no row here and no label.
 //
 // The word is "sent", never "delivered": a row says the mail server took the email, not that
 // it reached the inbox (tests/messages/messagesCopy.test.ts pins this). No em dashes.
@@ -56,13 +59,14 @@ export const en: MessagesLocale = {
     aave_liquidation: 'Aave liquidation notice',
     aave_health: 'Aave health factor warning',
     price_alert: 'Price alert',
-    monthly_digest: 'Monthly digest',
-    onboarding: 'Getting started',
     promo_expiry: 'Promo ending',
-    reminder: 'Reminder',
-    agentics: 'Agentics',
     verify_alert: 'Verify alert',
-    wallet_error: 'Wallet check',
+    campaign_drip: 'Getting started',
+    agent_digest: 'Agent Vault digest',
+    agent_alert: 'Agent Vault alert',
+    agentics_welcome: 'Agentics welcome',
+    agentics_opening: 'Agent Vault opening',
+    subscription_welcome: 'Plan welcome',
   },
 };
 
@@ -88,13 +92,14 @@ export const es: MessagesLocale = {
     aave_liquidation: 'Aviso de liquidación de Aave',
     aave_health: 'Advertencia de health factor de Aave',
     price_alert: 'Alerta de precio',
-    monthly_digest: 'Resumen mensual',
-    onboarding: 'Primeros pasos',
     promo_expiry: 'Fin de la promoción',
-    reminder: 'Recordatorio',
-    agentics: 'Agentics',
     verify_alert: 'Alerta de Verify',
-    wallet_error: 'Revisión de billetera',
+    campaign_drip: 'Primeros pasos',
+    agent_digest: 'Resumen del Agent Vault',
+    agent_alert: 'Alerta del Agent Vault',
+    agentics_welcome: 'Bienvenida a Agentics',
+    agentics_opening: 'Apertura del Agent Vault',
+    subscription_welcome: 'Bienvenida al plan',
   },
 };
 
@@ -120,13 +125,14 @@ export const fr: MessagesLocale = {
     aave_liquidation: 'Avis de liquidation Aave',
     aave_health: 'Avertissement de health factor Aave',
     price_alert: 'Alerte de prix',
-    monthly_digest: 'Résumé mensuel',
-    onboarding: 'Premiers pas',
     promo_expiry: 'Fin de la promotion',
-    reminder: 'Rappel',
-    agentics: 'Agentics',
     verify_alert: 'Alerte Verify',
-    wallet_error: 'Vérification du portefeuille',
+    campaign_drip: 'Premiers pas',
+    agent_digest: 'Résumé de l’Agent Vault',
+    agent_alert: 'Alerte de l’Agent Vault',
+    agentics_welcome: 'Bienvenue sur Agentics',
+    agentics_opening: 'Ouverture de l’Agent Vault',
+    subscription_welcome: 'Bienvenue dans le plan',
   },
 };
 

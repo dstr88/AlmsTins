@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { en as msgEn, es as msgEs, fr as msgFr, getMessages } from '../../src/i18n/dashboard/messages';
@@ -7,6 +7,11 @@ import { getAlerts } from '../../src/i18n/dashboard/alerts';
 import { items as faqEn } from '../../src/i18n/faq/en';
 import { items as faqEs } from '../../src/i18n/faq/es';
 import { items as faqFr } from '../../src/i18n/faq/fr';
+
+// MESSAGE_KINDS lives beside the writer, which opens the database and the mail module at import.
+vi.mock('@/lib/db', () => ({ db: { execute: async () => { throw new Error('DB-free test'); } } }));
+vi.mock('@/lib/email', () => ({ sendMail: async () => { throw new Error('DB-free test'); } }));
+import { MESSAGE_KINDS } from '../../src/lib/accountMessages';
 
 /**
  * Copy pins for Messages (Dec 3, 2026): the pill and dialog exist in the three languages, the
@@ -34,16 +39,20 @@ describe('the Messages pill and dialog copy exist in EN, ES and FR', () => {
 			expect(t.sentLine).toContain('{date}');
 			expect(t.notSentLine).toContain('{address}');
 			expect(t.page).toContain('{page}');
-			for (const kind of ['aave_liquidation', 'aave_health', 'price_alert', 'monthly_digest']) {
+			for (const kind of Object.values(MESSAGE_KINDS)) {
 				expect(t.kinds[kind], kind).toBeTruthy();
 			}
 		});
 	}
 
-	it('the three locales name the same kinds', () => {
+	it('the three locales label exactly the kinds the writer records, no more (the monthly digest is not an email)', () => {
 		const keys = (t: typeof msgEn) => Object.keys(t.kinds).sort();
-		expect(keys(msgEs)).toEqual(keys(msgEn));
-		expect(keys(msgFr)).toEqual(keys(msgEn));
+		const recorded = [...Object.values(MESSAGE_KINDS)].sort();
+		expect(recorded).toHaveLength(11);
+		expect(keys(msgEn)).toEqual(recorded);
+		expect(keys(msgEs)).toEqual(recorded);
+		expect(keys(msgFr)).toEqual(recorded);
+		expect(keys(msgEn)).not.toContain('monthly_digest');
 	});
 });
 

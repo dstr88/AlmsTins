@@ -332,7 +332,7 @@ export const items: FaqItem[] = [
           Sous <strong>Messages</strong>, la pastille en bas à droite de chaque page connectée, à
           côté de l'Aide. Elle garde une copie de chaque e-mail qu'Almstins vous envoie de sa
           propre initiative : alertes de prix, avertissements de health factor Aave, avis de
-          liquidation, résumé mensuel et les autres avis de votre compte. Chacun montre l'objet,
+          liquidation et les autres avis de votre compte. Chacun montre l'objet,
           l'adresse à laquelle il est parti et l'heure dans votre propre fuseau horaire, et
           s'ouvre dans sa propre fenêtre avec le texte tel qu'il a été envoyé. Un cercle rouge sur
           la pastille compte les messages que vous n'avez pas encore ouverts.

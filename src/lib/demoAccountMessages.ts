@@ -29,6 +29,7 @@ export type DemoAccountMessageRow = {
 	template_version: string;
 	sent_to: string;
 	status: 'sent' | 'failed' | 'mail_unconfigured';
+	created_at: string;
 	attempted_at: string;
 	attempt: number;
 	message_id: string | null;
@@ -89,6 +90,7 @@ export function demoAccountMessages(lang: Lang = 'en'): DemoAccountMessageRow[] 
 			body_text: liquidation.text,
 			template_version: 'liquidation-alert/1',
 			status: 'sent',
+			created_at: '2026-11-18T13:05:21.000Z',
 			attempted_at: '2026-11-18T13:05:21.000Z',
 			message_id: '<demo-0003@example.com>',
 			read_at: null,
@@ -101,6 +103,7 @@ export function demoAccountMessages(lang: Lang = 'en'): DemoAccountMessageRow[] 
 			body_text: health.text,
 			template_version: 'health-alert/1',
 			status: 'failed',
+			created_at: '2026-11-16T07:30:04.000Z',
 			attempted_at: '2026-11-16T07:30:04.000Z',
 			message_id: null,
 			error: 'recipient_refused',
@@ -114,6 +117,7 @@ export function demoAccountMessages(lang: Lang = 'en'): DemoAccountMessageRow[] 
 			body_text: price.text,
 			template_version: 'price-alert/1',
 			status: 'sent',
+			created_at: '2026-11-09T18:20:47.000Z',
 			attempted_at: '2026-11-09T18:20:47.000Z',
 			message_id: '<demo-0001@example.com>',
 			read_at: '2026-11-09T19:02:13.000Z',

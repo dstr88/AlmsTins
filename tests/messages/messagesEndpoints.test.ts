@@ -49,6 +49,7 @@ const row = (over: Partial<Record<string, unknown>> = {}) => ({
 	lang: 'en',
 	sent_to: 'member@example.com',
 	status: 'sent',
+	created_at: '2026-11-04T10:00:00.000Z',
 	attempted_at: '2026-11-04T10:00:00.000Z',
 	read_at: null,
 	...over,
@@ -97,7 +98,7 @@ describe('GET /api/messages', () => {
 		expect(stmt.sql).toMatch(/FROM account_messages/);
 		expect(stmt.sql).toMatch(/tenant_id = \?/);
 		expect(stmt.sql).toMatch(/user_id = \?/);
-		expect(stmt.sql).toMatch(/ORDER BY attempted_at DESC/);
+		expect(stmt.sql).toMatch(/ORDER BY created_at DESC, id DESC/); // first write, so a retry does not reorder
 		expect(stmt.args.slice(0, 2)).toEqual(['tenant-a', 'user-1']);
 		expect(stmt.args[2]).toBe(51); // one past the page, to know whether there is another
 		expect(stmt.args[3]).toBe(0);

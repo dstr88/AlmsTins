@@ -14,6 +14,7 @@
  * on the next page.
  */
 import { db } from '@/lib/db';
+import type { MessageStatus } from '@/lib/accountMessages';
 import { getAuthSession } from '@/lib/authSession';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { demoAccountMessages } from '@/lib/demoAccountMessages';
@@ -22,8 +23,8 @@ import { getLang, type Lang } from '@/lib/i18n/locale';
 export const PAGE_SIZE = 50;
 export const UNREAD_CACHE_MS = 60_000;
 
-/** The status column: 'sent' means the mail server accepted the email. The rest were never sent. */
-export type AccountMessageStatus = 'sent' | 'failed' | 'mail_unconfigured';
+/** The status column (src/lib/accountMessages.ts): 'sent' means the mail server accepted the email. The rest were never sent. */
+export type AccountMessageStatus = MessageStatus;
 
 /** One row of the list: everything but the text. */
 export interface AccountMessageSummary {
@@ -99,7 +100,11 @@ export interface MessagesPage {
 	hasMore: boolean;
 }
 
-/** Newest first, PAGE_SIZE per page. Reads one row past the page to know whether there is another. */
+/**
+ * Newest first by created_at (when the row was first written; attempted_at moves when a failed
+ * send is retried, so a retry does not jump a message to the top), PAGE_SIZE per page. Reads one
+ * row past the page to know whether there is another.
+ */
 export async function listMessages(s: MessagesSession, page: number): Promise<MessagesPage> {
 	const offset = (page - 1) * PAGE_SIZE;
 	let rows: Row[];
@@ -110,7 +115,7 @@ export async function listMessages(s: MessagesSession, page: number): Promise<Me
 			sql: `SELECT id, kind, subject, sent_to, status, attempted_at, read_at
 			        FROM account_messages
 			       WHERE tenant_id = ? AND user_id = ?
-			       ORDER BY attempted_at DESC, id DESC
+			       ORDER BY created_at DESC, id DESC
 			       LIMIT ? OFFSET ?`,
 			args: [s.tenantId, s.userId, PAGE_SIZE + 1, offset],
 		});

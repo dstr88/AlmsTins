@@ -330,7 +330,7 @@ export const items: FaqItem[] = [
           En <strong>Mensajes</strong>, la píldora de la esquina inferior derecha de cada página
           con sesión iniciada, junto a Ayuda. Guarda una copia de cada correo que Almstins te
           envía por su cuenta: alertas de precio, advertencias de health factor de Aave, avisos
-          de liquidación, el resumen mensual y los demás avisos de tu cuenta. Cada uno muestra el
+          de liquidación y los demás avisos de tu cuenta. Cada uno muestra el
           asunto, la dirección a la que fue y la hora en tu propia zona horaria, y se abre en su
           propia ventana con el texto tal como se envió. Un círculo rojo en la píldora cuenta los
           mensajes que aún no has abierto.
