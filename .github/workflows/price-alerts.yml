@@ -3,7 +3,8 @@ name: Price Alerts
 on:
   schedule:
     # Run every 15 minutes
-    - cron: '*/15 * * * *'
+    # Every 15 minutes, off the :00/:15/:30/:45 marks GitHub drops when its queue is busy.
+    - cron: '3,18,33,48 * * * *'
   workflow_dispatch:
 
 permissions:

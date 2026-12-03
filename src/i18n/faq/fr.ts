@@ -316,7 +316,11 @@ export const items: FaqItem[] = [
           Si la valeur de votre collatéral chute trop et qu'Aave liquide votre position, une
           partie de votre collatéral est saisie pour rembourser une partie de la dette. Almstins
           ajoute chaque liquidation à vos registres, avec le collatéral saisi et sa valeur à ce
-          moment-là, pour vous et votre professionnel fiscal.
+          moment-là, pour vous et votre professionnel fiscal. La vérification a lieu une fois par
+          jour et, si l'interrupteur d'e-mail de liquidation sous la boîte Aave est activé, vous
+          recevez le jour même un e-mail indiquant la chaîne, le collatéral saisi, sa valeur, la
+          dette remboursée et la pénalité. L'e-mail est envoyé à votre adresse d'alerte si vous en
+          avez défini une, sinon à l'adresse avec laquelle vous vous connectez.
         </p>`,
   },
   {

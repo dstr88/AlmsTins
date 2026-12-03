@@ -2,8 +2,9 @@ name: Health Factor Alerts
 
 on:
   schedule:
-    # Run every 30 minutes
-    - cron: '*/30 * * * *'
+    # Every 30 minutes, off the :00 and :30 marks: GitHub drops scheduled runs that land on the
+    # busy minutes, and for two weeks before Dec 3, 2026 this ran one to three times a day.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
