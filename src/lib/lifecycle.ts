@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { db } from './db';
 import { getCache, setCache } from './tursoCache';
-import { tryAcquireLock } from './cacheLock';
+import { acquireLock, releaseLock, tryAcquireLock } from './cacheLock';
 import { classifyContract, STABLECOIN_SYMBOLS as KNOWN_STABLECOIN_SYMBOLS } from './knownContracts';
 import {
 	type TransactionClass,
@@ -35,6 +35,9 @@ const STABLECOIN_SYMBOLS = new Set([
 const LIFECYCLE_TTL_SECONDS = 120;
 const LIFECYCLE_STALE_MAX_SECONDS = 300;
 const LIFECYCLE_LOCK_SECONDS = 30;
+// A rebuild's lease. Released when the rebuild ends; this is only how long a lease outlives a
+// process that died mid-rebuild. The largest accounts rebuild in seconds, not minutes.
+const REBUILD_LOCK_SECONDS = 300;
 
 export type LifecycleGroup = {
 	id: string;
@@ -166,15 +169,23 @@ export type RebuildLifecycleOpts = {
 };
 
 export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLifecycleOpts) {
-	// Prevent concurrent rebuilds for the same tenant — without this lock, two
-	// simultaneous callers both delete-then-insert, leaving duplicate group rows.
-	const rebuildLock = `lock:lifecycle:rebuild:${tenantId}`;
-	const gotLock = await tryAcquireLock(rebuildLock, 60);
-	if (!gotLock) {
+	// One rebuild at a time per tenant. Two at once interleave their deletes and inserts, and the
+	// loser's events end up pointing at groups the winner deleted (Dec 2, 2026: 4,211 of 5,211
+	// events orphaned on the owner's account; see cacheLock.ts). The lease is released when the
+	// rebuild ends; the TTL only covers a process that dies mid-rebuild.
+	const lock = await acquireLock(`lock:lifecycle:rebuild:${tenantId}`, REBUILD_LOCK_SECONDS);
+	if (!lock) {
 		console.info('[lifecycle] rebuild skipped — another rebuild is already running', { tenantId });
 		return;
 	}
+	try {
+		await rebuildAssetLifecyclesLocked(tenantId, opts);
+	} finally {
+		await releaseLock(lock);
+	}
+}
 
+async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLifecycleOpts) {
 	const start = Date.now();
 	const queryStart = Date.now();
 
@@ -665,28 +676,28 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 	const groupMergeMs = Date.now() - groupStart;
 
 	const insertStart = Date.now();
-	await db.execute({
-		sql: 'DELETE FROM asset_lifecycle_events WHERE tenant_id = ?',
-		args: [tenantId],
-	});
-	await db.execute({
-		sql: 'DELETE FROM asset_lifecycle_groups WHERE tenant_id = ?',
-		args: [tenantId],
-	});
-
 	const CHUNK = 500;
 	const nowExpr = `to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')`;
 	// Chunked multi-row inserts: the old one-INSERT-per-row loops were ~1-2ms each on
 	// Turso, but on Postgres every db.execute under tenant context is a full BEGIN /
 	// SET app.tenant_id / INSERT / COMMIT round-trip, so ~4,500 events ran >10 min and
 	// timed out the sync. Batching collapses thousands of round-trips into a few.
+	//
+	// The two deletes and every insert go in ONE db.batch, which the Postgres layer runs as a
+	// single transaction: a rebuild that dies halfway leaves the old tables untouched, and a
+	// reader sees either the complete old state or the complete new one, never a mix.
+	const writes: Array<{ sql: string; args: unknown[] }> = [
+		{ sql: 'DELETE FROM asset_lifecycle_events WHERE tenant_id = ?', args: [tenantId] },
+		{ sql: 'DELETE FROM asset_lifecycle_groups WHERE tenant_id = ?', args: [tenantId] },
+	];
+
 	const seenGroup = new Set<string>();
 	const uniqueGroups = groupRows.filter((g) => { const k = String(g.asset_symbol); if (seenGroup.has(k)) return false; seenGroup.add(k); return true; });
 	for (let i = 0; i < uniqueGroups.length; i += CHUNK) {
 		const slice = uniqueGroups.slice(i, i + CHUNK);
 		const tuples = slice.map(() => `(?, ?, ?, ?, ?, ?, ${nowExpr}, ${nowExpr})`).join(', ');
 		const args = slice.flatMap((group) => [group.id, tenantId, group.asset_symbol, group.total_quantity, group.weighted_avg_cost_usd, group.latest_acquired_at]);
-		await db.execute({
+		writes.push({
 			sql: `INSERT INTO asset_lifecycle_groups
 				(id, tenant_id, asset_symbol, total_quantity, weighted_avg_cost_usd, latest_acquired_at, created_at, updated_at)
 				VALUES ${tuples}
@@ -701,7 +712,7 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 		const slice = uniqueEvents.slice(i, i + CHUNK);
 		const tuples = slice.map(() => `(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${nowExpr})`).join(', ');
 		const args = slice.flatMap((event) => [event.id, tenantId, event.group_id, event.source_type, event.source_id, event.timestamp_utc, event.direction, event.amount, event.native_usd, event.tx_hash, event.exchange_withdrawal_id, event.transaction_class, event.linked_transfer, event.confidence, (event as any).contract_address ?? null]);
-		await db.execute({
+		writes.push({
 			sql: `INSERT INTO asset_lifecycle_events
 				(id, tenant_id, group_id, source_type, source_id, timestamp_utc, direction, amount, native_usd, tx_hash, exchange_withdrawal_id, transaction_class, linked_transfer, confidence, contract_address, created_at)
 				VALUES ${tuples}
@@ -709,8 +720,16 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 			args,
 		});
 	}
+	await db.batch(writes as Parameters<typeof db.batch>[0], 'write');
 	const insertMs = Date.now() - insertStart;
 	const serializationMs = 0;
+
+	// Every event must point at a group written in the same batch. A non-zero count means the
+	// rebuild is wrong, so it goes to the log as an error rather than as zeros on a page.
+	const orphans = await countOrphanedEvents(tenantId);
+	if (orphans > 0) {
+		console.error('[lifecycle] rebuild left events with no group', { tenantId, orphans });
+	}
 	const totalMs = Date.now() - start;
 
 	// The lifecycle events changed: a ledger computed from the old ones is stale.
@@ -718,6 +737,9 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 
 	console.log('[lifecycle] rebuild', {
 		tenantId,
+		groups: uniqueGroups.length,
+		events: uniqueEvents.length,
+		orphans,
 		dbQueryMs,
 		transformMs,
 		groupMergeMs,
@@ -759,6 +781,26 @@ export async function rebuildAssetLifecycles(tenantId: string, opts?: RebuildLif
 	autoResolveKnownContracts(tenantId).catch((err: unknown) => {
 		console.warn('[lifecycle] auto-resolve pass failed:', err);
 	});
+}
+
+/** Events whose group_id matches no group of the same tenant. Zero after every correct rebuild. */
+async function countOrphanedEvents(tenantId: string): Promise<number> {
+	try {
+		const res = await db.execute({
+			sql: `SELECT count(*) AS orphans
+			      FROM asset_lifecycle_events e
+			      WHERE e.tenant_id = ?
+			        AND NOT EXISTS (
+			          SELECT 1 FROM asset_lifecycle_groups g
+			          WHERE g.id = e.group_id AND g.tenant_id = e.tenant_id
+			        )`,
+			args: [tenantId],
+		});
+		return Number((res.rows?.[0] as { orphans?: unknown } | undefined)?.orphans ?? 0);
+	} catch (error) {
+		console.warn('[lifecycle] orphan count failed', { tenantId, error });
+		return 0;
+	}
 }
 
 async function autoResolveKnownContracts(tenantId: string): Promise<void> {
