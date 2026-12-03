@@ -378,3 +378,6 @@ const MAP: Record<Lang, VerifyAlertEmailLocale> = { en, es, fr };
 export function getVerifyAlert(lang: Lang): VerifyAlertEmailLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent alert is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const VERIFY_ALERT_TEMPLATE_VERSION = 'verify-alert/1';

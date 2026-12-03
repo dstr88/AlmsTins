@@ -206,3 +206,7 @@ const MAP: Record<Lang, AgentReportEmailLocale> = { en, es: en, fr: en };
 export function getAgentReportEmail(lang: Lang): AgentReportEmailLocale {
   return MAP[lang] ?? en;
 }
+
+/** The versions the digest and the alert are recorded under (account_messages); each moves with its wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const AGENT_DIGEST_TEMPLATE_VERSION = 'agent-digest/1';
+export const AGENT_ALERT_TEMPLATE_VERSION = 'agent-alert/1';

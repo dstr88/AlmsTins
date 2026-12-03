@@ -21,9 +21,9 @@ import { randomUUID } from 'crypto';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
 import { isLang, type Lang } from '@/lib/i18n/locale';
 import type { DripLocale } from '@/i18n/emails/dripTemplate';
-import { onboardingLocales } from '@/i18n/emails/onboarding';
-import { businessLocales } from '@/i18n/emails/business';
-import { verifyWelcomeLocales } from '@/i18n/emails/verifyWelcome';
+import { onboardingLocales, ONBOARDING_DRIP_TEMPLATE_VERSION } from '@/i18n/emails/onboarding';
+import { businessLocales, BUSINESS_DRIP_TEMPLATE_VERSION } from '@/i18n/emails/business';
+import { verifyWelcomeLocales, VERIFY_WELCOME_DRIP_TEMPLATE_VERSION } from '@/i18n/emails/verifyWelcome';
 import { VERIFY_WELCOME_REPLY_TO } from '@/lib/campaignEmail';
 import { ensureAccountActivityColumns } from '@/lib/accountActivity';
 import type { SignupServiceId } from '@/lib/signupService';
@@ -42,6 +42,8 @@ interface CampaignDef {
   /** Day each step is due, measured from enrolled_at: step 1 now, then 2 / 5 / 10 (or 3, for the two-email series). */
   cadence: number[];
   locales: Record<Lang, DripLocale>;
+  /** The version each sent step is recorded under (account_messages). */
+  templateVersion: string;
   /** The mailbox a reply to this campaign's emails goes to. Absent: the sender's default (campaignEmail.ts). */
   replyTo?: string;
 }
@@ -52,12 +54,17 @@ interface CampaignDef {
  * the welcome series then sees that enrollment and sends nothing.
  */
 export const CAMPAIGNS: Record<Campaign, CampaignDef> = {
-  onboarding: { cadence: [0, 2, 5, 10], locales: onboardingLocales },
-  business: { cadence: [0, 2, 5, 10], locales: businessLocales },
-  'verify-welcome': { cadence: [0, 3], locales: verifyWelcomeLocales, replyTo: VERIFY_WELCOME_REPLY_TO },
+  onboarding: { cadence: [0, 2, 5, 10], locales: onboardingLocales, templateVersion: ONBOARDING_DRIP_TEMPLATE_VERSION },
+  business: { cadence: [0, 2, 5, 10], locales: businessLocales, templateVersion: BUSINESS_DRIP_TEMPLATE_VERSION },
+  'verify-welcome': { cadence: [0, 3], locales: verifyWelcomeLocales, templateVersion: VERIFY_WELCOME_DRIP_TEMPLATE_VERSION, replyTo: VERIFY_WELCOME_REPLY_TO },
 };
 
 export const CAMPAIGN_IDS = Object.keys(CAMPAIGNS) as Campaign[];
+
+/** The version a campaign's emails are recorded under. */
+export function campaignTemplateVersion(campaign: Campaign): string {
+  return CAMPAIGNS[campaign].templateVersion;
+}
 
 /** The mailbox replies to a campaign's emails go to, or undefined for the sender's default. */
 export function campaignReplyTo(campaign: Campaign): string | undefined {

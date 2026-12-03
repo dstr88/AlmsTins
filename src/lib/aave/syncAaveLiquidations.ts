@@ -3,7 +3,7 @@ import { deliverAccountMessage } from '@/lib/accountMessages';
 import { insertImportBatch, type ImportTxRow } from '@/lib/importRows';
 import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
-import { getLiquidationAlert } from '@/i18n/emails/liquidationAlert';
+import { getLiquidationAlert, LIQUIDATION_ALERT_TEMPLATE_VERSION } from '@/i18n/emails/liquidationAlert';
 import { AAVE_CHAIN_BY_ID, AAVE_CHAIN_IDS, AAVE_POOL_BY_CHAIN_ID } from '@/lib/chains';
 import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
 
@@ -208,8 +208,8 @@ export const NOTIFY_WITHIN_DAYS = 7;
 
 /** The account_messages kind of the liquidation notice. */
 export const LIQUIDATION_MESSAGE_KIND = 'aave_liquidation';
-/** Bump when the notice's wording changes (src/i18n/emails/liquidationAlert.ts); rows keep the version they were sent under. */
-export const LIQUIDATION_NOTICE_TEMPLATE_VERSION = 'liquidation-alert/1';
+/** The version rows are recorded under; it lives with the wording (src/i18n/emails/liquidationAlert.ts) and moves with it. */
+export const LIQUIDATION_NOTICE_TEMPLATE_VERSION = LIQUIDATION_ALERT_TEMPLATE_VERSION;
 /**
  * From when a liquidation notice has a row in account_messages. An event before this was emailed
  * (or not) with no record, so the Vault shows no email line for it rather than guessing; the

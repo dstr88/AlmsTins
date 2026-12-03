@@ -85,6 +85,11 @@ vi.mock('@/lib/db', () => ({
       if (sql === 'SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: wh.customer ? [{ stripe_customer_id: wh.customer }] : [], rowsAffected: 0 };
       }
+      // The welcome email's record (account_messages): the tenant's owner member, and the lazy table.
+      if (sql === 'SELECT tenant_id, user_id, role FROM tenant_memberships WHERE tenant_id = ?') {
+        return { rows: [{ tenant_id: args[0], user_id: 'user-a', role: 'owner' }], rowsAffected: 0 };
+      }
+      if (/^CREATE /.test(sql)) return { rows: [], rowsAffected: 0 };
       // No row exists to change in this stub: a write is recorded and changes nothing.
       if (/^(UPDATE|INSERT) /.test(sql)) return { rows: [], rowsAffected: 0 };
       throw new Error(`unexpected statement: ${sql}`);
@@ -161,7 +166,8 @@ const checkoutCompleted = (sub: unknown, session: Record<string, unknown> = {}) 
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-const writes = () => wh.sql.filter((c) => /^(UPDATE|INSERT) /.test(c.sql));
+/** The plan writes. The welcome email's own record (account_messages) is not one of them: tests/messages/subscriptionWelcome.test.ts. */
+const writes = () => wh.sql.filter((c) => /^(UPDATE|INSERT) /.test(c.sql) && !c.sql.startsWith('INSERT INTO account_messages'));
 const warned = () => warn.mock.calls.map((c) => String(c[0]));
 
 beforeEach(() => {
@@ -460,5 +466,36 @@ describe('POST /api/billing/checkout', () => {
     const res = await startCheckout({ priceId: 'price_test_pro' });
     expect(res.status).toBe(401);
     expect(stripeMock.createSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('the account\'s copy of the welcome email (account_messages)', () => {
+  const record = () => wh.sql.find((c) => c.sql.startsWith('INSERT INTO account_messages'));
+
+  it('a known price writes one row with the welcome as sent, under the tenant\'s owner member, with the subscription as its ref', async () => {
+    const res = await checkoutCompleted(subscription(KNOWN));
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(record()).toBeDefined());
+    const [, tenantId, userId, kind, ref, , subject, , lang, templateVersion, sentTo, status, , , messageId, error] = record()!.args;
+    expect([tenantId, userId, kind, ref, lang, templateVersion, sentTo, status, messageId, error]).toEqual([
+      A, 'user-a', 'subscription_welcome', 'sub_a', 'en', 'subscription-welcome/1', BUYER, 'sent', null, null,
+    ]);
+    expect(String(subject)).toMatch(/Pro/);
+    expect(error).toBeNull();
+  });
+
+  it('with no mail server nothing is sent and the row says mail_unconfigured', async () => {
+    vi.stubEnv('EMAIL_SERVER', '');
+    const res = await checkoutCompleted(subscription(KNOWN));
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(record()).toBeDefined());
+    expect(record()!.args[11]).toBe('mail_unconfigured');
+    expect(mail.sendMail).not.toHaveBeenCalled();
+  });
+
+  it('another product\'s checkout writes no row', async () => {
+    await checkoutCompleted(subscription({ price: 'price_test_other' }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(record()).toBeUndefined();
   });
 });

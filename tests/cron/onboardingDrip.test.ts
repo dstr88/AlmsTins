@@ -250,3 +250,32 @@ describe('the sender', () => {
     expect(sent[0].authorization).toBe('Bearer made-up-key-for-tests');
   });
 });
+
+describe('the account\'s copy of each step (account_messages)', () => {
+  it('writes one row per email sent, under the user\'s owner tenant, with the campaign and step as its ref', async () => {
+    account('verify', 'verify');
+    await run();
+    expect(sent).toHaveLength(1);
+    const rows = fake.rows('account_messages');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      tenant_id: 't-verify', user_id: 'u-verify', kind: 'campaign_drip', ref: 'verify-welcome:1', lang: 'en',
+      template_version: 'drip-verify-welcome/1', sent_to: 'verify@example.test', status: 'sent', error: null,
+      subject: welcome.en.emails[0].subject,
+    });
+    expect(String(rows[0].body_text)).toBe(sent[0].body.text);
+    // Nothing failed, so nothing was logged beyond the one query the stand-in cannot run.
+    expect(errors).toEqual(['[cron/onboarding-drip] enroll business failed']);
+  });
+
+  it('a provider that refuses the email writes the row as failed, and the step stays due', async () => {
+    account('verify', 'verify');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('made-up failure', { status: 500 })));
+    const res = await run();
+    expect((await res.json()).campaigns['verify-welcome']).toEqual({ enrolled: 1, sent: 0, failed: 1 });
+    const rows = fake.rows('account_messages');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: 'campaign_drip', ref: 'verify-welcome:1', status: 'failed', error: 'provider_refused', message_id: null });
+    expect(fake.rows('campaign_drip')[0].last_step).toBe(0);
+  });
+});

@@ -16,7 +16,8 @@
  *      email (resolveAlertRecipient), a claim that this digest has not gone out already, and the
  *      send. An account that never opted in is never read for this and never sent anything. The
  *      digest is for yesterday (or the week before) only, whatever the reports were made for. A
- *      send that fails gives its claim back, so a re-run the same day tries again.
+ *      send that fails gives its claim back, so a re-run the same day tries again. Each send,
+ *      made or failed, is recorded in account_messages (kind agent_digest, ref the period key).
  *
  * It stops starting new work when its deadline passes and says so (`truncated`), and picks up the
  * next day. A failure on one agent or one account never stops the rest. A day that already has the
@@ -32,11 +33,12 @@
  * batches.
  */
 import { createHash } from 'node:crypto';
-import { defaultAppBase } from '@/i18n/emails/agentReport';
+import { AGENT_DIGEST_TEMPLATE_VERSION, defaultAppBase } from '@/i18n/emails/agentReport';
+import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
 import { resolveAlertRecipient } from '@/lib/verifyAlertRecipient';
 import { claimDigest, listOptedIn, releaseDigest } from './deliveryStore';
 import { hasEventsInRange, readEventsInRange } from './events';
-import { sendVaultMail } from './mailer';
+import { sendVaultMail, type SendMailResult } from './mailer';
 import { addDays, dayBounds, ReportBuilder, utcDay, type ReportContent } from './report';
 import { composeDigest, countsOf, digestPeriod, shouldSend, type DigestCounts, type DigestPeriod } from './digest';
 import { defaultReportDeps, generateReport, ReportVersionLimitError, type ReportDeps } from './reports';
@@ -54,7 +56,10 @@ export interface JobDeps {
   reports: ReportDeps;
   /** The verified operator email for an account, or null. */
   recipient: (tenantId: string) => Promise<string | null>;
-  send: (mail: { to: string; subject: string; text: string }) => Promise<void>;
+  /** Sends one email; answers the mail server's result when it has one. */
+  send: (mail: { to: string; subject: string; text: string }) => Promise<SendMailResult | void>;
+  /** Writes the account's copy of the email (src/lib/accountMessages.ts); the real record when left out. */
+  record?: typeof recordAccountMessage;
   /** The site's address, for the link in the email. */
   appBase: string;
 }
@@ -63,6 +68,7 @@ export const defaultJobDeps = (): JobDeps => ({
   reports: defaultReportDeps,
   recipient: async (tenantId) => (await resolveAlertRecipient(tenantId)).email,
   send: sendVaultMail,
+  record: recordAccountMessage,
   appBase: defaultAppBase(),
 });
 
@@ -218,13 +224,16 @@ export async function runAgentReports(deps: JobDeps = defaultJobDeps(), opts: { 
         continue;
       }
       const mail = composeDigest(period, counts, deps.appBase);
+      const row = { tenantId: account.tenantId, kind: MESSAGE_KINDS.agent_digest, ref: period.key, subject: mail.subject, text: mail.text, lang: 'en', templateVersion: AGENT_DIGEST_TEMPLATE_VERSION, to };
       try {
-        await deps.send({ to, subject: mail.subject, text: mail.text });
+        const result = await deps.send({ to, subject: mail.subject, text: mail.text });
         summary.sent += 1;
+        await deps.record?.(row, outcomeFromSendResult(result));
       } catch (err) {
         logFailure('send', err);
         summary.failedSends += 1;
         await releaseDigest(account.tenantId, period.key, account.lastDigestKey);
+        await deps.record?.(row, outcomeFromError(err));
       }
     } catch (err) {
       logFailure('digest', err);

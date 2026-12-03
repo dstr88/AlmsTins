@@ -6,7 +6,8 @@ import { db } from '../../../lib/db';
 import { cancelSubscriptionNow } from '@/lib/accountDeleteBilling';
 import { almstinsPlanForSubscription } from '@/lib/billingProducts';
 import { getTenantLang } from '@/lib/i18n/userLang';
-import { getSubscriptionWelcome } from '@/i18n/emails/subscriptionWelcome';
+import { getSubscriptionWelcome, SUBSCRIPTION_WELCOME_TEMPLATE_VERSION } from '@/i18n/emails/subscriptionWelcome';
+import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
 
 // ── Email helpers ──────────────────────────────────────────────────────────────
 
@@ -88,28 +89,52 @@ async function sendOwnerDeletedAccountNotice(opts: {
 	});
 }
 
+/**
+ * The welcome to a paid plan, to the address Stripe took at checkout. Recorded in account_messages
+ * (kind subscription_welcome, ref the Stripe subscription id) under the tenant's owner member, with
+ * the hand-off result; with no mail server the row says mail_unconfigured and nothing is sent.
+ */
 async function sendWelcomeEmail(opts: {
 	customerEmail: string;
 	planId: string;
+	tenantId: string;
+	subscriptionId: string;
 	lang?: import('@/lib/i18n/locale').Lang;
 }) {
-	const mailer = getMailTransport();
-	if (!mailer) return;
-
+	const lang = opts.lang ?? 'en';
 	const planLabel = PLAN_LABELS[opts.planId] ?? opts.planId;
-	const { subject, text, html } = getSubscriptionWelcome(opts.lang ?? 'en').render({
+	const { subject, text, html } = getSubscriptionWelcome(lang).render({
 		planLabel,
 		dashboardUrl: 'https://almstins.com/dashboard',
 		appUrl: 'https://almstins.com',
 	});
+	const row = {
+		tenantId: opts.tenantId, kind: MESSAGE_KINDS.subscription_welcome, ref: opts.subscriptionId,
+		subject, text, lang, templateVersion: SUBSCRIPTION_WELCOME_TEMPLATE_VERSION, to: opts.customerEmail,
+	};
 
-	await mailer.transport.sendMail({
-		to: opts.customerEmail,
-		from: mailer.from,
-		subject,
-		text,
-		html,
-	});
+	const mailer = getMailTransport();
+	if (!mailer) {
+		await recordAccountMessage(row, { status: 'mail_unconfigured', messageId: null, error: null });
+		return;
+	}
+	try {
+		const info = (await mailer.transport.sendMail({
+			to: opts.customerEmail,
+			from: mailer.from,
+			subject,
+			text,
+			html,
+		})) as { messageId?: unknown; accepted?: unknown; rejected?: unknown } | undefined;
+		await recordAccountMessage(row, outcomeFromSendResult({
+			messageId: typeof info?.messageId === 'string' ? info.messageId : null,
+			accepted: Array.isArray(info?.accepted) ? info.accepted.map(String) : [],
+			rejected: Array.isArray(info?.rejected) ? info.rejected.map(String) : [],
+		}));
+	} catch (err) {
+		await recordAccountMessage(row, outcomeFromError(err));
+		throw err;
+	}
 }
 
 export const prerender = false;
@@ -280,7 +305,7 @@ async function handleCheckoutComplete(session: Stripe.Checkout.Session) {
 
 		Promise.allSettled([
 			sendOwnerNotification({ customerEmail, planId, tenantId, amountPaid }),
-			sendWelcomeEmail({ customerEmail, planId, lang }),
+			sendWelcomeEmail({ customerEmail, planId, tenantId, subscriptionId, lang }),
 		]).then((results) => {
 			results.forEach((r, i) => {
 				if (r.status === 'rejected') {

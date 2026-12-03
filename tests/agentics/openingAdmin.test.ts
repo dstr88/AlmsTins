@@ -10,7 +10,7 @@ import { createReceivablesDbFake, type ReceivablesDbFake } from '../helpers/rece
  */
 const holder = vi.hoisted(() => ({ db: null as any }));
 vi.mock('@/lib/db', () => ({ db: { execute: (s: any) => holder.db.execute(s), batch: (s: any, m?: any) => holder.db.batch(s, m) } }));
-const mail = vi.hoisted(() => ({ send: vi.fn<(m: any) => Promise<void>>() }));
+const mail = vi.hoisted(() => ({ send: vi.fn<(m: any) => Promise<unknown>>() }));
 vi.mock('@/lib/email', () => ({ sendMail: (m: any) => mail.send(m) }));
 const admin = vi.hoisted(() => ({ who: 'admin' as 'admin' | 'user' | 'nobody', checks: 0 }));
 vi.mock('@/lib/adminGuard', () => ({
@@ -265,5 +265,36 @@ describe('the page', () => {
     expect(css.length).toBeGreaterThan(100);
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(page).not.toMatch(/set:html|innerHTML/);
+  });
+});
+
+describe('the account\'s copy of the opening email (account_messages)', () => {
+  it('each account the email went to has one row, as sent, under its first member', async () => {
+    flag.open = true;
+    vi.resetModules();
+    route = await import('../../src/pages/api/admin/agentics-opening');
+    mail.send.mockResolvedValue({ messageId: '<o1@mail.example.test>', accepted: ['a@example.test'], rejected: [] });
+    expect((await call('POST', { apply: true })).json).toMatchObject({ sent: 2, failed: 0 });
+    const rows = fake.rows('account_messages');
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.sent_to).sort()).toEqual(['a@example.test', 'b@example.test']);
+    for (const r of rows) {
+      expect(r).toMatchObject({ kind: 'agentics_opening', ref: null, lang: 'en', template_version: 'agentics-opening/1', status: 'sent', message_id: '<o1@mail.example.test>', error: null });
+      expect(r.subject).toBe('Your Agentics vault is open');
+      expect(String(r.tenant_id)).toBeTruthy();
+      expect(String(r.user_id)).toBeTruthy();
+    }
+  });
+
+  it('with no mail transport each row says mail_unconfigured, and nobody is marked told', async () => {
+    flag.open = true;
+    delete process.env.EMAIL_SERVER;
+    vi.resetModules();
+    route = await import('../../src/pages/api/admin/agentics-opening');
+    expect((await call('POST', { apply: true })).json).toMatchObject({ sent: 0, failed: 2 });
+    const rows = fake.rows('account_messages');
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.status === 'mail_unconfigured' && r.error === null)).toBe(true);
+    expect(fake.rows('agentics_signups').every((r) => !r.opened_notified_at)).toBe(true);
   });
 });

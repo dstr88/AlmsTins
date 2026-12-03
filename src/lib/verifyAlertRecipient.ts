@@ -26,12 +26,14 @@ export const ALERT_RECIPIENT_SQL = 'COALESCE(au.alert_email, au.email)';
 export interface AlertRecipient {
   email: string | null;
   lang: Lang;
+  /** The member the address belongs to, so a record of the email can name them (account_messages). */
+  userId: string | null;
 }
 
 export async function resolveAlertRecipient(tenantId: string): Promise<AlertRecipient> {
   try {
     const res = await db.execute({
-      sql: `SELECT ${ALERT_RECIPIENT_SQL} AS email, au.lang
+      sql: `SELECT ${ALERT_RECIPIENT_SQL} AS email, au.lang, au.id AS user_id
             FROM tenant_memberships tm
             JOIN auth_users au ON au.id = tm.user_id
             WHERE tm.tenant_id = ?
@@ -40,12 +42,13 @@ export async function resolveAlertRecipient(tenantId: string): Promise<AlertReci
       args: [tenantId],
     });
     const row = res.rows[0] as Record<string, unknown> | undefined;
-    if (!row) return { email: null, lang: 'en' };
+    if (!row) return { email: null, lang: 'en', userId: null };
     const email = typeof row.email === 'string' && row.email ? row.email : null;
     const lang = typeof row.lang === 'string' && isLang(row.lang) ? row.lang : 'en';
-    return { email, lang };
+    const userId = row.user_id != null && String(row.user_id) ? String(row.user_id) : null;
+    return { email, lang, userId };
   } catch {
     // Non-fatal — no resolved email just means no alert this run.
-    return { email: null, lang: 'en' };
+    return { email: null, lang: 'en', userId: null };
   }
 }

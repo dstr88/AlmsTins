@@ -118,3 +118,6 @@ export const fr: DripLocale = {
 
 /** Verify welcome campaign locales, consumed by the campaign drip engine. */
 export const verifyWelcomeLocales: Record<Lang, DripLocale> = { en, es, fr };
+
+/** The version each sent step is recorded under (account_messages); moves with the wording of any step or of the shared template, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const VERIFY_WELCOME_DRIP_TEMPLATE_VERSION = 'drip-verify-welcome/1';

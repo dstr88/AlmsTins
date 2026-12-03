@@ -28,16 +28,18 @@
  *     A transient unreachable on both methods is NOT treated as a swap (no lapse, no alert).
  *
  * Protected by CRON_SECRET (header or ?secret=). Alerts reuse the liquidation-email
- * pattern (alert_email + sendMail + per-recipient language). Owner→world boundary
+ * pattern (alert_email + per-recipient language), and each is recorded in account_messages
+ * (kind verify_alert, ref "<alert kind>:<domain>") with the hand-off result; a failed alert is
+ * not retried, the record is what is left of it. Owner→world boundary
  * intact: we only ever read what the owner published about their OWN destinations.
  */
 
 import type { APIRoute } from 'astro';
-import { sendMail } from '@/lib/email';
+import { deliverAccountMessage, MESSAGE_KINDS } from '@/lib/accountMessages';
 import type { Lang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
 import { resolveAlertRecipient } from '@/lib/verifyAlertRecipient';
-import { getVerifyAlert, type VerifyAlertKind } from '@/i18n/emails/verifyAlert';
+import { getVerifyAlert, VERIFY_ALERT_TEMPLATE_VERSION, type VerifyAlertKind } from '@/i18n/emails/verifyAlert';
 import { listEntitiesForMonitor, monitorEntity } from '@/lib/verifyEntities';
 import { ENTITY_NOT_APPROVED } from '@/lib/verifyEntityAccess';
 import {
@@ -70,8 +72,8 @@ export const GET: APIRoute = async ({ request }) => {
 
   // Resolve a tenant's alert email + language once per run (entities/domains can share
   // one). SD1 fallback logic lives in verifyAlertRecipient.ts; this just caches it per run.
-  const ownerCache = new Map<string, { email: string | null; lang: Lang }>();
-  async function getOwner(tenantId: string): Promise<{ email: string | null; lang: Lang }> {
+  const ownerCache = new Map<string, { email: string | null; lang: Lang; userId: string | null }>();
+  async function getOwner(tenantId: string): Promise<{ email: string | null; lang: Lang; userId: string | null }> {
     const hit = ownerCache.get(tenantId);
     if (hit) return hit;
     const out = await resolveAlertRecipient(tenantId);
@@ -79,17 +81,17 @@ export const GET: APIRoute = async ({ request }) => {
     return out;
   }
 
+  /** Sends and records one alert; true when the mail server took it. */
   async function alert(tenantId: string, kind: VerifyAlertKind, domain: string, items: string[]): Promise<boolean> {
-    const { email, lang } = await getOwner(tenantId);
+    const { email, lang, userId } = await getOwner(tenantId);
     if (!email) return false;
-    try {
-      const { subject, text } = getVerifyAlert(lang).render({ kind, domain, items, appBase: APP_BASE });
-      await sendMail({ to: email, subject, text });
-      return true;
-    } catch (err) {
-      console.error('[cron/verify-monitor] email send failed', err);
-      return false;
-    }
+    const { subject, text } = getVerifyAlert(lang).render({ kind, domain, items, appBase: APP_BASE });
+    const outcome = await deliverAccountMessage({
+      tenantId, userId, kind: MESSAGE_KINDS.verify_alert, ref: `${kind}:${domain}`,
+      subject, text, lang, templateVersion: VERIFY_ALERT_TEMPLATE_VERSION, to: email,
+    });
+    if (outcome.status !== 'sent') console.error('[cron/verify-monitor] email not sent', { status: outcome.status, error: outcome.error });
+    return outcome.status === 'sent';
   }
 
   // ── Pass A: Verified Entity mirror re-validation ──────────────────────────────

@@ -104,3 +104,6 @@ const MAP: Record<Lang, PriceAlertEmailLocale> = { en, es, fr };
 export function getPriceAlertEmail(lang: Lang): PriceAlertEmailLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent alert is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const PRICE_ALERT_TEMPLATE_VERSION = 'price-alert/1';

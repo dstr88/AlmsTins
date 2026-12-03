@@ -20,7 +20,10 @@
  * code only). Who may be sent what, and how often, is ./alerts.ts and ./reportJob.ts; this file
  * does not decide that. The shared mailer is not changed: many other features use it as it is.
  */
-import { sendMail } from '@/lib/email';
+import { sendMail, type SendMailResult } from '@/lib/email';
+
+/** The mail server's answer, as the two delivery files type their sender; they reach the shared mailer only through this file. */
+export type { SendMailResult };
 
 export interface VaultMail {
   to: string;
@@ -53,8 +56,12 @@ export class MailTimeoutError extends Error {
   }
 }
 
-/** Sends one email, or throws: no transport, a refusal from the mail server, or a send that took too long. */
-export async function sendVaultMail(mail: VaultMail, opts: { timeoutMs?: number } = {}): Promise<void> {
+/**
+ * Sends one email and answers the mail server's result (its message id, so the record of the email
+ * in account_messages can keep it), or throws: no transport, a refusal from the mail server, or a
+ * send that took too long.
+ */
+export async function sendVaultMail(mail: VaultMail, opts: { timeoutMs?: number } = {}): Promise<SendMailResult> {
   // Read when called, like the other settings: the same question the shared mailer asks.
   if (!process.env.EMAIL_SERVER) throw new MailUnavailableError();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +69,7 @@ export async function sendVaultMail(mail: VaultMail, opts: { timeoutMs?: number 
     timer = setTimeout(() => reject(new MailTimeoutError()), opts.timeoutMs ?? SEND_TIMEOUT_MS);
   });
   try {
-    await Promise.race([sendMail(mail), tooSlow]);
+    return await Promise.race([sendMail(mail), tooSlow]);
   } finally {
     clearTimeout(timer);
   }

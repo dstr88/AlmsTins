@@ -39,12 +39,15 @@
  *     label and no amount; it links to the Reports page (src/i18n/emails/agentReport.ts).
  *   - Sent by the Vault's own sender (./mailer.ts), which fails when no mail transport is set up
  *     and gives a send twenty seconds, so a send that did not happen is never taken for one that did.
+ *   - Recorded, sent or failed, in account_messages (kind agent_alert, ref the agent's id): the
+ *     account's own copy of what it was told. The row names the agent, never the address.
  */
 import { resolveAlertRecipient } from '@/lib/verifyAlertRecipient';
-import { defaultAppBase, getAgentReportEmail } from '@/i18n/emails/agentReport';
+import { AGENT_ALERT_TEMPLATE_VERSION, defaultAppBase, getAgentReportEmail } from '@/i18n/emails/agentReport';
+import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
 import { claimAlert, readAlertClaim, readSettings, releaseAlert } from './deliveryStore';
 import { countUnmatchedPayments } from './events';
-import { sendVaultMail } from './mailer';
+import { sendVaultMail, type SendMailResult } from './mailer';
 import { looksLikeListed } from './lookalike';
 import { listAccountDestinations } from './store';
 
@@ -121,7 +124,10 @@ export interface AlertDeps {
   /** Every live destination in the account (./store.ts listAccountDestinations): an unmatched payment to a look-alike says so. */
   listListed?: typeof listAccountDestinations;
   recipient: (tenantId: string) => Promise<string | null>;
-  send: (mail: { to: string; subject: string; text: string }) => Promise<void>;
+  /** Sends one email; answers the mail server's result when it has one. */
+  send: (mail: { to: string; subject: string; text: string }) => Promise<SendMailResult | void>;
+  /** Writes the account's copy of the email (src/lib/accountMessages.ts); the real record when left out. */
+  record?: typeof recordAccountMessage;
   appBase: string;
 }
 
@@ -129,6 +135,7 @@ export const defaultAlertDeps = (): AlertDeps => ({
   now: () => new Date(),
   recipient: async (tenantId) => (await resolveAlertRecipient(tenantId)).email,
   send: sendVaultMail,
+  record: recordAccountMessage,
   appBase: defaultAppBase(),
 });
 
@@ -187,7 +194,14 @@ export async function alertCheck(info: CheckAlertInfo, deps: AlertDeps = default
       const payments = info.kind === 'unmatched' ? await unmatchedCount(info, previous, now, deps) : undefined;
       const lookalike = info.kind === 'unmatched' ? await unmatchedLookalike(info, deps) : undefined;
       const mail = getAgentReportEmail('en').alert({ appBase: deps.appBase, kind: info.kind, tinId: info.tinId, payments, sinceLast: previous !== null, lookalike });
-      await deps.send({ to, subject: mail.subject, text: mail.text });
+      const row = { tenantId: info.tenantId, kind: MESSAGE_KINDS.agent_alert, ref: info.tinId, subject: mail.subject, text: mail.text, lang: 'en', templateVersion: AGENT_ALERT_TEMPLATE_VERSION, to, now: () => now.getTime() };
+      try {
+        const result = await deps.send({ to, subject: mail.subject, text: mail.text });
+        await deps.record?.(row, outcomeFromSendResult(result));
+      } catch (err) {
+        await deps.record?.(row, outcomeFromError(err));
+        throw err;
+      }
       return 'sent';
     } catch (err) {
       // Nothing went out, so the hour is not spent: give the claim back before reporting the failure.
