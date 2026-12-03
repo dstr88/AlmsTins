@@ -22,11 +22,11 @@ const LIQUIDATION_QUERY = `
           timestamp
           blockExplorerUrl
           collateral {
-            amount { amount { value decimals } usd usdPerToken }
+            amount { amount { raw value decimals } usd usdPerToken }
             reserve { underlyingToken { symbol address } }
           }
           debtRepaid {
-            amount { amount { value decimals } usd }
+            amount { amount { raw value decimals } usd }
             reserve { underlyingToken { symbol } }
           }
         }
@@ -60,6 +60,43 @@ function rawToDecimal(value: string, decimals: number): number {
 	} catch {
 		return 0;
 	}
+}
+
+/**
+ * Aave's API gives an amount as a DecimalValue: `raw`, the integer in the token's base units
+ * (a BigInt serialised as a string), `decimals`, and `value`, the human figure (a BigDecimal
+ * such as "0.0963"). Until Dec 3, 2026 this read `value` alone and handed it to BigInt, which
+ * throws on a decimal point, so every seized amount came out as 0.000000 while its dollar value
+ * was right. `raw` with `decimals` is exact and wins; a finite `value` is the fallback; anything
+ * else is 0, and the sync refuses a zero amount rather than writing it.
+ */
+export function parseAaveAmount(amount: unknown): number {
+	const a = (amount ?? {}) as { raw?: unknown; value?: unknown; decimals?: unknown };
+	const decimals = Number(a.decimals);
+	const raw = typeof a.raw === 'string' || typeof a.raw === 'number' ? String(a.raw) : '';
+	if (/^\d+$/.test(raw) && Number.isFinite(decimals) && decimals >= 0) return rawToDecimal(raw, decimals);
+	const value = typeof a.value === 'string' || typeof a.value === 'number' ? Number(a.value) : NaN;
+	return Number.isFinite(value) && value >= 0 ? value : 0;
+}
+
+/** The import row's row_hash for one liquidation: how the sync and the Vault tell a written one. */
+export function liquidationRowHash(event: Pick<AaveLiquidation, 'txHash' | 'chain'>): string {
+	return `aave-liq:${event.txHash}:${event.chain}`;
+}
+
+/** Which of these liquidations the tenant's records already hold, by row_hash. */
+export async function recordedLiquidationRowHashes(
+	tenantId: string,
+	events: Array<Pick<AaveLiquidation, 'txHash' | 'chain'>>,
+): Promise<Set<string>> {
+	const hashes = [...new Set(events.map(liquidationRowHash))];
+	if (!hashes.length) return new Set();
+	const res = await db.execute({
+		sql: `SELECT row_hash FROM import_transactions
+		      WHERE tenant_id = ? AND row_hash IN (${hashes.map(() => '?').join(', ')})`,
+		args: [tenantId, ...hashes],
+	});
+	return new Set(res.rows.map((r) => String((r as Record<string, unknown>).row_hash)));
 }
 
 function toTimestampIso(value: unknown): string {
@@ -120,14 +157,10 @@ async function fetchLiquidationsForChain(
 		for (const item of items) {
 			if (item.__typename !== 'UserLiquidationCallTransaction') continue;
 
-			const colValue = String(item.collateral?.amount?.amount?.value ?? '0');
-			const colDecimals = Number(item.collateral?.amount?.amount?.decimals ?? 18);
-			const collateralAmount = rawToDecimal(colValue, colDecimals);
+			const collateralAmount = parseAaveAmount(item.collateral?.amount?.amount);
 			const collateralUsd = Number(item.collateral?.amount?.usd ?? 0);
 
-			const debtValue = String(item.debtRepaid?.amount?.amount?.value ?? '0');
-			const debtDecimals = Number(item.debtRepaid?.amount?.amount?.decimals ?? 6);
-			const debtAmount = rawToDecimal(debtValue, debtDecimals);
+			const debtAmount = parseAaveAmount(item.debtRepaid?.amount?.amount);
 			const debtUsd = Number(item.debtRepaid?.amount?.usd ?? 0);
 
 			events.push({
@@ -179,7 +212,17 @@ export async function syncLiquidationsToImportTransactions(
 	// One import per chain: each chain's rows carry their own source and batch id.
 	const byChain = new Map<string, ImportTxRow[]>();
 	for (const event of events) {
-		const rowHash = `aave-liq:${event.txHash}:${event.chain}`;
+		// A liquidation with no collateral amount is a parse failure, not an event: both
+		// bookkeeping engines skip a zero-quantity row, so writing it would hide the seizure.
+		if (!(event.collateralAmount > 0) || !Number.isFinite(event.collateralAmount)) {
+			console.warn('[syncLiquidations] refused a liquidation with no collateral amount', {
+				chain: event.chain,
+				txHash: event.txHash,
+				collateralUsd: event.collateralUsd,
+			});
+			continue;
+		}
+		const rowHash = liquidationRowHash(event);
 
 		const description =
 			`Aave liquidation on ${event.chain} — ` +

@@ -19,7 +19,6 @@ const state = vi.hoisted(() => ({
 vi.mock('@/lib/db', () => ({ db: { execute: async () => ({ rows: [], rowsAffected: 1 }) } }));
 vi.mock('@/lib/wallets', () => ({ getAllActiveWallets: async () => state.wallets }));
 vi.mock('@/lib/transactions', () => ({ bulkUpsertTransactions: vi.fn(async () => []) }));
-vi.mock('@/lib/sync/syncAaveLiquidations', () => ({ fetchAndStoreAaveLiquidations: vi.fn(async () => ({ fetched: 0, inserted: 0 })) }));
 vi.mock('@/lib/scanSync', () => {
   const empty = (params: Record<string, unknown>) => {
     state.scanned.push(String(params.address));

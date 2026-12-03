@@ -322,8 +322,8 @@ describe('other writers', () => {
 			txHash,
 			timestamp,
 			blockExplorerUrl: 'https://explorer.test/tx',
-			collateral: { amount: { amount: { value: '5000000000000000', decimals: 18 }, usd: '14.00', usdPerToken: '2800' }, reserve: { underlyingToken: { symbol: 'WETH', address: '0x' + 'e'.repeat(40) } } },
-			debtRepaid: { amount: { amount: { value: '13300000', decimals: 6 }, usd: '13.30' }, reserve: { underlyingToken: { symbol: 'USDC' } } },
+			collateral: { amount: { amount: { raw: '5000000000000000', value: '0.005', decimals: 18 }, usd: '14.00', usdPerToken: '2800' }, reserve: { underlyingToken: { symbol: 'WETH', address: '0x' + 'e'.repeat(40) } } },
+			debtRepaid: { amount: { amount: { raw: '13300000', value: '13.3', decimals: 6 }, usd: '13.30' }, reserve: { underlyingToken: { symbol: 'USDC' } } },
 		});
 		state.fetch = async (_url, init) => {
 			const chainId = (JSON.parse(init?.body ?? '{}') as { variables: { request: { chainId: number } } }).variables.request.chainId;

@@ -289,6 +289,8 @@ type AaveLiquidation = {
 	debtAmount: number;
 	debtUsd: number;
 	penaltyUsd: number;
+	/** Whether this account's records already hold the row for the event. */
+	recorded?: boolean;
 };
 
 
@@ -330,8 +332,8 @@ function LiquidationCallout({ liq }: { liq: AaveLiquidation }) {
 						</a>
 					</div>
 				)}
-				<div className="aave-liq-logged">
-					{t.liquidationLogged}
+				<div className={liq.recorded ? 'aave-liq-logged' : 'aave-liq-logged aave-liq-pending'}>
+					{liq.recorded ? t.liquidationLogged : t.liquidationNotLogged}
 				</div>
 			</div>
 		</div>

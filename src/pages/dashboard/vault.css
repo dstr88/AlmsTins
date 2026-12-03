@@ -794,6 +794,10 @@
 	color: var(--text-secondary);
 	font-size: 0.68rem;
 }
+/* The same note while the row has not been written yet. */
+.defi-summary-tin .aave-liq-logged.aave-liq-pending {
+	color: var(--text-muted);
+}
 
 /* ── Alert pill ───────────────────────────────────────────────────────────── */
 .alert-pill-wrap {

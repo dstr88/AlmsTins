@@ -56,11 +56,11 @@ const LIQUIDATION = {
 	timestamp: '2025-03-14T08:23:41.000Z',
 	blockExplorerUrl: 'https://etherscan.io/tx/0xaa',
 	collateral: {
-		amount: { amount: { value: '5000000000000000', decimals: 18 }, usd: '14.00', usdPerToken: '2800' },
+		amount: { amount: { raw: '5000000000000000', value: '0.005', decimals: 18 }, usd: '14.00', usdPerToken: '2800' },
 		reserve: { underlyingToken: { symbol: 'WETH', address: '0x00000000000000000000000000000000000000c0' } },
 	},
 	debtRepaid: {
-		amount: { amount: { value: '13300000', decimals: 6 }, usd: '13.30' },
+		amount: { amount: { raw: '13300000', value: '13.3', decimals: 6 }, usd: '13.30' },
 		reserve: { underlyingToken: { symbol: 'USDC' } },
 	},
 };
@@ -178,9 +178,16 @@ describe('the Vault liquidation card (EN/ES/FR)', () => {
 		for (const s of strings) expect(s, s).not.toMatch(TAX_WORDS);
 	});
 
-	it('the card renders the logged note, not the old taxable-disposal label', () => {
+	it.each(LANGS)('%s: the note for a liquidation not yet written says so, with no tax characterization or em dash', (lang) => {
+		const note = getAaveHealthSummary(lang).liquidationNotLogged;
+		expect(note).toMatch(/Almstins/);
+		expect(note).not.toMatch(TAX_WORDS);
+		expect(note).not.toMatch(/—|⚠/);
+	});
+
+	it('the card renders the logged note only for a recorded event, and never the old taxable-disposal label', () => {
 		const src = readFileSync(path.resolve(__dirname, '../../src/components/dashboard/AaveHealthSummary.tsx'), 'utf8');
-		expect(src).toMatch(/\{t\.liquidationLogged\}/);
+		expect(src).toMatch(/liq\.recorded \? t\.liquidationLogged : t\.liquidationNotLogged/);
 		expect(src).not.toMatch(/taxableDisposal|aave-liq-tax/);
 	});
 });

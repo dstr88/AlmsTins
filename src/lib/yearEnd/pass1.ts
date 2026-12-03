@@ -3,7 +3,8 @@
 //
 // Handles transactions where the source already tells us exactly what happened:
 //   • CEX labels (Coinbase, Crypto.com kind field)
-//   • On-chain Aave liquidations (tx_type = 'aave_liquidation')
+//   • Aave liquidations written by the liquidation sync (import rows from source aave_<chain>
+//     with category 'liquidation'), and the older on-chain rows (tx_type = 'aave_liquidation')
 //   • On-chain burns (to_address is a known burn address)
 //
 // Returns one ClassificationResult per row that was classified.
@@ -80,6 +81,23 @@ function classifyByKeywords(kind: string): { category: TaxCategory; sub?: string
 // ── Public: classify import_transactions ──────────────────────────────────────
 
 export function classifyImportTxPass1(row: RawImportTx): ClassificationResult | null {
+	// The Aave liquidation sync stores category 'liquidation' on the rows it writes (source
+	// aave_<chain>). Until Dec 3, 2026 this ignored the stored category and read the row's kind,
+	// crypto_transfer, as a transfer, so the seized collateral left the lots as a send with no
+	// proceeds instead of as the liquidation it was.
+	if (row.category === 'liquidation' && (row.source ?? '').startsWith('aave_')) {
+		return {
+			sourceType: 'import',
+			sourceId: row.id,
+			category: 'liquidation',
+			subCategory: 'aave',
+			confidence: 1.0,
+			assetSymbol: row.asset_symbol,
+			amountUsd: row.native_usd,
+			taxYear: taxYear(row.timestamp_utc),
+		};
+	}
+
 	const kind = (row.kind ?? '').trim();
 	if (!kind) return null;
 

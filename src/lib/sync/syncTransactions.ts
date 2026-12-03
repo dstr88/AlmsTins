@@ -6,7 +6,6 @@ import { buildScanUrl, fetchAccountData, fetchEthereumScan, type ScanChain } fro
 import { walletSyncRows, type WalletSyncEvmChain } from '@/lib/sync/evmSyncRows';
 import type { SupportedChain } from '@/lib/constants';
 import { DEFAULT_ERC20_CHAINS } from '@/lib/constants';
-import { fetchAndStoreAaveLiquidations } from '@/lib/sync/syncAaveLiquidations';
 import { WALLET_SYNC_EVM_CHAINS, normalizeChain } from '@/lib/chains';
 import { isEvmAddress } from '@/lib/addressFormats';
 
@@ -264,20 +263,10 @@ export async function syncWalletChain(tenantId: string, wallet: Wallet, chain: s
 		});
 	}
 
-	// Fetch and store Aave liquidation events from The Graph subgraph.
-	// Liquidations are executed by bots, so they never appear in the wallet's
-	// own txlist — the subgraph is the only reliable source.
-	try {
-		const liqStats = await fetchAndStoreAaveLiquidations(tenantId, wallet, normalizedChain);
-		if (liqStats.fetched > 0) {
-			console.info(
-				`[aaveLiquidations] wallet=${wallet.id} chain=${normalizedChain} fetched=${liqStats.fetched} inserted=${liqStats.inserted}`,
-			);
-		}
-	} catch (liqError) {
-		// Non-fatal: liquidation fetch failure should not block the normal tx sync
-		console.warn(`[aaveLiquidations] failed for wallet ${wallet.id} on ${normalizedChain}`, liqError);
-	}
+	// Aave liquidations are not in the wallet's own txlist (a bot sends the tx). They come from
+	// Aave's API through src/lib/aave/syncAaveLiquidations.ts, as import rows; the Graph hosted
+	// service this sync once read is gone (its URLs redirect to an error page), so nothing is
+	// fetched here.
 
 	console.info(
 		`Synced wallet ${wallet.id} (${wallet.address}) on ${normalizedChain}: fetched=${txs.length}, inserted=${inserted}, highestBlock=${highestBlock}`,
