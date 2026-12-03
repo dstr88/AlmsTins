@@ -326,6 +326,28 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-messages",
+    q: "Où puis-je voir les e-mails qu'Almstins m'a envoyés ?",
+    a: `<p>
+          Sous <strong>Messages</strong>, la pastille en bas à droite de chaque page connectée, à
+          côté de l'Aide. Elle garde une copie de chaque e-mail qu'Almstins vous envoie de sa
+          propre initiative : alertes de prix, avertissements de health factor Aave, avis de
+          liquidation, résumé mensuel et les autres avis de votre compte. Chacun montre l'objet,
+          l'adresse à laquelle il est parti et l'heure dans votre propre fuseau horaire, et
+          s'ouvre dans sa propre fenêtre avec le texte tel qu'il a été envoyé. Un cercle rouge sur
+          la pastille compte les messages que vous n'avez pas encore ouverts.
+        </p>
+
+        <p>
+          « Envoyé » signifie que le serveur de messagerie a accepté l'e-mail d'Almstins. Cela ne
+          veut pas dire qu'il a atteint votre boîte de réception : un fournisseur peut encore le
+          rejeter ou le classer comme indésirable, et c'est pour cela que la copie est ici. Si un
+          e-mail n'a pas pu être envoyé du tout, le message le dit et il est affiché ici à la
+          place, pour que vous gardiez ce qu'il disait. Les liens de connexion et les codes de
+          vérification ne sont jamais conservés.
+        </p>`,
+  },
+  {
     id: "faq-reconciliation",
     q: "Qu'est-ce que la vue Reconciliation ?",
     a: `<p>
