@@ -149,3 +149,6 @@ const MAP: Record<Lang, DripLocale> = { en, es, fr };
 
 /** Business campaign locales, consumed by the campaign drip engine. */
 export const businessLocales: Record<Lang, DripLocale> = MAP;
+
+/** The version each sent step is recorded under (account_messages); moves with the wording of any step or of the shared template, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const BUSINESS_DRIP_TEMPLATE_VERSION = 'drip-business/1';

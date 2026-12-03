@@ -684,3 +684,41 @@ describe('the unmatched-payment email counts the payments it covers', () => {
     expect(mail.text).not.toMatch(/\$\d|\bETH\b/);
   });
 });
+
+describe('the account\'s copy of each alert (account_messages)', () => {
+  const record = vi.fn<(input: unknown, outcome: unknown) => Promise<string | null>>(async () => 'row-id');
+  const withRecord = (now: Date = NOW) => ({ ...alertDeps(now), record });
+
+  beforeEach(() => record.mockClear());
+
+  it('a sent alert is recorded once, under the account, naming the agent and never the address', async () => {
+    expect(await alerts.alertCheck(info(), withRecord())).toBe('sent');
+    expect(record).toHaveBeenCalledTimes(1);
+    const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
+    expect(row).toMatchObject({ tenantId: A, kind: 'agent_alert', ref: 'tin-1', lang: 'en', templateVersion: 'agent-alert/1', to: 'operator-a@example.test' });
+    expect(row.subject).toBe(outbox.sent[0].subject);
+    expect(JSON.stringify(row)).not.toContain(addr(1));
+    expect(outcome).toEqual({ status: 'sent', messageId: null, error: null });
+    // The hour is spent: the next check records nothing more.
+    expect(await alerts.alertCheck(info(), withRecord())).toBe('rate_limited');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed send is recorded as failed with a short class, and the hour is still given back', async () => {
+    outbox.fail = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await alerts.alertCheck(info(), withRecord())).toBe('failed');
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(record.mock.calls[0][1]).toEqual({ status: 'failed', messageId: null, error: 'connection_refused' });
+    outbox.fail = false;
+    expect(await alerts.alertCheck(info(), withRecord(new Date(NOW.getTime() + 60_000)))).toBe('sent');
+    expect(record.mock.calls[1][1]).toMatchObject({ status: 'sent' });
+  });
+
+  it('a check that alerts nobody (no address on file, or an Established answer with the switch off) records nothing', async () => {
+    expect(await alerts.alertCheck(info({ kind: 'established' }), withRecord())).toBe('not_turned_on');
+    outbox.inboxes[A] = null;
+    expect(await alerts.alertCheck(info(), withRecord())).toBe('no_recipient');
+    expect(record).not.toHaveBeenCalled();
+  });
+});

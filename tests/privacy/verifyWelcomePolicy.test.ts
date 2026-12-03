@@ -91,7 +91,7 @@ describe('Section 4 describes the Verify welcome emails', () => {
 	it('that is what the code does: two emails, on day 0 and day 3, ended by a destination, the other series only with a wallet', () => {
 		// Read as source: the engine needs a database to load.
 		const engine = read('src/lib/onboardingDrip.ts');
-		expect(engine).toContain("'verify-welcome': { cadence: [0, 3], locales: verifyWelcomeLocales, replyTo: VERIFY_WELCOME_REPLY_TO },");
+		expect(engine).toContain("'verify-welcome': { cadence: [0, 3], locales: verifyWelcomeLocales, templateVersion: VERIFY_WELCOME_DRIP_TEMPLATE_VERSION, replyTo: VERIFY_WELCOME_REPLY_TO },");
 		expect(engine).toContain("AND NOT ${verifyStartedUser('campaign_drip.user_id')}");
 		expect(engine).toContain("AND NOT ${verifyOnlyUser('au.id')}");
 		for (const lang of LANGS) expect(verifyWelcomeLocales[lang].emails).toHaveLength(2);

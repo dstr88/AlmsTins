@@ -264,3 +264,6 @@ const MAP: Record<Lang, PromoExpiryEmailLocale> = { en, es, fr };
 export function getPromoExpiry(lang: Lang): PromoExpiryEmailLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent warning is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const PROMO_EXPIRY_TEMPLATE_VERSION = 'promo-expiry/1';

@@ -1,9 +1,9 @@
 import { db } from '@/lib/db';
-import { sendMail } from '@/lib/email';
+import { deliverAccountMessage } from '@/lib/accountMessages';
 import { insertImportBatch, type ImportTxRow } from '@/lib/importRows';
 import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
-import { getLiquidationAlert } from '@/i18n/emails/liquidationAlert';
+import { getLiquidationAlert, LIQUIDATION_ALERT_TEMPLATE_VERSION } from '@/i18n/emails/liquidationAlert';
 import { AAVE_CHAIN_BY_ID, AAVE_CHAIN_IDS, AAVE_POOL_BY_CHAIN_ID } from '@/lib/chains';
 import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
 
@@ -206,9 +206,29 @@ export async function fetchAllLiquidationsForWallet(address: string): Promise<Aa
 /** Email only about newly written liquidations this many days old or less; older ones are written silently. */
 export const NOTIFY_WITHIN_DAYS = 7;
 
+/** The account_messages kind of the liquidation notice. */
+export const LIQUIDATION_MESSAGE_KIND = 'aave_liquidation';
+/** The version rows are recorded under; it lives with the wording (src/i18n/emails/liquidationAlert.ts) and moves with it. */
+export const LIQUIDATION_NOTICE_TEMPLATE_VERSION = LIQUIDATION_ALERT_TEMPLATE_VERSION;
+/**
+ * From when a liquidation notice has a row in account_messages. An event before this was emailed
+ * (or not) with no record, so the Vault shows no email line for it rather than guessing; the
+ * owner's two Dec 3, 2026 notices are the case this exists for.
+ */
+export const NOTICE_RECORD_SINCE = '2026-12-04T00:00:00.000Z';
+
 export type LiquidationSyncOptions = {
 	notifyWithinDays?: number;
 	now?: () => number;
+};
+
+export type LiquidationSyncResult = {
+	/** New liquidation rows written to the records. */
+	written: number;
+	/** Notice emails the mail server took. */
+	notified: number;
+	/** Notice emails that failed or found no mail server; each has a row the next daily check retries. */
+	notifyFailed: number;
 };
 
 /**
@@ -226,8 +246,18 @@ export async function syncLiquidationsToImportTransactions(
 	address: string,
 	opts: LiquidationSyncOptions = {},
 ): Promise<number> {
+	return (await syncLiquidations(tenantId, address, opts)).written;
+}
+
+/** The same sync, with the notice's outcome: what the daily check reports as numbers. */
+export async function syncLiquidations(
+	tenantId: string,
+	address: string,
+	opts: LiquidationSyncOptions = {},
+): Promise<LiquidationSyncResult> {
+	const none: LiquidationSyncResult = { written: 0, notified: 0, notifyFailed: 0 };
 	const events = await fetchAllLiquidationsForWallet(address);
-	if (!events.length) return 0;
+	if (!events.length) return none;
 
 	const writable: AaveLiquidation[] = [];
 	for (const event of events) {
@@ -243,11 +273,11 @@ export async function syncLiquidationsToImportTransactions(
 		}
 		writable.push(event);
 	}
-	if (!writable.length) return 0;
+	if (!writable.length) return none;
 
 	const known = await recordedLiquidationRowHashes(tenantId, writable);
 	const fresh = writable.filter((event) => !known.has(liquidationRowHash(event)));
-	if (!fresh.length) return 0;
+	if (!fresh.length) return none;
 
 	// One import per chain: each chain's rows carry their own source and batch id.
 	const byChain = new Map<string, ImportTxRow[]>();
@@ -289,21 +319,41 @@ export async function syncLiquidationsToImportTransactions(
 		imported += result.insertedNormalized;
 	}
 
+	let notified = 0;
+	let notifyFailed = 0;
 	if (imported > 0) {
 		const days = opts.notifyWithinDays ?? NOTIFY_WITHIN_DAYS;
 		const cutoff = (opts.now ?? Date.now)() - days * 24 * 60 * 60 * 1000;
 		const recent = fresh.filter((event) => Date.parse(event.timestamp) >= cutoff);
-		if (recent.length) await sendLiquidationNotice(tenantId, address, recent);
+		if (recent.length) {
+			const outcome = await sendLiquidationNotice(tenantId, address, recent, opts.now);
+			notified = outcome.notified;
+			notifyFailed = outcome.notifyFailed;
+		}
 	}
 
-	return imported;
+	return { written: imported, notified, notifyFailed };
 }
 
-async function sendLiquidationNotice(tenantId: string, address: string, events: AaveLiquidation[]) {
+/**
+ * One email per member with the liquidation switch on, and one account_messages row per email:
+ * the subject and text as sent, the address, `sent` with the message id, or `failed` or
+ * `mail_unconfigured` for the next daily check to retry. Zero members with the switch on means
+ * nothing is stored and nothing is sent; the Vault's line for that case reads from the switch.
+ * Until Dec 3, 2026 a skipped or refused send looked the same as a sent one from outside.
+ */
+async function sendLiquidationNotice(
+	tenantId: string,
+	address: string,
+	events: AaveLiquidation[],
+	now?: () => number,
+): Promise<{ notified: number; notifyFailed: number }> {
+	let notified = 0;
+	let notifyFailed = 0;
 	try {
 		await ensureUserLangColumn();
 		const alertRes = await db.execute({
-			sql: `SELECT ${ALERT_RECIPIENT_SQL} AS alert_email, au.lang
+			sql: `SELECT au.id AS user_id, ${ALERT_RECIPIENT_SQL} AS alert_email, au.lang
 			      FROM tenant_memberships tm
 			      JOIN auth_users au ON au.id = tm.user_id
 			      WHERE tm.tenant_id = ?
@@ -311,19 +361,31 @@ async function sendLiquidationNotice(tenantId: string, address: string, events: 
 			args: [tenantId],
 		});
 		const appBase = process.env.AUTH_URL ?? 'https://almstins.com';
+		const refs = events.map(liquidationRowHash);
 		for (const row of alertRes.rows) {
-			const toEmail = typeof (row as Record<string, unknown>).alert_email === 'string'
-				? String((row as Record<string, unknown>).alert_email)
-				: null;
+			const r = row as Record<string, unknown>;
+			const toEmail = typeof r.alert_email === 'string' ? r.alert_email : null;
 			if (!toEmail) continue;
-			const rawLang = (row as Record<string, unknown>).lang;
-			const lang = typeof rawLang === 'string' && isLang(rawLang) ? rawLang : 'en';
+			const lang = typeof r.lang === 'string' && isLang(r.lang) ? r.lang : 'en';
 			const { subject, text } = getLiquidationAlert(lang).render({ address, events, appBase });
-			await sendMail({ to: toEmail, subject, text }).catch((err) => {
-				console.error('[syncLiquidations] email send failed', err);
+			const outcome = await deliverAccountMessage({
+				tenantId,
+				userId: String(r.user_id ?? ''),
+				kind: LIQUIDATION_MESSAGE_KIND,
+				ref: refs[0] ?? null,
+				refs,
+				subject,
+				text,
+				lang,
+				templateVersion: LIQUIDATION_NOTICE_TEMPLATE_VERSION,
+				to: toEmail,
+				now,
 			});
+			if (outcome.status === 'sent') notified += 1;
+			else notifyFailed += 1;
 		}
 	} catch (err) {
 		console.error('[syncLiquidations] alert query failed', err);
 	}
+	return { notified, notifyFailed };
 }

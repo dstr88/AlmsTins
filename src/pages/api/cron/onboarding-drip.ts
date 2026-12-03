@@ -5,13 +5,16 @@
  * send each enrolled/subscribed/unfinished user the NEXT email that's due (one per user per run,
  * so a backlog catches up gently). Each campaign is isolated — one failing never blocks
  * the other. Every email carries an unsubscribe link + List-Unsubscribe header, and a campaign
- * that names its own reply mailbox (campaignReplyTo) sends with it. Protected
- * by CRON_SECRET. Safe no-op if RESEND_API_KEY isn't set or nobody is due.
+ * that names its own reply mailbox (campaignReplyTo) sends with it. Each email, sent or not, is
+ * recorded in account_messages (kind campaign_drip, ref "<campaign>:<step>") under the user's owner
+ * tenant; a failed step is tried again by the next hourly run as before, with a row each time.
+ * Protected by CRON_SECRET. Safe no-op if RESEND_API_KEY isn't set or nobody is due.
  */
 import type { APIRoute } from 'astro';
 import {
-  CAMPAIGN_IDS, enrollForCampaign, getDueDrips, markStepSent, campaignLocale, campaignReplyTo,
+  CAMPAIGN_IDS, enrollForCampaign, getDueDrips, markStepSent, campaignLocale, campaignReplyTo, campaignTemplateVersion,
 } from '@/lib/onboardingDrip';
+import { MESSAGE_KINDS, outcomeFromCampaignResult, recordAccountMessage } from '@/lib/accountMessages';
 import { renderDrip } from '@/i18n/emails/dripTemplate';
 import { sendCampaignEmail, campaignEmailAvailable } from '@/lib/campaignEmail';
 import { json } from '@/lib/http';
@@ -57,6 +60,13 @@ export const GET: APIRoute = async ({ request }) => {
         const res = await sendCampaignEmail({
           to: d.email, subject, html, text, unsubscribeUrl, replyTo: campaignReplyTo(d.campaign),
         });
+        await recordAccountMessage(
+          {
+            userId: d.userId, kind: MESSAGE_KINDS.campaign_drip, ref: `${d.campaign}:${d.nextStep}`,
+            subject, text, lang: d.lang, templateVersion: campaignTemplateVersion(d.campaign), to: d.email,
+          },
+          outcomeFromCampaignResult(res),
+        );
         if (res.ok) {
           await markStepSent(d.campaign, d.userId, d.nextStep);
           sent++;

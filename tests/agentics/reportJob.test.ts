@@ -773,3 +773,45 @@ describe('the job reads only what it needs', () => {
     ]);
   });
 });
+
+describe('the account\'s copy of each digest (account_messages)', () => {
+  const record = vi.fn<(input: unknown, outcome: unknown) => Promise<string | null>>(async () => 'row-id');
+  const withRecord = (now: Date) => ({ ...deps(now), record });
+
+  beforeEach(() => record.mockClear());
+
+  it('a sent digest is recorded once, under the account, with the period as its ref and the template version', async () => {
+    const a = await newTin(A);
+    await put(A, a.id, 'registry_flagged', 'flagged', addr(1), '2026-10-17T10:00:00.000Z');
+    await opt(A, 'daily');
+    expect(await job.runAgentReports(withRecord(SUNDAY))).toMatchObject({ sent: 1 });
+    expect(record).toHaveBeenCalledTimes(1);
+    const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
+    expect(row).toMatchObject({ tenantId: A, kind: 'agent_digest', ref: 'daily:2026-10-17', lang: 'en', templateVersion: 'agent-digest/1', to: 'operator-a@example.test' });
+    expect(row.subject).toBe(sent[0].subject);
+    expect(row.text).toBe(sent[0].text);
+    expect(outcome).toEqual({ status: 'sent', messageId: null, error: null });
+  });
+
+  it('a failed send is recorded as failed with a short class, and the digest is still sent on the re-run', async () => {
+    const a = await newTin(A);
+    await put(A, a.id, 'registry_flagged', 'flagged', addr(1), '2026-10-17T10:00:00.000Z');
+    await opt(A, 'daily');
+    sendFails = true;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await job.runAgentReports(withRecord(SUNDAY))).toMatchObject({ sent: 0, failedSends: 1 });
+    expect(record.mock.calls[0][1]).toEqual({ status: 'failed', messageId: null, error: 'connection_refused' });
+    expect(JSON.stringify(record.mock.calls)).not.toContain('smtp refused');
+    sendFails = false;
+    expect(await job.runAgentReports(withRecord(SUNDAY))).toMatchObject({ sent: 1 });
+    expect(record).toHaveBeenCalledTimes(2);
+    expect(record.mock.calls[1][1]).toMatchObject({ status: 'sent' });
+  });
+
+  it('an account that asked for nothing, or has nothing to say, is recorded nothing', async () => {
+    await newTin(A);
+    await opt(A, 'daily'); // the tin had no event, so there is nothing to say
+    expect(await job.runAgentReports(withRecord(SUNDAY))).toMatchObject({ sent: 0 });
+    expect(record).not.toHaveBeenCalled();
+  });
+});

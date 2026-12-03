@@ -678,3 +678,38 @@ describe('the admin page\'s notes: country and last visit', () => {
     expect(sendMail).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('the account\'s copy of the letter (account_messages)', () => {
+  const record = vi.fn<(input: unknown, outcome: unknown) => Promise<string | null>>(async () => 'row-id');
+
+  beforeEach(() => record.mockClear());
+
+  it('a sent letter is recorded once, under the account, as sent, with the template version', async () => {
+    expect(await signup.welcomeOnFirstVisit({ tenantId: A, email: EMAIL }, deps({ record }))).toBe('sent');
+    expect(record).toHaveBeenCalledTimes(1);
+    const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
+    expect(row).toMatchObject({ tenantId: A, kind: 'agentics_welcome', ref: null, lang: 'en', templateVersion: 'agentics-welcome/1', to: EMAIL });
+    expect(row.subject).toBe(sendMail.mock.calls[0][0].subject);
+    expect(row.text).toBe(sendMail.mock.calls[0][0].text);
+    expect(outcome).toEqual({ status: 'sent', messageId: null, error: null });
+    // A second visit sends nothing, so nothing more is recorded.
+    expect(await signup.welcomeOnFirstVisit({ tenantId: A, email: EMAIL }, deps({ record }))).toBe('already');
+    expect(record).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused send is recorded as failed with a short class, never the server\'s line', async () => {
+    sendMail.mockRejectedValueOnce(Object.assign(new Error(`550 mailbox ${EMAIL} unavailable`), { name: 'SMTPError', code: 'EENVELOPE' }));
+    expect(await signup.welcomeOnFirstVisit({ tenantId: A, email: EMAIL }, deps({ record }))).toBe('failed');
+    expect(record).toHaveBeenCalledTimes(1);
+    const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
+    expect(row).toMatchObject({ tenantId: A, kind: 'agentics_welcome', to: EMAIL });
+    expect(outcome).toEqual({ status: 'failed', messageId: null, error: 'recipient_refused' });
+    expect(JSON.stringify(outcome)).not.toContain('mailbox');
+  });
+
+  it('with no mail server the shared mailer skips, and the record says mail_unconfigured, not sent', async () => {
+    sendMail.mockResolvedValueOnce({ skipped: 'mail_unconfigured' } as never);
+    expect(await signup.welcomeOnFirstVisit({ tenantId: A, email: EMAIL }, deps({ record }))).toBe('sent');
+    expect(record.mock.calls[0][1]).toEqual({ status: 'mail_unconfigured', messageId: null, error: null });
+  });
+});

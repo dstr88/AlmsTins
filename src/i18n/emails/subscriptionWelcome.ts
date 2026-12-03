@@ -143,3 +143,6 @@ const MAP: Record<Lang, SubscriptionWelcomeLocale> = { en, es, fr };
 export function getSubscriptionWelcome(lang: Lang): SubscriptionWelcomeLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent welcome is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const SUBSCRIPTION_WELCOME_TEMPLATE_VERSION = 'subscription-welcome/1';

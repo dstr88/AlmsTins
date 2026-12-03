@@ -117,3 +117,6 @@ const MAP: Record<Lang, LiquidationAlertLocale> = { en, es, fr };
 export function getLiquidationAlert(lang: Lang): LiquidationAlertLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent notice is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const LIQUIDATION_ALERT_TEMPLATE_VERSION = 'liquidation-alert/1';

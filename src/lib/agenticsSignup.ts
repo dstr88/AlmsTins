@@ -26,7 +26,8 @@
 import { db } from '@/lib/db';
 import { sendMail as realSendMail } from '@/lib/email';
 import { sendVaultMail } from '@/lib/agentVault/mailer';
-import { renderAgenticsOpening, renderAgenticsWelcomeFor } from '@/i18n/emails/agenticsWelcome';
+import { AGENTICS_OPENING_TEMPLATE_VERSION, AGENTICS_WELCOME_TEMPLATE_VERSION, renderAgenticsOpening, renderAgenticsWelcomeFor } from '@/i18n/emails/agenticsWelcome';
+import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
 import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { cleanSource, DEFAULT_SOURCE } from '@/lib/agenticsSource';
 import { isOwner, OWNER_TENANT_ID } from '@/lib/owner';
@@ -176,6 +177,8 @@ export type WelcomeOutcome = 'sent' | 'already' | 'no_email' | 'failed';
 
 export interface WelcomeDeps {
   send: typeof realSendMail;
+  /** Writes the account's copy of the letter (src/lib/accountMessages.ts); the real record when left out. */
+  record?: typeof recordAccountMessage;
   now: () => Date;
   /** The site's address with no trailing slash. */
   appUrl: string;
@@ -194,6 +197,7 @@ export function siteUrl(env: string | undefined = process.env.AUTH_URL): string 
 
 const defaultDeps = (): WelcomeDeps => ({
   send: realSendMail,
+  record: recordAccountMessage,
   now: () => new Date(),
   appUrl: siteUrl(),
   replyTo: 'support@almstins.com',
@@ -224,7 +228,16 @@ export async function welcomeOnFirstVisit(
     claimed = await claimWelcome(input.tenantId, deps.now());
     if (!claimed) return 'already';
     const letter = renderAgenticsWelcomeFor(deps.appUrl.replace(/\/+$/, ''), deps.vaultOpen);
-    await deps.send({ to: email, subject: letter.subject, text: letter.text, html: letter.html, replyTo: deps.replyTo });
+    const row = { tenantId: input.tenantId, kind: MESSAGE_KINDS.agentics_welcome, ref: null, subject: letter.subject, text: letter.text, lang: 'en', templateVersion: AGENTICS_WELCOME_TEMPLATE_VERSION, to: email, now: () => deps.now().getTime() };
+    let result: Awaited<ReturnType<typeof realSendMail>>;
+    try {
+      result = await deps.send({ to: email, subject: letter.subject, text: letter.text, html: letter.html, replyTo: deps.replyTo });
+    } catch (err) {
+      await deps.record?.(row, outcomeFromError(err));
+      throw err;
+    }
+    // The shared mailer skips quietly with no mail server; the record says so instead of "sent".
+    await deps.record?.(row, outcomeFromSendResult(result));
     await markWelcomed(input.tenantId, deps.now(), deps.vaultOpen);
     return 'sent';
   } catch (err) {
@@ -326,7 +339,10 @@ export interface OpeningMail {
 export const OPENING_SEND_TIMEOUT_MS = 8_000;
 
 export interface OpeningDeps {
-  send: (mail: OpeningMail) => Promise<void>;
+  /** Sends one email; answers the mail server's result when it has one. */
+  send: (mail: OpeningMail) => Promise<Awaited<ReturnType<typeof realSendMail>> | void>;
+  /** Writes the account's copy of the email (src/lib/accountMessages.ts); the real record when left out. */
+  record?: typeof recordAccountMessage;
   now: () => Date;
   appUrl: string;
   replyTo: string;
@@ -337,6 +353,7 @@ export const defaultOpeningDeps = (): OpeningDeps => ({
   // Not the shared mailer: it returns quietly when no mail transport is set up, and this job would then
   // mark every account told for a mail that never went. This one throws, and gives a send a short time.
   send: (mail) => sendVaultMail(mail, { timeoutMs: OPENING_SEND_TIMEOUT_MS }),
+  record: recordAccountMessage,
   now: () => new Date(),
   appUrl: siteUrl(),
   replyTo: 'support@almstins.com',
@@ -405,7 +422,14 @@ export async function sendOpeningNotices(
         noEmail += 1;
         continue;
       }
-      await deps.send({ to: email, subject: letter.subject, text: letter.text, html: letter.html, replyTo: deps.replyTo });
+      const row = { tenantId, kind: MESSAGE_KINDS.agentics_opening, ref: null, subject: letter.subject, text: letter.text, lang: 'en', templateVersion: AGENTICS_OPENING_TEMPLATE_VERSION, to: email, now: () => deps.now().getTime() };
+      try {
+        const result = await deps.send({ to: email, subject: letter.subject, text: letter.text, html: letter.html, replyTo: deps.replyTo });
+        await deps.record?.(row, outcomeFromSendResult(result));
+      } catch (err) {
+        await deps.record?.(row, outcomeFromError(err));
+        throw err;
+      }
     } catch (err) {
       const e = err as { name?: unknown; code?: unknown } | null;
       console.error('[agentics] opening email not sent', { name: String(e?.name ?? 'Error'), code: String(e?.code ?? '') });

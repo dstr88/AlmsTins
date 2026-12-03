@@ -98,3 +98,46 @@ describe('promo-expiry warnings', () => {
     expect(select).not.toMatch(/julianday|strftime/);
   });
 });
+
+describe('the account\'s copy of each warning (account_messages)', () => {
+  const inserts = () => state.calls.filter((c) => /INSERT INTO account_messages/.test(c.sql));
+  const row = () => {
+    const [, tenantId, userId, kind, ref, , subject, text, lang, templateVersion, sentTo, status, , , messageId, error] = inserts()[0].args;
+    return { tenantId, userId, kind, ref, subject, text, lang, templateVersion, sentTo, status, messageId, error };
+  };
+  const due = () => ({
+    redemption_id: 'r9', tenant_id: 't1', code: 'PROMO', access_expires_at: inDays(5),
+    warning_30d_sent_at: null, warning_7d_sent_at: null, email: 'a@example.test', user_id: 'u1', lang: 'es',
+  });
+
+  it('writes one row with the warning as sent, under the owner it went to, with the template version', async () => {
+    mail.sendMail.mockResolvedValue({ messageId: '<p1@mail.example.test>', accepted: ['a@example.test'], rejected: [] });
+    state.rows = [due()];
+    await run();
+    expect(inserts()).toHaveLength(1);
+    expect(row()).toMatchObject({ tenantId: 't1', userId: 'u1', kind: 'promo_expiry', ref: 'r9', lang: 'es', templateVersion: 'promo-expiry/1', sentTo: 'a@example.test', status: 'sent', messageId: '<p1@mail.example.test>', error: null });
+    expect(String(row().text)).toContain('5');
+    expect(oneLine(state.calls[0].sql)).toContain('au.id AS user_id');
+    expect(updates()).toHaveLength(1);
+  });
+
+  it('a refused send writes the row as failed and stamps nothing, so the next run sends it again', async () => {
+    mail.sendMail.mockRejectedValue(Object.assign(new Error('550 no such user a@example.test'), { code: 'EENVELOPE', responseCode: 550 }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    state.rows = [due()];
+    const body = await (await run()).json();
+    expect(body.sent).toBe(0);
+    expect(row()).toMatchObject({ status: 'failed', error: 'recipient_refused', messageId: null });
+    expect(JSON.stringify(inserts()[0].args)).not.toContain('no such user');
+    expect(updates()).toHaveLength(0);
+  });
+
+  it('no mail server writes mail_unconfigured and still stamps the column, as the quiet skip did before', async () => {
+    mail.sendMail.mockResolvedValue({ skipped: 'mail_unconfigured' });
+    state.rows = [due()];
+    const body = await (await run()).json();
+    expect(body.sent).toBe(0);
+    expect(row()).toMatchObject({ status: 'mail_unconfigured', error: null });
+    expect(updates()).toHaveLength(1);
+  });
+});

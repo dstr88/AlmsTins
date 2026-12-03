@@ -104,3 +104,6 @@ const MAP: Record<Lang, HealthAlertEmailLocale> = { en, es, fr };
 export function getHealthAlert(lang: Lang): HealthAlertEmailLocale {
   return MAP[lang] ?? en;
 }
+
+/** The version each sent warning is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
+export const HEALTH_ALERT_TEMPLATE_VERSION = 'health-alert/1';

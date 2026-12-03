@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
 
 /**
  * GET /api/cron/petro-tins-reminder keeps running while PetroTins is owner-only, but it may
@@ -7,6 +9,10 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
  * public repo, so while owner-only it is a bare { ok: true }: no tenant IDs, no counts. The
  * email's link goes through sign-in. No database: '@/lib/db' records each statement and
  * answers from `state`.
+ *
+ * Since Dec 3, 2026 the other automatic emails write a row to account_messages
+ * (src/lib/accountMessages.ts). PetroTins is left out of that for now at the owner's request:
+ * the reminder writes no row, and no PetroTins source imports the helper.
  */
 const OTHER_TENANT_ID = '00000000-0000-4000-8000-000000000002';
 
@@ -107,6 +113,29 @@ describe('PetroTins reminder cron while PetroTins is owner-only', () => {
 		state.failTenantQuery = true;
 		const res = await run();
 		expect(await res.json()).toEqual({ ok: true });
+	});
+
+	it('writes no account_messages row for the reminder it sends (PetroTins is left out for now)', async () => {
+		state.tenantRows = [{ tenant_id: OWNER_TENANT_ID }];
+		mail.sendMail.mockResolvedValue({ messageId: '<p1@mail.example.test>', accepted: ['owner@example.test'], rejected: [] });
+		await run();
+		expect(mail.sendMail).toHaveBeenCalledTimes(1);
+		expect(state.calls.filter((c) => /account_messages/i.test(c.sql))).toEqual([]);
+	});
+
+	it('no PetroTins source touches the account_messages record', () => {
+		const root = path.resolve(__dirname, '../../src');
+		const files: string[] = [];
+		const walk = (dir: string) => {
+			for (const name of readdirSync(dir)) {
+				const full = path.join(dir, name);
+				if (statSync(full).isDirectory()) walk(full);
+				else if (/petro/i.test(path.relative(root, full))) files.push(full);
+			}
+		};
+		walk(root);
+		expect(files.map((f) => path.relative(root, f))).toContain('pages/api/cron/petro-tins-reminder.ts');
+		for (const f of files) expect(readFileSync(f, 'utf8'), path.relative(root, f)).not.toMatch(/accountMessages|account_messages/);
 	});
 
 	it('still refuses a wrong secret', async () => {

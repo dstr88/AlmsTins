@@ -8,15 +8,20 @@
  *   - 30-day warning  (warning_30d_sent_at)
  *   - 7-day warning   (warning_7d_sent_at)
  *
+ * Each warning is recorded in account_messages (kind promo_expiry, ref the redemption id) with the
+ * hand-off result. A failed warning is not retried on its row; the column stays empty, so the next
+ * daily run sends it again, with a row of its own. No mail server stamps the column as a send did
+ * before, so the warning is not rebuilt every day for nothing.
+ *
  * Protected by CRON_SECRET header or ?secret= query param.
  */
 
 import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
-import { sendMail } from '@/lib/email';
+import { deliverAccountMessage, MESSAGE_KINDS } from '@/lib/accountMessages';
 import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
-import { getPromoExpiry } from '@/i18n/emails/promoExpiry';
+import { getPromoExpiry, PROMO_EXPIRY_TEMPLATE_VERSION } from '@/i18n/emails/promoExpiry';
 import { formatDate } from '@/lib/format';
 import { json } from '@/lib/http';
 
@@ -65,6 +70,7 @@ export const GET: APIRoute = async ({ request }) => {
       pr.warning_30d_sent_at,
       pr.warning_7d_sent_at,
       COALESCE(au.alert_email, au.email) AS email,
+      au.id                  AS user_id,
       au.lang                AS lang
     FROM promo_redemptions pr
     JOIN tenant_memberships tm ON tm.tenant_id = pr.tenant_id AND tm.role = 'owner'
@@ -106,12 +112,23 @@ export const GET: APIRoute = async ({ request }) => {
       dashboardUrl: `${APP_BASE}/dashboard`,
     });
 
-    let sent = false;
-    try {
-      await sendMail({ to: email, subject, text, html });
-      sent = true;
-
-      // Mark as sent. The 7d warning also stamps the 30d column when it is still
+    const outcome = await deliverAccountMessage({
+      tenantId: String(row.tenant_id ?? ''),
+      userId: String(row.user_id ?? ''),
+      kind: MESSAGE_KINDS.promo_expiry,
+      ref: redemptionId,
+      subject,
+      text,
+      html,
+      lang,
+      templateVersion: PROMO_EXPIRY_TEMPLATE_VERSION,
+      to: email,
+    });
+    const sent = outcome.status === 'sent';
+    if (outcome.status === 'failed') {
+      console.error(`[cron/promo-expiry] Failed to send to ${email} (${outcome.error})`);
+    } else {
+      // Mark as sent (a skip for no mail server counts too, as it did before). The 7d warning also stamps the 30d column when it is still
       // empty (a promo that entered the 7-day window without a 30d warning), so the
       // next run does not send a 30d warning after it.
       const now = `to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
@@ -123,9 +140,7 @@ export const GET: APIRoute = async ({ request }) => {
         args: [redemptionId],
       });
 
-      console.log(`[cron/promo-expiry] Sent ${type} warning to ${email} (${days} days left)`);
-    } catch (err) {
-      console.error(`[cron/promo-expiry] Failed to send to ${email}:`, err);
+      console.log(`[cron/promo-expiry] ${type} warning ${outcome.status} to ${email} (${days} days left)`);
     }
 
     results.push({ redemptionId, email, days, type, sent });

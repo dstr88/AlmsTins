@@ -5,8 +5,11 @@ import path from 'node:path';
 /**
  * GET /api/cron/aave-liquidations: the daily liquidation check (GitHub Actions "Aave
  * Liquidations"). Until Dec 3, 2026 a liquidation reached the records, and the account, only
- * on the Monday Aave sync. No database and no network: '@/lib/db' answers the wallet SELECT with
- * the columns it names, and the liquidation sync is a spy.
+ * on the Monday Aave sync. Since the same day each notice is recorded in account_messages, the
+ * response counts `notified`, `notifyFailed` and `retried` (numbers only, for the public Actions
+ * log), and the check retries notices that failed on an earlier day. No database and no network:
+ * '@/lib/db' answers the wallet SELECT with the columns it names, and the liquidation sync and
+ * the retry are spies.
  */
 
 const state = vi.hoisted(() => ({
@@ -25,8 +28,15 @@ vi.mock('@/lib/db', () => ({
 	},
 }));
 
-const liquidations = vi.hoisted(() => ({ syncLiquidationsToImportTransactions: vi.fn() }));
+const liquidations = vi.hoisted(() => ({
+	syncLiquidationsToImportTransactions: vi.fn(),
+	syncLiquidations: vi.fn(),
+	LIQUIDATION_MESSAGE_KIND: 'aave_liquidation',
+}));
 vi.mock('@/lib/aave/syncAaveLiquidations', () => liquidations);
+const messages = vi.hoisted(() => ({ retryFailedMessages: vi.fn() }));
+vi.mock('@/lib/accountMessages', () => messages);
+vi.mock('@/lib/email', () => ({ sendMail: vi.fn() }));
 
 import { GET } from '../../src/pages/api/cron/aave-liquidations';
 
@@ -48,8 +58,10 @@ async function run(headers: Record<string, string> = { 'x-cron-secret': 'test-se
 
 beforeEach(() => {
 	state.wallets = [];
-	liquidations.syncLiquidationsToImportTransactions.mockReset();
-	liquidations.syncLiquidationsToImportTransactions.mockResolvedValue(0);
+	liquidations.syncLiquidations.mockReset();
+	liquidations.syncLiquidations.mockResolvedValue({ written: 0, notified: 0, notifyFailed: 0 });
+	messages.retryFailedMessages.mockReset();
+	messages.retryFailedMessages.mockResolvedValue({ retried: 0, sent: 0, failed: 0 });
 	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	vi.stubEnv('CRON_SECRET', 'test-secret');
 	vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -67,7 +79,8 @@ describe('the daily liquidation check', () => {
 	it('refuses a call without the cron secret', async () => {
 		const { status } = await run({});
 		expect(status).toBe(401);
-		expect(liquidations.syncLiquidationsToImportTransactions).not.toHaveBeenCalled();
+		expect(liquidations.syncLiquidations).not.toHaveBeenCalled();
+		expect(messages.retryFailedMessages).not.toHaveBeenCalled();
 	});
 
 	it('checks every EVM wallet under its own tenant and skips a bitcoin-only one', async () => {
@@ -76,11 +89,22 @@ describe('the daily liquidation check', () => {
 			wallet('b', 't2', EVM2, ['avalanche']),
 			wallet('c', 't1', BTC, '["bitcoin"]'),
 		];
-		liquidations.syncLiquidationsToImportTransactions.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
+		liquidations.syncLiquidations
+			.mockResolvedValueOnce({ written: 2, notified: 1, notifyFailed: 1 })
+			.mockResolvedValueOnce({ written: 0, notified: 0, notifyFailed: 0 });
+		messages.retryFailedMessages.mockResolvedValueOnce({ retried: 2, sent: 1, failed: 1 });
 		const { status, body } = await run();
 		expect(status).toBe(200);
-		expect(liquidations.syncLiquidationsToImportTransactions.mock.calls).toEqual([['t1', EVM], ['t2', EVM2]]);
-		expect(body).toMatchObject({ ok: true, total: 3, checked: 2, skipped: 1, failed: 0, written: 2 });
+		expect(liquidations.syncLiquidations.mock.calls).toEqual([['t1', EVM], ['t2', EVM2]]);
+		expect(body).toMatchObject({ ok: true, total: 3, checked: 2, skipped: 1, failed: 0, written: 2, notified: 1, notifyFailed: 1, retried: 2 });
+		// The retry runs once per check, for the liquidation notice kind, after the wallets.
+		expect(messages.retryFailedMessages).toHaveBeenCalledTimes(1);
+		expect(messages.retryFailedMessages).toHaveBeenCalledWith({ kind: 'aave_liquidation' });
+		// Everything the workflow prints is a number or true/false; the rest sits under results.
+		for (const [key, value] of Object.entries(body)) {
+			if (key === 'results') continue;
+			expect(['number', 'boolean'], key).toContain(typeof value);
+		}
 		expect(body.results.map((r: { walletId: string; status: string }) => [r.walletId, r.status])).toEqual([
 			['a', 'checked'], ['b', 'checked'], ['c', 'skipped'],
 		]);
@@ -88,9 +112,9 @@ describe('the daily liquidation check', () => {
 
 	it('a wallet whose check throws is counted failed and the rest still run', async () => {
 		state.wallets = [wallet('a', 't1', EVM, null), wallet('b', 't2', EVM2, null)];
-		liquidations.syncLiquidationsToImportTransactions.mockRejectedValueOnce(new Error('aave down')).mockResolvedValueOnce(1);
+		liquidations.syncLiquidations.mockRejectedValueOnce(new Error('aave down')).mockResolvedValueOnce({ written: 1, notified: 1, notifyFailed: 0 });
 		const { body } = await run();
-		expect(body).toMatchObject({ checked: 1, failed: 1, written: 1 });
+		expect(body).toMatchObject({ checked: 1, failed: 1, written: 1, notified: 1, notifyFailed: 0, retried: 0 });
 		expect(body.results[0]).toMatchObject({ walletId: 'a', status: 'failed', error: 'aave down' });
 	});
 });

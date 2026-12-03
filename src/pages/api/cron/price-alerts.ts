@@ -5,6 +5,11 @@
  * Fires an email when the current price crosses their configured threshold.
  * Rate-limited to once every 4 hours per alert to avoid spam.
  *
+ * Each alert is recorded in account_messages (kind price_alert, ref the alert id) with the hand-off
+ * result: sent, failed, or mail_unconfigured. A failed alert is not retried here; the next run fires
+ * it again while the price is still past the threshold. No mail server stamps the rate limit as a
+ * send did before, so an unconfigured deployment writes one row per 4 hours, not one per run.
+ *
  * Protected by CRON_SECRET — never exposes user sessions.
  * Called by the GitHub Actions workflow: .github/workflows/price-alerts.yml
  */
@@ -12,10 +17,10 @@
 import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { getTickersUSD } from '@/lib/coinpaprikaProvider';
-import { sendMail } from '@/lib/email';
+import { deliverAccountMessage, MESSAGE_KINDS } from '@/lib/accountMessages';
 import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
-import { getPriceAlertEmail } from '@/i18n/emails/priceAlert';
+import { getPriceAlertEmail, PRICE_ALERT_TEMPLATE_VERSION } from '@/i18n/emails/priceAlert';
 import { formatUsd } from '@/lib/format';
 import { json } from '@/lib/http';
 
@@ -44,6 +49,8 @@ export const GET: APIRoute = async ({ request }) => {
 	const rows = await db.execute(`
 		SELECT
 			pap.id              AS alert_id,
+			pap.user_id,
+			pap.tenant_id,
 			pap.asset_symbol,
 			pap.direction,
 			pap.threshold,
@@ -59,6 +66,8 @@ export const GET: APIRoute = async ({ request }) => {
 
 	type PrefRow = {
 		alert_id: unknown;
+		user_id: unknown;
+		tenant_id: unknown;
 		asset_symbol: unknown;
 		direction: unknown;
 		threshold: unknown;
@@ -137,23 +146,35 @@ export const GET: APIRoute = async ({ request }) => {
 		// Send email
 		const fmtPrice = formatUsd(currentPrice);
 		const fmtThreshold = formatUsd(threshold);
-			const lang = typeof pref.lang === 'string' && isLang(pref.lang) ? pref.lang : 'en';
-			const rendered = getPriceAlertEmail(lang).render({ symbol, fmtPrice, fmtThreshold, direction, appBase: APP_BASE });
+		const lang = typeof pref.lang === 'string' && isLang(pref.lang) ? pref.lang : 'en';
+		const rendered = getPriceAlertEmail(lang).render({ symbol, fmtPrice, fmtThreshold, direction, appBase: APP_BASE });
 
-			try {
-				await sendMail({ to: toEmail, subject: rendered.subject, text: rendered.text });
+		const outcome = await deliverAccountMessage({
+			tenantId: String(pref.tenant_id ?? ''),
+			userId: String(pref.user_id ?? ''),
+			kind: MESSAGE_KINDS.price_alert,
+			ref: alertId,
+			subject: rendered.subject,
+			text: rendered.text,
+			lang,
+			templateVersion: PRICE_ALERT_TEMPLATE_VERSION,
+			to: toEmail,
+		});
 
-			await db.execute({
-				sql: `UPDATE price_alert_preferences SET last_alerted_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') WHERE id = ?`,
-				args: [alertId],
-			});
-
-			console.log(`[cron/price-alerts] Sent alert to ${toEmail} — ${symbol} ${direction} ${threshold} (current: ${currentPrice})`);
-			results.push({ alertId, symbol, status: 'alerted', price: currentPrice });
-		} catch (err) {
-			console.error(`[cron/price-alerts] Email failed for ${symbol}`, err);
+		if (outcome.status === 'failed') {
+			console.error(`[cron/price-alerts] Email failed for ${symbol} (${outcome.error})`);
 			results.push({ alertId, symbol, status: 'email-error', price: currentPrice });
+			continue;
 		}
+
+		// A skip for no mail server stamps the rate limit too, as it did before.
+		await db.execute({
+			sql: `UPDATE price_alert_preferences SET last_alerted_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') WHERE id = ?`,
+			args: [alertId],
+		});
+
+		console.log(`[cron/price-alerts] Alert ${outcome.status} to ${toEmail} — ${symbol} ${direction} ${threshold} (current: ${currentPrice})`);
+		results.push({ alertId, symbol, status: outcome.status === 'sent' ? 'alerted' : 'mail-unconfigured', price: currentPrice });
 	}
 
 	const elapsed  = Date.now() - startedAt;

@@ -19,6 +19,22 @@ function getTransport() {
   return _transport;
 }
 
+/**
+ * What a send came back with. The mail server's answer (its message id, which recipients it took
+ * and which it refused), or `skipped` when no mail server is configured. Until Dec 3, 2026 both
+ * returned nothing, so a job that stored "sent" could not tell a hand-off from a skip; the first
+ * liquidation notice left no trace of which it was. Callers that only fire and forget may still
+ * ignore the result.
+ */
+export type SendMailResult =
+	| { messageId: string | null; accepted: string[]; rejected: string[] }
+	| { skipped: 'mail_unconfigured' };
+
+const addresses = (list: unknown): string[] =>
+	Array.isArray(list)
+		? list.map((a) => (typeof a === 'string' ? a : typeof a === 'object' && a && 'address' in a ? String((a as { address: unknown }).address) : '')).filter(Boolean)
+		: [];
+
 export async function sendMail({
   to,
   subject,
@@ -32,13 +48,13 @@ export async function sendMail({
   html?: string;
   /** Where a reply goes. Mail sent on a user's behalf should reach the user, not no-reply. */
   replyTo?: string | null;
-}): Promise<void> {
+}): Promise<SendMailResult> {
   if (!EMAIL_SERVER) {
     console.warn('[email] EMAIL_SERVER not set — skipping send');
-    return;
+    return { skipped: 'mail_unconfigured' };
   }
   const transport = getTransport();
-  await transport.sendMail({
+  const info = await transport.sendMail({
     from: EMAIL_FROM,
     to: Array.isArray(to) ? to.join(', ') : to,
     ...(replyTo ? { replyTo } : {}),
@@ -46,4 +62,10 @@ export async function sendMail({
     text,
     html: html ?? text.replace(/\n/g, '<br>'),
   });
+  const answer = (info ?? {}) as { messageId?: unknown; accepted?: unknown; rejected?: unknown };
+  return {
+    messageId: typeof answer.messageId === 'string' && answer.messageId ? answer.messageId : null,
+    accepted: addresses(answer.accepted),
+    rejected: addresses(answer.rejected),
+  };
 }

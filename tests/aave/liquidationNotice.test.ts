@@ -10,7 +10,10 @@ import path from 'node:path';
  * Pins: the address rule is the one the rest of the app uses (alert email, else sign-in email),
  * for the notice and for the health-factor warning; the notice names each event; only new
  * events of the last 7 days are emailed, and older ones are written silently; an event already
- * in the records is neither written nor announced. No database and no network.
+ * in the records is neither written nor announced. Since Dec 3, 2026 each notice also writes one
+ * account_messages row with the text as sent and the hand-off result: sent with the message id,
+ * failed with a short error class, or mail_unconfigured; none when no member has the switch on.
+ * No database and no network.
  */
 
 const state = vi.hoisted(() => ({
@@ -36,11 +39,20 @@ vi.mock('@/lib/db', () => {
 		},
 	};
 });
-const mail = vi.hoisted(() => ({ sendMail: vi.fn(async (_m: { to: string; subject: string; text: string }) => undefined) }));
+const mail = vi.hoisted(() => ({
+	sendMail: vi.fn(async (m: { to: string; subject: string; text: string }): Promise<unknown> => ({ messageId: '<m1@mail.example.test>', accepted: [m.to], rejected: [] })),
+}));
 vi.mock('@/lib/email', () => mail);
 vi.mock('@/lib/i18n/userLang', () => ({ ensureUserLangColumn: async () => {} }));
 
-import { liquidationRowHash, syncLiquidationsToImportTransactions, NOTIFY_WITHIN_DAYS } from '../../src/lib/aave/syncAaveLiquidations';
+import {
+	liquidationRowHash,
+	syncLiquidations,
+	syncLiquidationsToImportTransactions,
+	LIQUIDATION_MESSAGE_KIND,
+	LIQUIDATION_NOTICE_TEMPLATE_VERSION,
+	NOTIFY_WITHIN_DAYS,
+} from '../../src/lib/aave/syncAaveLiquidations';
 import { getLiquidationAlert } from '../../src/i18n/emails/liquidationAlert';
 import { ALERT_RECIPIENT_SQL } from '../../src/lib/verifyAlertRecipient';
 
@@ -82,14 +94,16 @@ function answerWith(items: Array<ReturnType<typeof liquidation>>) {
 }
 
 const inserted = () => state.calls.filter((c) => /INSERT INTO import_transactions/.test(c.sql));
+const messageRows = () => state.calls.filter((c) => /INSERT INTO account_messages/.test(c.sql));
 const recipientQuery = () => state.calls.find((c) => /FROM tenant_memberships/.test(c.sql));
 const sync = () => syncLiquidationsToImportTransactions('tenant-a', WALLET, { now: () => NOW });
 
 beforeEach(() => {
 	state.calls = [];
 	state.recordedHashes = [];
-	state.recipients = [{ alert_email: 'owner@example.test', lang: 'en' }];
+	state.recipients = [{ user_id: 'user-1', alert_email: 'owner@example.test', lang: 'en' }];
 	mail.sendMail.mockClear();
+	mail.sendMail.mockImplementation(async (m) => ({ messageId: '<m1@mail.example.test>', accepted: [m.to], rejected: [] }));
 });
 
 afterEach(() => {
@@ -101,6 +115,7 @@ describe('who the notice reaches', () => {
 		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
 		await sync();
 		const q = recipientQuery()!;
+		expect(q.sql).toContain(`au.id AS user_id, ${ALERT_RECIPIENT_SQL} AS alert_email`);
 		expect(q.sql).toContain(ALERT_RECIPIENT_SQL);
 		expect(q.sql).toMatch(/liquidation_alert = 1/);
 		expect(q.sql).not.toMatch(/alert_email IS NOT NULL/);
@@ -166,6 +181,80 @@ describe('what is written and what is announced', () => {
 		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
 		expect(await sync()).toBe(1);
 		expect(mail.sendMail).not.toHaveBeenCalled();
+	});
+});
+
+describe('the record of the notice (account_messages)', () => {
+	const result = () => syncLiquidations('tenant-a', WALLET, { now: () => NOW });
+
+	it('a sent notice writes one row per recipient with the text as sent, the address and the message id', async () => {
+		state.recipients = [
+			{ user_id: 'user-1', alert_email: 'owner@example.test', lang: 'en' },
+			{ user_id: 'user-2', alert_email: 'second@example.test', lang: 'es' },
+		];
+		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
+		expect(await result()).toEqual({ written: 1, notified: 2, notifyFailed: 0 });
+		const rows = messageRows();
+		expect(rows).toHaveLength(2);
+		const [, tenantId, userId, kind, ref, refsJson, subject, text, lang, version, sentTo, status, , , messageId, error] = rows[0].args as unknown[];
+		expect([tenantId, userId, kind]).toEqual(['tenant-a', 'user-1', LIQUIDATION_MESSAGE_KIND]);
+		expect(ref).toBe(liquidationRowHash({ txHash: TX_NEW, chain: 'polygon' }));
+		expect(JSON.parse(String(refsJson))).toEqual([ref]);
+		expect(subject).toBe('Aave liquidation recorded');
+		expect(text).toBe(mail.sendMail.mock.calls[0][0].text);
+		expect(text).toContain('0.0963 WBTC seized');
+		expect([lang, version, sentTo, status, messageId, error]).toEqual(['en', LIQUIDATION_NOTICE_TEMPLATE_VERSION, 'owner@example.test', 'sent', '<m1@mail.example.test>', null]);
+		expect(LIQUIDATION_NOTICE_TEMPLATE_VERSION).toBe('liquidation-alert/1');
+		// The second member, in Spanish, to the second address.
+		expect((rows[1].args as unknown[])[2]).toBe('user-2');
+		expect((rows[1].args as unknown[])[8]).toBe('es');
+		expect((rows[1].args as unknown[])[10]).toBe('second@example.test');
+		expect(String((rows[1].args as unknown[])[6])).toBe('Liquidación de Aave registrada');
+	});
+
+	it('a notice naming two events carries both hashes, so the Vault matches each event to it', async () => {
+		const TX_B = '0x00000000000000000000000000000000000000000000000000000000000000b3';
+		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString()), liquidation(TX_B, new Date(NOW - 2 * DAY).toISOString(), 43114)]);
+		expect(await result()).toEqual({ written: 2, notified: 1, notifyFailed: 0 });
+		const [row] = messageRows();
+		const refs = JSON.parse(String((row.args as unknown[])[5])) as string[];
+		expect(refs.sort()).toEqual([liquidationRowHash({ txHash: TX_NEW, chain: 'polygon' }), liquidationRowHash({ txHash: TX_B, chain: 'avalanche' })].sort());
+		expect((row.args as unknown[])[4]).toBe(refs[0]);
+	});
+
+	it('a refused send writes the row as failed with a short error class, and the text is still there', async () => {
+		mail.sendMail.mockRejectedValueOnce(Object.assign(new Error('connect ECONNREFUSED 10.0.0.1:587'), { code: 'ECONNREFUSED' }));
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
+		expect(await result()).toEqual({ written: 1, notified: 0, notifyFailed: 1 });
+		const [row] = messageRows();
+		const args = row.args as unknown[];
+		expect(args[11]).toBe('failed');
+		expect(args[14]).toBeNull();
+		expect(args[15]).toBe('connection_refused');
+		expect(JSON.stringify(args)).not.toContain('10.0.0.1');
+		expect(String(args[7])).toContain('0.0963 WBTC seized');
+	});
+
+	it('no mail server writes the row as mail_unconfigured instead of looking like a send', async () => {
+		mail.sendMail.mockResolvedValueOnce({ skipped: 'mail_unconfigured' });
+		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
+		expect(await result()).toEqual({ written: 1, notified: 0, notifyFailed: 1 });
+		expect((messageRows()[0].args as unknown[])[11]).toBe('mail_unconfigured');
+	});
+
+	it('the switch off for every member: nothing stored, nothing sent', async () => {
+		state.recipients = [];
+		answerWith([liquidation(TX_NEW, new Date(NOW - DAY).toISOString())]);
+		expect(await result()).toEqual({ written: 1, notified: 0, notifyFailed: 0 });
+		expect(messageRows()).toHaveLength(0);
+		expect(mail.sendMail).not.toHaveBeenCalled();
+	});
+
+	it('an older event, written silently, writes no row either', async () => {
+		answerWith([liquidation(TX_OLD, new Date(NOW - (NOTIFY_WITHIN_DAYS + 1) * DAY).toISOString())]);
+		expect(await result()).toEqual({ written: 1, notified: 0, notifyFailed: 0 });
+		expect(messageRows()).toHaveLength(0);
 	});
 });
 

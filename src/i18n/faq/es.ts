@@ -318,7 +318,9 @@ export const items: FaqItem[] = [
           interruptor de correo de liquidación bajo la lata de Aave está activado, recibes un
           correo el mismo día con la cadena, el colateral incautado, su valor, la deuda pagada
           y la penalización. El correo va a tu correo de alertas si configuraste uno; si no, al
-          correo con el que inicias sesión.
+          correo con el que inicias sesión. Bajo la liquidación en el Vault puedes ver cuándo se
+          envió el correo y a qué dirección, y si no se pudo enviar, lo intentamos de nuevo al
+          día siguiente.
         </p>`,
   },
   {

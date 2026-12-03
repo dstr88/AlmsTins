@@ -798,6 +798,21 @@
 .defi-summary-tin .aave-liq-logged.aave-liq-pending {
 	color: var(--text-muted);
 }
+/* Under "Logged": whether the email about this liquidation was sent, and to where. */
+.defi-summary-tin .aave-liq-notice {
+	margin-top: 0.2rem;
+	color: var(--text-secondary);
+	font-size: 0.68rem;
+	word-break: break-word;
+}
+/* The send failed: the line is the one place the account learns it. */
+.defi-summary-tin .aave-liq-notice-failed {
+	color: var(--loss);
+}
+/* Nothing to report yet, or the switch was off. */
+.defi-summary-tin .aave-liq-notice-muted {
+	color: var(--text-muted);
+}
 /* Under the Aave switches: where the Aave emails go. */
 .defi-summary-tin .liq-alert-recipient {
 	margin-top: 0.15rem;
