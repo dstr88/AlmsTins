@@ -29,6 +29,13 @@ const t = getChangelog(lang);
       <div class="entries">
 
         <article class="entry">
+          <time class="entry-date">December 3, 2026</time>
+          <div class="entry-body">
+            <p>Aave liquidations now reach your records with the right amount. Aave's API sends each amount two ways, as an integer in the token's smallest unit and as a decimal, and Almstins read the decimal as if it were the integer, so every seized amount came out as 0.000000 while its dollar value was right. Both bookkeeping engines skip a row with no quantity, so a liquidation was never booked as the collateral leaving. The sync now reads the integer, and refuses to write a liquidation whose amount it cannot read. The Bookkeeping and Tax Breakdown pages now treat a liquidation row as the collateral leaving at its value on the day: one engine had read it as an ordinary transfer, the other as a loan. A second, older liquidation reader, which pulled from a Graph service that no longer exists, is removed; it had written nothing for a long time. And the note under a liquidation on the Vault says "Logged to your Almstins records" only once the row exists; until the next Aave check writes it, the note says it is not there yet.</p>
+          </div>
+        </article>
+
+        <article class="entry">
           <time class="entry-date">December 1, 2026</time>
           <div class="entry-body">
             <p>The menu at the top of signed-in pages now fits inside the window on a laptop or a tablet held sideways. Between 721 and about 1,200 pixels wide the page links didn't fit on one row, so the menu ran off the right edge, and Account, where Log out is, could only be reached by scrolling the page sideways. When the links need more room now, they wrap onto a second row, and the language buttons and Account stay together at the top right. On a wide screen the menu still fits on one row, and phones keep the ☰ menu.</p>

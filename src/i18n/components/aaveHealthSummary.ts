@@ -45,6 +45,8 @@ export interface AaveHealthSummaryLocale {
   viewTransaction: string;
   // Note under each liquidation: the event was logged to the user's records (no tax wording)
   liquidationLogged: string;
+  // The same note while the row has not been written yet (the Aave check runs on a schedule)
+  liquidationNotLogged: string;
 
   // LiquidationAlertToggle
   liquidationEmail: string;
@@ -110,6 +112,7 @@ export const en: AaveHealthSummaryLocale = {
   penaltyToLiquidator: 'Penalty to liquidator',
   viewTransaction: 'View transaction ↗',
   liquidationLogged: 'Logged to your Almstins records',
+  liquidationNotLogged: 'Not yet in your Almstins records. The next Aave check writes it.',
 
   liquidationEmail: 'Liquidation email',
   liqAlertOnTitle: 'Email alerts on — click to disable',
@@ -164,6 +167,7 @@ export const es: AaveHealthSummaryLocale = {
   penaltyToLiquidator: "Penalización al liquidador",
   viewTransaction: "Ver transacción ↗",
   liquidationLogged: "Registrada en tus registros de Almstins",
+  liquidationNotLogged: "Aún no está en tus registros de Almstins. La próxima revisión de Aave la escribirá.",
 
   liquidationEmail: "Correo de liquidación",
   liqAlertOnTitle: "Alertas por correo activadas — haz clic para desactivar",
@@ -218,6 +222,7 @@ export const fr: AaveHealthSummaryLocale = {
   penaltyToLiquidator: "Pénalité au liquidateur",
   viewTransaction: "Voir la transaction ↗",
   liquidationLogged: "Enregistrée dans vos registres Almstins",
+  liquidationNotLogged: "Pas encore dans vos registres Almstins. La prochaine vérification Aave l'enregistrera.",
 
   liquidationEmail: "E-mail de liquidation",
   liqAlertOnTitle: "Alertes par e-mail activées — cliquez pour désactiver",

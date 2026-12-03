@@ -239,6 +239,35 @@ describe('Generic keyword fallback (other exchanges)', () => {
 // 4. RESULT METADATA
 // ─────────────────────────────────────────────────────────────────────────────
 
+describe('Aave liquidation import rows (source aave_<chain>, stored category)', () => {
+	// The liquidation sync writes kind crypto_transfer and category 'liquidation'. Until Dec 3,
+	// 2026 pass 1 read only the kind, so the seized collateral was a transfer, then a send.
+	const row = (overrides: Partial<RawImportTx> = {}) =>
+		importRow({
+			id: 'liq-1', source: 'aave_polygon', kind: 'crypto_transfer', category: 'liquidation',
+			direction: 'out', asset_symbol: 'WBTC', amount: 0.0963, native_usd: 8100,
+			description: 'Aave liquidation on polygon — 0.096300 WBTC seized to repay USDC loan',
+			...overrides,
+		});
+
+	it('classifies the stored liquidation category as a liquidation, not a transfer', () => {
+		const result = classifyImportTxPass1(row());
+		expect(result?.category).toBe('liquidation');
+		expect(result?.subCategory).toBe('aave');
+		expect(result?.confidence).toBe(1.0);
+		expect(result?.amountUsd).toBe(8100);
+		expect(result?.taxYear).toBe(2024);
+	});
+
+	it('does so even with no kind on the row', () => {
+		expect(classifyImportTxPass1(row({ kind: null }))?.category).toBe('liquidation');
+	});
+
+	it('leaves a liquidation category from another source to the kind-based rules', () => {
+		expect(classifyImportTxPass1(row({ source: 'gemini', kind: 'Send' }))?.category).toBe('transfer');
+	});
+});
+
 describe('Classification result metadata', () => {
 	it('includes assetSymbol from the row', () => {
 		const result = classifyImportTxPass1(importRow({ id: 'x', asset_symbol: 'SOL', kind: 'Buy' }));

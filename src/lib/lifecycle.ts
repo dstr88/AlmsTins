@@ -137,8 +137,15 @@ const directionFromTxType = (txType: string | null) => {
 };
 
 
-const classifyImportTx = (description: string, kind: string, direction: string | null) => {
+export const classifyImportTx = (description: string, kind: string, direction: string | null, category: string | null = null) => {
 	const text = `${description} ${kind}`.toLowerCase();
+	// An Aave liquidation row (category 'liquidation', description "... seized to repay USDC loan")
+	// is checked before the loan and repay words below. Until Dec 3, 2026 the word "loan" won and
+	// the row was classed a borrow (liability_increase), a class that never touches the lots, so
+	// the seizure was never booked.
+	if (category === 'liquidation' || text.includes('liquidat')) {
+		return 'liability_liquidation' as const;
+	}
 	if (text.includes('borrow') || text.includes('loan') || text.includes('margin credit') || text.includes('flash loan')) {
 		return 'liability_increase' as const;
 	}
@@ -191,7 +198,7 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 
 	// Always the tenant's whole history: the DELETEs below clear every year, so every year is read.
 	const importsResult = await db.execute({
-		sql: `SELECT id, asset_symbol, currency, amount, to_currency, to_amount, native_usd, timestamp_utc, direction, tx_hash, exchange_withdrawal_id, description, kind
+		sql: `SELECT id, asset_symbol, currency, amount, to_currency, to_amount, native_usd, timestamp_utc, direction, tx_hash, exchange_withdrawal_id, description, kind, category
 			FROM import_transactions
 			WHERE tenant_id = ?`,
 		args: [tenantId],
@@ -210,6 +217,7 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 		const direction = row.direction ? String(row.direction) : null;
 		const description = row.description ? String(row.description) : '';
 		const kind = row.kind ? String(row.kind) : '';
+		const category = row.category ? String(row.category) : null;
 		return {
 		source_type: 'import' as const,
 		source_id: String(row.id),
@@ -256,7 +264,7 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 		direction,
 		tx_hash: row.tx_hash ? String(row.tx_hash) : null,
 		exchange_withdrawal_id: row.exchange_withdrawal_id ? String(row.exchange_withdrawal_id) : null,
-		transaction_class: classifyImportTx(description, kind, direction),
+		transaction_class: classifyImportTx(description, kind, direction, category),
 	};
 	});
 

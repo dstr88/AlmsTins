@@ -9,9 +9,9 @@ import { requireWalletOwnedByTenant } from '@/lib/walletOwnership';
  * Returns all Aave-related transactions for a wallet, ordered by timestamp DESC.
  * Includes:
  *   - aave_supply, aave_borrow, aave_repay, aave_withdraw  (decoded from on-chain txlist)
- *   - aave_liquidation                                      (fetched from The Graph subgraph)
- *
- * Liquidation events are taxable — they represent a forced collateral sale.
+ *   - aave_liquidation                                      (older rows only; the Graph hosted
+ *     service that wrote them is gone. Liquidations are now import rows from Aave's API, written
+ *     by src/lib/aave/syncAaveLiquidations.ts, and are not in this list.)
  */
 export const GET: APIRoute = async ({ params, request }) => {
 	const walletId = params.id;
