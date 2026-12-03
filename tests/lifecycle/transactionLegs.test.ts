@@ -40,9 +40,18 @@ vi.mock('@/lib/db', () => ({
 			if (/^\s*SELECT[\s\S]*FROM transactions\s/i.test(stmt.sql)) return { rows: state.onchain };
 			return { rows: [] };
 		},
+		// The rebuild's writes arrive as one batch (Dec 2, 2026); they are recorded like any other statement.
+		batch: async (stmts: Array<{ sql: string; args?: unknown[] }>) => {
+			for (const s of stmts) state.statements.push({ sql: s.sql, args: s.args ?? [] });
+			return stmts.map(() => ({ rows: [] }));
+		},
 	},
 }));
-vi.mock('@/lib/cacheLock', () => ({ tryAcquireLock: async () => true }));
+vi.mock('@/lib/cacheLock', () => ({
+	acquireLock: async (key: string) => ({ key, token: 'tok', expiresAt: 0 }),
+	releaseLock: async () => {},
+	tryAcquireLock: async () => true,
+}));
 
 import { rebuildAssetLifecycles } from '../../src/lib/lifecycle';
 

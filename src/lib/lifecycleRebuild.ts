@@ -17,7 +17,12 @@ export async function rebuildLifecycleAndCaches(tenantId: string): Promise<void>
 	// Mark lifecycle cache fresh
 	await setCache(`lifecycle:${tenantId}`, { refreshedAt: new Date().toISOString() }, 120);
 
-	// Bust portfolio performance cache (all versions) so the next page load
-	// reflects the freshly rebuilt lifecycle data rather than a stale snapshot.
+	// Bust the caches computed from lifecycle rows (all versions) so the next page load reflects
+	// the freshly rebuilt data rather than a stale snapshot: the Portfolio's performance and its
+	// reconciliation panel, and the Research page's diagnostics (the missing-cost-basis card).
+	// Until Dec 2, 2026 only the performance cache was cleared, so the reconciliation panel could
+	// show pre-rebuild quantities for up to 13 minutes after a Sync.
 	await deleteCachePrefix(`t:${tenantId}:portfolio:performance:`);
+	await deleteCachePrefix(`t:${tenantId}:portfolio:reconciliation:`);
+	await deleteCachePrefix(`t:${tenantId}:research:diagnostics:`);
 }

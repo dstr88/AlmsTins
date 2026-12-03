@@ -64,10 +64,16 @@ describe('POST /api/lifecycle/rebuild', () => {
 		expect(opts?.year).toBeUndefined();
 	});
 
-	it('still refreshes the lifecycle cache and clears the stale portfolio cache after a rebuild', async () => {
+	it('refreshes the lifecycle cache and clears every cache computed from lifecycle rows', async () => {
 		await post({ year: 2025 });
 		expect(state.cacheWrites).toEqual(['lifecycle:tenant-a']);
-		expect(state.cachePrefixesCleared).toEqual(['t:tenant-a:portfolio:performance:']);
+		// The reconciliation panel and the diagnostics card read the rebuilt tables too; until
+		// Dec 2, 2026 only the performance cache was cleared, so they showed stale quantities.
+		expect(state.cachePrefixesCleared).toEqual([
+			't:tenant-a:portfolio:performance:',
+			't:tenant-a:portfolio:reconciliation:',
+			't:tenant-a:research:diagnostics:',
+		]);
 	});
 
 	it('refuses an anonymous request before it rebuilds anything', async () => {
