@@ -21,6 +21,7 @@ import minerva from '@/assets/Minerva.png';
 import { getLang, isLang } from '@/lib/i18n/locale';
 import { getDashboardCommon } from '@/i18n/dashboard/common';
 import { getMessages } from '@/i18n/dashboard/messages';
+import { showMessagesChrome } from '@/lib/messagesChrome';
 import { formatDate, formatDateTime, toDate } from '@/lib/format';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { serviceLabelForId } from '@/lib/signupService';
@@ -154,12 +155,14 @@ const navLang = isLang(lang) ? lang : 'en';
 const tNav = getDashboardCommon(navLang);
 // Messages: the dialog listing the emails Almstins sent the account (src/lib/messagesInbox.ts).
 const tMessages = getMessages(navLang);
-// The pill shows for a signed-in member and for the demo (which reads an invented sample).
-const showMessages = Boolean(user) || isDemo;
 
 const isTradfiDomain = ['tradifitins.com', 'www.tradifitins.com'].includes(
   Astro.request.headers.get('x-forwarded-host') ?? Astro.url.hostname
 );
+
+// The pill shows for a signed-in member and for the demo (which reads an invented sample), and
+// on no PetroTins page or domain for now (src/lib/messagesChrome.ts).
+const showMessages = showMessagesChrome({ hasUser: Boolean(user), isDemo, pathname: currentPath, isTradfiDomain });
 
 // PetroTins is owner-only while PETRO_TINS_PUBLIC is false (src/lib/petroTinsFlag.mjs):
 // its links render for the owner alone, so nobody else sees that it exists. The owner check
