@@ -320,7 +320,9 @@ export const items: FaqItem[] = [
           jour et, si l'interrupteur d'e-mail de liquidation sous la boîte Aave est activé, vous
           recevez le jour même un e-mail indiquant la chaîne, le collatéral saisi, sa valeur, la
           dette remboursée et la pénalité. L'e-mail est envoyé à votre adresse d'alerte si vous en
-          avez défini une, sinon à l'adresse avec laquelle vous vous connectez.
+          avez défini une, sinon à l'adresse avec laquelle vous vous connectez. Sous la liquidation
+          dans le Vault, vous voyez quand l'e-mail a été envoyé et à quelle adresse, et s'il n'a
+          pas pu être envoyé, nous réessayons le jour suivant.
         </p>`,
   },
   {

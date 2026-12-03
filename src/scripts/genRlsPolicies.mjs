@@ -10,7 +10,7 @@ import fs from 'node:fs';
 
 // Tenant data keyed by tenant_id → standard fail-closed policy.
 const TENANT = [
-  'address_fraud_reports','address_labels','address_reviews','admin_activity_log','asset_lifecycle_events',
+  'account_messages','address_fraud_reports','address_labels','address_reviews','admin_activity_log','asset_lifecycle_events',
   'asset_lifecycle_groups','community_wallet_flags','dirty_tin_entries','dirty_tins','exchange_accounts',
   'global_address_label_votes','import_raw_rows','import_transactions','manual_cost_basis','memberships',
   'monthly_digests','nft_hidden','nft_whitelist','petro_shared_cc','petro_splits','petro_splits_assignments',

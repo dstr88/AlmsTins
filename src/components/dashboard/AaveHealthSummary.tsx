@@ -2,7 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { allowlistSymbols } from '@/lib/prices/sanitizeSymbols';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAaveHealthSummary } from '@/i18n/components/aaveHealthSummary';
-import { formatDate, formatUsd } from '@/lib/format';
+import { formatDate, formatDateTime, formatUsd } from '@/lib/format';
+import type { Lang } from '@/lib/i18n/locale';
+import type { AaveHealthSummaryLocale } from '@/i18n/components/aaveHealthSummary';
 
 console.log('[island.mount]', 'AaveHealthSummary');
 
@@ -291,13 +293,45 @@ type AaveLiquidation = {
 	penaltyUsd: number;
 	/** Whether this account's records already hold the row for the event. */
 	recorded?: boolean;
+	/** The email about it, from the account's own copy of the notice (GET /api/aave/liquidations). */
+	notice?: LiquidationNotice | null;
 };
 
+/** The API's `notice` field; see noticeForEvent in src/pages/api/aave/liquidations.ts. */
+export type LiquidationNotice =
+	| { status: 'sent' | 'failed' | 'mail_unconfigured'; attemptedAt: string; attempts: number; maxAttempts: number; sentTo: string }
+	| { status: 'switch_off' | 'pending' };
+
+/**
+ * The email line under a liquidation, or null for no line (an event older than the notice
+ * record, or one whose notice window passed with no row). The time is the API's ISO value shown
+ * in the reader's own zone with its name, the way the rest of the Vault shows dates. The word is
+ * "sent": the mail server took it; nothing here can say it reached an inbox.
+ */
+export function liquidationNoticeLine(notice: LiquidationNotice | null | undefined, t: AaveHealthSummaryLocale, lang: Lang): { text: string; tone: 'sent' | 'failed' | 'muted' } | null {
+	if (!notice) return null;
+	switch (notice.status) {
+		case 'sent':
+			return { text: t.emailSent(notice.sentTo, formatDateTime(notice.attemptedAt, lang, { zoneName: true })), tone: 'sent' };
+		case 'failed':
+		case 'mail_unconfigured':
+			return notice.attempts >= notice.maxAttempts
+				? { text: t.emailFailedFinal(notice.attempts), tone: 'failed' }
+				: { text: t.emailFailedRetry(notice.sentTo), tone: 'failed' };
+		case 'switch_off':
+			return { text: t.emailSwitchOff, tone: 'muted' };
+		case 'pending':
+			return { text: t.emailPending, tone: 'muted' };
+		default:
+			return null;
+	}
+}
 
 function LiquidationCallout({ liq }: { liq: AaveLiquidation }) {
 	const t = getAaveHealthSummary(getClientLang());
 	const lang = getClientLang();
 	const date = formatDate(liq.timestamp, lang);
+	const notice = liquidationNoticeLine(liq.notice, t, lang);
 
 	return (
 		<div className="aave-liq-callout">
@@ -335,6 +369,9 @@ function LiquidationCallout({ liq }: { liq: AaveLiquidation }) {
 				<div className={liq.recorded ? 'aave-liq-logged' : 'aave-liq-logged aave-liq-pending'}>
 					{liq.recorded ? t.liquidationLogged : t.liquidationNotLogged}
 				</div>
+				{notice && (
+					<div className={`aave-liq-notice aave-liq-notice-${notice.tone}`}>{notice.text}</div>
+				)}
 			</div>
 		</div>
 	);

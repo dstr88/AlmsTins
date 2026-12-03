@@ -35,6 +35,8 @@ export const TENANT_TABLES = [
   'portfolio_reconciliation', 'address_quarantine', 'address_labels', 'address_labels_new', 'global_address_label_votes',
   'price_alerts', 'price_alert_preferences', 'monthly_digests', 'tenant_settings', 'user_settings', 'tenant_intake',
   'tenant_outbound_emails',
+  // The account's copy of each email Almstins sent it (the liquidation notice first)
+  'account_messages',
   // Community contributions, support, billing and the operator's activity log. The receivables
   // plan row is the account's own (which plan, and whether its free plan is locked), not a record
   // another party relies on, so it goes with the account. So does the Verify plan row.

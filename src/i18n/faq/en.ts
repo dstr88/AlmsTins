@@ -319,7 +319,9 @@ export const items: FaqItem[] = [
           liquidation email switch under the Aave tin is on, you get an email the same day
           naming the chain, the collateral seized, its value, the debt repaid and the
           penalty. The email goes to your alert email if you set one, otherwise to the
-          email you sign in with.
+          email you sign in with. Under the liquidation on the Vault you can see when the
+          email was sent and to which address, and if it could not be sent, we try again
+          the next day.
         </p>`,
   },
   {

@@ -48,6 +48,19 @@ export interface AaveHealthSummaryLocale {
   // The same note while the row has not been written yet (the Aave check runs on a schedule)
   liquidationNotLogged: string;
 
+  // The email line under a liquidation, from the account's own copy of the notice
+  // (account_messages). "Sent" means the mail server took it; never "delivered". No em dash.
+  // `when` is already formatted in the reader's local time with the zone name.
+  emailSent: (email: string, when: string) => string;
+  // The send failed and a daily check will try again (fewer than the maximum attempts)
+  emailFailedRetry: (email: string) => string;
+  // The send failed on every attempt
+  emailFailedFinal: (attempts: number) => string;
+  // No notice exists because the liquidation email switch was off
+  emailSwitchOff: string;
+  // No notice yet; the event is new and the next daily check sends it
+  emailPending: string;
+
   // LiquidationAlertToggle
   liquidationEmail: string;
   // Under the Aave switches: where the Aave emails go (alert email if set, else sign-in email)
@@ -115,6 +128,11 @@ export const en: AaveHealthSummaryLocale = {
   viewTransaction: 'View transaction ↗',
   liquidationLogged: 'Logged to your Almstins records',
   liquidationNotLogged: 'Not yet in your Almstins records. The next Aave check writes it.',
+  emailSent: (email, when) => `Email sent to ${email} on ${when}.`,
+  emailFailedRetry: (email) => `The email to ${email} could not be sent. We try again tomorrow.`,
+  emailFailedFinal: (attempts) => `The email could not be sent after ${attempts} tries. Check the address under Account.`,
+  emailSwitchOff: 'No email was sent: the liquidation email switch was off.',
+  emailPending: 'Email pending: the next daily check sends it.',
 
   liquidationEmail: 'Liquidation email',
   alertsGoTo: (email) => `Aave emails go to ${email}. Change the alert email under Account.`,
@@ -171,6 +189,11 @@ export const es: AaveHealthSummaryLocale = {
   viewTransaction: "Ver transacción ↗",
   liquidationLogged: "Registrada en tus registros de Almstins",
   liquidationNotLogged: "Aún no está en tus registros de Almstins. La próxima revisión de Aave la escribirá.",
+  emailSent: (email, when) => `Correo enviado a ${email} el ${when}.`,
+  emailFailedRetry: (email) => `El correo a ${email} no se pudo enviar. Lo intentamos de nuevo mañana.`,
+  emailFailedFinal: (attempts) => `El correo no se pudo enviar tras ${attempts} intentos. Revisa la dirección en Cuenta.`,
+  emailSwitchOff: "No se envió ningún correo: el interruptor de correo de liquidación estaba desactivado.",
+  emailPending: "Correo pendiente: la próxima revisión diaria lo envía.",
 
   liquidationEmail: "Correo de liquidación",
   alertsGoTo: (email) => `Los correos de Aave van a ${email}. Cambia el correo de alertas en Cuenta.`,
@@ -227,6 +250,11 @@ export const fr: AaveHealthSummaryLocale = {
   viewTransaction: "Voir la transaction ↗",
   liquidationLogged: "Enregistrée dans vos registres Almstins",
   liquidationNotLogged: "Pas encore dans vos registres Almstins. La prochaine vérification Aave l'enregistrera.",
+  emailSent: (email, when) => `E-mail envoyé à ${email} le ${when}.`,
+  emailFailedRetry: (email) => `L'e-mail à ${email} n'a pas pu être envoyé. Nous réessayons demain.`,
+  emailFailedFinal: (attempts) => `L'e-mail n'a pas pu être envoyé après ${attempts} tentatives. Vérifiez l'adresse sous Compte.`,
+  emailSwitchOff: "Aucun e-mail n'a été envoyé : l'interrupteur d'e-mail de liquidation était désactivé.",
+  emailPending: "E-mail en attente : la prochaine vérification quotidienne l'envoie.",
 
   liquidationEmail: "E-mail de liquidation",
   alertsGoTo: (email) => `Les e-mails Aave vont à ${email}. Modifiez l'adresse d'alerte sous Compte.`,

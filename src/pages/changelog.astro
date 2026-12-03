@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 3, 2026</time>
           <div class="entry-body">
+            <p>Almstins now keeps its own copy of each liquidation notice it emails you, and the Vault says whether it was sent. Until now a notice that failed to send left no trace: the mail server refusing it, no mail server being configured, and no member having the liquidation email switch on all looked the same as a sent email from outside, and only the server log knew. Each notice now records the subject and text as sent, the address it went to, and the mail server's answer. Under "Logged to your Almstins records" on the Vault, a liquidation shows "Email sent to" your address with the time in your own time zone, or that it could not be sent and will be tried again, or that the switch was off. A notice that could not be sent is tried again by the next daily check, up to three times within seven days. "Sent" means the mail server took the email; it cannot say the email reached your inbox. The daily check's output now also counts the notices sent, failed and retried. Notices emailed before this change have no copy, so the Vault shows no email line for them.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 3, 2026</time>
+          <div class="entry-body">
             <p>Aave emails reach you without a separate alert address. The health-factor warning and the liquidation notice required an alert email, while the rest of Almstins falls back to the email you sign in with; an account that never typed an alert email got price alerts and silence from Aave. Both now use the same rule: your alert email if you set one, otherwise your sign-in email, and the Vault says under the Aave switches where the emails go. The liquidation notice was also sent only from the weekly Monday sync, so a liquidation on a Thursday was announced the following week; a daily check now writes any new liquidation to your records and emails you the same day, naming the chain, the collateral seized, its value, the debt repaid and the penalty. Liquidations older than seven days found on a first check are written without an email. The health-factor and price-alert schedules moved off the busy minutes GitHub drops, where the health check had been running one to three times a day instead of every half hour.</p>
           </div>
         </article>

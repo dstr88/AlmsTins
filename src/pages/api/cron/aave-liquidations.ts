@@ -9,6 +9,12 @@
  * Why it exists: until Dec 3, 2026 the liquidation notice was sent only from the Monday sync,
  * so a liquidation on a Thursday reached the records, and the account, the following week.
  *
+ * Since Dec 3, 2026 each notice is recorded in account_messages with the mail server's answer,
+ * and this check also retries, up to three times within seven days, every liquidation notice that
+ * failed or found no mail server (retryFailedMessages). The response adds `notified`,
+ * `notifyFailed` and `retried`, numbers only, so a run that writes rows and sends nothing shows
+ * in the Actions log at a glance.
+ *
  * Protected by CRON_SECRET header. The response carries wallet ids and labels; the workflow
  * prints only its numbers.
  */
@@ -16,7 +22,8 @@
 import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { hasAaveChain } from '@/lib/aave/hasAaveChain';
-import { syncLiquidationsToImportTransactions } from '@/lib/aave/syncAaveLiquidations';
+import { LIQUIDATION_MESSAGE_KIND, syncLiquidations } from '@/lib/aave/syncAaveLiquidations';
+import { retryFailedMessages } from '@/lib/accountMessages';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -42,7 +49,7 @@ export const GET: APIRoute = async ({ request }) => {
 	);
 	const wallets = walletsResult.rows as Array<Record<string, unknown>>;
 
-	const results: Array<{ walletId: string; label: string; status: 'checked' | 'skipped' | 'failed'; written?: number; error?: string }> = [];
+	const results: Array<{ walletId: string; label: string; status: 'checked' | 'skipped' | 'failed'; written?: number; notified?: number; notifyFailed?: number; error?: string }> = [];
 
 	for (const row of wallets) {
 		const walletId = String(row.id ?? '');
@@ -56,9 +63,9 @@ export const GET: APIRoute = async ({ request }) => {
 		}
 
 		try {
-			const written = await syncLiquidationsToImportTransactions(tenantId, address);
-			if (written > 0) console.log(`[cron/aave-liquidations] ${label}: wrote ${written} liquidation(s) to the records`);
-			results.push({ walletId, label, status: 'checked', written });
+			const { written, notified, notifyFailed } = await syncLiquidations(tenantId, address);
+			if (written > 0) console.log(`[cron/aave-liquidations] ${label}: wrote ${written} liquidation(s) to the records, notified ${notified}, notice failed ${notifyFailed}`);
+			results.push({ walletId, label, status: 'checked', written, notified, notifyFailed });
 		} catch (err) {
 			const message = err instanceof Error ? err.message : String(err);
 			console.error(`[cron/aave-liquidations] Failed ${label}:`, message);
@@ -73,8 +80,14 @@ export const GET: APIRoute = async ({ request }) => {
 	const skipped = results.filter((r) => r.status === 'skipped').length;
 	const failed = results.filter((r) => r.status === 'failed').length;
 	const written = results.reduce((sum, r) => sum + (r.written ?? 0), 0);
+	const notified = results.reduce((sum, r) => sum + (r.notified ?? 0), 0);
+	const notifyFailed = results.reduce((sum, r) => sum + (r.notifyFailed ?? 0), 0);
 
-	console.log(`[cron/aave-liquidations] Done in ${elapsed}ms: checked ${checked}, skipped ${skipped}, failed ${failed}, written ${written}`);
+	// Notices that failed on an earlier day: sent again from their stored text, same row.
+	const retry = await retryFailedMessages({ kind: LIQUIDATION_MESSAGE_KIND });
+	const retried = retry.retried;
 
-	return json({ ok: true, elapsed_ms: elapsed, total: wallets.length, checked, skipped, failed, written, results }, 200, { pretty: true });
+	console.log(`[cron/aave-liquidations] Done in ${elapsed}ms: checked ${checked}, skipped ${skipped}, failed ${failed}, written ${written}, notified ${notified}, notifyFailed ${notifyFailed}, retried ${retried} (${retry.sent} sent)`);
+
+	return json({ ok: true, elapsed_ms: elapsed, total: wallets.length, checked, skipped, failed, written, notified, notifyFailed, retried, results }, 200, { pretty: true });
 };
