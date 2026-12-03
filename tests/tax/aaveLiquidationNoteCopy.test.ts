@@ -50,10 +50,11 @@ const LANGS = ['en', 'es', 'fr'] as const;
 const TAX_WORDS =
 	/tax|disposal|dispos|capital (gain|loss)|treated as|impuesto|gravable|imponible|fiscal|impôt|imposable|cession|plus-value|moins-value/i;
 
+// Dated yesterday: the notice goes out only for liquidations of the last few days.
 const LIQUIDATION = {
 	__typename: 'UserLiquidationCallTransaction',
 	txHash: '0x00000000000000000000000000000000000000000000000000000000000000aa',
-	timestamp: '2025-03-14T08:23:41.000Z',
+	timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
 	blockExplorerUrl: 'https://etherscan.io/tx/0xaa',
 	collateral: {
 		amount: { amount: { raw: '5000000000000000', value: '0.005', decimals: 18 }, usd: '14.00', usdPerToken: '2800' },
@@ -127,7 +128,11 @@ describe('the liquidation alert email (EN/ES/FR)', () => {
 	it.each(LANGS)('%s: records the liquidation, with no tax characterization or em dash', (lang) => {
 		const { subject, text } = getLiquidationAlert(lang).render({
 			address: WALLET,
-			imported: 1,
+			events: [{
+				timestamp: '2025-03-14T08:23:41.000Z', chain: 'ethereum',
+				collateralAmount: 0.005, collateralSymbol: 'WETH', collateralUsd: 14,
+				debtSymbol: 'USDC', debtUsd: 13.3, penaltyUsd: 0.7, blockExplorerUrl: 'https://etherscan.io/tx/0xaa',
+			}],
 			appBase: 'https://app.test',
 		});
 		expect(`${subject}\n${text}`).not.toMatch(TAX_WORDS);

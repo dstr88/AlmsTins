@@ -5,6 +5,7 @@ import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
 import { getLiquidationAlert } from '@/i18n/emails/liquidationAlert';
 import { AAVE_CHAIN_BY_ID, AAVE_CHAIN_IDS, AAVE_POOL_BY_CHAIN_ID } from '@/lib/chains';
+import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
 
 const AAVE_GRAPHQL_ENDPOINT = 'https://api.v3.aave.com/graphql';
 // The Aave V3 markets, from src/lib/chains.ts.
@@ -202,15 +203,33 @@ export async function fetchAllLiquidationsForWallet(address: string): Promise<Aa
 	return events.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 }
 
+/** Email only about newly written liquidations this many days old or less; older ones are written silently. */
+export const NOTIFY_WITHIN_DAYS = 7;
+
+export type LiquidationSyncOptions = {
+	notifyWithinDays?: number;
+	now?: () => number;
+};
+
+/**
+ * Writes a wallet's liquidations to the tenant's records and sends the notice.
+ *
+ * The notice names only what is new: the records are read first, so an event already there is
+ * neither written nor announced. Of the new events, only those of the last `notifyWithinDays`
+ * days are emailed; the first daily check on an account finds every liquidation it ever had, and
+ * those older ones are written silently. Who gets it: every member with the liquidation switch
+ * on, at the alert email if set, else the sign-in email (ALERT_RECIPIENT_SQL). Until Dec 3, 2026
+ * this required an alert email, so an account that never typed one got silence.
+ */
 export async function syncLiquidationsToImportTransactions(
 	tenantId: string,
 	address: string,
+	opts: LiquidationSyncOptions = {},
 ): Promise<number> {
 	const events = await fetchAllLiquidationsForWallet(address);
 	if (!events.length) return 0;
 
-	// One import per chain: each chain's rows carry their own source and batch id.
-	const byChain = new Map<string, ImportTxRow[]>();
+	const writable: AaveLiquidation[] = [];
 	for (const event of events) {
 		// A liquidation with no collateral amount is a parse failure, not an event: both
 		// bookkeeping engines skip a zero-quantity row, so writing it would hide the seizure.
@@ -222,6 +241,17 @@ export async function syncLiquidationsToImportTransactions(
 			});
 			continue;
 		}
+		writable.push(event);
+	}
+	if (!writable.length) return 0;
+
+	const known = await recordedLiquidationRowHashes(tenantId, writable);
+	const fresh = writable.filter((event) => !known.has(liquidationRowHash(event)));
+	if (!fresh.length) return 0;
+
+	// One import per chain: each chain's rows carry their own source and batch id.
+	const byChain = new Map<string, ImportTxRow[]>();
+	for (const event of fresh) {
 		const rowHash = liquidationRowHash(event);
 
 		const description =
@@ -260,34 +290,40 @@ export async function syncLiquidationsToImportTransactions(
 	}
 
 	if (imported > 0) {
-		try {
-			await ensureUserLangColumn();
-			const alertRes = await db.execute({
-				sql: `SELECT au.alert_email, au.lang
-				      FROM tenant_memberships tm
-				      JOIN auth_users au ON au.id = tm.user_id
-				      WHERE tm.tenant_id = ?
-				        AND au.liquidation_alert = 1
-				        AND au.alert_email IS NOT NULL`,
-				args: [tenantId],
-			});
-			const appBase = process.env.AUTH_URL ?? 'https://almstins.com';
-			for (const row of alertRes.rows) {
-				const toEmail = typeof (row as Record<string, unknown>).alert_email === 'string'
-					? String((row as Record<string, unknown>).alert_email)
-					: null;
-				if (!toEmail) continue;
-				const rawLang = (row as Record<string, unknown>).lang;
-				const lang = typeof rawLang === 'string' && isLang(rawLang) ? rawLang : 'en';
-				const { subject, text } = getLiquidationAlert(lang).render({ address, imported, appBase });
-				await sendMail({ to: toEmail, subject, text }).catch((err) => {
-					console.error('[syncLiquidations] email send failed', err);
-				});
-			}
-		} catch (err) {
-			console.error('[syncLiquidations] alert query failed', err);
-		}
+		const days = opts.notifyWithinDays ?? NOTIFY_WITHIN_DAYS;
+		const cutoff = (opts.now ?? Date.now)() - days * 24 * 60 * 60 * 1000;
+		const recent = fresh.filter((event) => Date.parse(event.timestamp) >= cutoff);
+		if (recent.length) await sendLiquidationNotice(tenantId, address, recent);
 	}
 
 	return imported;
+}
+
+async function sendLiquidationNotice(tenantId: string, address: string, events: AaveLiquidation[]) {
+	try {
+		await ensureUserLangColumn();
+		const alertRes = await db.execute({
+			sql: `SELECT ${ALERT_RECIPIENT_SQL} AS alert_email, au.lang
+			      FROM tenant_memberships tm
+			      JOIN auth_users au ON au.id = tm.user_id
+			      WHERE tm.tenant_id = ?
+			        AND au.liquidation_alert = 1`,
+			args: [tenantId],
+		});
+		const appBase = process.env.AUTH_URL ?? 'https://almstins.com';
+		for (const row of alertRes.rows) {
+			const toEmail = typeof (row as Record<string, unknown>).alert_email === 'string'
+				? String((row as Record<string, unknown>).alert_email)
+				: null;
+			if (!toEmail) continue;
+			const rawLang = (row as Record<string, unknown>).lang;
+			const lang = typeof rawLang === 'string' && isLang(rawLang) ? rawLang : 'en';
+			const { subject, text } = getLiquidationAlert(lang).render({ address, events, appBase });
+			await sendMail({ to: toEmail, subject, text }).catch((err) => {
+				console.error('[syncLiquidations] email send failed', err);
+			});
+		}
+	} catch (err) {
+		console.error('[syncLiquidations] alert query failed', err);
+	}
 }

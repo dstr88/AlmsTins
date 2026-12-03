@@ -345,6 +345,9 @@ function LiquidationAlertToggle() {
 	const [enabled, setEnabled] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [saving, setSaving]   = useState(false);
+	// Where the Aave emails go: the alert email if set, else the sign-in email (the same rule
+	// the jobs apply). The Alerts page shows this; until Dec 3, 2026 the Vault did not.
+	const [recipient, setRecipient] = useState<string | null>(null);
 
 	useEffect(() => {
 		fetch('/api/account/liquidation-alert')
@@ -352,6 +355,10 @@ function LiquidationAlertToggle() {
 			.then((d) => { if (d.ok) setEnabled(d.enabled); })
 			.catch(() => {})
 			.finally(() => setLoading(false));
+		fetch('/api/account/alert-email')
+			.then((r) => r.json())
+			.then((d) => { if (d.ok && typeof d.effective === 'string' && d.effective) setRecipient(d.effective); })
+			.catch(() => {});
 	}, []);
 
 	const toggle = useCallback(async () => {
@@ -372,17 +379,22 @@ function LiquidationAlertToggle() {
 	if (loading) return null;
 
 	return (
-		<div className="stat-row liq-alert-row">
-			<span className="label">{t.liquidationEmail}</span>
-			<button
-				className={`alert-pill${enabled ? ' alert-pill--active' : ''}`}
-				onClick={toggle}
-				disabled={saving}
-				title={enabled ? t.liqAlertOnTitle : t.liqAlertOffTitle}
-			>
-				{saving ? '…' : enabled ? t.liqAlertOn : t.liqAlertOff}
-			</button>
-		</div>
+		<>
+			<div className="stat-row liq-alert-row">
+				<span className="label">{t.liquidationEmail}</span>
+				<button
+					className={`alert-pill${enabled ? ' alert-pill--active' : ''}`}
+					onClick={toggle}
+					disabled={saving}
+					title={enabled ? t.liqAlertOnTitle : t.liqAlertOffTitle}
+				>
+					{saving ? '…' : enabled ? t.liqAlertOn : t.liqAlertOff}
+				</button>
+			</div>
+			{recipient && (
+				<div className="liq-alert-recipient">{t.alertsGoTo(recipient)}</div>
+			)}
+		</>
 	);
 }
 
