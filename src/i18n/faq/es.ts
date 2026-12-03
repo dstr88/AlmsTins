@@ -314,7 +314,11 @@ export const items: FaqItem[] = [
           Si el valor de tu colateral cae demasiado y Aave liquida tu posición, una
           parte de tu colateral se incauta para pagar parte de la deuda. Almstins añade cada
           liquidación a tus registros, con el colateral incautado y su valor en ese
-          momento, para ti y tu profesional de impuestos.
+          momento, para ti y tu profesional de impuestos. Revisa una vez al día y, si el
+          interruptor de correo de liquidación bajo la lata de Aave está activado, recibes un
+          correo el mismo día con la cadena, el colateral incautado, su valor, la deuda pagada
+          y la penalización. El correo va a tu correo de alertas si configuraste uno; si no, al
+          correo con el que inicias sesión.
         </p>`,
   },
   {

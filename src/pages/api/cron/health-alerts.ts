@@ -16,6 +16,7 @@ import { isLang } from '@/lib/i18n/locale';
 import { ensureUserLangColumn } from '@/lib/i18n/userLang';
 import { getHealthAlert } from '@/i18n/emails/healthAlert';
 import { json } from '@/lib/http';
+import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
 import { chainHealths, pickAlertChain, type AlertDirection, type ChainHealth } from '@/lib/aave/healthAlertChain';
 
 export const prerender = false;
@@ -39,11 +40,13 @@ export const GET: APIRoute = async ({ request }) => {
 	console.log('[cron/health-alerts] Starting health factor check');
 
 	// ── Load all actionable preferences ────────────────────────────────────
-	// Join with auth_users to get alert_email + lang, join with wallets to get address.
+	// Join with auth_users for the address and lang, join with wallets to get address.
 	// Only rows where:
 	//   - alert is enabled
-	//   - user has an alert_email
 	//   - wallet_id is set (wallet-level alerts only for now)
+	// The address is the alert email if set, else the sign-in email (ALERT_RECIPIENT_SQL, the
+	// rule the rest of the app uses). Until Dec 3, 2026 this required an alert email to be set,
+	// so an account that never typed one was never warned.
 	//   - the user is still a member of the wallet's tenant (the email carries the
 	//     wallet's address, label and health factor; a user removed from the
 	//     tenant, or a preference saved for another tenant's wallet, gets nothing)
@@ -56,7 +59,7 @@ export const GET: APIRoute = async ({ request }) => {
 			ap.threshold,
 			ap.direction,
 			ap.last_alerted_at,
-			au.alert_email,
+			${ALERT_RECIPIENT_SQL} AS alert_email,
 			au.lang          AS lang,
 			w.address        AS wallet_address,
 			w.label          AS wallet_label
@@ -64,7 +67,6 @@ export const GET: APIRoute = async ({ request }) => {
 		JOIN auth_users  au ON au.id = ap.user_id
 		JOIN wallets      w ON w.id  = ap.wallet_id
 		WHERE ap.enabled    = 1
-		  AND au.alert_email IS NOT NULL
 		  AND ap.wallet_id  IS NOT NULL
 		  AND EXISTS (
 		        SELECT 1 FROM tenant_memberships tm

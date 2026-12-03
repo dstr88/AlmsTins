@@ -14,6 +14,15 @@
 import { db } from './db';
 import { isLang, type Lang } from './i18n/locale';
 
+/**
+ * The one address rule, as SQL over an `auth_users` row aliased `au`: the alert email if set,
+ * else the sign-in email. Every job that emails an account about its own data selects this
+ * (Verify here, the price alerts, the Aave health-factor warning and the Aave liquidation
+ * notice). Until Dec 3, 2026 the two Aave jobs required `alert_email IS NOT NULL` instead, so an
+ * account that never typed an alert email got price alerts and silence from Aave.
+ */
+export const ALERT_RECIPIENT_SQL = 'COALESCE(au.alert_email, au.email)';
+
 export interface AlertRecipient {
   email: string | null;
   lang: Lang;
@@ -22,7 +31,7 @@ export interface AlertRecipient {
 export async function resolveAlertRecipient(tenantId: string): Promise<AlertRecipient> {
   try {
     const res = await db.execute({
-      sql: `SELECT COALESCE(au.alert_email, au.email) AS email, au.lang
+      sql: `SELECT ${ALERT_RECIPIENT_SQL} AS email, au.lang
             FROM tenant_memberships tm
             JOIN auth_users au ON au.id = tm.user_id
             WHERE tm.tenant_id = ?

@@ -50,6 +50,8 @@ export interface AaveHealthSummaryLocale {
 
   // LiquidationAlertToggle
   liquidationEmail: string;
+  // Under the Aave switches: where the Aave emails go (alert email if set, else sign-in email)
+  alertsGoTo: (email: string) => string;
   liqAlertOnTitle: string;
   liqAlertOffTitle: string;
   liqAlertOn: string;
@@ -115,6 +117,7 @@ export const en: AaveHealthSummaryLocale = {
   liquidationNotLogged: 'Not yet in your Almstins records. The next Aave check writes it.',
 
   liquidationEmail: 'Liquidation email',
+  alertsGoTo: (email) => `Aave emails go to ${email}. Change the alert email under Account.`,
   liqAlertOnTitle: 'Email alerts on — click to disable',
   liqAlertOffTitle: 'Click to receive an email if this position is liquidated',
   liqAlertOn: 'On',
@@ -170,6 +173,7 @@ export const es: AaveHealthSummaryLocale = {
   liquidationNotLogged: "Aún no está en tus registros de Almstins. La próxima revisión de Aave la escribirá.",
 
   liquidationEmail: "Correo de liquidación",
+  alertsGoTo: (email) => `Los correos de Aave van a ${email}. Cambia el correo de alertas en Cuenta.`,
   liqAlertOnTitle: "Alertas por correo activadas — haz clic para desactivar",
   liqAlertOffTitle: "Haz clic para recibir un correo si esta posición es liquidada",
   liqAlertOn: "Activado",
@@ -225,6 +229,7 @@ export const fr: AaveHealthSummaryLocale = {
   liquidationNotLogged: "Pas encore dans vos registres Almstins. La prochaine vérification Aave l'enregistrera.",
 
   liquidationEmail: "E-mail de liquidation",
+  alertsGoTo: (email) => `Les e-mails Aave vont à ${email}. Modifiez l'adresse d'alerte sous Compte.`,
   liqAlertOnTitle: "Alertes par e-mail activées — cliquez pour désactiver",
   liqAlertOffTitle: "Cliquez pour recevoir un e-mail si cette position est liquidée",
   liqAlertOn: "Activé",
