@@ -3,6 +3,7 @@ import { normalizeNetWorthSummary, type NetWorthSummary } from '@/lib/networth/s
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getPortfolioTile } from '@/i18n/components/portfolioTile';
 import PartialTotalNote from './PartialTotalNote';
+import OwnAddressNotice from './OwnAddressNotice';
 import { formatUsd } from '@/lib/format';
 
 
@@ -216,6 +217,7 @@ export default function PortfolioTile() {
 								</div>
 							</div>
 							<PartialTotalNote partial={summary.partial} unpricedCount={summary.unpricedCount} />
+							<OwnAddressNotice />
 						</>
 					);
 				})()

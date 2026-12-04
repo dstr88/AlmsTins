@@ -841,6 +841,34 @@ export const items: FaqItem[] = [
         </ul>`,
   },
   {
+    id: "faq-find-my-addresses",
+    q: "Mon portefeuille Bitcoin utilise beaucoup d'adresses. Comment trouver les autres ?",
+    a: `<p>
+          La plupart des portefeuilles Bitcoin et Litecoin (Exodus, portefeuilles matériels, presque tous ceux de téléphone) créent une nouvelle adresse pour chaque réception et pour la monnaie de chaque paiement. Si vous n'avez ajouté que l'adresse partagée en premier, Almstins ne voit que celle-là : la monnaie d'un paiement se lit comme de l'argent parti, et quand une adresse de monnaie dépense plus tard, cela se lit comme de l'argent venu de nulle part. C'est de là que viennent souvent une réception orpheline dans Needs Attention ou un avoir sans historique d'acquisition dans le Dataset Health Check.
+        </p>
+
+        <p>
+          <strong>Les trouver :</strong> sur la page Wallets, chaque portefeuille Bitcoin ou Litecoin a une section <strong>Autres adresses</strong>. Appuyez sur <strong>Trouver mes autres adresses</strong>. Almstins lit depuis l'explorateur public, par adresse et sans connexion de portefeuille, les transactions signées par ce portefeuille, et applique deux règles :
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Dépensées ensemble (sûre)</strong> : quand votre portefeuille était une entrée d'une transaction, les mêmes clés ont signé toutes les entrées, donc les autres adresses d'entrée sont aussi les vôtres. Un CoinJoin, qui mélange des inconnus à dessein, est ignoré.</li>
+          <li><strong>Ressemble à de la monnaie (probable)</strong> : une sortie d'un paiement que vous avez fait, vers une toute nouvelle adresse du même type que vos entrées, et qui n'est pas le montant rond, est probablement votre monnaie.</li>
+        </ul>
+
+        <p>
+          Chaque adresse trouvée est lue de la même façon, jusqu'à quatre étapes, 60 adresses et 150 appels à l'explorateur par recherche ; un long historique peut demander Continuer la recherche. La liste montre chaque adresse avec la règle et la transaction qui l'a trouvée, pour que vous la vérifiiez sur un explorateur. <strong>Rien n'est ajouté tant que vous n'appuyez pas sur Ajouter comme mon portefeuille.</strong> Une adresse ajoutée devient un tin du Vault, avec son propre historique, et le rapprochement des transferts et Needs Attention la prennent en compte. Pas à moi empêche une suggestion de revenir.
+        </p>
+
+        <p>
+          <strong>La limite de tins tient.</strong> Chercher est gratuit dans tous les forfaits. Ajouter passe par la même limite que la boîte Add Asset du Vault : à la limite de votre forfait l'adresse n'est pas ajoutée, une fenêtre le dit, et le Vault garde un rappel jusqu'à ce que vous l'ajoutiez après un changement de forfait, l'écartiez ou fermiez le rappel.
+        </p>
+
+        <p>
+          <strong>Ce qu'elle ne peut pas trouver :</strong> une adresse de réception qui n'a jamais dépensé ni reçu de monnaie. Ajoutez-les à la main. Une adresse étiquetée comme exchange arrête la recherche. La recherche ne lit que des transactions signées par vos propres portefeuilles, et ne le dit qu'à vous.
+        </p>`,
+  },
+  {
     id: "faq-recognized-tokens",
     q: "Quels tokens sont automatiquement tarifés et reconnus ?",
     a: `<p>

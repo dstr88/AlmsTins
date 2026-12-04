@@ -1,0 +1,43 @@
+/* The Vault's notice that a found address was not added at the plan's tin limit
+   (src/components/dashboard/OwnAddressNotice.tsx). Design tokens only. */
+
+.oan {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	margin: 0.6rem 0 0;
+	padding: 0.6rem 0.8rem;
+	border: 1px solid var(--border-subtle);
+	border-left: 3px solid var(--accent-dim);
+	border-radius: 8px;
+	background: var(--surface-card-2);
+}
+
+.oan__text {
+	margin: 0;
+	font-size: 0.8rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.oan__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.8rem;
+}
+
+.oan__link {
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.oan__link--primary {
+	color: var(--accent);
+}

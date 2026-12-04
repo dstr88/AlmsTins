@@ -838,6 +838,34 @@ export const items: FaqItem[] = [
         </ul>`,
   },
   {
+    id: "faq-find-my-addresses",
+    q: "My Bitcoin wallet uses many addresses. How do I find the rest of them?",
+    a: `<p>
+          Most Bitcoin and Litecoin wallets (Exodus, hardware wallets, most phone wallets) make a new address for every receipt and for the change of every payment. If you added only the address you first shared, Almstins sees that address alone: the change from a payment reads as money that left, and when a change address spends later, that reads as money from nowhere. That is where an orphaned receipt in Needs Attention, or a holding with no acquisition history in the Dataset Health Check, usually comes from.
+        </p>
+
+        <p>
+          <strong>Finding them:</strong> on the Wallets page, each Bitcoin or Litecoin wallet has an <strong>Other addresses</strong> section. Press <strong>Find my other addresses</strong>. Almstins reads the transactions that wallet signed from the public explorer, by address, with no wallet connection, and applies two rules:
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Spent together (sure)</strong>: when your wallet was one input of a transaction, the same keys signed every input, so the other input addresses are yours too. A CoinJoin, which mixes strangers on purpose, is skipped.</li>
+          <li><strong>Looks like change (probable)</strong>: an output of a payment you made that goes to a brand-new address of the same type as your inputs, and is not the round amount, is probably your change.</li>
+        </ul>
+
+        <p>
+          Each address found is read the same way, up to four steps out, 60 addresses and 150 explorer calls per search; a long history may take Keep looking. The list shows each address with the rule and the transaction that found it, so you can check it on an explorer. <strong>Nothing is added until you press Add as my wallet.</strong> An added address becomes a tin on the Vault, with its own history, and transfer matching and Needs Attention pick it up. Not mine keeps a suggestion from coming back.
+        </p>
+
+        <p>
+          <strong>The tin limit holds.</strong> Searching is free on every plan. Adding goes through the same limit as the Vault's Add Asset box: at your plan's limit the address is not added, a popup says so, and the Vault keeps a reminder until you add it after an upgrade, dismiss it, or close the reminder.
+        </p>
+
+        <p>
+          <strong>What it cannot find:</strong> a receiving address that has never spent and never received change. Add those by hand. An address labeled as an exchange stops the search. The search only ever reads transactions your own wallets signed, and only tells you.
+        </p>`,
+  },
+  {
     id: "faq-recognized-tokens",
     q: "Which tokens are automatically priced and recognized?",
     a: `<p>

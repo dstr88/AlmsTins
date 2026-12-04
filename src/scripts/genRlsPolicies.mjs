@@ -13,7 +13,7 @@ const TENANT = [
   'account_messages','address_fraud_reports','address_labels','address_reviews','admin_activity_log','asset_lifecycle_events',
   'asset_lifecycle_groups','community_wallet_flags','dirty_tin_entries','dirty_tins','exchange_accounts',
   'global_address_label_votes','import_raw_rows','import_transactions','manual_cost_basis','memberships',
-  'monthly_digests','nft_hidden','nft_whitelist','petro_shared_cc','petro_splits','petro_splits_assignments',
+  'monthly_digests','nft_hidden','nft_whitelist','own_address_suggestions','petro_shared_cc','petro_splits','petro_splits_assignments',
   'petro_splits_bills','petro_splits_carried','petro_splits_payments','petro_splits_people','petro_subscriptions',
   'petro_tin_entries','petro_tins','petro_visits','portfolio_reconciliation','portfolio_reconciliation_assets',
   'price_alert_preferences','promo_redemptions','protocol_positions','receivables_subscriptions','reconciliation_notes','subscriptions',

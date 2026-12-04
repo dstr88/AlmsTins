@@ -35,7 +35,8 @@ const BLOCKSTREAM = 'https://blockstream.info/api';
 /** Satoshis per BTC; litoshis per LTC are the same (both have 8 decimals, src/lib/chains.ts). */
 const SATS_PER_BTC = 100_000_000;
 
-export type UtxoChain = 'bitcoin' | 'litecoin';
+import type { UtxoChain } from '@/lib/sync/utxoChain';
+export type { UtxoChain };
 
 const ESPLORA: Record<UtxoChain, string> = {
 	bitcoin: BLOCKSTREAM,

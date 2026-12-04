@@ -838,6 +838,34 @@ export const items: FaqItem[] = [
         </ul>`,
   },
   {
+    id: "faq-find-my-addresses",
+    q: "Mi billetera de Bitcoin usa muchas direcciones. ¿Cómo encuentro el resto?",
+    a: `<p>
+          La mayoría de las billeteras de Bitcoin y Litecoin (Exodus, billeteras de hardware, casi todas las de teléfono) crean una dirección nueva para cada recepción y para el cambio de cada pago. Si agregaste solo la dirección que compartiste primero, Almstins ve esa dirección sola: el cambio de un pago se lee como dinero que salió, y cuando una dirección de cambio gasta después, eso se lee como dinero de la nada. De ahí suelen venir un ingreso huérfano en Needs Attention o una tenencia sin historial de adquisición en el Dataset Health Check.
+        </p>
+
+        <p>
+          <strong>Encontrarlas:</strong> en la página Wallets, cada billetera de Bitcoin o Litecoin tiene una sección <strong>Otras direcciones</strong>. Pulsa <strong>Buscar mis otras direcciones</strong>. Almstins lee del explorador público, por dirección y sin conectar la billetera, las transacciones que esa billetera firmó, y aplica dos reglas:
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Gastadas juntas (segura)</strong>: cuando tu billetera fue una entrada de una transacción, las mismas claves firmaron todas las entradas, así que las otras direcciones de entrada también son tuyas. Un CoinJoin, que mezcla desconocidos a propósito, se omite.</li>
+          <li><strong>Parece cambio (probable)</strong>: una salida de un pago tuyo que va a una dirección nueva del mismo tipo que tus entradas, y que no es el monto redondo, probablemente es tu cambio.</li>
+        </ul>
+
+        <p>
+          Cada dirección encontrada se lee de la misma forma, hasta cuatro pasos, 60 direcciones y 150 llamadas al explorador por búsqueda; un historial largo puede necesitar Seguir buscando. La lista muestra cada dirección con la regla y la transacción que la encontró, para que la revises en un explorador. <strong>No se agrega nada hasta que pulses Agregar como mi billetera.</strong> Una dirección agregada se convierte en un tin del Vault, con su propio historial, y el emparejamiento de transferencias y Needs Attention la recogen. No es mía evita que una sugerencia vuelva.
+        </p>
+
+        <p>
+          <strong>El límite de tins se mantiene.</strong> Buscar es gratis en todos los planes. Agregar pasa por el mismo límite que la caja Add Asset del Vault: en el límite de tu plan la dirección no se agrega, una ventana lo dice, y el Vault conserva un recordatorio hasta que la agregues tras actualizar, la descartes o cierres el recordatorio.
+        </p>
+
+        <p>
+          <strong>Qué no puede encontrar:</strong> una dirección de recepción que nunca gastó ni recibió cambio. Agrégalas a mano. Una dirección etiquetada como exchange detiene la búsqueda. La búsqueda solo lee transacciones que tus propias billeteras firmaron, y solo te lo dice a ti.
+        </p>`,
+  },
+  {
     id: "faq-recognized-tokens",
     q: "¿Qué tokens reciben precio y se reconocen automáticamente?",
     a: `<p>

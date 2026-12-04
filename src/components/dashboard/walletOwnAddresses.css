@@ -1,0 +1,298 @@
+/* "Find my other addresses" (src/components/dashboard/WalletOwnAddresses.tsx): the Other addresses
+   section on a Bitcoin or Litecoin wallet card, its list in the shared Modal, the "How it works"
+   tab and the tin-limit popup. Design tokens only. A "sure" find uses the accent, a "probable"
+   one the muted text: neither is drawn as settled, since the user confirms. */
+
+.woa {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	padding: 0.6rem 0.7rem;
+	border: 1px solid var(--border-subtle);
+	border-radius: 8px;
+	background: var(--surface-card-2);
+}
+
+.woa__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.35rem 0.6rem;
+}
+
+.woa__title {
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+}
+
+.woa__summary {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	font-size: 0.78rem;
+	color: var(--text-secondary);
+}
+
+.woa__added {
+	padding: 0 0.45rem;
+	border: 1px solid var(--accent-dim);
+	border-radius: 999px;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-weight: 700;
+}
+
+.woa__hint,
+.woa__error {
+	margin: 0;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.woa__error {
+	color: var(--loss);
+}
+
+.woa__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.4rem;
+}
+
+.woa__button {
+	display: inline-block;
+	padding: 0.3rem 0.75rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 7px;
+	background: transparent;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.woa__button:hover:not(:disabled) {
+	background: var(--surface-hover);
+}
+
+.woa__button:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+
+.woa__button--primary {
+	border-color: var(--accent-dim);
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.woa__button--primary:hover:not(:disabled) {
+	background: var(--accent-glow);
+}
+
+/* ── Modal ─────────────────────────────────────────────────────────── */
+
+.woa-modal {
+	display: flex;
+	flex-direction: column;
+	gap: 0.9rem;
+}
+
+.woa-modal__title {
+	margin: 0;
+	font-size: 1.15rem;
+	font-weight: 800;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+
+.woa-modal__footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+.woa-tabs {
+	display: flex;
+	gap: 0.25rem;
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.woa-tabs__tab {
+	padding: 0.45rem 0.8rem;
+	border: 0;
+	border-bottom: 2px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.woa-tabs__tab--active {
+	border-bottom-color: var(--accent);
+	color: var(--text-primary);
+}
+
+/* ── List ──────────────────────────────────────────────────────────── */
+
+.woa-list__lead {
+	margin: 0 0 0.5rem;
+	font-size: 0.95rem;
+	font-weight: 600;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+
+.woa-list__asof,
+.woa-list__note {
+	margin: 0 0 0.5rem;
+	font-size: 0.8rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.woa-list__pending,
+.woa-list__note--warn {
+	margin: 0 0 0.5rem;
+	padding: 0.5rem 0.7rem;
+	border-left: 3px solid var(--accent-dim);
+	background: var(--surface-card-2);
+	font-size: 0.8rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.woa-list__note--warn {
+	border-left-color: var(--loss-border);
+}
+
+.woa-list__empty {
+	margin: 0.5rem 0 0;
+	padding: 1rem;
+	border: 1px dashed var(--border-bright);
+	border-radius: 10px;
+	font-size: 0.88rem;
+	color: var(--text-secondary);
+	text-align: center;
+}
+
+.woa-items {
+	list-style: none;
+	margin: 0.5rem 0 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+}
+
+.woa-item {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	padding: 0.7rem 0.8rem;
+	border: 1px solid var(--border-subtle);
+	border-left: 3px solid var(--text-muted);
+	border-radius: 8px;
+	background: var(--surface-card);
+}
+
+.woa-item--sure {
+	border-left-color: var(--accent);
+}
+
+.woa-item--added {
+	opacity: 0.75;
+}
+
+.woa-item__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.woa-item__address {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.85rem;
+	color: var(--text-primary);
+}
+
+.woa-item__pill {
+	padding: 0 0.5rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 999px;
+	font-size: 0.72rem;
+	font-weight: 700;
+	color: var(--text-secondary);
+}
+
+.woa-item__pill--sure {
+	border-color: var(--accent-dim);
+	color: var(--accent);
+}
+
+.woa-item__evidence,
+.woa-item__meta {
+	margin: 0;
+	font-size: 0.8rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.woa-item__meta {
+	color: var(--text-muted);
+}
+
+.woa-item__actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.4rem;
+}
+
+.woa-item__added {
+	font-size: 0.78rem;
+	font-weight: 700;
+	color: var(--accent);
+}
+
+/* ── How it works, and the limit popup ─────────────────────────────── */
+
+.woa-how {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+
+.woa-how__title {
+	margin: 0 0 0.2rem;
+	font-size: 0.92rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+
+.woa-how__body {
+	margin: 0;
+	font-size: 0.85rem;
+	line-height: 1.55;
+	color: var(--text-secondary);
+}
+
+.woa-limit__body {
+	margin: 0;
+	font-size: 0.92rem;
+	line-height: 1.55;
+	color: var(--text-secondary);
+}
