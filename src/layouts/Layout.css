@@ -691,12 +691,20 @@ main {
 	}
 }
 
-/* ── Help pill ─────────────────────────────────────────────────────────── */
-.help-pill {
+/* ── Pills, bottom right ───────────────────────────────────────────────── */
+/* Messages on the left, Help on the right; the demo shows Messages alone. */
+.chrome-pills {
 	position: fixed;
 	bottom: 1.5rem;
 	right: 1.5rem;
 	z-index: 9000;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+/* ── Help pill ─────────────────────────────────────────────────────────── */
+.help-pill {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4em;
@@ -882,3 +890,200 @@ main {
 }
 .help-drawer__send:hover    { filter: brightness(0.88); }
 .help-drawer__send:disabled { opacity: 0.5; cursor: default; }
+
+/* ── Messages dialog ───────────────────────────────────────────────────── */
+/* Two modal <dialog class="dialog-shell dialog-shell--layer"> (src/styles/dialog.css): the list,
+   and the message window that opens over it. The layer paints the dim; the panel sits inside. */
+.messages-layer {
+	background: rgba(0, 0, 0, 0.7);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 2rem 1rem;
+}
+.messages-panel {
+	background: var(--surface-card);
+	color: var(--text-primary);
+	border: 1px solid var(--border-bright);
+	border-radius: 16px;
+	width: 100%;
+	max-width: 640px;
+	max-height: min(80vh, 720px);
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+	animation: drawer-in 0.2s ease;
+}
+.messages-panel__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.9rem 1.1rem;
+	border-bottom: 1px solid var(--border-subtle);
+	flex-shrink: 0;
+}
+.messages-panel__title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+.messages-panel__actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+.messages-panel__action {
+	background: none;
+	border: 1px solid var(--border-bright);
+	border-radius: 8px;
+	color: var(--text-secondary);
+	font-size: 0.78rem;
+	font-weight: 600;
+	padding: 0.35rem 0.75rem;
+	cursor: pointer;
+	transition: color 0.12s, border-color 0.12s, background 0.12s;
+}
+.messages-panel__action:hover:not(:disabled) {
+	color: var(--text-primary);
+	border-color: var(--accent-dim);
+	background: var(--accent-soft);
+}
+.messages-panel__action:disabled { opacity: 0.4; cursor: default; }
+.messages-panel__intro {
+	margin: 0;
+	padding: 0.65rem 1.1rem 0;
+	font-size: 0.8rem;
+	color: var(--text-muted);
+	line-height: 1.5;
+}
+.messages-panel__list {
+	flex: 1;
+	overflow-y: auto;
+	padding: 0.75rem 1.1rem 1rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	min-height: 120px;
+}
+.messages-panel__loading,
+.messages-panel__empty {
+	font-size: 0.82rem;
+	color: var(--text-muted);
+	text-align: center;
+	margin: auto;
+	line-height: 1.5;
+}
+.messages-panel__pager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	padding: 0.65rem 1.1rem;
+	border-top: 1px solid var(--border-subtle);
+	flex-shrink: 0;
+}
+.messages-panel__page {
+	font-size: 0.75rem;
+	color: var(--text-muted);
+}
+
+/* One email in the list */
+.messages-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	width: 100%;
+	text-align: left;
+	background: var(--surface-card-2);
+	border: 1px solid var(--border-subtle);
+	border-radius: 12px;
+	padding: 0.7rem 0.9rem;
+	color: var(--text-primary);
+	font: inherit;
+	cursor: pointer;
+	transition: border-color 0.12s, background 0.12s;
+}
+.messages-row:hover { background: var(--surface-hover); border-color: var(--border-bright); }
+.messages-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.messages-row--unread { border-color: var(--accent-dim); }
+.messages-row__kind {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+.messages-row__unread {
+	background: var(--loss);
+	color: var(--text-primary);
+	font-size: 0.6rem;
+	letter-spacing: 0.04em;
+	padding: 0.1em 0.5em;
+	border-radius: 999px;
+}
+.messages-row__subject {
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: var(--text-primary);
+	word-break: break-word;
+}
+.messages-row--unread .messages-row__subject { font-weight: 700; }
+.messages-row__line {
+	font-size: 0.74rem;
+	color: var(--text-muted);
+	word-break: break-word;
+}
+.messages-row--not-sent .messages-row__line { color: var(--warning); }
+
+/* The message in its own window */
+.message-window { max-width: 720px; }
+.message-window__body {
+	overflow-y: auto;
+	padding: 0.5rem 1.25rem 1.25rem;
+}
+.message-window__kind {
+	margin: 0.5rem 0 0.2rem;
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+.message-window__subject {
+	margin: 0 0 0.35rem;
+	font-size: 1.05rem;
+	font-weight: 700;
+	color: var(--text-primary);
+	word-break: break-word;
+}
+.message-window__line {
+	margin: 0 0 1rem;
+	font-size: 0.78rem;
+	color: var(--text-muted);
+	word-break: break-word;
+}
+.message-window__text {
+	margin: 0;
+	padding: 1rem 1.1rem;
+	background: var(--surface-card-2);
+	border: 1px solid var(--border-subtle);
+	border-radius: 12px;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 0.86rem;
+	line-height: 1.6;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+@media (max-width: 720px) {
+	.messages-layer { padding: 0.75rem; }
+	.messages-panel { max-height: 90vh; }
+	.chrome-pills { bottom: 1rem; right: 1rem; gap: 0.4rem; }
+}

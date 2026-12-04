@@ -324,6 +324,27 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-messages",
+    q: "¿Dónde puedo ver los correos que Almstins me envió?",
+    a: `<p>
+          En <strong>Mensajes</strong>, la píldora de la esquina inferior derecha de cada página
+          con sesión iniciada, junto a Ayuda. Guarda una copia de cada correo que Almstins te
+          envía por su cuenta: alertas de precio, advertencias de health factor de Aave, avisos
+          de liquidación y los demás avisos de tu cuenta. Cada uno muestra el
+          asunto, la dirección a la que fue y la hora en tu propia zona horaria, y se abre en su
+          propia ventana con el texto tal como se envió. Un círculo rojo en la píldora cuenta los
+          mensajes que aún no has abierto.
+        </p>
+
+        <p>
+          "Enviado" significa que el servidor de correo aceptó el correo de Almstins. No
+          significa que llegó a tu bandeja de entrada: un proveedor todavía puede descartarlo o
+          archivarlo como spam, y por eso la copia está aquí. Si un correo no se pudo enviar, el
+          mensaje lo dice y se muestra aquí en su lugar, así conservas lo que decía. Los enlaces
+          de inicio de sesión y los códigos de verificación nunca se guardan.
+        </p>`,
+  },
+  {
     id: "faq-reconciliation",
     q: "¿Qué es la vista de Reconciliation?",
     a: `<p>

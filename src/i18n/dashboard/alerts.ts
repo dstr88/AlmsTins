@@ -77,7 +77,7 @@ export const en: AlertsLocale = {
   notePriceAlert:
     'Set a <strong style="color:var(--text-primary);">price alert</strong> and get an email the moment any asset crosses a threshold you choose — useful for timing entries, exits, and tax-loss harvesting decisions.',
   noteHealthAlert:
-    '<strong style="color:var(--text-primary);">DeFi health alerts</strong> notify you when your collateral ratio approaches the liquidation zone, giving you time to add collateral or reduce debt before the protocol acts for you. If Aave does liquidate, the liquidation email switch under the Aave tin on the Vault sends you a notice the same day, naming what was seized and what it was worth. Both go to your alert email if you set one, otherwise to the email you sign in with.',
+    '<strong style="color:var(--text-primary);">DeFi health alerts</strong> notify you when your collateral ratio approaches the liquidation zone, giving you time to add collateral or reduce debt before the protocol acts for you. If Aave does liquidate, the liquidation email switch under the Aave tin on the Vault sends you a notice the same day, naming what was seized and what it was worth. Both go to your alert email if you set one, otherwise to the email you sign in with. A copy of every alert email is under Messages, the pill at the bottom right of each signed-in page.',
   noteTip:
     "Tip: set a health factor alert at 1.3 if you're borrowing on Aave — it gives you a buffer before the 1.0 liquidation floor.",
   noEmailTitle: 'Alert email not set',
@@ -122,7 +122,7 @@ export const es: AlertsLocale = {
   notePriceAlert:
     'Crea una <strong style="color:var(--text-primary);">alerta de precio</strong> y recibe un correo en cuanto cualquier asset cruce el umbral que elijas — útil para sincronizar entradas, salidas y decisiones de tax-loss harvesting.',
   noteHealthAlert:
-    'Las <strong style="color:var(--text-primary);">alertas de salud DeFi</strong> te avisan cuando tu collateral ratio se acerca a la zona de liquidación, dándote tiempo para añadir collateral o reducir deuda antes de que el protocolo actúe por ti. Si Aave liquida, el interruptor de correo de liquidación bajo la lata de Aave en el Vault te envía un aviso el mismo día, con lo que se incautó y su valor. Ambos van a tu correo de alertas si configuraste uno; si no, al correo con el que inicias sesión.',
+    'Las <strong style="color:var(--text-primary);">alertas de salud DeFi</strong> te avisan cuando tu collateral ratio se acerca a la zona de liquidación, dándote tiempo para añadir collateral o reducir deuda antes de que el protocolo actúe por ti. Si Aave liquida, el interruptor de correo de liquidación bajo la lata de Aave en el Vault te envía un aviso el mismo día, con lo que se incautó y su valor. Ambos van a tu correo de alertas si configuraste uno; si no, al correo con el que inicias sesión. Una copia de cada correo de alerta está en Mensajes, la píldora de la esquina inferior derecha de cada página con sesión iniciada.',
   noteTip:
     'Consejo: configura una alerta de health factor en 1.3 si pides prestado en Aave — te da un margen antes del piso de liquidación de 1.0.',
   noEmailTitle: 'Correo de alertas no configurado',
@@ -167,7 +167,7 @@ export const fr: AlertsLocale = {
   notePriceAlert:
     "Créez une <strong style=\"color:var(--text-primary);\">alerte de prix</strong> et recevez un e-mail dès qu'un asset franchit le seuil que vous choisissez — utile pour synchroniser les entrées, les sorties et les décisions de tax-loss harvesting.",
   noteHealthAlert:
-    "Les <strong style=\"color:var(--text-primary);\">alertes de santé DeFi</strong> vous préviennent lorsque votre collateral ratio approche de la zone de liquidation, vous laissant le temps d'ajouter du collateral ou de réduire la dette avant que le protocole n'agisse à votre place. Si Aave liquide, l'interrupteur d'e-mail de liquidation sous la boîte Aave du Vault vous envoie un avis le jour même, indiquant ce qui a été saisi et sa valeur. Les deux vont à votre adresse d'alerte si vous en avez défini une, sinon à l'adresse avec laquelle vous vous connectez.",
+    "Les <strong style=\"color:var(--text-primary);\">alertes de santé DeFi</strong> vous préviennent lorsque votre collateral ratio approche de la zone de liquidation, vous laissant le temps d'ajouter du collateral ou de réduire la dette avant que le protocole n'agisse à votre place. Si Aave liquide, l'interrupteur d'e-mail de liquidation sous la boîte Aave du Vault vous envoie un avis le jour même, indiquant ce qui a été saisi et sa valeur. Les deux vont à votre adresse d'alerte si vous en avez défini une, sinon à l'adresse avec laquelle vous vous connectez. Une copie de chaque e-mail d'alerte se trouve sous Messages, la pastille en bas à droite de chaque page connectée.",
   noteTip:
     "Astuce : réglez une alerte de health factor à 1.3 si vous empruntez sur Aave — cela vous donne une marge avant le seuil de liquidation de 1.0.",
   noEmailTitle: "E-mail d'alerte non défini",

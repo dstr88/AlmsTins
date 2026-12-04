@@ -325,6 +325,26 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-messages",
+    q: "Where can I see the emails Almstins sent me?",
+    a: `<p>
+          Under <strong>Messages</strong>, the pill at the bottom right of every signed-in page,
+          next to Help. It keeps a copy of every email Almstins sends you on its own: price
+          alerts, Aave health factor warnings, liquidation notices and the other notices from
+          your account. Each one shows the subject, the address it went to
+          and the time in your own time zone, and opens in its own window with the text as it
+          was sent. A red circle on the pill counts the messages you have not opened yet.
+        </p>
+
+        <p>
+          "Sent" means the mail server accepted the email from Almstins. It does not mean the
+          email reached your inbox: a provider can still drop it or file it as spam, and that is
+          why the copy is here. If an email could not be sent at all, the message says so and is
+          shown here instead, so you still have what it said. Sign-in links and verification
+          codes are never kept.
+        </p>`,
+  },
+  {
     id: "faq-reconciliation",
     q: "What is the Reconciliation view?",
     a: `<p>

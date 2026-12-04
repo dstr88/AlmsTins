@@ -20,6 +20,8 @@ import kingSolomon from '@/assets/KingSolomon.png';
 import minerva from '@/assets/Minerva.png';
 import { getLang, isLang } from '@/lib/i18n/locale';
 import { getDashboardCommon } from '@/i18n/dashboard/common';
+import { getMessages } from '@/i18n/dashboard/messages';
+import { showMessagesChrome } from '@/lib/messagesChrome';
 import { formatDate, formatDateTime, toDate } from '@/lib/format';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { serviceLabelForId } from '@/lib/signupService';
@@ -151,10 +153,16 @@ const {
 
 const navLang = isLang(lang) ? lang : 'en';
 const tNav = getDashboardCommon(navLang);
+// Messages: the dialog listing the emails Almstins sent the account (src/lib/messagesInbox.ts).
+const tMessages = getMessages(navLang);
 
 const isTradfiDomain = ['tradifitins.com', 'www.tradifitins.com'].includes(
   Astro.request.headers.get('x-forwarded-host') ?? Astro.url.hostname
 );
+
+// The pill shows for a signed-in member and for the demo (which reads an invented sample), and
+// on no PetroTins page or domain for now (src/lib/messagesChrome.ts).
+const showMessages = showMessagesChrome({ hasUser: Boolean(user), isDemo, pathname: currentPath, isTradfiDomain });
 
 // PetroTins is owner-only while PETRO_TINS_PUBLIC is false (src/lib/petroTinsFlag.mjs):
 // its links render for the owner alone, so nobody else sees that it exists. The owner check
@@ -438,14 +446,63 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
 			<Footer lang={navLang} />
 		</div>
 
+		{showMessages && (
+			<>
+				<!-- ── Pills, bottom right: Messages, then Help ───────────────────── -->
+				<div class="chrome-pills">
+					<button id="messages-pill" class="help-pill messages-pill" aria-label={tNav.chrome.messagesTitle} title={tNav.chrome.messagesTitle}>
+						{tNav.chrome.messagesPill}
+						<span id="messages-pill-badge" class="help-pill__badge" hidden>0</span>
+					</button>
+					{user && (
+						<button id="help-pill" class="help-pill" aria-label={tNav.chrome.helpTitle} title={tNav.chrome.helpTitle}>
+							{tNav.chrome.helpPill}
+							<span id="help-pill-badge" class="help-pill__badge" hidden>0</span>
+						</button>
+					)}
+				</div>
+
+				<!-- ── Messages dialog ───────────────────────────────────────────── -->
+				<!-- The server renders the empty shell; the list is fetched when it opens (one renderer,
+				     every value escaped: src/lib/messagesInboxRender.ts). A message opens in its own
+				     window, the second dialog below, over the list. -->
+				<dialog id="messages-dialog" class="dialog-shell dialog-shell--layer messages-layer" aria-labelledby="messages-title">
+					<div class="messages-panel">
+						<div class="messages-panel__header">
+							<h2 class="messages-panel__title" id="messages-title">{tMessages.title}</h2>
+							<div class="messages-panel__actions">
+								{user && (
+									<button id="messages-read-all" class="messages-panel__action" type="button">{tMessages.markAllRead}</button>
+								)}
+								<button id="messages-close" class="help-drawer__close" type="button" aria-label={tMessages.close}>✕</button>
+							</div>
+						</div>
+						<p class="messages-panel__intro">{tMessages.intro}</p>
+						<div class="messages-panel__list" id="messages-list">
+							<p class="messages-panel__loading">{tMessages.loading}</p>
+						</div>
+						<div class="messages-panel__pager" id="messages-pager" hidden>
+							<button id="messages-newer" class="messages-panel__action" type="button">{tMessages.newer}</button>
+							<span id="messages-page" class="messages-panel__page"></span>
+							<button id="messages-older" class="messages-panel__action" type="button">{tMessages.older}</button>
+						</div>
+					</div>
+				</dialog>
+
+				<dialog id="message-window" class="dialog-shell dialog-shell--layer messages-layer" aria-labelledby="message-window-title">
+					<div class="messages-panel message-window">
+						<div class="messages-panel__header">
+							<button id="message-window-back" class="messages-panel__action" type="button">← {tMessages.back}</button>
+							<button id="message-window-close" class="help-drawer__close" type="button" aria-label={tMessages.close}>✕</button>
+						</div>
+						<div class="message-window__body" id="message-window-body"></div>
+					</div>
+				</dialog>
+			</>
+		)}
+
 		{user && (
 			<>
-				<!-- ── Help pill ──────────────────────────────────────────────────── -->
-				<button id="help-pill" class="help-pill" aria-label={tNav.chrome.helpTitle} title={tNav.chrome.helpTitle}>
-					{tNav.chrome.helpPill}
-					<span id="help-pill-badge" class="help-pill__badge" hidden>0</span>
-				</button>
-
 				<!-- ── Help drawer ───────────────────────────────────────────────── -->
 				<!-- A non-modal <dialog> (opened with show()): the page stays usable around it. -->
 				<dialog id="help-drawer" class="dialog-shell help-drawer" aria-labelledby="help-drawer-title" data-dialog-backdrop="stay">
@@ -659,6 +716,171 @@ import { openDialog, wireDialog } from '@/lib/nativeDialog';
 	input.addEventListener('keydown', (e) => {
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendBtn!.click();
 	});
+})();
+</script>
+)}
+
+{showMessages && (
+<script is:inline define:vars={{ messagesI18n: {
+  sentLine:     tMessages.sentLine,
+  notSentLine:  tMessages.notSentLine,
+  unread:       tMessages.unread,
+  empty:        tMessages.empty,
+  loading:      tMessages.loading,
+  loadError:    tMessages.loadError,
+  openFailed:   tMessages.openFailed,
+  page:         tMessages.page,
+  kindFallback: tMessages.kindFallback,
+  kinds:        tMessages.kinds,
+  dateLocale:   navLang === 'es' ? 'es-ES' : navLang === 'fr' ? 'fr-FR' : 'en-US',
+} }}>
+window.__messagesI18n = messagesI18n;
+</script>
+)}
+
+{showMessages && (
+<script>
+import { formatDateTime, toLang } from '@/lib/format';
+import { openDialog, wireDialog } from '@/lib/nativeDialog';
+import { escapeHtml } from '@/lib/escapeHtml';
+import { renderMessageList, renderMessageWindow, fill } from '@/lib/messagesInboxRender';
+
+// ── Messages: the pill, the badge, the list dialog and the message window ──────────────────
+// Endpoints: src/pages/api/messages/. One fetch for the badge on load; the list only when the
+// dialog opens. ?message=<id> on any page opens the dialog on that message (the Vault's notice
+// line links here).
+(function () {
+	const pill     = document.getElementById('messages-pill');
+	const badge    = document.getElementById('messages-pill-badge');
+	const dialog   = document.getElementById('messages-dialog') as HTMLDialogElement | null;
+	const list     = document.getElementById('messages-list');
+	const closeBtn = document.getElementById('messages-close');
+	const readAll  = document.getElementById('messages-read-all') as HTMLButtonElement | null;
+	const pager    = document.getElementById('messages-pager');
+	const newerBtn = document.getElementById('messages-newer') as HTMLButtonElement | null;
+	const olderBtn = document.getElementById('messages-older') as HTMLButtonElement | null;
+	const pageLbl  = document.getElementById('messages-page');
+	const win      = document.getElementById('message-window') as HTMLDialogElement | null;
+	const winBody  = document.getElementById('message-window-body');
+	const winBack  = document.getElementById('message-window-back');
+	const winClose = document.getElementById('message-window-close');
+	if (!pill || !badge || !dialog || !list || !closeBtn || !pager || !newerBtn || !olderBtn || !pageLbl || !win || !winBody || !winBack || !winClose) return;
+
+	const t = (window as any).__messagesI18n || { kinds: {} };
+	const lang = toLang(t.dateLocale);
+	const fmtDate = (iso: string) => formatDateTime(iso, lang, { zoneName: true, empty: '', invalid: '' });
+
+	let page = 1;
+	let hasMore = false;
+	let unread = 0;
+
+	function showBadge(n: number) {
+		unread = Math.max(0, n);
+		badge!.textContent = String(unread);
+		badge!.hidden = unread === 0;
+	}
+
+	async function load(p: number) {
+		list!.innerHTML = `<p class="messages-panel__loading">${escapeHtml(t.loading || 'Loading…')}</p>`;
+		try {
+			const res = await fetch(`/api/messages?page=${p}`);
+			const data = await res.json();
+			if (!data.ok) throw new Error(data.error || 'list_failed');
+			page = Number(data.page) || 1;
+			hasMore = Boolean(data.hasMore);
+			list!.innerHTML = renderMessageList(Array.isArray(data.messages) ? data.messages : [], t, fmtDate);
+			const paged = page > 1 || hasMore;
+			pager!.hidden = !paged;
+			newerBtn!.disabled = page <= 1;
+			olderBtn!.disabled = !hasMore;
+			pageLbl!.textContent = fill(String(t.page || 'Page {page}'), { page: String(page) });
+			list!.scrollTop = 0;
+		} catch {
+			list!.innerHTML = `<p class="messages-panel__empty">${escapeHtml(t.loadError || 'Could not load your messages.')}</p>`;
+			pager!.hidden = true;
+		}
+	}
+
+	function markRowRead(id: string) {
+		const row = list!.querySelector<HTMLElement>(`.messages-row[data-message-id="${CSS.escape(id)}"]`);
+		if (!row || !row.classList.contains('messages-row--unread')) return;
+		row.classList.remove('messages-row--unread');
+		row.querySelector('.messages-row__unread')?.remove();
+		showBadge(unread - 1);
+	}
+
+	async function openMessage(id: string, opener: Element | null) {
+		winBody!.innerHTML = `<p class="messages-panel__loading">${escapeHtml(t.loading || 'Loading…')}</p>`;
+		openDialog(win!, opener);
+		try {
+			const res = await fetch(`/api/messages/${encodeURIComponent(id)}`);
+			const data = await res.json();
+			if (!data.ok || !data.message) throw new Error(data.error || 'read_failed');
+			winBody!.innerHTML = renderMessageWindow(data.message, t, fmtDate);
+			markRowRead(id);
+		} catch {
+			winBody!.innerHTML = `<p class="messages-panel__empty">${escapeHtml(t.openFailed || 'Could not open this message.')}</p>`;
+		}
+	}
+
+	function openList() {
+		if (!dialog!.open) openDialog(dialog!, pill);
+		return load(1);
+	}
+
+	// Badge: one request per page load (the server caches the count 60 s per account).
+	fetch('/api/messages/unread')
+		.then((r) => r.json())
+		.then((d) => showBadge(Number(d.unread ?? 0)))
+		.catch(() => {});
+
+	wireDialog(dialog);
+	wireDialog(win);
+
+	pill.addEventListener('click', () => {
+		if (dialog!.open) { dialog!.close(); return; }
+		openList();
+	});
+	closeBtn.addEventListener('click', () => dialog!.close());
+	dialog.addEventListener('close', () => { if (win!.open) win!.close(); });
+
+	list.addEventListener('click', (e) => {
+		const row = (e.target as HTMLElement).closest<HTMLElement>('.messages-row');
+		const id = row?.dataset.messageId;
+		if (row && id) openMessage(id, row);
+	});
+
+	newerBtn.addEventListener('click', () => { if (page > 1) load(page - 1); });
+	olderBtn.addEventListener('click', () => { if (hasMore) load(page + 1); });
+
+	winBack.addEventListener('click', () => win!.close());
+	winClose.addEventListener('click', () => win!.close());
+
+	readAll?.addEventListener('click', async () => {
+		readAll.disabled = true;
+		try {
+			const res = await fetch('/api/messages/read-all', { method: 'POST' });
+			const data = await res.json();
+			if (!data.ok) throw new Error(data.error || 'update_failed');
+			list!.querySelectorAll('.messages-row--unread').forEach((row) => {
+				row.classList.remove('messages-row--unread');
+				row.querySelector('.messages-row__unread')?.remove();
+			});
+			showBadge(0);
+		} catch { /* the badge keeps its count; the next page load asks again */ }
+		finally { readAll.disabled = false; }
+	});
+
+	// Deep link: ?message=<id> opens the dialog on that message, then drops the parameter so a
+	// reload does not reopen it.
+	const params = new URLSearchParams(location.search);
+	const linked = params.get('message');
+	if (linked) {
+		params.delete('message');
+		const rest = params.toString();
+		history.replaceState(null, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+		openList().then(() => openMessage(linked, pill));
+	}
 })();
 </script>
 )}

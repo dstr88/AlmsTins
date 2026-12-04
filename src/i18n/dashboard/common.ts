@@ -59,6 +59,9 @@ export interface DashboardCommon {
     /** aria-labels */
     ariaEditAlertEmail: string;
     ariaCopyTenantId: string;
+    /** Messages pill: the dialog listing the emails Almstins sent the account (src/i18n/dashboard/messages.ts) */
+    messagesPill: string;
+    messagesTitle: string;
     /** help pill / drawer static */
     helpPill: string;
     helpTitle: string;
@@ -140,6 +143,8 @@ const en: DashboardCommon = {
     logOut: 'Log out',
     ariaEditAlertEmail: 'Edit alert email',
     ariaCopyTenantId: 'Copy tenant ID',
+    messagesPill: '✉️ Messages',
+    messagesTitle: 'Messages: the emails Almstins sent you',
     helpPill: '💬 Help',
     helpTitle: 'Get Help',
     helpPlaceholder: 'Describe your issue…',
@@ -213,6 +218,8 @@ const es: DashboardCommon = {
     logOut: "Cerrar sesión",
     ariaEditAlertEmail: "Editar correo de alertas",
     ariaCopyTenantId: "Copiar ID de inquilino",
+    messagesPill: "✉️ Mensajes",
+    messagesTitle: "Mensajes: los correos que Almstins te envió",
     helpPill: "💬 Ayuda",
     helpTitle: "Obtener ayuda",
     helpPlaceholder: "Describe tu problema…",
@@ -286,6 +293,8 @@ const fr: DashboardCommon = {
     logOut: "Se déconnecter",
     ariaEditAlertEmail: "Modifier l'e-mail d'alerte",
     ariaCopyTenantId: "Copier l'identifiant locataire",
+    messagesPill: "✉️ Messages",
+    messagesTitle: "Messages : les courriels qu'Almstins vous a envoyés",
     helpPill: "💬 Aide",
     helpTitle: "Obtenir de l'aide",
     helpPlaceholder: "Décrivez votre problème…",
