@@ -33,6 +33,7 @@ export const TENANT_TABLES = [
   // Notes, labels, settings and alerts
   'vault_notes', 'vault_error_alerts', 'reconciliation_notes', 'portfolio_reconciliation_assets',
   'portfolio_reconciliation', 'address_quarantine', 'address_labels', 'address_labels_new', 'global_address_label_votes',
+  'own_address_suggestions',
   'price_alerts', 'price_alert_preferences', 'monthly_digests', 'tenant_settings', 'user_settings', 'tenant_intake',
   'tenant_outbound_emails',
   // The account's copy of each email Almstins sent it (the liquidation notice first)

@@ -10,6 +10,7 @@ import { QuarantineButton } from '@/components/poisoning/QuarantineButton';
 import { onQuarantine } from '@/components/poisoning/quarantineEvents';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
 import { WalletApprovals } from './WalletApprovals';
+import { WalletOwnAddresses } from './WalletOwnAddresses';
 
 // The same limit the server applies (src/lib/walletOwnerLabel.ts OWNER_LABEL_MAX).
 const OWNER_LABEL_MAX = 60;
@@ -381,6 +382,11 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 								{/* Standing approvals: Ethereum, Polygon, Avalanche and Arbitrum, read by address (WalletApprovals.tsx). */}
 								{chain.label === 'EVM' && !isEditing && (
 									<WalletApprovals walletId={wallet.id} walletName={wallet.label || shortenAddress(wallet.address)} />
+								)}
+
+								{/* Find my other addresses: Bitcoin and Litecoin, from the transactions the wallet signed (WalletOwnAddresses.tsx). */}
+								{(chain.label === 'Bitcoin' || chain.label === 'Litecoin') && !isEditing && (
+									<WalletOwnAddresses walletId={wallet.id} walletName={wallet.label || shortenAddress(wallet.address)} />
 								)}
 
 								{/* Shown (owner only) while this wallet has no lot identification: LotIdentificationPrompt fills and reveals it. */}
