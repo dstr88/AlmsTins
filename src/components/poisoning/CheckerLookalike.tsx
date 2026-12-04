@@ -12,12 +12,16 @@ import { findLookalike, differingPositions, type AddressBookEntry } from '@/lib/
 import { getPoisonWarning } from '@/i18n/components/poisonWarning';
 import type { Lang } from '@/lib/i18n/locale';
 import { DiffLine } from './LookalikePrompt';
+import { isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
 import './poisonWarning.css';
 
-let bookPromise: Promise<AddressBookEntry[] | null> | null = null;
+/** An entry of the user's own book, with the "Do not send" mark (CheckerDoNotSend reads it). */
+export type OwnBookEntry = AddressBookEntry & { doNotSend: boolean };
+
+let bookPromise: Promise<OwnBookEntry[] | null> | null = null;
 
 /** The signed-in user's own address book, loaded once per page; null when signed out. */
-function loadOwnBook(): Promise<AddressBookEntry[] | null> {
+export function loadOwnBook(): Promise<OwnBookEntry[] | null> {
 	if (!bookPromise) {
 		bookPromise = fetch('/api/address-labels', { credentials: 'same-origin' })
 			.then((r) => (r.ok ? r.json() : null))
@@ -27,6 +31,7 @@ function loadOwnBook(): Promise<AddressBookEntry[] | null> {
 							address: String(r.address ?? ''),
 							label: String(r.label ?? ''),
 							source: r.source == null ? null : String(r.source),
+							doNotSend: isMarkedDoNotSend(r.do_not_send),
 						}))
 					: null,
 			)

@@ -830,6 +830,16 @@ export const items: FaqItem[] = [
           Son avisos, no veredictos: un airdrop normal puede verse igual, y nada se oculta, se bloquea ni se borra. Solo las direcciones que guardaste tú mismo se usan para comparar, y una dirección que guardaste nunca se marca. El hábito más seguro es copiar una dirección de tu Address Book, no de tu historial.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marcar una dirección como No enviar</h2>
+
+        <p>
+          Si una dirección nunca debe recibir tu dinero, como la billetera de pagos de un exchange que te envió monedas pero no es tu cuenta, marca <strong>No enviar aquí</strong> al guardarla, o pulsa <strong>Marcar no enviar</strong> en su fila. La fila recibe un borde rojo y una etiqueta No enviar, su ventana de detalles se abre con un aviso rojo y sin código QR, y con la sesión iniciada el Verificador de billeteras y sitios muestra un recordatorio rojo si compruebas esa misma dirección. La categoría se mantiene como la pusiste, así que un exchange sigue siendo un exchange. <strong>Quitar marca</strong> la elimina.
+        </p>
+
+        <p>
+          La marca es solo un recordatorio para ti. Almstins nunca envía dinero, así que no puede detener un envío desde tu billetera o exchange: revisa la dirección allí antes de enviar.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Tus etiquetas son privadas</h2>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">

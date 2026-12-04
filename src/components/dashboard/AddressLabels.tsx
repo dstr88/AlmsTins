@@ -11,6 +11,8 @@ import { SOURCE_RELEASED } from '@/lib/addressPoisoning';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
 import { emitQuarantine, onQuarantine, onReleased } from '@/components/poisoning/quarantineEvents';
 import '@/components/poisoning/quarantine.css';
+import { getDoNotSend } from '@/i18n/components/doNotSend';
+import './doNotSend.css';
 
 export type AddressLabel = {
 	id: string;
@@ -21,6 +23,8 @@ export type AddressLabel = {
 	chain?: string | null;
 	notes?: string | null;
 	phone_number?: string | null;
+	/** "Do not send": shown in red so the user remembers not to send money here (src/lib/addressLabels/doNotSend.ts). */
+	do_not_send?: boolean;
 };
 
 type Props = {
@@ -56,6 +60,7 @@ const inputStyle: React.CSSProperties = {
 export function AddressLabels({ labels: initial, quarantine: initialQuarantine = [] }: Props) {
 	const t = getAddressLabels(getClientLang());
 	const qT = getQuarantine(getClientLang());
+	const dT = getDoNotSend(getClientLang());
 	// The quarantine itself lives behind each wallet's Quarantine button and on its own page; here
 	// it is only a quiet link, shown when something is in it, and a "To quarantine" button per row.
 	const [quarantine, setQuarantine] = useState<QuarantineEntry[]>(initialQuarantine);
@@ -94,6 +99,9 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 	const [chain,        setChain]        = useState('');
 	const [notes,        setNotes]        = useState('');
 	const [phoneNumber,  setPhoneNumber]  = useState('');
+	const [doNotSend,    setDoNotSend]    = useState(false);
+	// The row whose "Do not send" mark is being changed, so its button can't be pressed twice.
+	const [marking,      setMarking]      = useState<string | null>(null);
 	const [scanning,     setScanning]     = useState(false);
 	const [scanResult,   setScanResult]   = useState<string | null>(null);
 	// Set when the server answers that the address looks like a saved one: "Did you mean …?".
@@ -162,7 +170,7 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 			const res  = await fetch('/api/address-labels', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ address: addr, label: lbl, category, chain: chain || null, notes: notes || null, phoneNumber: phoneNumber || null, confirmLookalike }),
+				body: JSON.stringify({ address: addr, label: lbl, category, chain: chain || null, notes: notes || null, phoneNumber: phoneNumber || null, doNotSend, confirmLookalike }),
 			});
 			const data = await res.json();
 			if (res.status === 409 && data?.lookalike) {
@@ -189,11 +197,32 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 			setChain('');
 			setNotes('');
 			setPhoneNumber('');
+			setDoNotSend(false);
 			setStatus(t.statusSaved);
 		} catch (e: unknown) {
 			setStatus('Error: ' + (e instanceof Error ? e.message : 'Unknown'));
 		}
 		setSaving(false);
+	}
+
+	// Put the "Do not send" mark on a saved address, or take it off. The category is kept.
+	async function toggleDoNotSend(l: AddressLabel) {
+		setMarking(l.id);
+		setStatus(null);
+		try {
+			const res = await fetch('/api/address-labels', {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ id: l.id, doNotSend: !l.do_not_send }),
+			});
+			const data = await res.json().catch(() => null);
+			if (!res.ok || !data) { setStatus(dT.toggleFailed); return; }
+			setLabels(prev => prev.map(x => (x.id === l.id ? { ...x, do_not_send: data.do_not_send === true } : x)));
+		} catch {
+			setStatus(dT.toggleFailed);
+		} finally {
+			setMarking(null);
+		}
 	}
 
 	async function handleDelete(id: string) {
@@ -366,6 +395,11 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 						{saving ? t.saveBtnSaving : t.saveBtnSave}
 					</button>
 				</div>
+				<label className="dns-check">
+					<input type="checkbox" checked={doNotSend} onChange={e => setDoNotSend(e.target.checked)} />
+					<span>{dT.checkboxLabel}</span>
+					<span className="dns-check__hint">{dT.checkboxHint}</span>
+				</label>
 				{status && (
 					<p style={{
 						margin: '0.6rem 0 0',
@@ -407,6 +441,7 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 						return (
 							<div
 								key={l.id}
+								className={l.do_not_send ? 'dns-row dns-row--marked' : 'dns-row'}
 								style={{
 									display: 'flex',
 									alignItems: 'center',
@@ -419,6 +454,8 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 									flexWrap: 'wrap',
 								}}
 							>
+								{l.do_not_send && <span className="dns-pill">⛔ {dT.pill}</span>}
+
 								{/* Network badge */}
 								<span style={{
 									fontSize: '0.65rem',
@@ -574,6 +611,18 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 										{t.sourceCommunity}
 									</span>
 								)}
+
+								{/* Do not send: mark or unmark, the category stays as it is */}
+								<button
+									type="button"
+									className="dns-toggle"
+									title={dT.markTitle}
+									aria-pressed={l.do_not_send === true}
+									disabled={marking === l.id}
+									onClick={() => void toggleDoNotSend(l)}
+								>
+									{l.do_not_send ? dT.unmarkBtn : dT.markBtn}
+								</button>
 
 								{/* To quarantine (no prompt: moving toward safety needs none) */}
 								<button

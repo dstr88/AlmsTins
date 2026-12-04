@@ -6,7 +6,8 @@
  *   2. Verify (on-chain addresses only): GET /api/verify/lookup, the public read-only lookup.
  *      It answers a grade, a date and, for a Verified hit, the vouching domain; never a name.
  *   3. Your history: GET /api/address-history, only the user's own records with this address.
- *   4. QR code (on-chain addresses only): the bare address, drawn in the browser.
+ *   4. QR code (on-chain addresses only): the bare address, drawn in the browser. Not shown for an
+ *      address marked "Do not send", which gets a red banner at the top instead.
  *
  * Read-only: nothing here writes. Every value the user typed (label, notes, phone number) is
  * rendered as React text only.
@@ -23,6 +24,8 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
 import { Modal } from '@/components/ui/Modal';
 import { formatUsd, toFiniteNumber } from '@/lib/format';
+import { getDoNotSend } from '@/i18n/components/doNotSend';
+import './doNotSend.css';
 
 type Props = {
 	label: AddressLabel;
@@ -425,8 +428,10 @@ function QrSection({ address, network, label, t }: { address: string; network: A
 export function AddressDetailsModal({ label, onClose }: Props) {
 	const all = getAddressLabels(getClientLang());
 	const t = all.details;
+	const dT = getDoNotSend(getClientLang());
 	const titleId = useId();
 	const closeRef = useRef<HTMLButtonElement>(null);
+	const marked = label.do_not_send === true;
 
 	const network = addressNetwork(label.address);
 	const onchain = isOnchainAddress(label.address);
@@ -447,6 +452,14 @@ export function AddressDetailsModal({ label, onClose }: Props) {
 					{t.close}
 				</button>
 			</header>
+
+			{/* "Do not send": the user's own reminder, first thing in the window */}
+			{marked && (
+				<div className="dns-banner" role="alert">
+					<p className="dns-banner__title">⛔ {dT.bannerTitle}</p>
+					<p className="dns-banner__body">{dT.bannerBody}</p>
+				</div>
+			)}
 
 			{/* 1. Details */}
 			<section style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
@@ -476,7 +489,9 @@ export function AddressDetailsModal({ label, onClose }: Props) {
 			<HistorySection address={label.address} onchain={onchain} notOnchainText={notOnchainText} t={t} />
 
 			{/* 4. QR code: never for an exchange account id or an unrecognized value. */}
-			{onchain && network && <QrSection address={label.address} network={network} label={label.label} t={t} />}
+			{/* Nor for an address marked Do not send: a QR code is made to be scanned and paid. */}
+			{onchain && network && !marked && <QrSection address={label.address} network={network} label={label.label} t={t} />}
+			{onchain && network && marked && <p style={mutedText}>{dT.qrHidden}</p>}
 		</Modal>
 	);
 }

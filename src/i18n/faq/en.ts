@@ -830,6 +830,16 @@ export const items: FaqItem[] = [
           These are warnings, not verdicts: an ordinary airdrop can look the same, and nothing is hidden, blocked or deleted. Only addresses you saved yourself are used for the look-alike check, and an address you saved is never flagged. The safest habit is to copy an address from your Address Book, not from your history.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marking an address Do not send</h2>
+
+        <p>
+          If an address should never get your money, such as an exchange's payout wallet that sent you coins but is not your account, tick <strong>Do not send here</strong> when you save it, or press <strong>Mark do not send</strong> on its row. The row gets a red border and a Do not send pill, its details window opens with a red banner and shows no QR code, and when you are signed in the Wallet &amp; Site Checker shows a red reminder if you check that exact address. The category stays as you set it, so an exchange stays an exchange. <strong>Remove mark</strong> takes it off.
+        </p>
+
+        <p>
+          The mark is a reminder to you, nothing more. Almstins never sends money, so it can't stop a send from your wallet or exchange: check the address there before you send.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Your labels stay private</h2>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">

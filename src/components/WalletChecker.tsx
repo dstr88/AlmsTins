@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { CheckerLookalike } from './poisoning/CheckerLookalike';
+import { CheckerDoNotSend } from './poisoning/CheckerDoNotSend';
 import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
 import type { WalletActivity } from '@/lib/walletActivity';
@@ -890,6 +891,8 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
 
       {/* Signed in: does it look like an address in the user's own book? Compared in the browser. */}
       {checkedAddr && <CheckerLookalike address={checkedAddr} lang={lang} />}
+      {/* Signed in: did the user mark this exact address "Do not send"? Also compared in the browser. */}
+      {checkedAddr && <CheckerDoNotSend address={checkedAddr} lang={lang} />}
 
       {/* Results */}
       {result && (

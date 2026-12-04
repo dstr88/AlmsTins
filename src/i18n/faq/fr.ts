@@ -833,6 +833,16 @@ export const items: FaqItem[] = [
           Ce sont des alertes, pas des verdicts : un airdrop ordinaire peut se présenter de la même façon, et rien n'est masqué, bloqué ni supprimé. Seules les adresses que vous avez enregistrées vous-même servent à la comparaison, et une adresse que vous avez enregistrée n'est jamais signalée. Le réflexe le plus sûr : copier une adresse depuis votre Address Book, pas depuis votre historique.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marquer une adresse Ne pas envoyer</h2>
+
+        <p>
+          Si une adresse ne doit jamais recevoir votre argent, comme le portefeuille de paiement d'une plateforme d'échange qui vous a envoyé des cryptos mais n'est pas votre compte, cochez <strong>Ne pas envoyer ici</strong> en l'enregistrant, ou appuyez sur <strong>Marquer ne pas envoyer</strong> sur sa ligne. La ligne prend une bordure rouge et une pastille Ne pas envoyer, sa fenêtre de détails s'ouvre avec un bandeau rouge et sans code QR, et une fois connecté, le vérificateur de portefeuilles et de sites affiche un rappel rouge si vous vérifiez cette adresse exacte. La catégorie reste celle que vous avez choisie : une plateforme d'échange reste une plateforme d'échange. <strong>Retirer la marque</strong> l'enlève.
+        </p>
+
+        <p>
+          La marque n'est qu'un rappel pour vous. Almstins n'envoie jamais d'argent : elle ne peut donc pas arrêter un envoi depuis votre portefeuille ou votre plateforme d'échange. Vérifiez l'adresse là-bas avant d'envoyer.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Vos étiquettes restent privées</h2>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
