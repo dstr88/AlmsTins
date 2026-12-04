@@ -102,7 +102,9 @@ describe('the modal', () => {
 	it('shows Verify and the QR code only for an on-chain address', () => {
 		expect(modal).toMatch(/const onchain = isOnchainAddress\(label\.address\)/);
 		expect(modal).toMatch(/\{onchain && <VerifySection /);
-		expect(modal).toMatch(/\{onchain && network && <QrSection /);
+		// ...and never for an address the user marked "Do not send" (a QR code is made to be paid).
+		expect(modal).toMatch(/\{onchain && network && !marked && <QrSection /);
+		expect(modal).toMatch(/const marked = label\.do_not_send === true;/);
 		expect(modal).toMatch(/if \(!onchain\) return;/);
 	});
 

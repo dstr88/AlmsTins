@@ -1,0 +1,81 @@
+/* "Do not send" mark (src/lib/addressLabels/doNotSend.ts): a red border on the address-book row,
+   a red pill, the mark toggle, the tag-form checkbox and the banner in the details window. */
+
+.dns-row--marked {
+	border-color: var(--loss) !important;
+	border-width: 2px !important;
+	background: var(--loss-bg) !important;
+}
+
+.dns-pill {
+	flex-shrink: 0;
+	padding: 0.15rem 0.5rem;
+	border: 1px solid var(--loss-border);
+	border-radius: 999px;
+	background: var(--loss-bg);
+	color: var(--loss);
+	font-size: 0.65rem;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.dns-toggle {
+	flex-shrink: 0;
+	padding: 0.25rem 0.6rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 7px;
+	background: transparent;
+	color: var(--text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.dns-toggle:hover {
+	background: var(--surface-hover);
+}
+
+.dns-toggle:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+
+.dns-check {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	margin-top: 0.6rem;
+	color: var(--text-secondary);
+	font-size: 0.82rem;
+	cursor: pointer;
+}
+
+.dns-check input {
+	accent-color: var(--loss);
+}
+
+.dns-check__hint {
+	color: var(--text-muted);
+	font-size: 0.75rem;
+}
+
+.dns-banner {
+	padding: 0.7rem 0.85rem;
+	border: 2px solid var(--loss);
+	border-radius: 10px;
+	background: var(--loss-bg);
+	color: var(--text-primary);
+	font-size: 0.85rem;
+	line-height: 1.5;
+}
+
+.dns-banner__title {
+	margin: 0 0 0.25rem;
+	color: var(--loss);
+	font-weight: 800;
+}
+
+.dns-banner__body {
+	margin: 0;
+}

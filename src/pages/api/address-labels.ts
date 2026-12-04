@@ -6,8 +6,26 @@ import { normalizeLabelCategory } from '../../lib/addressLabelCategory';
 import { json } from '@/lib/http';
 import { saveLookalike, SOURCE_RELEASED } from '@/lib/addressPoisoning';
 import { clearQuarantineMark } from '@/lib/quarantine';
+import { ensureDoNotSendColumn } from '@/lib/addressLabels/server/doNotSendColumn';
+import { isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
 
 export const prerender = false;
+
+/**
+ * Whether the do_not_send column is there (src/lib/addressLabels/server/doNotSendColumn.ts). A
+ * failure to add it never breaks the address book: the routes fall back to the columns they had.
+ */
+async function doNotSendReady(): Promise<boolean> {
+	return ensureDoNotSendColumn().then(() => true).catch((err) => {
+		console.warn('[address-labels] do_not_send column not ready', err instanceof Error ? err.message.slice(0, 120) : 'unknown');
+		return false;
+	});
+}
+
+/** A row as the page reads it: do_not_send as a boolean, false when the column is not there. */
+function withMark(row: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
+	return row ? { ...row, do_not_send: isMarkedDoNotSend(row.do_not_send) } : row;
+}
 
 // GET  /api/address-labels  — list all user-created labels for this tenant
 export const GET: APIRoute = async ({ request }) => {
@@ -15,15 +33,16 @@ export const GET: APIRoute = async ({ request }) => {
 	if (!session) return new Response('Unauthorized', { status: 401 });
 	const { tenantId } = session;
 
+	const mark = (await doNotSendReady()) ? ', do_not_send' : '';
 	const result = await db.execute({
-		sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at
+		sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at${mark}
 		      FROM address_labels
 		      WHERE tenant_id = ?
 		      ORDER BY created_at DESC`,
 		args: [tenantId],
 	});
 
-	return json(result.rows);
+	return json((result.rows as Record<string, unknown>[]).map(withMark));
 };
 
 // POST /api/address-labels  — create a user label (private to this account)
@@ -41,6 +60,8 @@ export const POST: APIRoute = async ({ request }) => {
 	const chain       = typeof body.chain       === 'string' ? body.chain.trim()       : null;
 	const notes       = typeof body.notes       === 'string' ? body.notes.trim()       : null;
 	const phoneNumber = typeof body.phoneNumber === 'string' ? body.phoneNumber.trim() : null;
+	// "Do not send": set only when the caller says so; a save that leaves it out keeps the mark.
+	const doNotSend   = typeof body.doNotSend === 'boolean' ? body.doNotSend : undefined;
 
 	if (!address) return json({ error: true, message: 'Address is required' }, 400);
 	if (!label)   return json({ error: true, message: 'Label is required' }, 400);
@@ -95,19 +116,21 @@ export const POST: APIRoute = async ({ request }) => {
 			args: [tenantId, address, phone ?? '', address],
 		});
 
+		const markReady = await doNotSendReady();
+		const setMark = markReady && doNotSend !== undefined;
 		if (existing.rows.length > 0) {
 			await db.execute({
 				sql: `UPDATE address_labels
-				      SET address = ?, label = ?, source = ?, category = ?, chain = ?, notes = ?, phone_number = ?,
+				      SET address = ?, label = ?, source = ?, category = ?, chain = ?, notes = ?, phone_number = ?,${setMark ? ' do_not_send = ?,' : ''}
 				          updated_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
 				      WHERE id = ? AND tenant_id = ?`,
-				args: [address, label, source, category, chain, notes, phone, String(existing.rows[0].id), tenantId],
+				args: [address, label, source, category, chain, notes, phone, ...(setMark ? [doNotSend ? 1 : 0] : []), String(existing.rows[0].id), tenantId],
 			});
 		} else {
 			await db.execute({
-				sql: `INSERT INTO address_labels (id, tenant_id, address, label, source, category, chain, notes, phone_number)
-				      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				args: [id, tenantId, address, label, source, category, chain, notes, phone],
+				sql: `INSERT INTO address_labels (id, tenant_id, address, label, source, category, chain, notes, phone_number${setMark ? ', do_not_send' : ''})
+				      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?${setMark ? ', ?' : ''})`,
+				args: [id, tenantId, address, label, source, category, chain, notes, phone, ...(setMark ? [doNotSend ? 1 : 0] : [])],
 			});
 		}
 
@@ -119,16 +142,40 @@ export const POST: APIRoute = async ({ request }) => {
 		if (fromQuarantine) await clearQuarantineMark(tenantId, address);
 
 		const row = await db.execute({
-			sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at FROM address_labels
+			sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at${markReady ? ', do_not_send' : ''} FROM address_labels
 			      WHERE tenant_id = ? AND address = ? AND COALESCE(phone_number, '') = ? LIMIT 1`,
 			args: [tenantId, address, phone ?? ''],
 		});
 
-		return json(row.rows[0], 201);
+		return json(withMark(row.rows[0] as Record<string, unknown> | undefined), 201);
 	} catch (e) {
 		console.error('Failed to save address label', e);
 		return json({ error: true, message: 'Unable to save label' }, 500);
 	}
+};
+
+// PATCH /api/address-labels  { id, doNotSend } — put the "Do not send" mark on a saved address, or take it off.
+export const PATCH: APIRoute = async ({ request }) => {
+	const session = await requireTenantSession(request);
+	if (!session) return new Response('Unauthorized', { status: 401 });
+	const { tenantId } = session;
+
+	const body = await request.json().catch(() => ({}));
+	const id = typeof body?.id === 'string' ? body.id : '';
+	if (!id) return json({ error: true, message: 'id is required' }, 400);
+	if (typeof body?.doNotSend !== 'boolean') return json({ error: true, message: 'doNotSend must be true or false' }, 400);
+	if (!(await doNotSendReady())) return json({ error: true, message: 'Unable to save the mark right now. Try again in a minute.' }, 503);
+
+	const updated = await db.execute({
+		sql: `UPDATE address_labels
+		      SET do_not_send = ?, updated_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
+		      WHERE id = ? AND tenant_id = ?
+		      RETURNING id, address, label, source, category, chain, notes, phone_number, created_at, do_not_send`,
+		args: [body.doNotSend ? 1 : 0, id, tenantId],
+	});
+	const row = updated.rows[0] as Record<string, unknown> | undefined;
+	if (!row) return json({ error: true, message: 'Label not found' }, 404);
+	return json(withMark(row));
 };
 
 // DELETE /api/address-labels?id=…
