@@ -11,11 +11,14 @@
  * Verify: Free (2 wallet addresses + 1 payment QR or link, always free), Business and Pro
  * (sold by email, not online) and Exchanges (let's talk); placements are unlimited. Verify's
  * names, prices and limits are read from src/lib/verifyPlans.ts.
+ * Receivables: Free (one open contract) and Standard ($95 a month a block of twelve, sold by
+ * email), as on /receivables and in User Agreement section B.10, which the section links.
  */
 import LoginLayout from '@/layouts/LoginLayout.astro';
 import type { PricesCopy } from '@/i18n/prices';
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { verifyBusinessHref } from '@/lib/verifyBusinessHref';
+import { legalHref } from '@/lib/legalLinks';
 
 interface Props { t: PricesCopy }
 const { t } = Astro.props;
@@ -28,6 +31,7 @@ const langs = [
 
 const CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20—%20more%20Verify%20destinations';
 const EXCHANGE = 'mailto:hello@almstins.com?subject=Verify%20for%20Exchanges';
+const RECEIVABLES_STANDARD = 'mailto:hello@almstins.com?subject=Receivables%20Standard';
 
 // Verify's Free card and paid cards, with the numbers from verifyPlans.ts placed in the copy.
 const freeLimits = VERIFY_PLANS.free.limits;
@@ -137,6 +141,26 @@ const verifyPaid = (['business', 'pro'] as const).map((id) => {
       </article>
     </div>
     <p class="pricing__more"><a href={verifyBusinessHref(t.lang)}>{t.verify.businessLink} <span aria-hidden="true">→</span></a></p>
+
+    <!-- ─── RECEIVABLES: Free, Standard ───────────────────── -->
+    <h2 class="pricing__group">{t.receivables.heading} <span class="pricing__tag">{t.receivables.tag}</span></h2>
+    <p class="pricing__sub pricing__sub--lead">{t.receivables.lead}</p>
+    <div class="pricing__grid">
+      {[
+        { card: t.receivables.free, href: '/receivables' },
+        { card: t.receivables.standard, href: RECEIVABLES_STANDARD },
+      ].map(({ card, href }) => (
+        <article class="card">
+          <h3 class="card__name">{card.name}</h3>
+          <p class="card__price">{card.price} <span class="card__unit">{card.unit}</span></p>
+          <ul class="card__list">
+            {card.items.map((it) => <li>{it}</li>)}
+          </ul>
+          <a class="card__cta" href={href}>{card.cta}</a>
+        </article>
+      ))}
+    </div>
+    <p class="pricing__more"><a href={legalHref('terms', t.lang)}>{t.receivables.termsLink} <span aria-hidden="true">→</span></a></p>
 
     <p class="pricing__foot">{t.foot}</p>
   </section>
