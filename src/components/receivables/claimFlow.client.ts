@@ -28,7 +28,7 @@
  * never as a prompt, and the page refreshes so the record shows as withdrawn.
  *
  * The account's plan (tier T1) answers 409 plan_limit when it already holds its open contracts
- * (one on Free, ten on Standard) and 409 free_plan_locked when two of its claims lapsed within a
+ * (one on Free, twelve a block on Standard) and 409 free_plan_locked when two of its claims lapsed within a
  * year. Neither is a warning to acknowledge: the server's sentence (copy/plan.ts) is shown as
  * written, on the desk and the registry page alike, and the page refreshes.
  *
@@ -194,7 +194,7 @@ export async function submitClaim(o: SubmitClaimOptions, acks: ClaimAcks = {}): 
 			return;
 		}
 		if (j.error === 'plan_limit' || j.error === 'free_plan_locked') {
-			// The account's own limit (tier T1): one open contract on Free, ten on Standard, over both
+			// The account's own limit (tier T1): one open contract on Free, twelve a block on Standard, over both
 			// papers. Nothing to acknowledge and nothing to force; the server's sentence says what frees
 			// a slot, so it is shown as written on both pages, and the page refreshes as after any
 			// answer that recorded nothing.
