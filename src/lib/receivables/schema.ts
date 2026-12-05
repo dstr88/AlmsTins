@@ -262,6 +262,15 @@ export const CREATE_RECEIVABLES_SUBSCRIPTIONS = `
 `;
 
 /**
+ * How many Standard blocks the account holds (owner decision, Dec 5, 2026): $95 a month a block,
+ * each block twelve open contracts (ten paid for, two free). Read only when plan = 'standard';
+ * NULL, zero or less reads as one block, so a Standard row written before blocks existed keeps
+ * holding one block (now twelve, not ten). Billing sells one price with quantity = blocks; until
+ * billing opens, the owner sets it by hand. Added by the entitlements module's own ensure.
+ */
+export const ADD_SUBSCRIPTION_BLOCKS = 'ALTER TABLE receivables_subscriptions ADD COLUMN IF NOT EXISTS blocks INTEGER';
+
+/**
  * receivable_client_action_notices (Part B, approved 2026-11-28): the outbox behind the client
  * email sent when a lender acts on a claim (repaid, extended, marked unpaid) or the receivable is
  * settled. One row per action, ever, keyed by event_key ('repaid:<claim>', 'extended:<event>',

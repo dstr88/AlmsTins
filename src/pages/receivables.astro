@@ -110,8 +110,9 @@ const trust = [
     description,
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Any',
-    // Free: one contract at a time; Standard is $95 a month for ten (owner decision, Nov 7, 2026:
-    // free forever, no pilot plan). A contract is one open record on either paper. Keep these in
+    // Free: one contract at a time (owner decision, Nov 7, 2026: free forever, no pilot plan).
+    // Standard is sold in blocks: $95 a month a block, each block ten contracts plus two free,
+    // any number of blocks (owner decision, Dec 5, 2026). A contract is one open record on either paper. Keep these in
     // step with the hero's price line below, which reads the same copy module (copy/plan.ts).
     offers: [
       { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD', description: 'Free: one contract at a time.' },
@@ -120,7 +121,7 @@ const trust = [
         name: 'Standard',
         price: '95',
         priceCurrency: 'USD',
-        description: '$95 a month for ten contracts.',
+        description: '$95 a month for ten contracts, plus two free with every ten.',
         priceSpecification: { '@type': 'UnitPriceSpecification', price: '95', priceCurrency: 'USD', unitText: 'MONTH' },
       },
     ],

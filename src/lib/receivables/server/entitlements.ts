@@ -5,8 +5,9 @@
  * A CONTRACT is one open record on either paper: an active financing claim
  * (receivable_claims.status = 'active', a lapsed claim included, because lapse is an aging state
  * and not a status) or a sealed project on the work paper, not yet closed. The Free plan holds one
- * contract at a time, across both papers. Standard holds ten. The deployment owner's account has
- * no limit.
+ * contract at a time, across both papers. Standard is sold in blocks (owner decision, Dec 5, 2026):
+ * each block holds twelve, ten paid for and two free, and an account may hold any number of
+ * blocks, so three blocks hold thirty-six. The deployment owner's account has no limit.
  *
  * Only a release frees a slot: dischargeClaim on the loan paper, a signed close on the work paper
  * (T5). A lapse never does (D10): it frees the invoice's headroom for the client, not the slot for
@@ -28,7 +29,7 @@
  */
 import { db } from '@/lib/db';
 import { isOwner } from '@/lib/owner';
-import { CREATE_RECEIVABLES_SUBSCRIPTIONS } from '../schema';
+import { ADD_SUBSCRIPTION_BLOCKS, CREATE_RECEIVABLES_SUBSCRIPTIONS } from '../schema';
 import {
   FREE_PLAN_LOCKED, PLAN_FREE_LABEL, PLAN_LIMIT_FREE, PLAN_LIMIT_STANDARD,
   PLAN_STANDARD_LABEL, PLAN_UNLIMITED_LABEL,
@@ -61,10 +62,23 @@ export interface ReceivablesEntitlements {
 }
 
 export const FREE_LIMITS: ReceivablesLimits = { contracts: 1 };
-export const STANDARD_LIMITS: ReceivablesLimits = { contracts: 10 };
+
+/** A Standard block: ten contracts paid for at $95 a month, plus two free. */
+export const PAID_PER_BLOCK = 10;
+export const FREE_PER_BLOCK = 2;
+export const CONTRACTS_PER_BLOCK = PAID_PER_BLOCK + FREE_PER_BLOCK;
+
+/** The blocks a Standard row holds: a missing, non-numeric, zero or negative value is one block. */
+export const blocksOf = (raw: unknown): number => {
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n >= 1 ? n : 1;
+};
+
+/** Standard's limit for a number of blocks: twelve a block, no ceiling on blocks. */
+export const standardLimits = (blocks: number): ReceivablesLimits => ({ contracts: CONTRACTS_PER_BLOCK * blocksOf(blocks) });
 
 const FREE: ReceivablesEntitlements = { plan: 'free', label: PLAN_FREE_LABEL, limits: FREE_LIMITS, freeLockedAt: null, freeLockedReason: null };
-const STANDARD: ReceivablesEntitlements = { plan: 'standard', label: PLAN_STANDARD_LABEL, limits: STANDARD_LIMITS, freeLockedAt: null, freeLockedReason: null };
+const standard = (blocks: number): ReceivablesEntitlements => ({ plan: 'standard', label: PLAN_STANDARD_LABEL, limits: standardLimits(blocks), freeLockedAt: null, freeLockedReason: null });
 const UNLIMITED: ReceivablesEntitlements = { plan: 'unlimited', label: PLAN_UNLIMITED_LABEL, limits: { contracts: null }, freeLockedAt: null, freeLockedReason: null };
 
 /** A subscription in one of these Stripe states is a live Standard plan. Anything else reads as Free. */
@@ -72,10 +86,15 @@ const LIVE_STATUSES = new Set(['active', 'trialing']);
 
 // Single-flight, like the registry's ensure: the table is also in the registry's own table list
 // (schema.ts RECEIVABLE_TABLE_CREATES), so whichever runs first creates it and the other is a no-op.
+// The blocks column is added here; a failed add is logged, not thrown, and the read below then
+// treats every Standard row as one block, which is never more than the account bought.
 let ensurePromise: Promise<void> | null = null;
 function ensureSubscriptionsTable(): Promise<void> {
   if (!ensurePromise) {
-    const run = db.execute({ sql: CREATE_RECEIVABLES_SUBSCRIPTIONS, args: [] }).then(() => undefined);
+    const run = db.execute({ sql: CREATE_RECEIVABLES_SUBSCRIPTIONS, args: [] })
+      .then(() => db.execute({ sql: ADD_SUBSCRIPTION_BLOCKS, args: [] })
+        .catch((e) => { console.error('[receivables] blocks column not applied:', e); }))
+      .then(() => undefined);
     ensurePromise = run;
     run.catch(() => { if (ensurePromise === run) ensurePromise = null; });
   }
@@ -100,15 +119,26 @@ function parseLockReason(raw: unknown): LockReason | null {
 export async function getReceivablesEntitlements(tenantId: string): Promise<ReceivablesEntitlements> {
   if (isOwner(tenantId)) return UNLIMITED;
   await ensureSubscriptionsTable();
-  const r = await db.execute({
-    sql: `SELECT plan, status, free_locked_at, free_locked_reason_json
-            FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1`,
-    args: [tenantId],
-  });
+  let r;
+  try {
+    r = await db.execute({
+      sql: `SELECT plan, status, blocks, free_locked_at, free_locked_reason_json
+              FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1`,
+      args: [tenantId],
+    });
+  } catch (e) {
+    if (!isMissingColumn(e)) throw e;
+    // The blocks column is not there yet: every Standard row reads as one block.
+    r = await db.execute({
+      sql: `SELECT plan, status, free_locked_at, free_locked_reason_json
+              FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1`,
+      args: [tenantId],
+    });
+  }
   const row = r.rows[0] as Record<string, unknown> | undefined;
   if (!row) return FREE;
   const live = LIVE_STATUSES.has(String(row.status ?? 'active'));
-  if (String(row.plan) === 'standard' && live) return STANDARD;
+  if (String(row.plan) === 'standard' && live) return standard(blocksOf(row.blocks));
   const lockedAt = typeof row.free_locked_at === 'string' && row.free_locked_at ? row.free_locked_at : null;
   if (!lockedAt) return FREE;
   return { ...FREE, freeLockedAt: lockedAt, freeLockedReason: parseLockReason(row.free_locked_reason_json) };
@@ -201,7 +231,7 @@ export async function gateNewContract(tenantId: string): Promise<ContractGate> {
   if (use.total >= limit) {
     return {
       ok: false, error: 'plan_limit',
-      message: ent.plan === 'standard' ? PLAN_LIMIT_STANDARD : PLAN_LIMIT_FREE,
+      message: ent.plan === 'standard' ? PLAN_LIMIT_STANDARD.replace('{limit}', String(limit)) : PLAN_LIMIT_FREE,
       use, limit, plan: ent.plan as ReceivablesPlan,
     };
   }

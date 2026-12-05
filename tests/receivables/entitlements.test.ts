@@ -77,13 +77,35 @@ describe('getReceivablesEntitlements: which plan', () => {
 		});
 	});
 
-	it('a live Standard row is ten contracts', async () => {
+	it('a live Standard row with no blocks value is one block: twelve contracts', async () => {
 		seedSubscription(A, { plan: 'standard', status: 'active' });
 		const e = await ent.getReceivablesEntitlements(A);
 		expect(e.plan).toBe('standard');
 		expect(e.label).toBe('Standard');
-		expect(e.limits.contracts).toBe(10);
+		expect(e.limits.contracts).toBe(12);
 		expect(e.freeLockedAt).toBeNull();
+	});
+
+	it('Standard blocks: twelve contracts a block, ten paid for and two free, no ceiling', async () => {
+		expect([ent.PAID_PER_BLOCK, ent.FREE_PER_BLOCK, ent.CONTRACTS_PER_BLOCK]).toEqual([10, 2, 12]);
+		for (const [blocks, limit] of [[1, 12], [3, 36], [5, 60], [100, 1200]] as const) {
+			const t = `tenant-blocks-${blocks}`;
+			seedSubscription(t, { plan: 'standard', status: 'active', blocks });
+			expect((await ent.getReceivablesEntitlements(t)).limits.contracts).toBe(limit);
+		}
+	});
+
+	it('a zero, negative or unreadable blocks value is one block, never none', async () => {
+		for (const blocks of [0, -2, null, 'x']) {
+			const t = `tenant-blocks-${String(blocks)}`;
+			seedSubscription(t, { plan: 'standard', status: 'active', blocks });
+			expect((await ent.getReceivablesEntitlements(t)).limits.contracts).toBe(12);
+		}
+	});
+
+	it('blocks on a Free row change nothing', async () => {
+		seedSubscription(A, { plan: 'free', status: 'active', blocks: 3 });
+		expect((await ent.getReceivablesEntitlements(A)).limits.contracts).toBe(1);
 	});
 
 	it('a trialing Standard row counts as live; a canceled one reads as Free', async () => {
@@ -175,14 +197,25 @@ describe('gateNewContract: may this account open one more', () => {
 		expect((await ent.gateNewContract(A)).ok).toBe(true);
 	});
 
-	it('Standard: yes at nine, plan_limit at ten, in the Standard words', async () => {
+	it('Standard, one block: yes at eleven, plan_limit at twelve, in the Standard words', async () => {
 		seedSubscription(A, { plan: 'standard', status: 'active' });
-		for (let i = 0; i < 9; i++) seedClaim(A, R_REAL);
-		expect(await ent.gateNewContract(A)).toMatchObject({ ok: true, limit: 10, use: { total: 9 } });
+		for (let i = 0; i < 11; i++) seedClaim(A, R_REAL);
+		expect(await ent.gateNewContract(A)).toMatchObject({ ok: true, limit: 12, use: { total: 11 } });
 		seedClaim(A, R_REAL);
 		const g = await ent.gateNewContract(A);
-		expect(g).toMatchObject({ ok: false, error: 'plan_limit', limit: 10, plan: 'standard' });
-		expect((g as any).message).toBe(PLAN_LIMIT_STANDARD);
+		expect(g).toMatchObject({ ok: false, error: 'plan_limit', limit: 12, plan: 'standard' });
+		expect((g as any).message).toBe(PLAN_LIMIT_STANDARD.replace('{limit}', '12'));
+		expect((g as any).message).toContain('holds 12 open contracts');
+	});
+
+	it('Standard, three blocks: thirty-six; dropping to one block keeps every record and refuses only new ones (D15)', async () => {
+		seedSubscription(A, { plan: 'standard', status: 'active', blocks: 3 });
+		for (let i = 0; i < 30; i++) seedClaim(A, R_REAL);
+		expect(await ent.gateNewContract(A)).toMatchObject({ ok: true, limit: 36, use: { total: 30 } });
+		fake.rows('receivables_subscriptions').find((r) => r.tenant_id === A)!.blocks = 1;
+		const g = await ent.gateNewContract(A);
+		expect(g).toMatchObject({ ok: false, error: 'plan_limit', limit: 12, use: { total: 30 } });
+		expect((await ent.countContracts(A)).claims).toBe(30);
 	});
 
 	it('a locked Free plan: free_plan_locked even with nothing open, the two dates in the message', async () => {

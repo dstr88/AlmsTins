@@ -166,13 +166,13 @@ describe('POST /claim under the contract limit', () => {
 		expect(status).toBe(200);
 	});
 
-	it('Standard: the tenth claim records, the eleventh answers 409 in the Standard words', async () => {
+	it('Standard, one block: the twelfth claim records, the thirteenth answers 409 in the Standard words', async () => {
 		seedSubscription(LENDER, { plan: 'standard', status: 'active' });
-		for (let i = 0; i < 9; i++) seedClaim(LENDER, R2);
+		for (let i = 0; i < 11; i++) seedClaim(LENDER, R2);
 		expect((await postClaim(CLAIM)).status).toBe(200);
 		const { status, body } = await postClaim({ ...CLAIM, amount: 10 });
 		expect(status).toBe(409);
-		expect(body).toMatchObject({ error: 'plan_limit', message: PLAN_LIMIT_STANDARD, limit: 10, plan: 'standard', use: { total: 10 } });
+		expect(body).toMatchObject({ error: 'plan_limit', message: PLAN_LIMIT_STANDARD.replace('{limit}', '12'), limit: 12, plan: 'standard', use: { total: 12 } });
 	});
 
 	it('a locked Free plan: 409 free_plan_locked with nothing open', async () => {
@@ -228,9 +228,9 @@ describe('GET /plan', () => {
 		});
 	});
 
-	it('Standard shows ten', async () => {
+	it('Standard shows twelve for one block', async () => {
 		seedSubscription(LENDER, { plan: 'standard', status: 'active' });
-		expect((await getPlan()).body).toMatchObject({ plan: 'standard', label: 'Standard', limits: { contracts: 10 } });
+		expect((await getPlan()).body).toMatchObject({ plan: 'standard', label: 'Standard', limits: { contracts: 12 } });
 	});
 
 	it('is a read: the demo sees the Free plan; no session is 401', async () => {

@@ -20,6 +20,16 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-05',
+    label: 'Saturday',
+    entries: [
+      { kind: 'change', what: 'Standard is now sold in blocks: $95 a month for ten contracts, plus two free with every ten.',
+        why: 'Standard used to hold ten open contracts and no more. Each block now holds twelve, across both desks, and an account can hold as many blocks as it needs: three blocks hold thirty-six. Anyone already on Standard now holds twelve at the same price. The limit is still checked when a claim is registered or a project is sealed, and the refusal now names the account’s own number. An account that holds fewer blocks than it used to keeps every record and can still release and close; it is refused only new contracts until it is back under its limit. Billing is not open yet, so blocks are set up by email.' },
+      { kind: 'new', what: 'The User Agreement has a Receivables section, B.10.',
+        why: 'The desks were covered only by the general terms. Section B.10 says what a record is and what it is not: a record of what exists, not of what does not exist, so the absence of a claim never means an invoice is unfinanced. It covers both desks, the duplicate check, the link answers, claim aging, who can see a record, what is kept, and the Free plan of one open contract at a time beside Standard in blocks. The User Agreement and the Privacy Policy move to version 1.12.' },
+    ],
+  },
+  {
     date: '2026-12-01',
     label: 'Tuesday',
     entries: [

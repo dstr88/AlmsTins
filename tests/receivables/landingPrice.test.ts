@@ -37,7 +37,7 @@ describe('the landing price line', () => {
 	});
 
 	it('the copy says what the code enforces', () => {
-		expect(LANDING_PRICE).toBe('Free: one contract at a time. $95 a month for ten.');
+		expect(LANDING_PRICE).toBe('Free: one contract at a time. $95 a month for ten, plus two free with every ten.');
 		expect(CONTRACT_DEFINITION).toMatch(/^A contract is one open record: /);
 		expect(CONTRACT_DEFINITION).toContain('not yet released');
 		expect(CONTRACT_DEFINITION).toContain('not yet closed');
