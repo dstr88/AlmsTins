@@ -26,9 +26,9 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.11, Nov 28, 2026: update requests, client emails on a lender's action and the email statement; v1.10, Nov 28, 2026: the answered-link reading window and GoPlus receiving approved contracts' addresses; v1.9, Nov 24, 2026: the pre-send check counted per day; v1.8, Nov 20, 2026: an address checked on the Verify page, kept in the browser; v1.7, Nov 19, 2026: the Verify welcome emails and personal notes; v1.6, Nov 19, 2026: what else is kept about an account and what the admin tools show; v1.5, Nov 17, 2026: Verify's Free plan and paid plans in B.5; v1.4, Nov 6, 2026: the unmatched-payment email). */
-const VERSION = '1.11';
-const EFFECTIVE: Record<Lang, string> = { en: 'November 28, 2026', es: '28 de noviembre de 2026', fr: '28 novembre 2026' };
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.12, Dec 5, 2026: the User Agreement's B.10, Receivables, with no change to the policy's text; v1.11, Nov 28, 2026: update requests, client emails on a lender's action and the email statement; v1.10, Nov 28, 2026: the answered-link reading window and GoPlus receiving approved contracts' addresses; v1.9, Nov 24, 2026: the pre-send check counted per day; v1.8, Nov 20, 2026: an address checked on the Verify page, kept in the browser; v1.7, Nov 19, 2026: the Verify welcome emails and personal notes; v1.6, Nov 19, 2026: what else is kept about an account and what the admin tools show; v1.5, Nov 17, 2026: Verify's Free plan and paid plans in B.5; v1.4, Nov 6, 2026: the unmatched-payment email). */
+const VERSION = '1.12';
+const EFFECTIVE: Record<Lang, string> = { en: 'December 5, 2026', es: '5 de diciembre de 2026', fr: '5 décembre 2026' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };
 const termsBodies: Record<Lang, string> = { en: terms.en.body, es: terms.es.body, fr: terms.fr.body };
@@ -43,11 +43,12 @@ function section(body: string, n: number): string {
   return body.slice(start, next === -1 ? undefined : next);
 }
 
-/** Part B.9 of the Agreement: it is the last Part, so it runs to the end of the body. */
+/** Part B.9 of the Agreement: it runs to B.10 (Receivables, added in v1.12), or to the end of the body. */
 function partB9(body: string): string {
   const start = body.indexOf('<h2>B.9 ');
   expect(start, 'B.9 found').toBeGreaterThan(-1);
-  return body.slice(start);
+  const end = body.indexOf('<h2>B.10 ', start);
+  return end === -1 ? body.slice(start) : body.slice(start, end);
 }
 
 function clause(b9: string, n: number): string {

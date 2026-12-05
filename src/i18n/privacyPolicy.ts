@@ -1,6 +1,8 @@
 // Privacy Policy — footer-modal content, all user-visible copy (EN · ES · FR).
 //
-// Operative Privacy Policy v1.11, effective 2026-11-28. v1.11 adds one item to Section 3.1 (Update requests and emails
+// Operative Privacy Policy v1.12, effective 2026-12-05. v1.12 changes no text here: it keeps the policy on the User
+// Agreement's version and date (the Agreement's v1.12 adds B.10, Almstins Receivables).
+// Earlier: v1.11, effective 2026-11-28. v1.11 adds one item to Section 3.1 (Update requests and emails
 // about a claim): what an update request keeps (the claim, the day and a click count; a client request with the client's
 // account and optional note; nothing about an anonymous requester), the client emailed when the lender acts (opt-out
 // honoured), and what the signed email statement reads and holds (PRs #153, #154, #155). Section 11 lists update requests
@@ -59,7 +61,7 @@ export const en: PrivacyLocale = {
   ariaLabel: 'Privacy Policy',
   body: `
 <h1>ALMSTINS PRIVACY POLICY</h1>
-<p><strong>Effective Date:</strong> November 28, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.11<br/>
+<p><strong>Effective Date:</strong> December 5, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.12<br/>
 <strong>Operator:</strong> Almstins LLC ("Almstins," "we," "us," "our")</p>
 
 <hr/>
@@ -243,7 +245,7 @@ export const es: PrivacyLocale = {
   ariaLabel: 'Política de Privacidad',
   body: `
 <h1>POLÍTICA DE PRIVACIDAD DE ALMSTINS</h1>
-<p><strong>Fecha de Vigencia:</strong> 28 de noviembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.11<br/>
+<p><strong>Fecha de Vigencia:</strong> 5 de diciembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.12<br/>
 <strong>Operador:</strong> Almstins LLC ("Almstins," "nosotros," "nos," "nuestro")</p>
 
 <hr/>
@@ -427,7 +429,7 @@ export const fr: PrivacyLocale = {
   ariaLabel: 'Politique de Confidentialité',
   body: `
 <h1>POLITIQUE DE CONFIDENTIALITÉ D'ALMSTINS</h1>
-<p><strong>Date d'entrée en vigueur :</strong> 28 novembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.11<br/>
+<p><strong>Date d'entrée en vigueur :</strong> 5 décembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.12<br/>
 <strong>Opérateur :</strong> Almstins LLC (« Almstins », « nous », « notre »)</p>
 
 <hr/>

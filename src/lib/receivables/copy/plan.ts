@@ -19,12 +19,14 @@ export const PLAN_LINE_UNLIMITED = 'No contract limit on this account';
 /** What a contract is, in one sentence. Same words on the desk and the landing page. */
 export const CONTRACT_DEFINITION = 'A contract is one open record: a financing you have recorded and not yet released, or a project you have sealed and not yet closed.';
 
-/** The landing page's price line (T3 replaces the pilot wording with this). */
-export const LANDING_PRICE = 'Free: one contract at a time. $95 a month for ten.';
+/** The landing page's price line. Standard is sold in blocks (owner decision, Dec 5, 2026): each
+ *  block is $95 a month for ten contracts plus two free, any number of blocks. */
+export const LANDING_PRICE = 'Free: one contract at a time. $95 a month for ten, plus two free with every ten.';
 
 // 409 plan_limit
 export const PLAN_LIMIT_FREE = 'This account holds one open contract. Release it, close it, or move to Standard to record another.';
-export const PLAN_LIMIT_STANDARD = 'This account holds ten open contracts, the Standard limit. Release or close one to record another.';
+// {limit} is the account's own Standard limit: twelve for each block it holds.
+export const PLAN_LIMIT_STANDARD = 'This account holds {limit} open contracts, its Standard limit. Release or close one, or add a block, to record another.';
 
 // 409 free_plan_locked. {dates} is either empty or " (date, date)".
 export const FREE_PLAN_LOCKED = 'Two claims on this account passed their promised dates and were not maintained for six months{dates}. The free plan records no new contracts until the account moves to Standard.';
