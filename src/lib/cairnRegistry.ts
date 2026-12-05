@@ -675,7 +675,7 @@ export async function sealProject(
   if (p.signed_at != null) return { ok: false, error: 'already_sealed', message: 'This schedule is already signed and sealed.' };
 
   // Sealing is where a project becomes a contract the account holds (receivables tier T1, D9 and
-  // D17): one on Free, ten on Standard, counted with the account's active claims. A draft is not
+  // D17): one on Free, twelve a block on Standard, counted with the account's active claims. A draft is not
   // one yet, so building the schedule is never gated, and a test project is neither counted nor
   // limited. Asked before the schedule's own checks, so an account at its limit hears that first.
   const isTestProject = p.is_test === true || p.is_test === 1 || String(p.is_test) === 'true';

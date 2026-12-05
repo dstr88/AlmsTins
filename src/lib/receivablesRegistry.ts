@@ -1756,7 +1756,7 @@ export async function addClaim(
     };
   }
 
-  // The account's own limit (tier T1, D9): one open contract on Free, ten on Standard, counted
+  // The account's own limit (tier T1, D9): one open contract on Free, twelve a block on Standard, counted
   // over both papers. After the record's own checks and before the headroom sum, so a banker
   // hears about a missing confirmation first and about the slot before any figure on this
   // invoice. Test records are neither counted nor limited, like the diligence gate above. A

@@ -14,8 +14,8 @@
  *
  * 410 withdrawn when the receivable's owner withdrew it (S2): nothing new is recorded on it.
  *
- * 409 plan_limit when the account already holds its plan's open contracts (one on Free, ten on
- * Standard, over claims and sealed projects together), and 409 free_plan_locked when two of its
+ * 409 plan_limit when the account already holds its plan's open contracts (one on Free, twelve a
+ * block on Standard, over claims and sealed projects together), and 409 free_plan_locked when two of its
  * claims lapsed within a year (src/lib/receivables/server/entitlements.ts). Neither applies to a test
  * record, and a release is never gated.
  *
