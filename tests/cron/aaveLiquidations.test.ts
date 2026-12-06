@@ -130,7 +130,7 @@ describe('the schedules (GitHub Actions)', () => {
 	});
 
 	it('the health-factor warning and the price alerts run off the busy minutes GitHub drops', () => {
-		expect(wf('health-alerts.yml')).toMatch(/cron: '7,37 \* \* \* \*'/);
+		expect(wf('health-alerts.yml')).toMatch(/cron: '7,22,37,52 \* \* \* \*'/);
 		expect(wf('price-alerts.yml')).toMatch(/cron: '3,18,33,48 \* \* \* \*'/);
 	});
 });

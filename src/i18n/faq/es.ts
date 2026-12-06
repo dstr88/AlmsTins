@@ -926,7 +926,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Almstins revisa tu health factor cada 30 minutos y te envía un correo en el momento en que cruza un umbral que tú estableces. Tú eliges:
+          Almstins revisa tu health factor cada 15 minutos, cada minuto cuando está a 0,2 o menos del umbral que tú estableces, y cada 30 minutos mientras está en 2,0 o más. Te envía un correo cuando cruza ese umbral, como máximo uno cada 4 horas por billetera. Tú eliges:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">

@@ -38,8 +38,9 @@ const every = (everyMinutes: number, offsetMinutes: number): ClockSchedule => ({
 
 export const CLOCK_JOBS: readonly ClockJob[] = [
   { id: 'price-alerts', path: '/api/cron/price-alerts', schedule: every(15, 3), timeoutSeconds: 300 },
-  // Every 15 minutes since the clock (owner decision, Dec 5, 2026); it was every 30 on GitHub.
-  { id: 'health-alerts', path: '/api/cron/health-alerts', schedule: every(15, 7), timeoutSeconds: 600 },
+  // Every minute; each alert then waits 1, 15 or 30 minutes by how close its wallet is to the
+  // alert line (src/lib/aave/healthCheckCadence.ts; owner decision, Dec 5, 2026).
+  { id: 'health-alerts', path: '/api/cron/health-alerts', schedule: every(1, 0), timeoutSeconds: 240 },
   { id: 'upgrade-anchors', path: '/api/cron/upgrade-anchors', schedule: every(60, 15), timeoutSeconds: 600 },
   { id: 'onboarding-drip', path: '/api/cron/onboarding-drip', schedule: every(60, 0), timeoutSeconds: 300 },
   { id: 'purge-documents', path: '/api/cron/purge-documents', schedule: every(60, 35), timeoutSeconds: 600 },

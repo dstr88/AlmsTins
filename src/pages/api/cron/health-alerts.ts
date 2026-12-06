@@ -11,7 +11,11 @@
  * a send did before, so an unconfigured deployment writes one row per 4 hours, not one per run.
  *
  * Protected by CRON_SECRET header — never exposes user sessions.
- * Called by the GitHub Actions workflow: .github/workflows/health-alerts.yml
+ * Called every minute by the Render clock (src/lib/cron/clockSchedule.ts); the GitHub workflow
+ * .github/workflows/health-alerts.yml stays for a run by hand. Each alert is checked only when its
+ * wait has run out: every minute near the alert line, every 15 or 30 minutes further away
+ * (src/lib/aave/healthCheckCadence.ts). The wait is a row in the `cache` table, so a deploy or a
+ * missed tick only makes a check early, never late.
  */
 
 import type { APIRoute } from 'astro';
@@ -22,12 +26,21 @@ import { ensureUserLangColumn } from '@/lib/i18n/userLang';
 import { getHealthAlert, HEALTH_ALERT_TEMPLATE_VERSION } from '@/i18n/emails/healthAlert';
 import { json } from '@/lib/http';
 import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
-import { chainHealths, pickAlertChain, type AlertDirection, type ChainHealth } from '@/lib/aave/healthAlertChain';
+import { chainHealths, pickAlertChain, type AlertDirection, type AlertPick, type ChainHealth } from '@/lib/aave/healthAlertChain';
+import { nextCheckMinutes, waitSeconds } from '@/lib/aave/healthCheckCadence';
+import { getCache, setCache } from '@/lib/tursoCache';
 
 export const prerender = false;
 
 const RATE_LIMIT_HOURS = 4;
 const AAVE_HEALTH_BASE  = process.env.AUTH_URL ?? 'https://almstins.com';
+const WAIT_KEY = (prefId: string) => `aave:health:wait:${prefId}`;
+
+/** Records when this alert is next due. A cache failure only means the next tick checks it early. */
+async function scheduleNext(prefId: string, pick: AlertPick | null, healths: ChainHealth[], threshold: number, direction: string) {
+	const minutes = nextCheckMinutes(pick, healths.map((h) => h.healthFactor), threshold, direction === 'above' ? 'above' : 'below');
+	await setCache(WAIT_KEY(prefId), { minutes }, waitSeconds(minutes)).catch(() => undefined);
+}
 
 export const GET: APIRoute = async ({ request }) => {
 	// ── Auth ────────────────────────────────────────────────────────────────
@@ -81,7 +94,34 @@ export const GET: APIRoute = async ({ request }) => {
 	`);
 
 	const prefs = rows.rows as unknown as Array<Record<string, unknown> & { lang: unknown }>;
-	console.log(`[cron/health-alerts] Checking ${prefs.length} active alert(s)`);
+
+	// Counts only, across all accounts, so the log can say why an alert someone set is not in the
+	// list above (switched off, saved without a wallet, wallet gone, or no longer a member).
+	const counts = await db.execute(`
+		SELECT
+			COUNT(*) AS total,
+			COUNT(*) FILTER (WHERE p.enabled = 1) AS enabled,
+			COUNT(*) FILTER (WHERE p.enabled = 1 AND p.wallet_id IS NULL) AS no_wallet,
+			COUNT(*) FILTER (WHERE p.enabled = 1 AND p.wallet_id IS NOT NULL
+				AND NOT EXISTS (SELECT 1 FROM wallets w WHERE w.id = p.wallet_id)) AS wallet_gone,
+			COUNT(*) FILTER (WHERE p.enabled = 1 AND EXISTS (SELECT 1 FROM wallets w WHERE w.id = p.wallet_id)
+				AND NOT EXISTS (
+					SELECT 1 FROM wallets w JOIN tenant_memberships tm ON tm.tenant_id = w.tenant_id
+					WHERE w.id = p.wallet_id AND tm.user_id = p.user_id
+				)) AS not_member
+		FROM alert_preferences p
+	`).catch(() => ({ rows: [] as unknown[] }));
+	const c = (counts.rows[0] ?? {}) as Record<string, unknown>;
+	const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+	const saved = {
+		saved_total: n(c.total),
+		saved_enabled: n(c.enabled),
+		saved_no_wallet: n(c.no_wallet),
+		saved_wallet_gone: n(c.wallet_gone),
+		saved_not_member: n(c.not_member),
+	};
+	console.log(`[cron/health-alerts] Checking ${prefs.length} active alert(s) ${JSON.stringify(saved)}`);
+	let notDue = 0;
 
 	const results: Array<{ walletId: string; status: string; hf?: number }> = [];
 
@@ -105,6 +145,13 @@ export const GET: APIRoute = async ({ request }) => {
 			}
 		}
 
+		// ── Not due yet: its last check set a wait (near the line, none) ───────
+		const waiting = await getCache(WAIT_KEY(prefId)).catch(() => null);
+		if (waiting) {
+			notDue += 1;
+			continue;
+		}
+
 		// ── Fetch every market's health factor ────────────────────────────────
 		let healths: ChainHealth[];
 		try {
@@ -117,12 +164,14 @@ export const GET: APIRoute = async ({ request }) => {
 		} catch (err) {
 			console.error(`[cron/health-alerts] Failed to fetch HF for ${label}`, err);
 			results.push({ walletId, status: 'fetch-error' });
+			await scheduleNext(prefId, null, [], threshold, direction);
 			continue;
 		}
 
 		// ── Threshold check, on every market (each Aave market has its own health factor) ──
 		// Any other stored direction never triggers, as before.
 		const pick = pickAlertChain(healths, threshold, direction as AlertDirection);
+		await scheduleNext(prefId, pick, healths, threshold, direction);
 
 		if (pick.status === 'no-positions') {
 			console.log(`[cron/health-alerts] No active positions for ${label}`);
@@ -192,5 +241,5 @@ export const GET: APIRoute = async ({ request }) => {
 
 	console.log(`[cron/health-alerts] Done in ${elapsed}ms — alerted: ${alerted}, skipped: ${skipped}, errors: ${errored}`);
 
-	return json({ ok: true, elapsed_ms: elapsed, alerted, skipped, errored, results }, 200, { pretty: true });
+	return json({ ok: true, elapsed_ms: elapsed, checked: results.length, not_due: notDue, alerted, skipped, errored, ...saved, results }, 200, { pretty: true });
 };
