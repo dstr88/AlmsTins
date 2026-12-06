@@ -32,7 +32,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 2));
 const settle = async () => { await tick(); await tick(); await tick(); };
 
 const FREE_ONE = { ok: true, plan: 'free', label: 'Free', limits: { contracts: 1 }, freeLockedAt: null, freeLockedReason: null, use: { claims: 1, projects: 0, total: 1 } };
-const NONE = { label: 'Free', limit: 1, used: 0, lockedAt: null, lapsedAts: [] as string[] };
+const NONE = { label: 'Free', limit: 1, used: 0, lockedAt: null, lapsedAts: [] as string[], billing: null };
 
 let fetchMock: ReturnType<typeof vi.fn>;
 function answer(status: number, body: unknown) {
@@ -50,9 +50,9 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('readPlanAnswer', () => {
 	it('reads the route answer and nothing else', () => {
-		expect(mod.readPlanAnswer(FREE_ONE)).toEqual({ label: 'Free', limit: 1, used: 1, lockedAt: null, lapsedAts: [] });
+		expect(mod.readPlanAnswer(FREE_ONE)).toEqual({ label: 'Free', limit: 1, used: 1, lockedAt: null, lapsedAts: [], billing: null });
 		expect(mod.readPlanAnswer({ ...FREE_ONE, plan: 'unlimited', label: 'Unlimited', limits: { contracts: null }, use: { claims: 50, projects: 2, total: 52 } }))
-			.toEqual({ label: 'Unlimited', limit: null, used: 52, lockedAt: null, lapsedAts: [] });
+			.toEqual({ label: 'Unlimited', limit: null, used: 52, lockedAt: null, lapsedAts: [], billing: null });
 		expect(mod.readPlanAnswer({
 			...FREE_ONE, freeLockedAt: '2026-10-20 09:00:00',
 			freeLockedReason: { claimIds: ['a', 'b'], lapsedAts: ['2026-04-01 09:00:00', '2026-10-20 09:00:00', 7] },
@@ -65,6 +65,24 @@ describe('readPlanAnswer', () => {
 		expect(mod.readPlanAnswer({ ...FREE_ONE, label: '' })).toBeNull();
 		expect(mod.readPlanAnswer({ ...FREE_ONE, limits: { contracts: 'ten' } })).toBeNull();
 		expect(mod.readPlanAnswer({ ...FREE_ONE, use: {} })).toBeNull();
+	});
+});
+
+describe('billingAction: the Stripe button', () => {
+	it('none unless billing is open to the account', () => {
+		expect(mod.billingAction(FREE_ONE)).toBeNull();
+		expect(mod.billingAction({ ...FREE_ONE, billing: { available: false, manage: false } })).toBeNull();
+		expect(mod.billingAction({ ...FREE_ONE, billing: { available: 'yes', manage: true } })).toBeNull();
+	});
+
+	it('checkout on Free, the billing page with a subscription, nothing on a Standard row with none', () => {
+		expect(mod.billingAction({ ...FREE_ONE, billing: { available: true, manage: false } })).toBe('buy');
+		expect(mod.billingAction({ ...FREE_ONE, plan: 'standard', billing: { available: true, manage: true } })).toBe('manage');
+		expect(mod.billingAction({ ...FREE_ONE, plan: 'standard', billing: { available: true, manage: false } })).toBeNull();
+	});
+
+	it('readPlanAnswer carries it', () => {
+		expect(mod.readPlanAnswer({ ...FREE_ONE, billing: { available: true, manage: false } })?.billing).toBe('buy');
 	});
 });
 

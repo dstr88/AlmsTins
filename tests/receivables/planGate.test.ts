@@ -225,6 +225,8 @@ describe('GET /plan', () => {
 		expect(body).toEqual({
 			ok: true, plan: 'free', label: 'Free', limits: { contracts: 1 }, freeLockedAt: null, freeLockedReason: null,
 			use: { claims: 1, projects: 0, total: 1 },
+			// Online billing is not open to this account (no price set, switch off): no button.
+			billing: { available: false, manage: false },
 		});
 	});
 

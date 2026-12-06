@@ -30,3 +30,12 @@ export const PLAN_LIMIT_STANDARD = 'This account holds {limit} open contracts, i
 
 // 409 free_plan_locked. {dates} is either empty or " (date, date)".
 export const FREE_PLAN_LOCKED = 'Two claims on this account passed their promised dates and were not maintained for six months{dates}. The free plan records no new contracts until the account moves to Standard.';
+
+// Online billing for Standard (plan file claudeReceivablesBilling-plan.html). The buttons on the
+// plan line, shown only where billing is open to the account.
+export const PLAN_BUY = 'Move to Standard';
+export const PLAN_MANAGE = 'Add or remove blocks';
+export const PLAN_BILLING_BUSY = 'Opening Stripe…';
+export const PLAN_BILLING_FAILED = 'Stripe could not be reached. Try again in a minute.';
+/** After a paid checkout returns to the desk. Stripe confirms within a minute or so. */
+export const PLAN_BILLING_DONE = 'Payment received. Your new limit shows here once Stripe confirms it; reload in a minute if it has not.';
