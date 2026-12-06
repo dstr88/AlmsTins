@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 5, 2026</time>
           <div class="entry-body">
+            <p>Health-factor alerts were not being checked. To read your health factor, the alert check called Almstins' own health page without being signed in; the page refused, the check counted an error and moved on, and no health-factor warning could be sent. It now asks Aave directly, with the same lookup the Vault uses, and a check where every Aave market fails to answer is counted as an error and tried again in five minutes, never as "no open loan".</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 5, 2026</time>
+          <div class="entry-body">
             <p>Aave health-factor alerts now check on time, and more often as a wallet nears its line. The scheduled checks ran from GitHub's scheduler, which skipped most of them: from December 2 to 5 the health check ran 7 times in about 93 hours instead of every half hour, and the price alerts ran 7 times instead of every 15 minutes. A scheduler on the same host as Almstins now starts them. Each health alert is checked every minute while the wallet is within 0.2 of the threshold you set, every 15 minutes further away, and every 30 minutes while it sits at 2.0 or higher. Price alerts run every 15 minutes. A warning still goes out at most once every 4 hours per wallet.</p>
           </div>
         </article>

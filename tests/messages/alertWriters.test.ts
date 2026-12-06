@@ -34,6 +34,7 @@ const mail = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/email', () => mail);
 vi.mock('@/lib/i18n/userLang', () => ({ ensureUserLangColumn: async () => {} }));
+vi.mock('@/lib/aave/accountHealth', () => ({ computeAccountHealth: async () => ({ ok: true, chains: { polygon: { healthFactor: '1.05' } } }) }));
 vi.mock('@/lib/coinpaprikaProvider', () => ({ getTickersUSD: async () => [{ symbol: 'ETH', quotes: { USD: { price: 2100 } } }] }));
 
 import { GET as HEALTH } from '../../src/pages/api/cron/health-alerts';

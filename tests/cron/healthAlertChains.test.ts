@@ -20,6 +20,9 @@ vi.mock('@/lib/db', () => ({
     },
   },
 }));
+// The cron asks Aave directly (computeAccountHealth); here that lookup reads the stubbed fetch below,
+// so each case still supplies its markets as one JSON body.
+vi.mock('@/lib/aave/accountHealth', () => ({ computeAccountHealth: async () => (await fetch('https://aave.example.test')).json() }));
 vi.mock('@/lib/email', () => ({ sendMail: vi.fn(async () => {}) }));
 vi.mock('@/lib/i18n/userLang', () => ({ ensureUserLangColumn: async () => {} }));
 
