@@ -33,7 +33,7 @@ export const FREE_PLAN_LOCKED = 'Two claims on this account passed their promise
 
 // Online billing for Standard (plan file claudeReceivablesBilling-plan.html). The buttons on the
 // plan line, shown only where billing is open to the account.
-export const PLAN_BUY = 'Move to Standard';
+export const PLAN_BUY = 'Move to Standard, $95 a month';
 export const PLAN_MANAGE = 'Add or remove blocks';
 export const PLAN_BILLING_BUSY = 'Opening Stripe…';
 export const PLAN_BILLING_FAILED = 'Stripe could not be reached. Try again in a minute.';
