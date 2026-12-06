@@ -1,0 +1,21 @@
+---
+// LegalLine: one line that points a Receivables page at the rules it runs under. Markup only.
+// variant "account" (FAQ, guide): the User Agreement's section B.10 and the Privacy Policy.
+// variant "answer" (the pages answered by link, no account): the Privacy Policy only.
+// Copy: src/lib/receivables/copy/legal.ts. Addresses: src/lib/legalLinks.ts.
+import './LegalLine.css';
+import { PRIVACY_HREF, TERMS_HREF } from '@/lib/legalLinks';
+import { LEGAL_ACCOUNT, LEGAL_ANSWER } from '@/lib/receivables/copy/legal';
+
+interface Props {
+	variant: 'account' | 'answer';
+}
+const { variant } = Astro.props;
+const a = LEGAL_ACCOUNT;
+const b = LEGAL_ANSWER;
+---
+{variant === 'account' ? (
+	<p class="legal-line">{a.before}<a class="legal-line__link" href={TERMS_HREF}>{a.terms}</a>{a.middle}<a class="legal-line__link" href={PRIVACY_HREF}>{a.privacy}</a>{a.after}</p>
+) : (
+	<p class="legal-line">{b.before}<a class="legal-line__link" href={PRIVACY_HREF}>{b.privacy}</a>{b.after}</p>
+)}

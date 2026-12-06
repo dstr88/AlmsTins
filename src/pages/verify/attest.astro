@@ -12,6 +12,7 @@ import { formatMoney } from '@/lib/format';
 import '@/styles/tokens.css';
 import { readRecordRequest, pathForToken, readAnswerProofByToken } from '@/lib/receivablesRegistry';
 import AnswerDownloads from '@/components/receivables/AnswerDownloads/AnswerDownloads.astro';
+import LegalLine from '@/components/receivables/LegalLine/LegalLine.astro';
 import { WITHDRAWN_LINK_NOTE } from '@/lib/receivables/copy/withdrawn';
 import { CLIENT_ID_HEADING, CLIENT_ID_KEEP } from '@/lib/receivables/copy/aging';
 
@@ -244,6 +245,7 @@ const ERRORS: Record<string, string> = {
         </p>
       </>
     )}
+    <LegalLine variant="answer" />
   </div>
 
   <script>

@@ -1,0 +1,4 @@
+/* LegalLine — presentation only. A quiet line pointing at the User Agreement and Privacy Policy. */
+.legal-line { margin: 1rem 0 0; font-size: .82rem; line-height: 1.6; color: var(--text-muted); }
+.legal-line__link { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }
+.legal-line__link:hover { color: var(--accent); }

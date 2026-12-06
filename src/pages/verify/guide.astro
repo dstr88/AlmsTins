@@ -10,6 +10,9 @@ import Analytics from '@/components/Analytics.astro';
 // nobody should need an account to read the manual.
 import '@/styles/tokens.css';
 import { TERMS } from '@/lib/verifyTerms';
+import LegalLine from '@/components/receivables/LegalLine/LegalLine.astro';
+import { LANDING_PRICE } from '@/lib/receivables/copy/plan';
+import { GUIDE_PLANS_COUNT, GUIDE_PLANS_HEADING, GUIDE_PLANS_SUB } from '@/lib/receivables/copy/legal';
 
 export const prerender = false;
 
@@ -193,6 +196,7 @@ const LIMITS = [
       <a href="#links">The two links</a>
       <a href="#evidence">Reading the evidence</a>
       <a href="#paperwork">The paperwork</a>
+      <a href="#plans">Plans</a>
       <a href="#limits">What it does not prove</a>
     </nav>
 
@@ -319,6 +323,14 @@ const LIMITS = [
         Tell the people you ask to save their copy while the link is open. It is how they check the
         document against the fingerprint later.
       </p>
+    </section>
+
+    <section id="plans">
+      <h2>{GUIDE_PLANS_HEADING}</h2>
+      <p class="sub">{GUIDE_PLANS_SUB}</p>
+      <p class="body"><strong>{LANDING_PRICE}</strong></p>
+      <p class="body">{GUIDE_PLANS_COUNT}</p>
+      <LegalLine variant="account" />
     </section>
 
     <section id="limits">

@@ -15,6 +15,9 @@ interface StoreFreeCard { name: string; price: string; unit: string; items: stri
 // src/lib/verifyPlans.ts: `money` places the amount ({n}), `yearly` places the yearly price
 // ({price}) and an item may place the plan's destinations ({n}).
 interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: string[]; cta: string }
+// Receivables: Free and Standard (sold in blocks, by email). Prices as on the /receivables landing
+// (src/lib/receivables/copy/plan.ts) and in the User Agreement, section B.10.12.
+interface ReceivablesCard { name: string; price: string; unit: string; items: string[]; cta: string }
 
 export interface PricesCopy {
   lang: Lang;
@@ -26,6 +29,8 @@ export interface PricesCopy {
   // storeFree items may place the Free plan's limits: {address} wallet addresses, {qr} payment QRs.
   /** businessLink: under the Verify cards, the label of the link to the business page (href from src/lib/verifyBusinessHref.ts). */
   verify: { heading: string; tag: string; lead: string; storeFree: StoreFreeCard; paid: VerifyPaidCopy; exchanges: TalkCard; businessLink: string };
+  /** termsLink: under the Receivables cards, the label of the link to the User Agreement. */
+  receivables: { heading: string; tag: string; lead: string; free: ReceivablesCard; standard: ReceivablesCard; termsLink: string };
   foot: string;
 }
 
@@ -61,6 +66,14 @@ export const en: PricesCopy = {
     paid: { money: '${n}', unit: '/mo', yearly: 'or {price}/year', items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Unlimited placements', 'Not sold online: ask by email'], cta: 'Ask by email →' },
     exchanges: { name: 'Exchanges', price: "Let's talk", desc: 'Connect your API so your users can verify your official deposit addresses before they send — your defense against deposit-address phishing. Annual license + setup.', cta: 'Book a call →' },
     businessLink: 'Who Business and Pro are for',
+  },
+  receivables: {
+    heading: 'Receivables: signed records for invoice and milestone financing',
+    tag: 'Standard by email',
+    lead: 'Record a receivable and every advance against it, ask the debtor and your client to confirm, and let another lender check what is already claimed before advancing. Almstins never holds or moves money.',
+    free: { name: 'Receivables · Free', price: '$0', unit: '· always', items: ['One open contract at a time', 'Record as many deals as you like: recording, papers, links and Test records never count', 'Every record signed and time-stamped in Bitcoin'], cta: 'Start free →' },
+    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mo a block', items: ['Ten open contracts, plus two free with every ten: twelve a block', 'As many blocks as you need', 'Not sold online yet: ask by email'], cta: 'Ask by email →' },
+    termsLink: 'The plan rules: User Agreement, section B.10',
   },
   foot: 'Read-only. No wallet connection, ever. We never hold your keys or move your funds.',
 };
@@ -98,6 +111,14 @@ export const es: PricesCopy = {
     exchanges: { name: 'Exchanges', price: 'Hablemos', desc: 'Conecta tu API para que tus usuarios verifiquen tus direcciones de depósito oficiales antes de enviar — tu defensa contra el phishing de direcciones de depósito. Licencia anual + configuración.', cta: 'Agenda una llamada →' },
     businessLink: 'Para quién son Business y Pro',
   },
+  receivables: {
+    heading: 'Receivables: registros firmados para financiar facturas e hitos',
+    tag: 'Standard por correo',
+    lead: 'Registra una cuenta por cobrar y cada anticipo sobre ella, pide al deudor y a tu cliente que confirmen, y deja que otro prestamista vea lo ya reclamado antes de anticipar. Almstins nunca guarda ni mueve dinero.',
+    free: { name: 'Receivables · Gratis', price: '$0', unit: '· siempre', items: ['Un contrato abierto a la vez', 'Registra todos los acuerdos que quieras: registrar, adjuntar papeles, enviar enlaces y los registros de prueba nunca cuentan', 'Cada registro firmado y con sello de tiempo en Bitcoin'], cta: 'Empieza gratis →' },
+    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mes por paquete', items: ['Diez contratos abiertos, más dos gratis con cada diez: doce por paquete', 'Tantos paquetes como necesites', 'Aún no se vende en línea: pídelo por correo'], cta: 'Pedir por correo →' },
+    termsLink: 'Las reglas del plan: Acuerdo de Usuario, sección B.10',
+  },
   foot: 'Solo lectura. Sin conectar la billetera, nunca. Nunca tenemos tus claves ni movemos tus fondos.',
 };
 
@@ -133,6 +154,14 @@ export const fr: PricesCopy = {
     paid: { money: '{n} $', unit: '/mois', yearly: 'ou {price}/an', items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Emplacements illimités', 'Pas de vente en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
     exchanges: { name: 'Exchanges', price: 'Discutons-en', desc: "Connectez votre API pour que vos utilisateurs vérifient vos adresses de dépôt officielles avant d'envoyer — votre défense contre l'hameçonnage d'adresses de dépôt. Licence annuelle + installation.", cta: 'Réserver un appel →' },
     businessLink: 'À qui s’adressent Business et Pro',
+  },
+  receivables: {
+    heading: 'Receivables : des registres signés pour financer factures et jalons',
+    tag: 'Standard par e-mail',
+    lead: "Enregistrez une créance et chaque avance consentie dessus, demandez au débiteur et à votre client de confirmer, et laissez un autre prêteur voir ce qui est déjà réclamé avant d'avancer. Almstins ne détient ni ne déplace jamais d'argent.",
+    free: { name: 'Receivables · Gratuit', price: '0 $', unit: '· toujours', items: ['Un contrat ouvert à la fois', "Enregistrez autant d'opérations que vous voulez : enregistrer, joindre des pièces, envoyer des liens et les enregistrements de test ne comptent jamais", 'Chaque enregistrement signé et horodaté dans Bitcoin'], cta: 'Commencer gratuitement →' },
+    standard: { name: 'Receivables · Standard', price: '95 $', unit: '/mois par bloc', items: ['Dix contrats ouverts, plus deux offerts par tranche de dix : douze par bloc', 'Autant de blocs que nécessaire', 'Pas encore vendu en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
+    termsLink: 'Les règles du forfait : Accord d’utilisateur, section B.10',
   },
   foot: 'En lecture seule. Sans connexion de portefeuille, jamais. Nous ne détenons jamais vos clés et ne déplaçons jamais vos fonds.',
 };
