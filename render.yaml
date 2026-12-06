@@ -27,4 +27,22 @@
 #   promo-expiry          0 10 * * *    /api/cron/promo-expiry
 #   weekly-defi-sync      0 2 * * 6     /api/cron/sync-defi   (redundant DeFi backup)
 #
+#
+# ── Since Dec 2026: the Render clock for the time-sensitive jobs ───────────────
+# GitHub skipped almost every scheduled run (Dec 2-5, 2026: price alerts 7 of ~370, health
+# alerts 7 of ~185, Upgrade Anchors 7 of ~93). One Render cron service, created by hand in the
+# dashboard like the web service, now calls the site every minute:
+#
+#   name      almstins-clock      (smallest instance, 0.5 CPU / 512 MB)
+#   runtime   image  docker.io/curlimages/curl:latest
+#   schedule  * * * * *
+#   command   curl -sS --fail --max-time 50 -H "x-cron-secret: $CRON_SECRET" "$APP_URL/api/cron/tick"
+#   env       CRON_SECRET, APP_URL  (set on the cron service; not inherited from the web service)
+#
+# /api/cron/tick starts the jobs in src/lib/cron/clockSchedule.ts when their time comes (price
+# alerts, health alerts, Upgrade Anchors, onboarding, purge papers, threat lists, Verify monitor,
+# liquidation notices, chase requests, receivables notices, promo expiry). Their GitHub schedules
+# stand down when the repository variable CRON_CLOCK is "render"; each keeps its "Run workflow"
+# button. The jobs above that the clock does not run stay on GitHub.
+#
 # If a Blueprint is ever wanted, add a real `services:` block below.

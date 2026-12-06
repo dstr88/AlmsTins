@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   purge-documents:
+    # The Render clock runs this job on time since Dec 2026 (src/lib/cron/clockSchedule.ts). Once the
+    # repository variable CRON_CLOCK is "render", this schedule stands down; a run by hand still works.
+    if: ${{ github.event_name != 'schedule' || vars.CRON_CLOCK != 'render' }}
     runs-on: ubuntu-latest
     steps:
       # Only the curl wrapper. It retries a request that never reached the server, nothing else.
