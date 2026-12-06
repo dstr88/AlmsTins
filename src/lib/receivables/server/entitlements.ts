@@ -89,7 +89,7 @@ const LIVE_STATUSES = new Set(['active', 'trialing']);
 // The blocks column is added here; a failed add is logged, not thrown, and the read below then
 // treats every Standard row as one block, which is never more than the account bought.
 let ensurePromise: Promise<void> | null = null;
-function ensureSubscriptionsTable(): Promise<void> {
+export function ensureSubscriptionsTable(): Promise<void> {
   if (!ensurePromise) {
     const run = db.execute({ sql: CREATE_RECEIVABLES_SUBSCRIPTIONS, args: [] })
       .then(() => db.execute({ sql: ADD_SUBSCRIPTION_BLOCKS, args: [] })

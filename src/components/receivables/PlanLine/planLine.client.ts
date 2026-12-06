@@ -10,14 +10,25 @@
  * coalesced through one timer, so the first load and the bridge's replay of the last record cost
  * one request, and a burst of reloads costs one.
  *
+ * Where online billing is open to the account, a button opens Stripe: checkout on Free ("Move to
+ * Standard"), Stripe's billing page on Standard ("Add or remove blocks"). Only an https address the
+ * route returns is followed.
+ *
  * Text is set with textContent only. Any failure leaves the line as it was, hidden on first load:
  * the desk works without it.
  */
 import { onRecordLoaded } from '@/lib/receivables/client/hostBridge';
 import { fillCopy } from '@/lib/receivables/fillCopy';
-import { FREE_PLAN_LOCKED, PLAN_LINE, PLAN_LINE_UNLIMITED } from '@/lib/receivables/copy/plan';
+import {
+	FREE_PLAN_LOCKED, PLAN_BILLING_BUSY, PLAN_BILLING_DONE, PLAN_BILLING_FAILED, PLAN_BUY, PLAN_LINE,
+	PLAN_LINE_UNLIMITED, PLAN_MANAGE,
+} from '@/lib/receivables/copy/plan';
 
 const PLAN_URL = '/api/verify/receivables/plan';
+const BILLING_URL = { buy: '/api/verify/receivables/billing/checkout', manage: '/api/verify/receivables/billing/portal' } as const;
+
+/** What the billing button does: start checkout, open Stripe's billing page, or nothing (no button). */
+export type BillingAction = 'buy' | 'manage' | null;
 
 /** The plan route's answer, as the line reads it: every field checked, nothing trusted. */
 export interface PlanAnswer {
@@ -27,6 +38,7 @@ export interface PlanAnswer {
 	used: number;
 	lockedAt: string | null;
 	lapsedAts: string[];
+	billing: BillingAction;
 }
 
 export function readPlanAnswer(j: unknown): PlanAnswer | null {
@@ -41,7 +53,18 @@ export function readPlanAnswer(j: unknown): PlanAnswer | null {
 	const lockedAt = typeof o.freeLockedAt === 'string' && o.freeLockedAt ? o.freeLockedAt : null;
 	const reason = o.freeLockedReason as Record<string, unknown> | null | undefined;
 	const lapsedAts = Array.isArray(reason?.lapsedAts) ? reason!.lapsedAts.filter((s): s is string => typeof s === 'string') : [];
-	return { label: o.label, limit: rawLimit as number | null, used: use.total, lockedAt, lapsedAts };
+	return { label: o.label, limit: rawLimit as number | null, used: use.total, lockedAt, lapsedAts, billing: billingAction(o) };
+}
+
+/**
+ * The button the answer allows. Only where billing is open to the account (the switch, never the
+ * owner or the demo): Stripe's billing page when it has a subscription, checkout when it is on Free.
+ */
+export function billingAction(o: Record<string, unknown>): BillingAction {
+	const b = o.billing as Record<string, unknown> | undefined;
+	if (!b || b.available !== true) return null;
+	if (b.manage === true) return 'manage';
+	return o.plan === 'free' ? 'buy' : null;
 }
 
 export function planLineText(a: PlanAnswer): string {
@@ -60,6 +83,36 @@ export function mountPlanLine(root: HTMLElement): void {
 	const text = root.querySelector<HTMLElement>('[data-plan-text]');
 	const lock = root.querySelector<HTMLElement>('[data-plan-lock]');
 	if (!text || !lock) return;
+	const button = root.querySelector<HTMLButtonElement>('[data-plan-billing]');
+	const note = root.querySelector<HTMLElement>('[data-plan-note]');
+	let action: BillingAction = null;
+
+	const say = (msg: string | null): void => {
+		if (!note) return;
+		note.textContent = msg ?? '';
+		note.hidden = msg === null;
+	};
+	if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('billing') === 'done') say(PLAN_BILLING_DONE);
+
+	button?.addEventListener('click', async () => {
+		if (!action || button.disabled) return;
+		const label = button.textContent;
+		button.disabled = true;
+		button.textContent = PLAN_BILLING_BUSY;
+		try {
+			const r = await fetch(BILLING_URL[action], { method: 'POST' });
+			const j = (await r.json().catch(() => null)) as { ok?: unknown; url?: unknown } | null;
+			if (j?.ok === true && typeof j.url === 'string' && j.url.startsWith('https://')) {
+				location.assign(j.url);
+				return;
+			}
+			say(PLAN_BILLING_FAILED);
+		} catch {
+			say(PLAN_BILLING_FAILED);
+		}
+		button.disabled = false;
+		button.textContent = label;
+	});
 
 	const load = async (): Promise<void> => {
 		try {
@@ -71,6 +124,11 @@ export function mountPlanLine(root: HTMLElement): void {
 			const lockText = planLockText(a);
 			lock.textContent = lockText ?? '';
 			lock.hidden = lockText === null;
+			action = a.billing;
+			if (button) {
+				button.textContent = action === 'manage' ? PLAN_MANAGE : action === 'buy' ? PLAN_BUY : '';
+				button.hidden = action === null;
+			}
 			root.hidden = false;
 		} catch { /* stays as it was */ }
 	};

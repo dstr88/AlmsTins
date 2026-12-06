@@ -8,6 +8,7 @@ import { almstinsPlanForSubscription } from '@/lib/billingProducts';
 import { getTenantLang } from '@/lib/i18n/userLang';
 import { getSubscriptionWelcome, SUBSCRIPTION_WELCOME_TEMPLATE_VERSION } from '@/i18n/emails/subscriptionWelcome';
 import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
+import { handleReceivablesEvent, isReceivablesEvent } from '@/lib/receivables/server/billing';
 
 // ── Email helpers ──────────────────────────────────────────────────────────────
 
@@ -157,6 +158,16 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 
 	try {
+		// Receivables Standard is sold from the same Stripe account and lands here too. Its events are
+		// told apart from the event alone (product tag, or its own price) and go to its own handler,
+		// which writes only receivables_subscriptions; the tracker's handlers below never see them.
+		if (isReceivablesEvent(event)) {
+			await handleReceivablesEvent(stripe, event);
+			return new Response(JSON.stringify({ received: true }), {
+				status: 200,
+				headers: { 'Content-Type': 'application/json' },
+			});
+		}
 		switch (event.type) {
 			case 'checkout.session.completed': {
 				const session = event.data.object as Stripe.Checkout.Session;

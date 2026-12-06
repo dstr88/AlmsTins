@@ -4,10 +4,13 @@
 // planLine.client.ts (mounted by the desk's page entry module) fetches the summary and fills the
 // text; the line stays hidden until it has one, so a desk that cannot reach the route looks as it
 // did before. Nothing is stored: a claim recorded or released reloads the record, and the line
-// re-reads itself on that signal.
+// re-reads itself on that signal. Where online billing is open to the account, a button opens Stripe:
+// checkout on Free, Stripe's billing page on Standard.
 import './PlanLine.css';
 ---
 <p class="plan-line" data-rcv-root="plan" role="status" hidden>
 	<span class="plan-line__text" data-plan-text></span>
 	<span class="plan-line__lock" data-plan-lock hidden></span>
+	<button type="button" class="plan-line__billing" data-plan-billing hidden></button>
+	<span class="plan-line__note" data-plan-note hidden></span>
 </p>

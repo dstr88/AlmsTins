@@ -6,3 +6,7 @@
 .plan-line { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin: 0; font-size: .85rem; line-height: 1.6; color: var(--text-muted); }
 .plan-line__text { color: var(--text-secondary); font-weight: 600; }
 .plan-line__lock { color: var(--rcv-caution); }
+.plan-line__billing { font: inherit; font-weight: 600; color: var(--accent); background: transparent; border: 1px solid var(--accent-dim); border-radius: 6px; padding: 0 .6rem; cursor: pointer; }
+.plan-line__billing:hover { background: var(--accent-soft); }
+.plan-line__billing:disabled { color: var(--text-muted); border-color: var(--border-bright); cursor: default; }
+.plan-line__note { color: var(--text-secondary); }

@@ -14,8 +14,8 @@ const searchLiteral = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, 
  * leaving a subscription that keeps billing an account that no longer exists.
  *
  * Where the subscriptions are found, all at once, because the stored ids alone can miss one:
- *   - the subscriptions row: its stripe_subscription_id, and every subscription on its
- *     stripe_customer_id (switching plans starts a new checkout on the same customer, so the
+ *   - the subscriptions row and the receivables_subscriptions row: each stripe_subscription_id,
+ *     and every subscription on each stripe_customer_id (switching plans starts a new checkout on the same customer, so the
  *     customer can hold an older subscription the row no longer names);
  *   - Stripe's search on the tenant_id metadata checkout puts on every subscription, for one
  *     the webhook never stored.
@@ -37,7 +37,20 @@ export async function cancelTenantStripeSubscriptions(tenantId: string): Promise
   });
   const customerIds = new Set<string>();
   const subscriptionIds = new Set<string>();
-  for (const row of res.rows as Array<Record<string, unknown>>) {
+  // Receivables Standard keeps its own row. The table is created on first use, so an account that
+  // never opened the desk may not have it yet: that is no subscription, not a failure.
+  let rcvRows: Array<Record<string, unknown>> = [];
+  try {
+    const rcv = await db.execute({
+      sql: `SELECT stripe_customer_id, stripe_subscription_id FROM receivables_subscriptions WHERE tenant_id = ?`,
+      args: [tenantId],
+    });
+    rcvRows = rcv.rows as Array<Record<string, unknown>>;
+  } catch (e) {
+    const err = e as { code?: unknown; message?: unknown } | null;
+    if (!(err?.code === '42P01' || /relation .* does not exist/i.test(String(err?.message ?? '')))) throw e;
+  }
+  for (const row of [...(res.rows as Array<Record<string, unknown>>), ...rcvRows]) {
     if (row.stripe_customer_id) customerIds.add(String(row.stripe_customer_id));
     if (row.stripe_subscription_id) subscriptionIds.add(String(row.stripe_subscription_id));
   }
