@@ -1,0 +1,8 @@
+---
+// UpdatesBanner: the line at the top of the financing desk that counts contracts updated since
+// the financier last looked. Markup only: updatesBanner.client.ts fills it from the book each time
+// the book renders. The count is a link: one update opens that contract, several turn on the
+// book's "Updated only" filter. Wording and target come from src/lib/receivables/updatesBanner.ts.
+import './UpdatesBanner.css';
+---
+<div id="updates-banner" class="updates-banner" data-rcv-root="updates"></div>

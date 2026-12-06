@@ -24,6 +24,7 @@ import TransportDocField from '@/components/receivables/TransportDocField/Transp
 import TransportDocCheck from '@/components/receivables/TransportDocCheck/TransportDocCheck.astro';
 import NoticeInbox from '@/components/receivables/NoticeInbox/NoticeInbox.astro';
 import PlanLine from '@/components/receivables/PlanLine/PlanLine.astro';
+import UpdatesBanner from '@/components/receivables/UpdatesBanner/UpdatesBanner.astro';
 import ProofDownloads from '@/components/receivables/ProofDownloads/ProofDownloads.astro';
 import UpdateRequest from '@/components/receivables/UpdateRequest/UpdateRequest.astro';
 import { CLAIM_CARD_HINT_DESK } from '@/lib/receivables/copy/claim';
@@ -236,13 +237,6 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     .book-row--new td { font-weight: 700; }
     .newdot { display: inline-block; width: .5rem; height: .5rem; border-radius: 50%;
       background: var(--accent); margin-right: .45rem; vertical-align: middle; }
-    .updates-banner { display: none; align-items: center; justify-content: space-between; gap: 1rem;
-      margin-bottom: 1rem; padding: .6rem .9rem; border: 1px solid var(--accent-soft);
-      background: var(--accent-soft); border-radius: 10px; font-size: .9rem; }
-    .updates-banner.show { display: flex; }
-    .updates-banner b { color: var(--accent); }
-    .updates-banner .ub__x { background: transparent; border: none; color: var(--text-secondary);
-      cursor: pointer; font-size: 1.15rem; line-height: 1; padding: 0 .2rem; }
     .chip { border: 1px solid var(--border-bright); background: transparent; color: var(--text-secondary);
       border-radius: 99px; padding: .34rem .75rem; font-size: .8rem; cursor: pointer; white-space: nowrap; }
     .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
@@ -516,7 +510,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       <PlanLine />
     </header>
 
-    <div id="updates-banner" class="updates-banner"></div>
+    <UpdatesBanner />
 
     <NoticeInbox />
 
@@ -526,7 +520,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       <div id="waiting-list"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="book-card">
       <h2>Your book</h2>
       <p class="hint">
         Every deal you have recorded, newest first. Click a row to open it, click an ID to check
@@ -888,6 +882,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     import { statusPillHtml } from '@/components/receivables/StatusPill/statusPill';
     import { mountClaimAging } from '@/components/receivables/ClaimAging/claimAging.client';
     import { NOT_PROVEN_DUPLICATE_TITLE, NOT_PROVEN_DUPLICATE_DETAIL } from '@/lib/receivables/copy/duplicate';
+    import { renderUpdatesBanner as drawUpdatesBanner } from '@/components/receivables/UpdatesBanner/updatesBanner.client';
     const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
     const val = (id: string) => ($(id)?.value ?? '').trim();
     function esc(s: unknown) {
@@ -904,7 +899,6 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     let current: any = null;
     let book: any[] = [];
     let updatedOnly = false;
-    let updatesDismissed = false;
     let chosenFiles: File[] = [];
 
     async function check(id?: string) {
@@ -1991,11 +1985,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
           </tr>`;
         }).join('') + '</tbody></table>';
 
-      const open = (id: string) => {
-        ($('q-id') as HTMLInputElement).value = id;
-        check(id);
-        document.getElementById('panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      };
+      const open = openContract;
       box.querySelectorAll('[data-open]').forEach((b) =>
         b.addEventListener('click', () => open((b as HTMLElement).dataset.open as string)));
       box.querySelectorAll('.book-row').forEach((tr) => {
@@ -2008,15 +1998,20 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       bindCopyButtons(box, '[data-copyid]', (b) => b.dataset.copyid || '', { optimistic: true, restoreMs: 1200 });
     }
 
+    // Load a contract into the check panel and scroll to it (a book row, or the banner link).
+    function openContract(id: string) {
+      ($('q-id') as HTMLInputElement).value = id;
+      check(id);
+      document.getElementById('panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function renderUpdatesBanner() {
-      const el = document.getElementById('updates-banner');
-      if (!el) return;
-      const n = book.filter((v: any) => v.updated).length;
-      if (!n || updatesDismissed) { el.classList.remove('show'); return; }
-      el.innerHTML = `<span><b>${n}</b> update${n > 1 ? 's' : ''} to your contracts. Bold rows are new since you last looked.</span>`
-        + `<button class="ub__x" id="ub-x" aria-label="Dismiss">&times;</button>`;
-      el.classList.add('show');
-      document.getElementById('ub-x')?.addEventListener('click', () => { updatesDismissed = true; el.classList.remove('show'); });
+      drawUpdatesBanner(book, { open: openContract, showUpdated: () => {
+        updatedOnly = true;
+        document.getElementById('book-updated')?.classList.add('on');
+        renderBook();
+        document.getElementById('book-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } });
     }
 
     // Opening a contract (or acting on it) clears its unseen flag: locally at once so the
