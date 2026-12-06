@@ -29,6 +29,7 @@ import { ALERT_RECIPIENT_SQL } from '@/lib/verifyAlertRecipient';
 import { chainHealths, pickAlertChain, type AlertDirection, type AlertPick, type ChainHealth } from '@/lib/aave/healthAlertChain';
 import { nextCheckMinutes, waitSeconds } from '@/lib/aave/healthCheckCadence';
 import { getCache, setCache } from '@/lib/tursoCache';
+import { computeAccountHealth } from '@/lib/aave/accountHealth';
 
 export const prerender = false;
 
@@ -153,16 +154,18 @@ export const GET: APIRoute = async ({ request }) => {
 		}
 
 		// ── Fetch every market's health factor ────────────────────────────────
+		// Asked of Aave directly, as GET /api/aave/health does, never through that address: it needs a
+		// signed-in session, so until Dec 6, 2026 this cron's own call got HTTP 401 and no health
+		// alert was ever checked.
 		let healths: ChainHealth[];
 		try {
-			const res  = await fetch(
-				`${AAVE_HEALTH_BASE}/api/aave/health?address=${encodeURIComponent(address)}`,
-			);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const data = await res.json() as { ok?: boolean; chains?: Record<string, { healthFactor?: unknown; label?: unknown }> };
+			const data = await computeAccountHealth(address) as { chains?: Record<string, { healthFactor?: unknown; label?: unknown; error?: unknown }> };
 			healths = chainHealths(data.chains);
+			const marketErrors = Object.values(data.chains ?? {}).filter((m) => m && m.error).length;
+			// Every market with a position failed to answer: not the same as having no position.
+			if (healths.length === 0 && marketErrors > 0) throw new Error(`${marketErrors} market(s) did not answer`);
 		} catch (err) {
-			console.error(`[cron/health-alerts] Failed to fetch HF for ${label}`, err);
+			console.error(`[cron/health-alerts] Failed to fetch HF for ${label}: ${err instanceof Error ? err.message : 'error'}`);
 			results.push({ walletId, status: 'fetch-error' });
 			await scheduleNext(prefId, null, [], threshold, direction);
 			continue;
