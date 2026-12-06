@@ -301,7 +301,10 @@ describe('checkout and the billing page', () => {
     expect(cfg.features.subscription_update).toEqual({
       enabled: true, default_allowed_updates: ['quantity'],
       products: [{ product: 'prod_test_receivables', prices: [PRICE] }], proration_behavior: 'always_invoice',
+      // A removed block stays until the end of the paid month: no credit is ever created.
+      schedule_at_period_end: { conditions: [{ type: 'decreasing_item_amount' }] },
     });
+    expect(st.cache).toHaveProperty(`stripe:portal:receivables:v2:${PRICE}`);
     expect(cfg.features.subscription_cancel).toEqual({ enabled: true, mode: 'at_period_end' });
     expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_r', configuration: 'bpc_test', return_url: 'https://app.test/receivables/desk' });
 
