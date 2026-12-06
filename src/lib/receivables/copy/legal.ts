@@ -26,7 +26,7 @@ export const LEGAL_ANSWER = {
 export const GUIDE_PLANS_HEADING = 'Plans, and the agreement';
 export const GUIDE_PLANS_SUB = 'What counts against your plan, and where the rules are written down.';
 export const GUIDE_PLANS_COUNT =
-	'A contract is an active claim you registered on a real receivable and have not released. Recording a deal, attaching papers, sending links and anything recorded in Test never count. Standard is sold in blocks of twelve: ten paid for and two free, as many blocks as you need. Billing for Standard is not open yet; write to hello@almstins.com from the email on your account, say how many blocks, and it is set up by hand.';
+	'A contract is an active claim you registered on a real receivable and have not released. Recording a deal, attaching papers, sending links and anything recorded in Test never count. Standard is sold in blocks of twelve: ten paid for and two free, as many blocks as you need. Buy Standard on the financing desk: the button next to your plan line opens Stripe, where you choose how many blocks and can add or remove them later.';
 
 /** The FAQ's link bar. */
 export const FAQ_TERMS_LINK = 'User Agreement, section B.10';

@@ -15,7 +15,7 @@ interface StoreFreeCard { name: string; price: string; unit: string; items: stri
 // src/lib/verifyPlans.ts: `money` places the amount ({n}), `yearly` places the yearly price
 // ({price}) and an item may place the plan's destinations ({n}).
 interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: string[]; cta: string }
-// Receivables: Free and Standard (sold in blocks, by email). Prices as on the /receivables landing
+// Receivables: Free and Standard (sold in blocks, online from the Financing Desk since Dec 6, 2026). Prices as on the /receivables landing
 // (src/lib/receivables/copy/plan.ts) and in the User Agreement, section B.10.12.
 interface ReceivablesCard { name: string; price: string; unit: string; items: string[]; cta: string }
 
@@ -69,10 +69,10 @@ export const en: PricesCopy = {
   },
   receivables: {
     heading: 'Receivables: signed records for invoice and milestone financing',
-    tag: 'Standard by email',
+    tag: 'Standard sold online',
     lead: 'Record a receivable and every advance against it, ask the debtor and your client to confirm, and let another lender check what is already claimed before advancing. Almstins never holds or moves money.',
     free: { name: 'Receivables · Free', price: '$0', unit: '· always', items: ['One open contract at a time', 'Record as many deals as you like: recording, papers, links and Test records never count', 'Every record signed and time-stamped in Bitcoin'], cta: 'Start free →' },
-    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mo a block', items: ['Ten open contracts, plus two free with every ten: twelve a block', 'As many blocks as you need', 'Not sold online yet: ask by email'], cta: 'Ask by email →' },
+    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mo a block', items: ['Ten open contracts, plus two free with every ten: twelve a block', 'As many blocks as you need', 'Buy online from the Financing Desk, and add or remove blocks any time'], cta: 'Buy on the desk →' },
     termsLink: 'The plan rules: User Agreement, section B.10',
   },
   foot: 'Read-only. No wallet connection, ever. We never hold your keys or move your funds.',
@@ -113,10 +113,10 @@ export const es: PricesCopy = {
   },
   receivables: {
     heading: 'Receivables: registros firmados para financiar facturas e hitos',
-    tag: 'Standard por correo',
+    tag: 'Standard en línea',
     lead: 'Registra una cuenta por cobrar y cada anticipo sobre ella, pide al deudor y a tu cliente que confirmen, y deja que otro prestamista vea lo ya reclamado antes de anticipar. Almstins nunca guarda ni mueve dinero.',
     free: { name: 'Receivables · Gratis', price: '$0', unit: '· siempre', items: ['Un contrato abierto a la vez', 'Registra todos los acuerdos que quieras: registrar, adjuntar papeles, enviar enlaces y los registros de prueba nunca cuentan', 'Cada registro firmado y con sello de tiempo en Bitcoin'], cta: 'Empieza gratis →' },
-    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mes por paquete', items: ['Diez contratos abiertos, más dos gratis con cada diez: doce por paquete', 'Tantos paquetes como necesites', 'Aún no se vende en línea: pídelo por correo'], cta: 'Pedir por correo →' },
+    standard: { name: 'Receivables · Standard', price: '$95', unit: '/mes por paquete', items: ['Diez contratos abiertos, más dos gratis con cada diez: doce por paquete', 'Tantos paquetes como necesites', 'Se compra en línea desde la Mesa de Financiación, y puedes añadir o quitar paquetes cuando quieras'], cta: 'Comprar en la mesa →' },
     termsLink: 'Las reglas del plan: Acuerdo de Usuario, sección B.10',
   },
   foot: 'Solo lectura. Sin conectar la billetera, nunca. Nunca tenemos tus claves ni movemos tus fondos.',
@@ -157,10 +157,10 @@ export const fr: PricesCopy = {
   },
   receivables: {
     heading: 'Receivables : des registres signés pour financer factures et jalons',
-    tag: 'Standard par e-mail',
+    tag: 'Standard en ligne',
     lead: "Enregistrez une créance et chaque avance consentie dessus, demandez au débiteur et à votre client de confirmer, et laissez un autre prêteur voir ce qui est déjà réclamé avant d'avancer. Almstins ne détient ni ne déplace jamais d'argent.",
     free: { name: 'Receivables · Gratuit', price: '0 $', unit: '· toujours', items: ['Un contrat ouvert à la fois', "Enregistrez autant d'opérations que vous voulez : enregistrer, joindre des pièces, envoyer des liens et les enregistrements de test ne comptent jamais", 'Chaque enregistrement signé et horodaté dans Bitcoin'], cta: 'Commencer gratuitement →' },
-    standard: { name: 'Receivables · Standard', price: '95 $', unit: '/mois par bloc', items: ['Dix contrats ouverts, plus deux offerts par tranche de dix : douze par bloc', 'Autant de blocs que nécessaire', 'Pas encore vendu en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
+    standard: { name: 'Receivables · Standard', price: '95 $', unit: '/mois par bloc', items: ['Dix contrats ouverts, plus deux offerts par tranche de dix : douze par bloc', 'Autant de blocs que nécessaire', 'Achat en ligne depuis le Bureau de Financement, et ajout ou retrait de blocs à tout moment'], cta: 'Acheter sur le bureau →' },
     termsLink: 'Les règles du forfait : Accord d’utilisateur, section B.10',
   },
   foot: 'En lecture seule. Sans connexion de portefeuille, jamais. Nous ne détenons jamais vos clés et ne déplaçons jamais vos fonds.',

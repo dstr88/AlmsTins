@@ -11,8 +11,8 @@
  * Verify: Free (2 wallet addresses + 1 payment QR or link, always free), Business and Pro
  * (sold by email, not online) and Exchanges (let's talk); placements are unlimited. Verify's
  * names, prices and limits are read from src/lib/verifyPlans.ts.
- * Receivables: Free (one open contract) and Standard ($95 a month a block of twelve, sold by
- * email), as on /receivables and in User Agreement section B.10, which the section links.
+ * Receivables: Free (one open contract) and Standard ($95 a month a block of twelve, bought
+ * online from the Financing Desk), as on /receivables and in User Agreement section B.10, which the section links.
  */
 import LoginLayout from '@/layouts/LoginLayout.astro';
 import type { PricesCopy } from '@/i18n/prices';
@@ -31,7 +31,8 @@ const langs = [
 
 const CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20—%20more%20Verify%20destinations';
 const EXCHANGE = 'mailto:hello@almstins.com?subject=Verify%20for%20Exchanges';
-const RECEIVABLES_STANDARD = 'mailto:hello@almstins.com?subject=Receivables%20Standard';
+// Standard is bought on the desk (signed out, the desk sends the visitor to sign in first).
+const RECEIVABLES_STANDARD = '/receivables/desk';
 
 // Verify's Free card and paid cards, with the numbers from verifyPlans.ts placed in the copy.
 const freeLimits = VERIFY_PLANS.free.limits;

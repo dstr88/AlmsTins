@@ -1,3 +1,4 @@
+import { OWNER_TENANT_ID } from '../../src/lib/owner';
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
 import {
   RECEIVABLES_BILLING_OPEN, billingAvailable, billingState, blocksFromQuantity, isReceivablesBilling, parseTesters,
@@ -135,8 +136,8 @@ afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(() => { for (const s of [log, warn, error]) s.mockRestore(); });
 
 describe('the rules', () => {
-  it('ships switched off', () => {
-    expect(RECEIVABLES_BILLING_OPEN).toBe(false);
+  it('is open to every account (Dec 6, 2026)', () => {
+    expect(RECEIVABLES_BILLING_OPEN).toBe(true);
   });
 
   it('a tag decides whose subscription it is; with none, the Receivables price does', () => {
@@ -276,10 +277,10 @@ describe('checkout and the billing page', () => {
     expect(stripeMock.createSession).not.toHaveBeenCalled();
   });
 
-  it('refuses the demo, an account the switch does not name, an unverified email, and a missing price', async () => {
+  it('refuses the demo, the owner (no limit, never buys), an unverified email, and a missing price', async () => {
     st.signedIn = { tenantId: A, isDemo: true };
     expect((await post(checkout, '/api/verify/receivables/billing/checkout')).status).toBe(403);
-    st.signedIn = { tenantId: 'tenant-z', isDemo: false };
+    st.signedIn = { tenantId: OWNER_TENANT_ID, isDemo: false };
     expect((await post(checkout, '/api/verify/receivables/billing/checkout')).status).toBe(403);
     st.signedIn = { tenantId: A, isDemo: false };
     st.verified = false;

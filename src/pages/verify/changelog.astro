@@ -23,6 +23,8 @@ const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
     date: '2026-12-06',
     label: 'Sunday',
     entries: [
+      { kind: 'new', what: 'Standard is now sold online, from the financing desk.',
+        why: 'Until today Standard was arranged by email. The plan line under the desk’s heading now has a button, "Move to Standard, $95 a month", that opens Stripe’s checkout, where you choose how many blocks to buy. Once you are on Standard, the same button reads "Add or remove blocks" and opens Stripe’s billing page. All your blocks are on one monthly bill. A block added partway through a month is charged at once for the rest of that month, and a block removed is credited against a later bill. When a claim is refused because the account is at its limit, the same button now appears under the refusal. Stripe takes the payment and adds any sales tax; Almstins never sees your card. Section B.10.12(c) of the User Agreement now says this, so the Agreement moves to version 1.13, and the Privacy Policy moves with it without any change to its text.' },
       { kind: 'change', what: 'The count in the desk’s updates banner is now a link.',
         why: 'The banner said how many contracts had changed since you last looked, but you had to find the bold row yourself. With one update, clicking "1 update" now opens that contract in the check panel. With several, it turns on Updated only and takes you to your book, so you choose which one to open.' },
     ],
