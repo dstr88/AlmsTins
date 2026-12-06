@@ -33,11 +33,15 @@
 # alerts 7 of ~185, Upgrade Anchors 7 of ~93). One Render cron service, created by hand in the
 # dashboard like the web service, now calls the site every minute:
 #
-#   name      almstins-clock      (smallest instance, 0.5 CPU / 512 MB)
+#   name      almstins-clock      (smallest instance, 0.5 CPU / 512 MB; live since Dec 5, 2026)
 #   runtime   image  docker.io/curlimages/curl:latest
 #   schedule  * * * * *
-#   command   curl -sS --fail --max-time 50 -H "x-cron-secret: $CRON_SECRET" "$APP_URL/api/cron/tick"
-#   env       CRON_SECRET, APP_URL  (set on the cron service; not inherited from the web service)
+#   Docker Command (Settings; left empty, the image runs bare curl and exits with status 2):
+#             curl -sS --fail --max-time 50 -H x-cron-secret:$CRON_SECRET https://almstins.com/api/cron/tick
+#   env       CRON_SECRET  (set on the cron service; not inherited from the web service)
+#
+# The cron job's log shows only {"ok":true,"started":N,"noted":N,"busy":N}. Each job's own result is
+# in the WEB SERVICE log, as "[clock] <job> HTTP <status> {counts}".
 #
 # /api/cron/tick starts the jobs in src/lib/cron/clockSchedule.ts when their time comes (price
 # alerts, health alerts, Upgrade Anchors, onboarding, purge papers, threat lists, Verify monitor,
