@@ -47,6 +47,7 @@ import {
 } from '@/lib/receivables/copy/duplicate';
 import { claimDuplicateLines, claimDuplicateTitle } from '@/lib/receivables/duplicateView';
 import type { AckCode } from '@/lib/receivables/acknowledgments';
+import { planBillingCopy } from '@/components/receivables/PlanLine/planLine.client';
 
 const CLAIM_URL = '/api/verify/receivables/claim';
 const DILIGENCE_URL = '/api/verify/receivables/diligence-accept';
@@ -198,7 +199,9 @@ export async function submitClaim(o: SubmitClaimOptions, acks: ClaimAcks = {}): 
 			// papers. Nothing to acknowledge and nothing to force; the server's sentence says what frees
 			// a slot, so it is shown as written on both pages, and the page refreshes as after any
 			// answer that recorded nothing.
-			say('loss', [txt(String(j.message || copy.failedFallback))]);
+			// Where the desk offers online billing, the plan line's button is repeated under the sentence.
+			const billing = planBillingCopy();
+			say('loss', [txt(String(j.message || copy.failedFallback)), ...(billing ? [billing] : [])]);
 			await host.afterNotOk?.();
 			return;
 		}

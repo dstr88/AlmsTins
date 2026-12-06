@@ -36,6 +36,8 @@ interface FakeNode { nodeName: string; textContent: string; id: string; classNam
 const fakeDocument = {
 	createTextNode: (s: string): FakeNode => ({ nodeName: '#text', textContent: s, id: '', className: '', href: '' }),
 	createElement: (tag: string): FakeNode => ({ nodeName: tag.toUpperCase(), textContent: '', id: '', className: '', href: '' }),
+	// No plan line on this page, so a plan-limit refusal carries no billing button (planBillingCopy.test.ts).
+	querySelector: (): null => null,
 };
 /** One readable string per note part: 'text', 'b:text', 'br', 'span#id:text', 'a.cls[href]:text'. */
 function describeNode(n: Node): string {

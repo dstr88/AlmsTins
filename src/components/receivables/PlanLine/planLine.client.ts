@@ -79,6 +79,32 @@ export function planLockText(a: PlanAnswer): string | null {
 	return FREE_PLAN_LOCKED.replace('{dates}', dates.length ? ` (${dates.join(', ')})` : '');
 }
 
+/**
+ * The plan line's billing button, copied for a plan-limit refusal so the way out sits under the
+ * sentence that stops the lender. A click on the copy is a click on the plan line's own button, so
+ * there is one path to Stripe. Nothing where the line shows no button: billing closed to the
+ * account, no plan line on the page (the registry), or the owner's account.
+ */
+export function planBillingCopy(given?: Document): HTMLElement | null {
+	const doc = given ?? (typeof document !== 'undefined' ? document : null);
+	if (!doc) return null;
+	const source = doc.querySelector<HTMLButtonElement>('[data-plan-billing]');
+	if (!source || source.hidden || !source.textContent) return null;
+	const wrap = doc.createElement('div');
+	wrap.className = 'plan-line__again';
+	const copy = doc.createElement('button');
+	copy.type = 'button';
+	copy.className = 'plan-line__billing';
+	copy.textContent = source.textContent;
+	copy.addEventListener('click', () => {
+		copy.disabled = true;
+		copy.textContent = PLAN_BILLING_BUSY;
+		source.click();
+	});
+	wrap.append(copy);
+	return wrap;
+}
+
 export function mountPlanLine(root: HTMLElement): void {
 	const text = root.querySelector<HTMLElement>('[data-plan-text]');
 	const lock = root.querySelector<HTMLElement>('[data-plan-lock]');

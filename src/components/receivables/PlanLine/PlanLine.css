@@ -6,7 +6,11 @@
 .plan-line { display: flex; flex-wrap: wrap; gap: .35rem .8rem; margin: 0; font-size: .85rem; line-height: 1.6; color: var(--text-muted); }
 .plan-line__text { color: var(--text-secondary); font-weight: 600; }
 .plan-line__lock { color: var(--rcv-caution); }
-.plan-line__billing { font: inherit; font-weight: 600; color: var(--accent); background: transparent; border: 1px solid var(--accent-dim); border-radius: 6px; padding: 0 .6rem; cursor: pointer; }
-.plan-line__billing:hover { background: var(--accent-soft); }
-.plan-line__billing:disabled { color: var(--text-muted); border-color: var(--border-bright); cursor: default; }
+/* The billing button is the desk's main action style: solid accent, so it is the brightest thing
+   under the heading. The same button is copied under a plan-limit refusal (.plan-line__again). */
+.plan-line__billing { font: inherit; font-size: .9rem; font-weight: 700; color: var(--surface-bg); background: var(--accent); border: none; border-radius: 9px; padding: .45rem 1rem; cursor: pointer; }
+.plan-line__billing:hover { box-shadow: 0 0 0 3px var(--accent-glow); }
+.plan-line__billing:disabled { color: var(--text-muted); background: var(--surface-card-2); box-shadow: none; cursor: default; }
+.plan-line { align-items: center; }
+.plan-line__again { margin-top: .7rem; }
 .plan-line__note { color: var(--text-secondary); }
