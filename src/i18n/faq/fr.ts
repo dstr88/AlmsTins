@@ -929,7 +929,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Almstins vérifie votre health factor toutes les 30 minutes et vous envoie un e-mail dès qu'il dépasse un seuil que vous définissez. Vous choisissez :
+          Almstins vérifie votre health factor toutes les 15 minutes, chaque minute lorsqu'il est à 0,2 ou moins du seuil que vous définissez, et toutes les 30 minutes tant qu'il est à 2,0 ou plus. Il vous envoie un e-mail lorsqu'il franchit ce seuil, au plus un toutes les 4 heures par portefeuille. Vous choisissez :
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">

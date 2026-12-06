@@ -926,7 +926,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Almstins checks your health factor every 30 minutes and sends you an email the moment it crosses a threshold you set. You choose:
+          Almstins checks your health factor every 15 minutes, every minute once it is within 0.2 of the threshold you set, and every 30 minutes while it sits at 2.0 or higher. It emails you when it crosses that threshold, at most once every 4 hours per wallet. You choose:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">

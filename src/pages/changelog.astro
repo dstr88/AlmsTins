@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 5, 2026</time>
           <div class="entry-body">
+            <p>Aave health-factor alerts now check on time, and more often as a wallet nears its line. The scheduled checks ran from GitHub's scheduler, which skipped most of them: from December 2 to 5 the health check ran 7 times in about 93 hours instead of every half hour, and the price alerts ran 7 times instead of every 15 minutes. A scheduler on the same host as Almstins now starts them. Each health alert is checked every minute while the wallet is within 0.2 of the threshold you set, every 15 minutes further away, and every 30 minutes while it sits at 2.0 or higher. Price alerts run every 15 minutes. A warning still goes out at most once every 4 hours per wallet.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 5, 2026</time>
+          <div class="entry-body">
             <p>Receivables Standard is now sold in blocks: $95 a month for ten open contracts, plus two free with every ten, so each block holds twelve across the financing desk and the milestone desk. An account can hold as many blocks as it needs; three blocks hold thirty-six. Anyone already on Standard now holds twelve at the same price. The Free plan still holds one open contract at a time. Billing is not open yet, so blocks are set up by email. The User Agreement gains section B.10, the terms for both desks, which says a record shows what was recorded and never proves that something does not exist; the User Agreement and the Privacy Policy move to version 1.12.</p>
             <p>The /prices page now lists Receivables in English, Spanish and French: Free, one open contract at a time, and Standard at $95 a month for each block of twelve, sold by email, with a link to section B.10 of the User Agreement. The Receivables guide and FAQ link to that section too, and the pages a debtor or client answers by link now link the Privacy Policy.</p>
           </div>

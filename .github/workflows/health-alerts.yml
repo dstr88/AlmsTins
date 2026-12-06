@@ -2,9 +2,10 @@ name: Health Factor Alerts
 
 on:
   schedule:
-    # Every 30 minutes, off the :00 and :30 marks: GitHub drops scheduled runs that land on the
-    # busy minutes, and for two weeks before Dec 3, 2026 this ran one to three times a day.
-    - cron: '7,37 * * * *'
+    # Only a fallback: the Render clock runs this every minute (src/lib/cron/clockSchedule.ts), and
+    # this schedule stands down while CRON_CLOCK is "render". Every 15 minutes, off the busy minutes
+    # GitHub drops; each alert still waits as src/lib/aave/healthCheckCadence.ts says.
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -33,7 +34,7 @@ jobs:
             echo "SYNC_URL secret missing."
             exit 1
           fi
-          bash scripts/cron-curl.sh -sS --fail --max-time 600 \
+          bash scripts/cron-curl.sh -sS --fail --max-time 240 \
             -o "$RUNNER_TEMP/cron-response.json" -w 'HTTP %{http_code}\n' \
             "$SYNC_URL/api/cron/health-alerts?secret=$CRON_SECRET" \
             -H "x-cron-secret: $CRON_SECRET"
