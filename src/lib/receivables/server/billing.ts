@@ -128,13 +128,16 @@ export async function startReceivablesCheckout(stripe: Stripe, tenantId: string,
 
 // ── Stripe's billing page ─────────────────────────────────────────────────────────────────────────
 
-const PORTAL_KEY = (price: string) => `stripe:portal:receivables:${price}`;
+// v2 (Dec 6, 2026): a removed block waits for the end of the paid month. A new key makes Stripe build
+// the new setup once; the v1 setup (removal credited at once) is left unused.
+const PORTAL_KEY = (price: string) => `stripe:portal:receivables:v2:${price}`;
 const PORTAL_TTL_SECONDS = 365 * 24 * 60 * 60;
 
 /**
  * Receivables' own billing-page setup: the buyer may change the quantity of the one Receivables
- * price (an added block charged its prorated share at once), update the card, read invoices and
- * cancel at the end of the period. Created once per price and remembered in the cache table.
+ * price (an added block charged its prorated share at once; a removed block kept until the end of
+ * the paid month, so no credit is ever left over: owner decision, Dec 6, 2026), update the card,
+ * read invoices and cancel at the end of the period. Created once per price and remembered in the cache table.
  */
 async function portalConfiguration(stripe: Stripe, price: string): Promise<string> {
   const cached = await getCache<{ id?: unknown }>(PORTAL_KEY(price));
@@ -156,6 +159,8 @@ async function portalConfiguration(stripe: Stripe, price: string): Promise<strin
         default_allowed_updates: ['quantity'],
         products: [{ product, prices: [price] }],
         proration_behavior: 'always_invoice',
+        // A decrease waits for the period's end: the block stays until the month paid for runs out.
+        schedule_at_period_end: { conditions: [{ type: 'decreasing_item_amount' }] },
       },
     },
   });

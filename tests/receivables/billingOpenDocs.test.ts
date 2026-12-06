@@ -23,6 +23,9 @@ describe('the documents say Standard is bought online', () => {
 		expect(terms).toContain('You buy Standard online from the Financing Desk');
 		expect(terms).toContain('Usted compra Standard en línea desde la Mesa de Financiación');
 		expect(terms).toContain('Vous achetez Standard en ligne depuis le Bureau de Financement');
+		// A removed block stays until the end of the paid period and is never credited (Dec 6, 2026).
+		expect(terms).toContain('a block removed stays until the end of the billing period already paid for, and is not credited');
+		expect(terms).not.toMatch(/credited against a later bill|se acredita en una factura posterior|crédité sur une facture ultérieure/);
 	});
 
 	it('the Receivables FAQ and guide', () => {
