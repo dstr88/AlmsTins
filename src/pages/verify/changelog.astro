@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-06',
+    label: 'Sunday',
+    entries: [
+      { kind: 'change', what: 'The count in the desk’s updates banner is now a link.',
+        why: 'The banner said how many contracts had changed since you last looked, but you had to find the bold row yourself. With one update, clicking "1 update" now opens that contract in the check panel. With several, it turns on Updated only and takes you to your book, so you choose which one to open.' },
+    ],
+  },
+  {
     date: '2026-12-05',
     label: 'Saturday',
     entries: [
