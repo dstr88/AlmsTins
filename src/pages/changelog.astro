@@ -29,6 +29,13 @@ const t = getChangelog(lang);
       <div class="entries">
 
         <article class="entry">
+          <time class="entry-date">December 6, 2026</time>
+          <div class="entry-body">
+            <p>Receivables Standard is now sold online. On the financing desk, the button next to the plan line opens Stripe's checkout, where you choose how many blocks of twelve contracts to buy, at $95 a month each. Later, the same button opens Stripe's billing page to add or remove blocks; every block is on one monthly bill, and a block added partway through a month is charged at once for the rest of it. The /prices page, the guide, the FAQ and /learn now say so in English, Spanish and French, and the User Agreement moves to version 1.13 for section B.10.12(c). The Privacy Policy moves to 1.13 with it, with no change to its text.</p>
+          </div>
+        </article>
+
+        <article class="entry">
           <time class="entry-date">December 5, 2026</time>
           <div class="entry-body">
             <p>Health-factor alerts were not being checked. To read your health factor, the alert check called Almstins' own health page without being signed in; the page refused, the check counted an error and moved on, and no health-factor warning could be sent. It now asks Aave directly, with the same lookup the Vault uses, and a check where every Aave market fails to answer is counted as an error and tried again in five minutes, never as "no open loan".</p>

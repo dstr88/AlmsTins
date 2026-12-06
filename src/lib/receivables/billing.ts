@@ -21,9 +21,9 @@ export const RECEIVABLES_PRODUCT = 'receivables';
 /**
  * The switch. false: only the accounts named in RECEIVABLES_BILLING_TESTERS (comma-separated tenant
  * ids, a Render setting) see the button and may buy. true: every signed-in account may. The owner's
- * account has no limit and never buys.
+ * account has no limit and never buys. Opened Dec 6, 2026 (owner decision): every account may buy.
  */
-export const RECEIVABLES_BILLING_OPEN = false;
+export const RECEIVABLES_BILLING_OPEN = true;
 
 /** The most blocks Stripe's quantity box at checkout allows. More can be set on the billing page. */
 export const CHECKOUT_MAX_BLOCKS = 99;
