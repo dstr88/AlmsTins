@@ -1,5 +1,5 @@
 import { DEFAULT_ERC20_CHAINS } from './constants';
-import { BECH32_ADDRESS, EVM_ADDRESS } from './addressFormats';
+import { BECH32_ADDRESS, EVM_ADDRESS, TRON_ADDRESS } from './addressFormats';
 
 export type WalletRow = Record<string, any>;
 
@@ -17,6 +17,9 @@ export function sanitizeAddress(input: unknown): string | null {
 	if (/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(value)) return value;
 	// Litecoin native SegWit bech32 (ltc1q...) and Taproot bech32m (ltc1p...)
 	if (/^ltc1[a-z0-9]{6,87}$/.test(lower)) return lower;
+	// Tron (T + 33 base58) also fits the Solana pattern below. Almstins reads no Tron wallets, so
+	// it is refused rather than stored as a Solana wallet that would never sync.
+	if (TRON_ADDRESS.test(value)) return null;
 	// Solana — base58 public key, 32–44 chars from the base58 alphabet
 	if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return value;
 	return null;

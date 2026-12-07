@@ -93,8 +93,30 @@ export const XPR_TX_ID = /^[0-9a-fA-F]{64}$/;
 
 // ── Base58 (Solana) ──────────────────────────────────────────────────────────
 
-/** A Solana address (a base58 public key, 32 to 44 characters). Case-sensitive. */
+/**
+ * A Solana address (a base58 public key, 32 to 44 characters). Case-sensitive. A Tron address
+ * also has this shape, so check TRON_ADDRESS first.
+ */
 export const SOLANA_ADDRESS = new RegExp(`^${BASE58_CHAR}{32,44}$`);
+
+// ── Tron ─────────────────────────────────────────────────────────────────────
+
+/**
+ * A Tron address as people write it: T and 33 more base58 characters, 34 in all. Case-sensitive.
+ * Shape only; the base58check checksum (version byte 0x41) is verified in src/lib/walletChecker.ts.
+ *
+ * It never collides with a Solana key, although both are base58 of a length SOLANA_ADDRESS
+ * accepts: a Solana key is 32 bytes, and 32 bytes with no leading zero byte (which base58 writes
+ * as a leading '1') always take 43 or 44 characters. A 34-character string that starts with T is
+ * therefore never a Solana key. Almstins reads no Tron wallets, so this shape is used to keep a
+ * Tron address from being taken for Solana, not to sync one.
+ */
+export const TRON_ADDRESS = new RegExp(`^T${BASE58_CHAR}{33}$`);
+
+/** True for a string that, trimmed, has the shape of a Tron address (TRON_ADDRESS). */
+export function isTronAddress(value: unknown): boolean {
+	return typeof value === 'string' && TRON_ADDRESS.test(value.trim());
+}
 
 // ── Bech32 (segwit) ──────────────────────────────────────────────────────────
 
