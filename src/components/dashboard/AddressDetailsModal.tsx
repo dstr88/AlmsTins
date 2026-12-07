@@ -40,6 +40,7 @@ const CHAIN_FOR_NETWORK: Record<Exclude<AddressNetwork, 'evm'>, string> = {
 	ltc: 'litecoin',
 	sol: 'solana',
 	sui: 'sui',
+	trx: 'tron',
 };
 
 function categoryLabel(t: AddressLabelsLocale, cat: string | null | undefined): string {

@@ -6,7 +6,7 @@ import { requireTenantSession } from '../../lib/requireTenantSession';
 import { checkWalletLimit } from '../../lib/subscriptions';
 import { DEMO_TENANT_ID, DEMO_WALLET_CONFIGS, isDemoWalletAddress } from '../../lib/demo';
 import { DEFAULT_WALLET_CHAINS, normalizeChain } from '@/lib/chains';
-import { normalizeXprAccountName } from '@/lib/addressFormats';
+import { isTronAddress, normalizeXprAccountName } from '@/lib/addressFormats';
 import { xprAccountStatus } from '@/lib/xpr/account';
 import { XprUnavailableError } from '@/lib/xpr/client';
 import { getLang } from '@/lib/i18n/locale';
@@ -177,6 +177,15 @@ export const POST: APIRoute = async ({ request }) => {
 				status: 201,
 				headers: { 'Content-Type': 'application/json' },
 			});
+		}
+
+		// A Tron address would otherwise pass as Solana. Almstins reads no Tron wallets yet: say so.
+		if (isTronAddress(body.address)) {
+			return new Response(JSON.stringify({
+				error: true,
+				code: 'TRON_NOT_SUPPORTED',
+				message: "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added.",
+			}), { status: 400, headers: { 'Content-Type': 'application/json' } });
 		}
 
 		// Standard on-chain wallet (EVM, Sui, or Bitcoin — address validation handles all)

@@ -2,7 +2,7 @@
 import './AddAssetTin.css';
 import { getLang } from '@/lib/i18n/locale';
 import { getAddAssetTin } from '@/i18n/components/addAssetTin';
-import { EVM_ADDRESS } from '@/lib/addressFormats';
+import { EVM_ADDRESS, TRON_ADDRESS } from '@/lib/addressFormats';
 import { DEFAULT_WALLET_CHAINS } from '@/lib/chains';
 /**
  * AddAssetTin — compact "Add +" control tin.
@@ -17,9 +17,9 @@ const lang = getLang(Astro.request);
 const t = getAddAssetTin(lang);
 ---
 
-{/* The inline script below cannot import modules: the EVM address pattern and the default
-    wallet chains come from src/lib in these attributes. */}
-<div class="add-tin" data-evm-address={EVM_ADDRESS.source} data-default-chains={JSON.stringify(DEFAULT_WALLET_CHAINS)}>
+{/* The inline script below cannot import modules: the EVM and Tron address patterns and the
+    default wallet chains come from src/lib in these attributes. */}
+<div class="add-tin" data-evm-address={EVM_ADDRESS.source} data-tron-address={TRON_ADDRESS.source} data-default-chains={JSON.stringify(DEFAULT_WALLET_CHAINS)}>
 	<div class="add-tin__heading">
 		<span class="add-tin__plus" aria-hidden="true">＋</span>
 		<span class="add-tin__title">{t.headingTitle}</span>
@@ -162,6 +162,7 @@ const t = getAddAssetTin(lang);
 	chainHintLitecoin:  t.chainHintLitecoin,
 	chainHintSolana:    t.chainHintSolana,
 	chainHintSui:       t.chainHintSui,
+	chainHintTron:      t.chainHintTron,
 	chainHintAutoPrefix: t.lang === 'es' ? 'Detectado automaticamente: ' : t.lang === 'fr' ? 'Detecte automatiquement : ' : 'Auto-detected: ',
 } }}>window.__addAssetI18n = __addAssetI18n;</script>
 
@@ -197,6 +198,7 @@ const t = getAddAssetTin(lang);
 
 		// From src/lib/addressFormats.ts and src/lib/chains.ts, through the tin's data attributes.
 		var EVM_ADDRESS_RE = new RegExp(tin.dataset.evmAddress || '(?!)');
+		var TRON_ADDRESS_RE = new RegExp(tin.dataset.tronAddress || '(?!)');
 		var DEFAULT_CHAINS = [];
 		try { DEFAULT_CHAINS = JSON.parse(tin.dataset.defaultChains || '[]'); } catch (e) {}
 
@@ -261,6 +263,8 @@ const t = getAddAssetTin(lang);
 			if (/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(v)) return 'bitcoin';
 			// Litecoin
 			if (/^ltc1[a-z0-9]{6,87}$/.test(lower)) return 'litecoin';
+			// Tron (T + 33 base58) also fits the Solana pattern; it can't be added yet.
+			if (TRON_ADDRESS_RE.test(v)) return 'tron';
 			// Solana base58
 			if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v)) return 'solana';
 			return null;
@@ -276,6 +280,12 @@ const t = getAddAssetTin(lang);
 		function onAddressInput() {
 			var addr = addressInput ? addressInput.value : '';
 			var detected = addr.trim().length > 10 ? detectChain(addr) : null;
+
+			// Not a chain in the list: say why, and leave the chain picker alone.
+			if (detected === 'tron') {
+				setChainHint(I.chainHintTron || "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added.", false);
+				return;
+			}
 
 			if (detected && chainSelect && chainSelect.value !== detected) {
 				chainSelect.value = detected;
@@ -326,6 +336,7 @@ const t = getAddAssetTin(lang);
 				var address = addressInput ? addressInput.value.trim() : '';
 				var chain   = chainSelect  ? chainSelect.value.trim()  : '';
 				if (!address) { setMessage(I.enterAddressFirst || 'Enter a wallet address first.'); return; }
+				if (TRON_ADDRESS_RE.test(address)) { setMessage(I.chainHintTron || "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added."); return; }
 				submitBtn.disabled = true;
 				setMessage(I.saving || 'Saving\u2026');
 				var SINGLE_CHAIN = { bitcoin: true, litecoin: true, solana: true, sui: true };

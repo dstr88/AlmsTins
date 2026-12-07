@@ -71,13 +71,14 @@ export function sameAddressKey(address: string | null | undefined): string | nul
  * The part of an address a person reads as "the address": what follows the prefix every address
  * of its kind shares. A look-alike only has to match what varies, so the prefix is left out of the
  * comparison: `0x` (EVM, Sui), `bc1` or `ltc1` plus the witness version letter (bech32), and the
- * version character of a base58 Bitcoin or Litecoin address (1, 3, L, M). Solana has no prefix.
+ * version character of a base58 Bitcoin or Litecoin address (1, 3, L, M), and the T every Tron
+ * address starts with. Solana has no prefix.
  */
 function body(address: string, network: AddressNetwork): string {
 	const lower = address.toLowerCase();
 	if (network === 'evm' || network === 'sui') return lower.slice(2);
 	if (isBech32(network, lower)) return lower.slice(network === 'btc' ? 4 : 5);
-	if (network === 'btc' || network === 'ltc') return address.slice(1);
+	if (network === 'btc' || network === 'ltc' || network === 'trx') return address.slice(1);
 	return address;
 }
 
