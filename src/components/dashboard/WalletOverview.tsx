@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getWalletOverview } from '@/i18n/components/walletOverview';
 import { getOwnerLabel } from '@/i18n/components/ownerLabel';
-import { EVM_ADDRESS, SUI_ADDRESS } from '@/lib/addressFormats';
+import { EVM_ADDRESS, SUI_ADDRESS, TRON_ADDRESS } from '@/lib/addressFormats';
 import { CHAINS, DEFAULT_WALLET_CHAINS, chainsForSymbol, normalizeChain } from '@/lib/chains';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -43,12 +43,15 @@ function symbolToChains(symbol: string, address: string): string[] {
 		if (l.startsWith('ltc1'))                           return ['litecoin'];
 		if (l.startsWith('bc1') || /^[13]/.test(address))  return ['bitcoin'];
 		if (SUI_ADDRESS.test(l))                           return ['sui'];
+		if (TRON_ADDRESS.test(address.trim()))             return ['tron'];
 	}
 	return s ? [s.toLowerCase()] : [...DEFAULT_WALLET_CHAINS];
 }
 
 function detectChainLabel(address: string, chains?: string[]): { label: string; icon: string } {
 	if (chains?.some((c) => normalizeChain(c) === 'xpr')) return { label: CHAINS.xpr.name, icon: 'X' };
+	// Tron before Solana: a Tron address has a Solana address's shape.
+	if (chains?.some((c) => normalizeChain(c) === 'tron') || TRON_ADDRESS.test(address.trim())) return { label: CHAINS.tron.name, icon: 'T' };
 	const a = address.toLowerCase();
 	if (a.startsWith('ltc1'))                              return { label: 'Litecoin', icon: 'Ł' };
 	if (a.startsWith('bc1') || /^[13][a-z0-9]/i.test(a)) return { label: 'Bitcoin',  icon: '₿' };

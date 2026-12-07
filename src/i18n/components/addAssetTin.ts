@@ -54,7 +54,7 @@ export interface AddAssetTinLocale {
   chainHintLitecoin: string;
   chainHintSolana: string;
   chainHintSui: string;
-  /** Shown instead of a chain when the address is a Tron address, which can't be added yet. */
+  /** Shown when the address is a Tron address: what Almstins reads on Tron. */
   chainHintTron: string;
 }
 
@@ -98,7 +98,7 @@ export const en: AddAssetTinLocale = {
   chainHintLitecoin: 'Auto-detected: Litecoin address.',
   chainHintSolana: 'Auto-detected: Solana address.',
   chainHintSui: 'Auto-detected: Sui address.',
-  chainHintTron: "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added.",
+  chainHintTron: 'Auto-detected: Tron address. Almstins reads its TRX and USDT.',
 };
 
 export const es: AddAssetTinLocale = {
@@ -141,7 +141,7 @@ export const es: AddAssetTinLocale = {
   chainHintLitecoin: "Detectado automaticamente: dirección Litecoin.",
   chainHintSolana: "Detectado automaticamente: dirección Solana.",
   chainHintSui: "Detectado automaticamente: dirección Sui.",
-  chainHintTron: "Parece una dirección de Tron. Almstins todavía no lee billeteras de Tron, así que no se puede agregar.",
+  chainHintTron: 'Detectado automaticamente: dirección Tron. Almstins lee sus TRX y USDT.',
 };
 
 export const fr: AddAssetTinLocale = {
@@ -184,7 +184,7 @@ export const fr: AddAssetTinLocale = {
   chainHintLitecoin: "Detecte automatiquement : adresse Litecoin.",
   chainHintSolana: "Detecte automatiquement : adresse Solana.",
   chainHintSui: "Detecte automatiquement : adresse Sui.",
-  chainHintTron: "Cela ressemble à une adresse Tron. Almstins ne lit pas encore les portefeuilles Tron, elle ne peut donc pas être ajoutée.",
+  chainHintTron: 'Detecte automatiquement : adresse Tron. Almstins lit ses TRX et USDT.',
 };
 
 const MAP: Record<Lang, AddAssetTinLocale> = { en, es, fr };

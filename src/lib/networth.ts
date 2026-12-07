@@ -852,6 +852,7 @@ export async function getWalletTokenBreakdown(tenantId: string, walletId: string
 		'SOL',
 		'SUI',
 		'XPR',
+		'TRX',
 		'PYTH',
 		'BONK',
 		'JTO',

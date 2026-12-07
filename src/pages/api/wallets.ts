@@ -7,6 +7,7 @@ import { checkWalletLimit } from '../../lib/subscriptions';
 import { DEMO_TENANT_ID, DEMO_WALLET_CONFIGS, isDemoWalletAddress } from '../../lib/demo';
 import { DEFAULT_WALLET_CHAINS, normalizeChain } from '@/lib/chains';
 import { isTronAddress, normalizeXprAccountName } from '@/lib/addressFormats';
+import { normalizeTronAddress } from '@/lib/tron/address';
 import { xprAccountStatus } from '@/lib/xpr/account';
 import { XprUnavailableError } from '@/lib/xpr/client';
 import { getLang } from '@/lib/i18n/locale';
@@ -179,19 +180,42 @@ export const POST: APIRoute = async ({ request }) => {
 			});
 		}
 
-		// A Tron address would otherwise pass as Solana. Almstins reads no Tron wallets yet: say so.
-		if (isTronAddress(body.address)) {
-			return new Response(JSON.stringify({
-				error: true,
-				code: 'TRON_NOT_SUPPORTED',
-				message: "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added.",
-			}), { status: 400, headers: { 'Content-Type': 'application/json' } });
+		// Tron: T and 33 base58 characters, which would otherwise pass as Solana. It is stored as a Tron
+		// wallet on its own, whatever chains the form sent, once its checksum proves it is a real address.
+		if (isTronAddress(body.address) || requestedChains.some((c) => normalizeChain(c) === 'tron')) {
+			const tronAddress = normalizeTronAddress(body.address);
+			if (!tronAddress) {
+				return responseWithError('That is not a valid Tron address. A Tron address starts with T and has 34 characters; check it for a typo.', 400);
+			}
+			const tronDup = await db.execute({
+				sql: `SELECT id FROM wallets WHERE tenant_id = ? AND address = ? LIMIT 1`,
+				args: [tenantId, tronAddress],
+			});
+			if (tronDup.rows?.length) {
+				return new Response(JSON.stringify({
+					error: true,
+					code: 'DUPLICATE_ADDRESS',
+					message: 'That address is already being tracked.',
+					existingWalletId: String(tronDup.rows[0].id ?? ''),
+				}), { status: 409, headers: { 'Content-Type': 'application/json' } });
+			}
+			const tronLabel = typeof body.label === 'string' && body.label.trim().length ? body.label.trim() : deriveDefaultLabel(tronAddress);
+			const tronInserted = await db.execute({
+				sql: `INSERT INTO wallets (tenant_id, address, label, chains, is_default, wallet_type)
+				      VALUES (?, ?, ?, ?, ?, 'onchain')
+				      RETURNING id, address, label, chains, is_default, created_at, wallet_type`,
+				args: [tenantId, tronAddress, tronLabel, JSON.stringify(['tron']), body.isDefault === true ? 1 : 0],
+			});
+			return new Response(JSON.stringify(transformWalletRow(tronInserted.rows[0])), {
+				status: 201,
+				headers: { 'Content-Type': 'application/json' },
+			});
 		}
 
 		// Standard on-chain wallet (EVM, Sui, or Bitcoin — address validation handles all)
 		const address = sanitizeAddress(body.address);
 		if (!address) {
-			return responseWithError('A valid wallet address is required (0x… for EVM/Sui, bc1q… / bc1p… / 1… / 3… for Bitcoin, ltc1q… for Litecoin, base58 for Solana).', 400);
+			return responseWithError('A valid wallet address is required (0x… for EVM/Sui, bc1q… / bc1p… / 1… / 3… for Bitcoin, ltc1q… for Litecoin, base58 for Solana, T… for Tron).', 400);
 		}
 
 		// Pre-check for duplicate before INSERT to give a clear, actionable message.

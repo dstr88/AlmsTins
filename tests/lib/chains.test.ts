@@ -52,7 +52,7 @@ describe('chains: each feature list keeps the members it had', () => {
 		['WALLET_CARD_EVM_CHAINS (WalletChainPicker)', WALLET_CARD_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum']],
 		['VAULT_CHAINS (agentVault; Base added November 2026)', VAULT_CHAINS, ['ethereum', 'polygon', 'avalanche', 'base']],
 		['VERIFY_ADDRESS_RAILS (verifyRegistry, VerifyDashboard)', VERIFY_ADDRESS_RAILS, ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin']],
-		['NETWORTH_CHAINS (networth)', NETWORTH_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum', 'solana', 'sui', 'rootstock', 'bitcoin', 'litecoin', 'xpr']],
+		['NETWORTH_CHAINS (networth)', NETWORTH_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum', 'solana', 'sui', 'rootstock', 'bitcoin', 'litecoin', 'xpr', 'tron']],
 		['TIN_BADGE_EVM_CHAINS (vault.astro)', TIN_BADGE_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum']],
 		['EXPLORER_EVM_CHAINS (explorerLinks)', EXPLORER_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'bsc']],
 	])('%s', (_name, list, expected) => {
@@ -61,9 +61,9 @@ describe('chains: each feature list keeps the members it had', () => {
 
 	it('sets keep their members', () => {
 		expect([...VERIFY_EVM_RAILS].sort()).toEqual(['avalanche', 'ethereum', 'polygon']);
-		expect([...CHAIN_IMPORT_SOURCES].sort()).toEqual(['avalanche_cchain', 'bitcoin', 'litecoin', 'solana', 'xpr']);
-		expect([...ON_CHAIN_IMPORT_SOURCES].sort()).toEqual(['bitcoin', 'litecoin', 'xpr']);
-		expect([...EXPLORER_CHAINS].sort()).toEqual(['avalanche', 'base', 'bitcoin', 'bsc', 'ethereum', 'litecoin', 'polygon', 'solana', 'sui', 'xpr']);
+		expect([...CHAIN_IMPORT_SOURCES].sort()).toEqual(['avalanche_cchain', 'bitcoin', 'litecoin', 'solana', 'tron', 'xpr']);
+		expect([...ON_CHAIN_IMPORT_SOURCES].sort()).toEqual(['bitcoin', 'litecoin', 'tron', 'xpr']);
+		expect([...EXPLORER_CHAINS].sort()).toEqual(['avalanche', 'base', 'bitcoin', 'bsc', 'ethereum', 'litecoin', 'polygon', 'solana', 'sui', 'tron', 'xpr']);
 	});
 });
 

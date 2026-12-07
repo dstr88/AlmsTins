@@ -103,13 +103,15 @@ export const SOLANA_ADDRESS = new RegExp(`^${BASE58_CHAR}{32,44}$`);
 
 /**
  * A Tron address as people write it: T and 33 more base58 characters, 34 in all. Case-sensitive.
- * Shape only; the base58check checksum (version byte 0x41) is verified in src/lib/walletChecker.ts.
+ * Shape only; the base58check checksum (version byte 0x41) is verified in src/lib/tron/address.ts
+ * and src/lib/walletChecker.ts.
  *
  * It never collides with a Solana key, although both are base58 of a length SOLANA_ADDRESS
  * accepts: a Solana key is 32 bytes, and 32 bytes with no leading zero byte (which base58 writes
  * as a leading '1') always take 43 or 44 characters. A 34-character string that starts with T is
- * therefore never a Solana key. Almstins reads no Tron wallets, so this shape is used to keep a
- * Tron address from being taken for Solana, not to sync one.
+ * therefore never a Solana key. Every reader that also accepts Solana checks this first; a Tron
+ * wallet is read through TronGrid (src/lib/tron), which checks the checksum before an address is
+ * stored (src/lib/tron/address.ts).
  */
 export const TRON_ADDRESS = new RegExp(`^T${BASE58_CHAR}{33}$`);
 

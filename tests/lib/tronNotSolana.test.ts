@@ -7,7 +7,8 @@ import { sanitizeAddress } from '../../src/lib/wallets-service';
 /**
  * A Tron address (T and 33 base58 characters) also fits the Solana pattern. Before December 2026
  * Add wallet took one for a Solana wallet, and the address book called it SOL. These pin that a
- * Tron address is recognized as Tron and refused as a wallet, and that Solana is unchanged.
+ * Tron address is recognized as Tron, never stored through the generic (Solana) address check, and
+ * that Solana is unchanged. Adding a Tron wallet through its own path: tests/records/tronWalletApi.test.ts.
  */
 
 // The USDT contract on Tron: a real, public Tron address.
@@ -74,7 +75,7 @@ describe('look-alikes on Tron', () => {
 });
 
 describe('sanitizeAddress refuses a Tron address', () => {
-	it('returns null for Tron, so it is never stored as a Solana wallet', () => {
+	it('returns null for Tron, so the generic path never stores it as a Solana wallet', () => {
 		expect(sanitizeAddress(TRON)).toBeNull();
 		expect(sanitizeAddress(`  ${TRON}  `)).toBeNull();
 	});

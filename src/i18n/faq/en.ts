@@ -118,6 +118,7 @@ export const items: FaqItem[] = [
           <li>Solana (SOL) — native wallet balances</li>
           <li>Bitcoin (BTC) and Litecoin (LTC) — address tracking</li>
           <li>XPR Network (XPR) — account balances (the coin and every token) and transfer history; an account is added by its name</li>
+          <li>Tron (TRX): balances of TRX (staked TRX included) and of Tether's USDT, and their transfer history. Network fees and other Tron tokens are not read yet</li>
           <li>Coin balances, age of holdings, ticker, amount, current value, profit/loss</li>
           <li>Aave DeFi positions — loan health, collateral breakdown, debt tracking</li>
         </ul>

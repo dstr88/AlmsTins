@@ -17,6 +17,7 @@ import { db } from '@/lib/db';
 import { syncWalletTransactions } from '@/lib/sync/syncTransactions';
 import { SYNC_CRON_FALLBACK_CHAINS } from '@/lib/chains';
 import { isXprWallet } from '@/lib/sync/syncXprAddress';
+import { isTronWalletRow } from '@/lib/sync/syncTronAddress';
 import { json } from '@/lib/http';
 import { isEvmAddress } from '@/lib/addressFormats';
 import { ensureSyncRunAtFormat, latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
@@ -76,6 +77,8 @@ export const GET: APIRoute = async ({ request }) => {
 
 		// XPR Network accounts have their own cron (sync-xpr); an account name means nothing to the EVM sync.
 		if (isXprWallet(row.chains)) continue;
+		// Tron wallets have their own cron (sync-tron).
+		if (isTronWalletRow(row.chains, row.address)) continue;
 
 		// The explorers read only 0x addresses: a custom wallet (custom_…) or a Solana, Bitcoin or Sui
 		// address got "Invalid address format" back every week. Skipped, and not counted as a failure.
