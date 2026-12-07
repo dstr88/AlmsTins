@@ -16,6 +16,7 @@ import {
   EVM_TX_HASH_LOWER,
   SOLANA_ADDRESS,
   SUI_ADDRESS_LOWER,
+  TRON_ADDRESS,
   XPR_ACCOUNT_NAME,
   XPR_TX_ID,
   bech32Pattern,
@@ -107,6 +108,8 @@ const EXPLORERS = new Map<ExplorerChain, ExplorerRule>([
   // An XPR account name and transaction id are lowercase; the name is checked for shape only, which
   // is all a link needs (the explorer says if no such account exists).
   ['xpr', rule('xpr', xprValue(XPR_ACCOUNT_NAME), xprValue(XPR_TX_ID))],
+  // A Tron address is base58 (kept as stored); a transaction id is 64 hex digits.
+  ['tron', rule('tron', exact(TRON_ADDRESS), hexOr(HEX_64))],
 ]);
 
 function ruleFor(chain: string | null | undefined): ExplorerRule | null {

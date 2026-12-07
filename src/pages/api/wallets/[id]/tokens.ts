@@ -9,6 +9,7 @@ import { snapshotUtxoBalance, utxoChainOf } from '@/lib/sync/syncBtcAddress';
 import { DEMO_TENANT_ID, DEMO_WALLET_CONFIGS, isDemoWalletAddress } from '@/lib/demo';
 import { EVM_DISCOVERY_CHAINS, normalizeChain } from '@/lib/chains';
 import { snapshotXprBalance } from '@/lib/sync/syncXprAddress';
+import { snapshotTronBalance, isTronWalletRow } from '@/lib/sync/syncTronAddress';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -495,7 +496,9 @@ export const GET: APIRoute = async ({ params, request }) => {
 			const refreshStart = Date.now();
 			console.log('[tokens.refreshMissing] START', { requestId, walletId, tenantId });
 			if (walletAddress) {
-				const isSolana    = walletChains.includes('solana');
+				// Tron: tagged Tron, or a Tron-shaped address (which also has a Solana address's shape).
+				const isTron      = isTronWalletRow(walletChains, walletAddress);
+				const isSolana    = walletChains.includes('solana') && !isTron;
 				const isSui       = walletChains.includes('sui');
 				const isRootstock = walletChains.includes('rootstock');
 				const isBitcoin   = walletChains.includes('bitcoin') || walletChains.includes('litecoin')
@@ -503,7 +506,7 @@ export const GET: APIRoute = async ({ params, request }) => {
 				                    || /^ltc1/i.test(walletAddress);
 				// XPR Network: only the wallet's chain tag says so (an account name has no shape).
 				const isXpr       = walletChains.some((c) => normalizeChain(c) === 'xpr');
-				const isEvm       = !isSolana && !isSui && !isRootstock && !isBitcoin && !isXpr;
+				const isEvm       = !isSolana && !isSui && !isRootstock && !isBitcoin && !isXpr && !isTron;
 
 				if (isEvm) {
 					// Same function Sync Tins uses, so both write identical, priced snapshots. Ethereum
@@ -548,6 +551,13 @@ export const GET: APIRoute = async ({ params, request }) => {
 				if (isXpr) {
 					const wrote = await snapshotXprBalance(tenantId, walletId, walletAddress);
 					console.log('[tokens.refreshMissing] XPR SNAPSHOT', { wrote });
+				}
+
+				// Tron: the balance alone (TRX and USDT, no history), so a wallet has a value as soon as it
+				// is added. A balance TronGrid cannot answer writes nothing.
+				if (isTron) {
+					const wrote = await snapshotTronBalance(tenantId, walletId, walletAddress);
+					console.log('[tokens.refreshMissing] TRON SNAPSHOT', { wrote });
 				}
 
 				if (isSolana) {

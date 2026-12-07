@@ -72,6 +72,7 @@ const t = getAddAssetTin(lang);
 				<option value="litecoin">Litecoin (LTC)</option>
 				<option value="solana">Solana (SOL)</option>
 				<option value="sui">Sui (SUI)</option>
+				<option value="tron">Tron (TRX)</option>
 			</select>
 			<p class="add-tin__chain-hint" data-chain-hint aria-live="polite"></p>
 		</label>
@@ -222,6 +223,7 @@ const t = getAddAssetTin(lang);
 			polygon:   '0x…',
 			solana:    'Base58 address…',
 			sui:       '0x…',
+			tron:      'T…',
 		};
 
 		function updatePlaceholder() {
@@ -246,6 +248,7 @@ const t = getAddAssetTin(lang);
 			litecoin: I.chainHintLitecoin || 'Auto-detected: Litecoin address.',
 			solana:   I.chainHintSolana   || 'Auto-detected: Solana address.',
 			sui:      I.chainHintSui      || 'Auto-detected: Sui address.',
+			tron:     I.chainHintTron     || 'Auto-detected: Tron address. Almstins reads its TRX and USDT.',
 		};
 
 		var EVM_HINT = I.chainHintEvm || 'EVM addresses (0x…) are tracked across Ethereum, Polygon, Avalanche & Arbitrum automatically.';
@@ -263,7 +266,7 @@ const t = getAddAssetTin(lang);
 			if (/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(v)) return 'bitcoin';
 			// Litecoin
 			if (/^ltc1[a-z0-9]{6,87}$/.test(lower)) return 'litecoin';
-			// Tron (T + 33 base58) also fits the Solana pattern; it can't be added yet.
+			// Tron (T + 33 base58) also fits the Solana pattern: checked first.
 			if (TRON_ADDRESS_RE.test(v)) return 'tron';
 			// Solana base58
 			if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(v)) return 'solana';
@@ -280,12 +283,6 @@ const t = getAddAssetTin(lang);
 		function onAddressInput() {
 			var addr = addressInput ? addressInput.value : '';
 			var detected = addr.trim().length > 10 ? detectChain(addr) : null;
-
-			// Not a chain in the list: say why, and leave the chain picker alone.
-			if (detected === 'tron') {
-				setChainHint(I.chainHintTron || "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added.", false);
-				return;
-			}
 
 			if (detected && chainSelect && chainSelect.value !== detected) {
 				chainSelect.value = detected;
@@ -336,10 +333,9 @@ const t = getAddAssetTin(lang);
 				var address = addressInput ? addressInput.value.trim() : '';
 				var chain   = chainSelect  ? chainSelect.value.trim()  : '';
 				if (!address) { setMessage(I.enterAddressFirst || 'Enter a wallet address first.'); return; }
-				if (TRON_ADDRESS_RE.test(address)) { setMessage(I.chainHintTron || "That looks like a Tron address. Almstins doesn't read Tron wallets yet, so it can't be added."); return; }
 				submitBtn.disabled = true;
 				setMessage(I.saving || 'Saving\u2026');
-				var SINGLE_CHAIN = { bitcoin: true, litecoin: true, solana: true, sui: true };
+				var SINGLE_CHAIN = { bitcoin: true, litecoin: true, solana: true, sui: true, tron: true };
 				var chains = SINGLE_CHAIN[chain] ? [chain]
 				           : chain ? [chain].concat(DEFAULT_CHAINS).filter(function(c, i, a) { return a.indexOf(c) === i; })
 				           : DEFAULT_CHAINS.slice();

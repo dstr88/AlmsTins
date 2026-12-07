@@ -76,6 +76,7 @@ const SYMBOL_OVERRIDES: Record<string, string> = {
   BTC: 'bitcoin',
   LTC: 'litecoin', // the coins list has other coins with the symbol ltc
   XPR: 'proton', // XPR Network (formerly Proton); other coins share the symbol xpr
+  TRX: 'tron',
   ETH: 'ethereum',
   POL: 'polygon-ecosystem-token', // CoinGecko uses POL for this asset now
   AVAX: 'avalanche-2',

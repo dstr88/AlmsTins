@@ -4,6 +4,7 @@ import { syncWalletTransactions } from '@/lib/sync/syncTransactions';
 import { syncUtxoWallet, utxoChainOf } from '@/lib/sync/syncBtcAddress';
 import { syncSolanaWallet, isSolanaWallet } from '@/lib/sync/syncSolanaTransactions';
 import { syncXprWallet, isXprWallet } from '@/lib/sync/syncXprAddress';
+import { syncTronWallet, isTronWalletRow } from '@/lib/sync/syncTronAddress';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { requireWalletOwnedByTenant } from '@/lib/walletOwnership';
 import { logActivity } from '@/lib/activityLog';
@@ -48,14 +49,18 @@ export const POST: APIRoute = async ({ params, request }) => {
 		// Bitcoin or Litecoin (the same rule Sync Tins and the weekly cron use): a Litecoin wallet
 		// used to fall through to the EVM sync, which reads nothing for it.
 		// XPR Network is checked first: an account name has no shape, so only the wallet's chain tag says so.
-		const utxoChain = isXprWallet(wallet.chains) ? null : utxoChainOf(wallet.chains, wallet.address);
+		// Tron before Solana: a Tron address has the shape of a Solana one.
+		const isTron = !isXprWallet(wallet.chains) && isTronWalletRow(wallet.chains, wallet.address);
+		const utxoChain = isXprWallet(wallet.chains) || isTron ? null : utxoChainOf(wallet.chains, wallet.address);
 		const stats = isXprWallet(wallet.chains)
 			? await syncXprWallet(tenantId, walletId, wallet.address)
-			: utxoChain
-				? await syncUtxoWallet(tenantId, walletId, wallet.address, utxoChain)
-				: isSolanaWallet(wallet.chains)
-					? await syncSolanaWallet(tenantId, wallet)
-					: await syncWalletTransactions(tenantId, wallet);
+			: isTron
+				? await syncTronWallet(tenantId, walletId, wallet.address)
+				: utxoChain
+					? await syncUtxoWallet(tenantId, walletId, wallet.address, utxoChain)
+					: isSolanaWallet(wallet.chains)
+						? await syncSolanaWallet(tenantId, wallet)
+						: await syncWalletTransactions(tenantId, wallet);
 		const primaryChain = Array.isArray(stats.chains) ? (stats.chains[0]?.chain ?? undefined) : undefined;
 		logActivity(
 			tenantId,

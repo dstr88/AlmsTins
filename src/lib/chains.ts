@@ -14,7 +14,7 @@
  * Pure data and pure functions: React islands and bundled page scripts use this too.
  */
 
-export type ChainFamily = 'evm' | 'utxo' | 'solana' | 'sui' | 'antelope';
+export type ChainFamily = 'evm' | 'utxo' | 'solana' | 'sui' | 'antelope' | 'tron';
 
 export interface ChainExplorer {
 	/** The explorer's name, as a link's text shows it. */
@@ -153,6 +153,16 @@ export const CHAINS = {
 		aliases: ['proton', 'xpr-network', 'xpr_network'],
 		explorer: { name: 'XPR Network Explorer', address: 'https://explorer.xprnetwork.org/account/', tx: 'https://explorer.xprnetwork.org/transaction/' },
 	},
+	// Tron. An address is T and 33 base58 characters (src/lib/addressFormats.ts TRON_ADDRESS), read
+	// through TronGrid (src/lib/tron). TRX has 6 decimals (1 TRX = 1,000,000 sun).
+	tron: {
+		name: 'Tron',
+		family: 'tron',
+		native: { symbol: 'TRX', decimals: 6 },
+		evmChainId: null,
+		aliases: ['trx'],
+		explorer: { name: 'Tronscan', address: 'https://tronscan.org/#/address/', tx: 'https://tronscan.org/#/transaction/' },
+	},
 } as const satisfies Record<string, ChainInfo>;
 
 export type ChainId = keyof typeof CHAINS;
@@ -164,12 +174,10 @@ export function chainInfo(id: unknown): ChainInfo | null {
 	return typeof id === 'string' ? BY_ID.get(id) ?? null : null;
 }
 
-// Every spelling the app stores or receives for a chain, mapped to one name. Tron has no record
-// (Almstins reads no Tron data) but stored rows may still name it.
-const ALIASES: ReadonlyMap<string, string> = new Map([
-	...Object.entries(CHAINS).flatMap(([id, info]) => info.aliases.map((alias): [string, string] => [alias, id])),
-	['trx', 'tron'],
-]);
+// Every spelling the app stores or receives for a chain, mapped to one name.
+const ALIASES: ReadonlyMap<string, string> = new Map(
+	Object.entries(CHAINS).flatMap(([id, info]) => info.aliases.map((alias): [string, string] => [alias, id])),
+);
 
 /**
  * One name per chain: lowercase, trim, drop an `onchain_` prefix, and map aliases
@@ -276,7 +284,7 @@ export const VERIFY_EVM_RAILS: ReadonlySet<string> = new Set(VERIFY_ADDRESS_RAIL
 export const VERIFY_P2SH_RAILS = ['bitcoin', 'litecoin'] as const satisfies readonly ChainId[];
 
 /** The chains whose snapshot tokens count toward net worth (src/lib/networth.ts). */
-export const NETWORTH_CHAINS = ['ethereum', 'polygon', 'avalanche', 'arbitrum', 'solana', 'sui', 'rootstock', 'bitcoin', 'litecoin', 'xpr'] as const satisfies readonly ChainId[];
+export const NETWORTH_CHAINS = ['ethereum', 'polygon', 'avalanche', 'arbitrum', 'solana', 'sui', 'rootstock', 'bitcoin', 'litecoin', 'xpr', 'tron'] as const satisfies readonly ChainId[];
 
 /** The EVM chains a dashboard tin's badge names on its own (vault.astro); any other mix shows ETH. */
 export const TIN_BADGE_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'arbitrum'] as const satisfies readonly ChainId[];
@@ -293,6 +301,7 @@ const SYMBOL_CHAINS: ReadonlyMap<string, readonly ChainId[]> = new Map<string, r
 	['SOL', ['solana']],
 	['SUI', ['sui']],
 	['XPR', ['xpr']],
+	['TRX', ['tron']],
 	['AVAX', ['avalanche']],
 	['POL', ['polygon']],
 	['MATIC', ['polygon']],
@@ -312,13 +321,13 @@ export const EXPLORER_CHAINS = (Object.keys(CHAINS) as ChainId[]).filter((c) => 
 export const EXPLORER_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'bsc'] as const satisfies readonly ExplorerChain[];
 
 /** Sources stored in import_transactions / exchange_accounts that are blockchains, not exchanges. */
-export const CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'solana', 'avalanche_cchain', 'litecoin', 'xpr']);
+export const CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'solana', 'avalanche_cchain', 'litecoin', 'xpr', 'tron']);
 
 /**
  * exchange_accounts sources that hold an on-chain wallet's imported history, not an exchange
  * balance: their mirror wallet is never valued (src/lib/snapshotRows.ts).
  */
-export const ON_CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'litecoin', 'xpr']);
+export const ON_CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'litecoin', 'xpr', 'tron']);
 
 // ── Aave ─────────────────────────────────────────────────────────────────────
 

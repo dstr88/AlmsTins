@@ -3,6 +3,7 @@ import { db } from '../../../lib/db';
 import { parseWalletChains, sanitizeAddress, transformWalletRow } from '../../../lib/wallets-service';
 import { normalizeChain } from '@/lib/chains';
 import { isXprWallet } from '@/lib/sync/syncXprAddress';
+import { isTronWalletRow } from '@/lib/sync/syncTronAddress';
 import { requireTenantSession } from '../../../lib/requireTenantSession';
 import { requireWalletOwnedByTenant } from '@/lib/walletOwnership';
 import {
@@ -124,7 +125,7 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 
 		// An XPR Network wallet is its account name, checked on the chain when it was added; neither
 		// the name nor the chain can be edited into or out of it (add a new wallet instead).
-		let keepXprAddress = false;
+		let keepAddress = false;
 		if ('address' in body || 'chains' in body) {
 			const current = await db.execute({
 				sql: 'SELECT address, chains FROM wallets WHERE id = ? AND tenant_id = ? LIMIT 1',
@@ -139,11 +140,22 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 				if (!(wasXpr && willBeXpr && sameName)) {
 					return responseWithError('An XPR Network wallet cannot be changed into another chain or to another account. Add a new wallet instead.', 400);
 				}
-				keepXprAddress = true;
+				keepAddress = true;
+			}
+			// A Tron wallet likewise: its address was checked when it was added, and its chain is Tron.
+			const wasTron = isTronWalletRow(cur.chains, cur.address);
+			const willBeTron = 'chains' in body ? parseWalletChains(body.chains).some((c) => normalizeChain(c) === 'tron') : wasTron;
+			if (wasTron || willBeTron) {
+				const sameAddress = !('address' in body) || String(body.address ?? '').trim() === String(cur.address ?? '');
+				const onlyTron = !('chains' in body) || parseWalletChains(body.chains).every((c) => normalizeChain(c) === 'tron');
+				if (!(wasTron && willBeTron && sameAddress && onlyTron)) {
+					return responseWithError('A Tron wallet cannot be changed into another chain or to another address. Add a new wallet instead.', 400);
+				}
+				keepAddress = true;
 			}
 		}
 
-		if ('address' in body && !keepXprAddress) {
+		if ('address' in body && !keepAddress) {
 			const nextAddress = sanitizeAddress(body.address);
 			if (!nextAddress) {
 				return responseWithError('Address must be a valid wallet address (0x… for EVM/Sui, bc1q… / bc1p… / 1… / 3… for Bitcoin).', 400);

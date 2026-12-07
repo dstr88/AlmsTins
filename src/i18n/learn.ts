@@ -149,7 +149,7 @@ export const en: LearnCopy = {
         audience: 'Anyone with more than one wallet or exchange',
         what: 'Everything you own across wallets, exchanges and DeFi in one place, with cost basis, realized gains and a full tax breakdown. Read by public address; nothing to connect.',
         points: [
-          'Wallets on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock and XPR Network; Arbitrum balances',
+          'Wallets on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network and Tron; Arbitrum balances',
           'Aave and Sovryn DeFi positions',
           'Exchange imports: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App and Venmo',
           'Cost basis and realized gains (FIFO), short and long term',
@@ -403,7 +403,7 @@ export const es: LearnCopy = {
         audience: 'Cualquiera con más de una billetera o exchange',
         what: 'Todo lo que tienes en billeteras, exchanges y DeFi en un solo lugar, con costo base, ganancias realizadas y un desglose fiscal completo. Se lee por dirección pública; nada que conectar.',
         points: [
-          'Billeteras en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock y XPR Network; saldos en Arbitrum',
+          'Billeteras en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network y Tron; saldos en Arbitrum',
           'Posiciones DeFi en Aave y Sovryn',
           'Importaciones de exchanges: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App y Venmo',
           'Costo base y ganancias realizadas (FIFO), a corto y largo plazo',
@@ -650,7 +650,7 @@ export const fr: LearnCopy = {
         audience: 'Toute personne avec plus d’un portefeuille ou d’une plateforme',
         what: 'Tout ce que vous détenez sur vos portefeuilles, plateformes d’échange et DeFi en un seul endroit, avec le prix de revient, les gains réalisés et un détail fiscal complet. Lu par adresse publique ; rien à connecter.',
         points: [
-          'Portefeuilles sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock et XPR Network ; soldes sur Arbitrum',
+          'Portefeuilles sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network et Tron ; soldes sur Arbitrum',
           'Positions DeFi sur Aave et Sovryn',
           'Imports de plateformes : Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App et Venmo',
           'Prix de revient et gains réalisés (FIFO), à court et à long terme',

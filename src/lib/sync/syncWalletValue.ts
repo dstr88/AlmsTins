@@ -7,6 +7,7 @@ import { getTickersUSD } from '@/lib/coinpaprikaProvider';
 import { buildTickerPriceMap } from '@/lib/aave/pricing';
 import { walletTokenUsdPrice } from '@/lib/prices/walletTokenPricing';
 import { normalizeChain } from '@/lib/chains';
+import { isTronWalletRow } from '@/lib/sync/syncTronAddress';
 
 export type TokenSnapshot = {
 	chain: SupportedChain;
@@ -43,7 +44,9 @@ export async function syncWalletValuesForAllWallets(tenantId: string): Promise<W
 	console.info('[VALUE] starting value sync, wallets =', wallets.length);
 
 	for (const wallet of wallets) {
-		// XPR Network is read by its own sync (/api/import/xpr-sync): an account name is no address for the EVM readers here.
+		// XPR Network and Tron are read by their own syncs (/api/import/xpr-sync, /api/import/tron-sync):
+		// an account name or a Tron address is no address for the EVM readers here.
+		if (isTronWalletRow(wallet.chains, wallet.address)) continue;
 		const chains = ((wallet.chains ?? []) as SupportedChain[]).filter((c) => normalizeChain(c) !== 'xpr');
 		console.info('[VALUE] syncing wallet', wallet.id, wallet.address, chains);
 

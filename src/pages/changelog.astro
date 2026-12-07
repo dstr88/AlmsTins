@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 7, 2026</time>
           <div class="entry-body">
+            <p>Almstins now reads Tron wallets. Paste a Tron address (it starts with T) in Add wallet and it is picked up as Tron; Almstins checks that the address is a real one before saving it. It reads the wallet's TRX, staked TRX included, and its USDT (Tether's own token on Tron, no look-alike), and their transfer history, through TronGrid by address, with no wallet connection. TRX is valued at CoinGecko's price and USDT at one dollar. Not read yet: the network fees a Tron wallet pays in TRX, so its history adds up to a little more TRX than its balance, and other Tron tokens. The Privacy Policy now names TronGrid among the services that receive public wallet addresses.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 7, 2026</time>
+          <div class="entry-body">
             <p>A Tron address is no longer mistaken for a Solana address. Both are written in the same alphabet, and until today Add wallet labelled a pasted Tron address as Solana and accepted it as a Solana wallet that could never sync. Add wallet now says the address is a Tron address and that Almstins doesn't read Tron wallets yet, and the server refuses it. In the address book a Tron address shows as TRX instead of SOL, with no Solana explorer link, and look-alike warnings compare it only with other Tron addresses.</p>
           </div>
         </article>

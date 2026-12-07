@@ -18,7 +18,7 @@
  */
 
 import { canonicalImportSource } from './importSource';
-import { EVM_ADDRESS, isEvmAddress } from './addressFormats';
+import { EVM_ADDRESS, TRON_ADDRESS, isEvmAddress } from './addressFormats';
 import { CHAIN_IMPORT_SOURCES, normalizeChain } from './chains';
 
 export const UNASSIGNED = 'unassigned';
@@ -41,6 +41,8 @@ export function guessChainFromAddress(address: string): string {
 	if (/^0x[0-9a-f]{64}$/.test(lower)) return 'sui';
 	if (lower.startsWith('ltc1')) return 'litecoin';
 	if (lower.startsWith('bc1') || /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(a)) return 'bitcoin';
+	// A Tron address (T and 33 base58) also has a Solana address's shape: checked first.
+	if (TRON_ADDRESS.test(a)) return 'tron';
 	if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a)) return 'solana';
 	if (/^custom_/i.test(a)) return 'custom';
 	return 'unknown';

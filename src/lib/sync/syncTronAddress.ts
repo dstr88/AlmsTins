@@ -1,0 +1,372 @@
+/**
+ * Tron sync: an address's balance snapshot (TRX and USDT) and its transfer history. Shared by the
+ * bulk /api/import/tron-sync route (Sync Tins), the weekly sync-tron cron and the wallet's own sync
+ * (POST /api/wallets/{id}/sync), the way src/lib/sync/syncXprAddress.ts serves XPR Network.
+ *
+ * Reads TronGrid (src/lib/tron/client.ts). A balance that cannot be read writes no snapshot (the
+ * last one stands, the sync reports it unavailable), so an outage never reads as zero. History rows
+ * go through the shared import writer (src/lib/importRows.ts) under source 'tron', with the other
+ * address as the counterparty on every row. The rows sit under one exchange_accounts row whose
+ * source is in ON_CHAIN_IMPORT_SOURCES (src/lib/chains.ts), so neither that account nor its mirror
+ * wallet is valued: the coins are counted once, at the wallet's snapshot.
+ *
+ * The history is read incrementally, oldest first, one page at a time: each page is stored before
+ * the next is read. How far each list (USDT, TRX) was read is remembered per wallet, so a sync that
+ * runs out of its time budget keeps what it stored and the next one continues; stored rows are
+ * skipped by their hash. The first sync of a busy address may take several runs.
+ *
+ * Not recorded yet: network fees (TRX burned for bandwidth and energy). A Tron wallet's history
+ * therefore adds up to a little more TRX than its balance.
+ */
+
+import { createHash, randomUUID } from 'node:crypto';
+import { db } from '@/lib/db';
+import { getCache, setCache } from '@/lib/tursoCache';
+import { networthSummaryCacheKey } from '@/lib/snapshotRows';
+import { runTransferMatching } from '@/lib/transferMatcher';
+import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
+import { logActivity } from '@/lib/activityLog';
+import { insertImportBatch, type ImportTxRow } from '@/lib/importRows';
+import { priceDays, usdAt, utcDay, coingeckoReachesDay, MAX_PRICE_DAYS_PER_SYNC, type DayPrice } from '@/lib/sync/utxoHistoricalPrice';
+import { recordRowPrices } from '@/lib/sync/syncBtcAddress';
+import { safeParseChains } from '@/lib/wallets-service';
+import { isTronAddress } from '@/lib/addressFormats';
+import { shortenAddress } from '@/lib/addressDisplay';
+import { CHAINS, normalizeChain } from '@/lib/chains';
+import { normalizeTronAddress } from '@/lib/tron/address';
+import { fetchTronBalances, type TronBalances } from '@/lib/tron/balances';
+import { readTronHistory, type TronStream, type TronTransfer } from '@/lib/tron/history';
+import { TRON_USDT_CONTRACT, TRON_USDT_DECIMALS, TRON_USDT_SYMBOL, TRX_DECIMALS, TRX_SYMBOL } from '@/lib/tron/assets';
+import { fetchTrxPriceUsd, TRON_USDT_PRICE_USD } from '@/lib/tron/price';
+import type { TronRequestOptions } from '@/lib/tron/client';
+import type { WalletSyncStats } from '@/lib/sync/syncTransactions';
+
+const SOURCE = 'tron';
+
+/**
+ * A sync stops starting new pages after this long. A web request must answer within Render's 30
+ * seconds: one page can take up to two calls of 12 s each plus a pause, so the last page starts
+ * well inside the limit only when the budget leaves room for it.
+ */
+export const TRON_SYNC_BUDGET_MS = 15_000;
+
+/** How far back an incremental read starts before where a list was last read (confirmed blocks only). */
+const OVERLAP_MS = 60 * 60 * 1000;
+
+/** How long the "read up to here" mark of a list is kept. */
+const CURSOR_TTL_SECONDS = 400 * 24 * 60 * 60;
+
+/** SQL filter for a wallets row tagged with the Tron chain. */
+export const TRON_WALLET_SQL = `chains LIKE '%"tron"%'`;
+
+/** True when a wallet's chains list names Tron. */
+export function isTronWallet(chains: unknown): boolean {
+	const list = Array.isArray(chains) ? chains.map(String) : safeParseChains(chains);
+	return list.some((c) => normalizeChain(c) === 'tron');
+}
+
+/**
+ * True when a wallet is a Tron wallet: tagged Tron, or (a wallet stored before Tron was read) a
+ * Tron-shaped address. A Tron address is never read as Solana.
+ */
+export function isTronWalletRow(chains: unknown, address: unknown): boolean {
+	return isTronWallet(chains) || isTronAddress(address);
+}
+
+// ── Balance snapshot ─────────────────────────────────────────────────────────
+
+/** The snapshot's token list: TRX (priced when CoinGecko answers) and USDT at $1. */
+export function tronSnapshotTokens(balances: TronBalances, trxPriceUsd: number | null) {
+	const trx = {
+		symbol: TRX_SYMBOL,
+		amount: balances.trx,
+		priceUsd: trxPriceUsd,
+		valueUsd: trxPriceUsd !== null ? balances.trx * trxPriceUsd : null,
+		tokenAddress: null,
+		liquid: balances.liquid,
+		staked: balances.staked,
+		unstaking: balances.unstaking,
+	};
+	const usdt = {
+		symbol: TRON_USDT_SYMBOL,
+		amount: balances.usdt,
+		priceUsd: TRON_USDT_PRICE_USD,
+		valueUsd: balances.usdt * TRON_USDT_PRICE_USD,
+		tokenAddress: TRON_USDT_CONTRACT,
+	};
+	const tokens = [];
+	if (balances.trx > 0 || balances.usdt <= 0) tokens.push(trx);
+	if (balances.usdt > 0) tokens.push(usdt);
+	return tokens;
+}
+
+export async function writeTronSnapshot(tenantId: string, walletId: string, balances: TronBalances, trxPriceUsd: number | null): Promise<void> {
+	const tokens = tronSnapshotTokens(balances, trxPriceUsd);
+	const totalUsd = tokens.reduce((sum, t) => sum + (t.valueUsd ?? 0), 0);
+	await db.execute({
+		sql: `INSERT INTO wallet_snapshots
+		        (tenant_id, wallet_id, chain, totals_usd,
+		         collateral_usd, debt_usd, collateral_apy_pct,
+		         borrow_apy_pct, net_rate_pct, payload_json, captured_at)
+		      VALUES (?, ?, ?, ?, 0, 0, NULL, NULL, 0, ?, to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'))`,
+		args: [tenantId, walletId, 'tron', totalUsd, JSON.stringify(tokens)],
+	});
+	await db.execute({ sql: `DELETE FROM cache WHERE cache_key = ?`, args: [networthSummaryCacheKey(tenantId)] }).catch(() => {});
+}
+
+/**
+ * Reads the address's balances and stores them as the wallet's snapshot. Returns false (and writes
+ * nothing) when the balance cannot be read, so an outage never reads as a zero balance.
+ */
+export async function snapshotTronBalance(
+	tenantId: string,
+	walletId: string,
+	address: string,
+	trxPriceUsd?: number | null,
+	opts?: TronRequestOptions,
+): Promise<boolean> {
+	try {
+		const [balances, price] = await Promise.all([fetchTronBalances(address, opts), trxPriceUsd !== undefined ? trxPriceUsd : fetchTrxPriceUsd()]);
+		await writeTronSnapshot(tenantId, walletId, balances, price);
+		return true;
+	} catch (err) {
+		console.error('[tron-sync] balance unavailable', err instanceof Error ? err.message : err);
+		return false;
+	}
+}
+
+// ── Wallet and account rows ──────────────────────────────────────────────────
+
+export async function ensureTronWallet(tenantId: string, address: string): Promise<string> {
+	const existing = await db.execute({
+		sql: `SELECT id FROM wallets WHERE tenant_id = ? AND address = ? LIMIT 1`,
+		args: [tenantId, address],
+	});
+	if (existing.rows?.length) return String(existing.rows[0].id ?? '');
+	const id = randomUUID();
+	await db.execute({
+		sql: `INSERT INTO wallets (id, tenant_id, address, label, chains, is_default, wallet_type)
+		      VALUES (?, ?, ?, ?, ?, 0, 'onchain')
+		      ON CONFLICT DO NOTHING`,
+		args: [id, tenantId, address, `${CHAINS.tron.name} Wallet (${shortenAddress(address)})`, JSON.stringify(['tron'])],
+	});
+	return id;
+}
+
+async function ensureTronExchangeAccount(tenantId: string): Promise<string> {
+	const found = await db.execute({
+		sql: `SELECT id FROM exchange_accounts WHERE tenant_id = ? AND source = ? LIMIT 1`,
+		args: [tenantId, SOURCE],
+	});
+	const existing = String(found.rows[0]?.id ?? '');
+	if (existing) return existing;
+	const id = randomUUID();
+	await db.execute({
+		sql: `INSERT INTO exchange_accounts (id, tenant_id, source, name) VALUES (?, ?, ?, ?)`,
+		args: [id, tenantId, SOURCE, `${CHAINS.tron.name} Wallets`],
+	});
+	return id;
+}
+
+// ── Where each list was read up to ───────────────────────────────────────────
+
+/** The cache key of how far one list of one wallet was read. Tenant-scoped, like every cache key of an account. */
+export function tronCursorKey(tenantId: string, walletId: string, stream: TronStream): string {
+	return `t:${tenantId}:tron:cursor:${walletId}:${stream}`;
+}
+
+async function readCursor(tenantId: string, walletId: string, stream: TronStream): Promise<number | null> {
+	try {
+		const v = await getCache<number>(tronCursorKey(tenantId, walletId, stream));
+		return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
+	} catch {
+		return null;
+	}
+}
+
+async function writeCursor(tenantId: string, walletId: string, stream: TronStream, ms: number): Promise<void> {
+	await setCache(tronCursorKey(tenantId, walletId, stream), ms, CURSOR_TTL_SECONDS).catch(() => {});
+}
+
+/** Where a list's next read starts: the later of its mark and its newest stored row, less the overlap; null reads from the start. */
+export function tronReadFrom(cursorMs: number | null, newestStoredMs: number | null): string | null {
+	const from = Math.max(cursorMs ?? 0, newestStoredMs ?? 0);
+	return from > 0 ? new Date(Math.max(0, from - OVERLAP_MS)).toISOString() : null;
+}
+
+// ── Rows ─────────────────────────────────────────────────────────────────────
+
+/** One transfer seen from one address: unique by transaction, asset, sides and amount. */
+export function tronRowHash(address: string, t: TronTransfer): string {
+	return createHash('sha256')
+		.update(JSON.stringify([SOURCE, t.txId, address, t.direction, t.asset, t.from, t.to, t.units]))
+		.digest('hex');
+}
+
+/** The row's amount in the asset's own decimals. */
+const roundTo = (n: number, decimals: number) => Number(n.toFixed(Math.min(Math.max(decimals, 0), 12)));
+
+export type TronSyncResult = {
+	inserted: number;
+	skipped: number;
+	/** Transfers read (every stored row and every one skipped as already stored). */
+	txCount: number;
+	snapshotWritten: boolean;
+	/** False when the time budget stopped the read: the next sync continues. */
+	complete: boolean;
+};
+
+export interface TronSyncOptions extends TronRequestOptions {
+	budgetMs?: number;
+}
+
+async function newestStoredMs(tenantId: string, walletId: string, asset: string): Promise<number | null> {
+	const res = await db.execute({
+		sql: `SELECT MAX(timestamp_utc) AS newest FROM import_transactions WHERE tenant_id = ? AND source = ? AND wallet_id = ? AND asset_symbol = ?`,
+		args: [tenantId, SOURCE, walletId, asset],
+	});
+	const ms = Date.parse(String((res.rows[0] as { newest?: unknown } | undefined)?.newest ?? ''));
+	return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * Stores an address's balance snapshot, then imports its transfer history. Throws when the address
+ * is not a valid Tron address, or when TronGrid cannot answer the history (rows stored before the
+ * failure stay, the snapshot is already written).
+ */
+export async function syncTronAddress(tenantId: string, rawAddress: string, knownWalletId?: string, opts: TronSyncOptions = {}): Promise<TronSyncResult> {
+	const address = normalizeTronAddress(rawAddress);
+	if (!address) throw new Error('not a Tron address');
+	const walletId = knownWalletId || (await ensureTronWallet(tenantId, address));
+	const accountId = await ensureTronExchangeAccount(tenantId);
+	const batchId = randomUUID();
+
+	// Balance first: a failure reading the history must never cost the wallet its balance.
+	const snapshotWritten = await snapshotTronBalance(tenantId, walletId, address, undefined, opts);
+
+	const [usdtCursor, trxCursor, usdtNewest, trxNewest] = await Promise.all([
+		readCursor(tenantId, walletId, 'usdt'),
+		readCursor(tenantId, walletId, 'trx'),
+		newestStoredMs(tenantId, walletId, TRON_USDT_SYMBOL),
+		newestStoredMs(tenantId, walletId, TRX_SYMBOL),
+	]);
+
+	let inserted = 0;
+	let txCount = 0;
+	// Day prices already looked up this sync, and how many of CoinGecko's reachable days are left to look up.
+	const dayCache = new Map<string, DayPrice | null>();
+	let dayBudget = MAX_PRICE_DAYS_PER_SYNC;
+
+	const read = await readTronHistory(address, {
+		...opts,
+		after: { usdt: tronReadFrom(usdtCursor, usdtNewest), trx: tronReadFrom(trxCursor, trxNewest) },
+		budgetMs: opts.budgetMs ?? TRON_SYNC_BUDGET_MS,
+		onPage: async ({ transfers, stream, lastSeenMs }) => {
+			if (transfers.length) {
+				const rows = transfers.map((t) => ({ transfer: t, rowHash: tronRowHash(address, t) }));
+				txCount += rows.length;
+
+				// Stored rows of this page: their hash and whether their value is still empty.
+				const stored = new Map<string, unknown>();
+				for (let i = 0; i < rows.length; i += 500) {
+					const chunk = rows.slice(i, i + 500);
+					const res = await db.execute({
+						sql: `SELECT row_hash, native_usd FROM import_transactions
+						      WHERE tenant_id = ? AND source = ? AND account_id = ? AND row_hash IN (${chunk.map(() => '?').join(', ')})`,
+						args: [tenantId, SOURCE, accountId, ...chunk.map((r) => r.rowHash)],
+					});
+					for (const r of res.rows) stored.set(String((r as { row_hash?: unknown }).row_hash ?? ''), (r as { native_usd?: unknown }).native_usd ?? null);
+				}
+
+				// TRX is valued at its UTC day's price; USDT at $1.
+				const toPrice = rows.filter((r) => r.transfer.asset === TRX_SYMBOL && stored.get(r.rowHash) == null);
+				const days = [...new Set(toPrice.flatMap((r) => utcDay(r.transfer.timestamp) ?? []))].filter((d) => !dayCache.has(d));
+				const looked = await priceDays(TRX_SYMBOL, days, { max: dayBudget });
+				for (const [day, price] of looked) {
+					dayCache.set(day, price);
+					if (coingeckoReachesDay(day)) dayBudget -= 1;
+				}
+				const priced = new Map<string, DayPrice>();
+				const normRows = rows.map((r) => {
+					const t = r.transfer;
+					if (t.asset === TRON_USDT_SYMBOL) return { ...r, nativeUsd: usdAt(t.amount, TRON_USDT_PRICE_USD) };
+					const day = utcDay(t.timestamp);
+					const p = stored.get(r.rowHash) == null && day ? dayCache.get(day) : null;
+					if (p) priced.set(r.rowHash, p);
+					return { ...r, nativeUsd: p ? usdAt(t.amount, p.unitPriceUsd) : null };
+				});
+
+				const importRows: ImportTxRow[] = normRows.map((r) => {
+					const t = r.transfer;
+					const amount = roundTo(t.amount, t.asset === TRX_SYMBOL ? TRX_DECIMALS : TRON_USDT_DECIMALS);
+					return {
+						timestampUtc: t.timestamp,
+						// The plain word: the other address is in counterparty_address.
+						description: t.direction === 'in' ? 'receive' : 'send',
+						currency: t.asset,
+						amount: t.direction === 'out' ? -amount : amount,
+						nativeCurrency: 'USD',
+						nativeUsd: r.nativeUsd,
+						kind: t.direction === 'in' ? 'receive' : 'send',
+						txHash: t.txId,
+						direction: t.direction,
+						assetSymbol: t.asset,
+						notes: null,
+						rowHash: r.rowHash,
+						counterparty: t.counterparty,
+					};
+				});
+				const result = await insertImportBatch({
+					tenantId, accountId, walletId, source: SOURCE, batchId,
+					rawRows: normRows.map((r) => ({ rowJson: JSON.stringify({ ...r.transfer, address }), rowHash: r.rowHash })),
+					rows: importRows,
+				});
+				inserted += result.insertedNormalized;
+
+				await recordRowPrices({
+					tenantId, chain: SOURCE, accountId,
+					rows: normRows.map((r) => ({ rowHash: r.rowHash, nativeUsd: r.nativeUsd })),
+					inserted: result.inserted, storedUsd: stored, priced,
+				});
+			}
+			// Only after the page is stored: the next sync starts from here.
+			if (lastSeenMs !== null) await writeCursor(tenantId, walletId, stream, lastSeenMs);
+		},
+	});
+
+	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
+}
+
+// ── Sync a wallet: the WalletSyncStats shape the wallet routes return ────────
+
+export async function syncTronWallet(tenantId: string, walletId: string, address: string, opts?: TronSyncOptions): Promise<WalletSyncStats> {
+	const result = await syncTronAddress(tenantId, address, walletId, opts);
+
+	void runTransferMatching(tenantId);
+	void autoClassifyOwnWalletTransfers(tenantId);
+	logActivity(
+		tenantId,
+		'import',
+		`${result.inserted} imported, ${result.skipped} skipped`,
+		{ walletId, inserted: result.inserted, skipped: result.skipped, complete: result.complete },
+		{ source: 'tron_sync', chain: 'tron' },
+	);
+
+	return {
+		walletId,
+		totalInserted: result.inserted,
+		totalSkipped: result.skipped,
+		chains: [{
+			walletId,
+			chain: 'tron',
+			fetched: result.txCount,
+			fetchedNative: result.txCount,
+			fetchedToken: 0,
+			inserted: result.inserted,
+			skipped: result.skipped,
+			highestBlock: 0,
+			highestTimestamp: null,
+			ok: result.snapshotWritten,
+		}],
+	};
+}
