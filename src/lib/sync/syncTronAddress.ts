@@ -15,6 +15,15 @@
  * runs out of its time budget keeps what it stored and the next one continues; stored rows are
  * skipped by their hash. The first sync of a busy address may take several runs.
  *
+ * Every TRC-20 token is read. Tether's own contract is USDT, valued at $1; TRX is valued at its UTC
+ * day's price; every other token is stored as 'SYMBOL@contract' (src/lib/tron/assets.ts) and left
+ * unpriced, so it is counted but never valued, and a token that calls itself USDT is never USDT.
+ * A zero-value transfer is stored with the category 'dust': it moves nothing, but it is the usual
+ * shape of address poisoning, and the poisoning rules read it from the history
+ * (src/lib/poisoningFlags.ts). A token whose name carries a link, or that claims a ticker it does
+ * not own (classifyContract), is left out of the balance snapshot, the way EVM wallets drop them;
+ * its transfers stay in the history, where they feed the same rules.
+ *
  * Not recorded yet: network fees (TRX burned for bandwidth and energy). A Tron wallet's history
  * therefore adds up to a little more TRX than its balance.
  */
@@ -36,7 +45,8 @@ import { CHAINS, normalizeChain } from '@/lib/chains';
 import { normalizeTronAddress } from '@/lib/tron/address';
 import { fetchTronBalances, type TronBalances } from '@/lib/tron/balances';
 import { readTronHistory, type TronStream, type TronTransfer } from '@/lib/tron/history';
-import { TRON_USDT_CONTRACT, TRON_USDT_DECIMALS, TRON_USDT_SYMBOL, TRX_DECIMALS, TRX_SYMBOL } from '@/lib/tron/assets';
+import { TRON_USDT_CONTRACT, TRON_USDT_SYMBOL, TRX_SYMBOL, tokenDecimals, tronTokenAsset, unitsToAmount } from '@/lib/tron/assets';
+import { classifyContract, isSpamToken } from '@/lib/knownContracts';
 import { fetchTrxPriceUsd, TRON_USDT_PRICE_USD } from '@/lib/tron/price';
 import type { TronRequestOptions } from '@/lib/tron/client';
 import type { WalletSyncStats } from '@/lib/sync/syncTransactions';
@@ -75,8 +85,55 @@ export function isTronWalletRow(chains: unknown, address: unknown): boolean {
 
 // ── Balance snapshot ─────────────────────────────────────────────────────────
 
-/** The snapshot's token list: TRX (priced when CoinGecko answers) and USDT at $1. */
-export function tronSnapshotTokens(balances: TronBalances, trxPriceUsd: number | null) {
+/** What a TRC-20 contract says about its token: learned from the transfer history, kept for every account. */
+export interface TronTokenMeta {
+	symbol: string;
+	decimals: number;
+	name: string | null;
+}
+
+/** How long what a token contract says about itself is kept. */
+const TOKEN_META_TTL_SECONDS = 400 * 24 * 60 * 60;
+
+/** The cache key of a token contract's symbol, name and decimals. Public chain data, not an account's, so not tenant-scoped. */
+export function tronTokenMetaKey(contract: string): string {
+	return `tron:token:v1:${contract}`;
+}
+
+/** True for a token that is spam by its own words (a link in its name) or that claims a ticker it does not own. */
+export function isTronSpamToken(meta: Pick<TronTokenMeta, 'symbol' | 'name'>, contract: string): boolean {
+	return isSpamToken(meta.symbol, meta.name) || classifyContract('tron', meta.symbol, contract) === 'scam';
+}
+
+async function readTokenMeta(contracts: readonly string[]): Promise<Map<string, TronTokenMeta>> {
+	const out = new Map<string, TronTokenMeta>();
+	await Promise.all(contracts.map(async (c) => {
+		try {
+			const v = await getCache<TronTokenMeta>(tronTokenMetaKey(c));
+			if (v && typeof v.symbol === 'string' && tokenDecimals(v.decimals) !== null) out.set(c, v);
+		} catch {
+			// unknown: the token is left out of the snapshot until a sync learns its name
+		}
+	}));
+	return out;
+}
+
+/** The token-contract facts a page of transfers carries, keyed by contract. */
+function tokenMetaOf(transfers: readonly TronTransfer[]): Map<string, TronTokenMeta> {
+	const out = new Map<string, TronTokenMeta>();
+	for (const t of transfers) {
+		if (!t.contract || t.contract === TRON_USDT_CONTRACT || out.has(t.contract)) continue;
+		out.set(t.contract, { symbol: t.tokenSymbol ?? '', decimals: t.decimals, name: t.tokenName });
+	}
+	return out;
+}
+
+/**
+ * The snapshot's token list: TRX (priced when CoinGecko answers), USDT at $1, and every other
+ * TRC-20 token whose name and decimals are known, unpriced, as 'SYMBOL@contract'. A spam token
+ * (isTronSpamToken) is left out.
+ */
+export function tronSnapshotTokens(balances: TronBalances, trxPriceUsd: number | null, tokenMeta: ReadonlyMap<string, TronTokenMeta> = new Map()) {
 	const trx = {
 		symbol: TRX_SYMBOL,
 		amount: balances.trx,
@@ -94,15 +151,31 @@ export function tronSnapshotTokens(balances: TronBalances, trxPriceUsd: number |
 		valueUsd: balances.usdt * TRON_USDT_PRICE_USD,
 		tokenAddress: TRON_USDT_CONTRACT,
 	};
-	const tokens = [];
-	if (balances.trx > 0 || balances.usdt <= 0) tokens.push(trx);
+	const others: Array<{ symbol: string; amount: number; priceUsd: null; valueUsd: null; tokenAddress: string }> = [];
+	for (const held of balances.tokens ?? []) {
+		const meta = tokenMeta.get(held.contract);
+		if (!meta || isTronSpamToken(meta, held.contract)) continue;
+		const symbol = tronTokenAsset(meta.symbol, held.contract);
+		const amount = unitsToAmount(held.units, meta.decimals);
+		if (!symbol || amount === null || amount <= 0) continue;
+		others.push({ symbol, amount, priceUsd: null, valueUsd: null, tokenAddress: held.contract });
+	}
+	const tokens: Array<Record<string, unknown>> = [];
+	if (balances.trx > 0 || (balances.usdt <= 0 && !others.length)) tokens.push(trx);
 	if (balances.usdt > 0) tokens.push(usdt);
+	tokens.push(...others);
 	return tokens;
 }
 
-export async function writeTronSnapshot(tenantId: string, walletId: string, balances: TronBalances, trxPriceUsd: number | null): Promise<void> {
-	const tokens = tronSnapshotTokens(balances, trxPriceUsd);
-	const totalUsd = tokens.reduce((sum, t) => sum + (t.valueUsd ?? 0), 0);
+export async function writeTronSnapshot(
+	tenantId: string,
+	walletId: string,
+	balances: TronBalances,
+	trxPriceUsd: number | null,
+	tokenMeta: ReadonlyMap<string, TronTokenMeta> = new Map(),
+): Promise<void> {
+	const tokens = tronSnapshotTokens(balances, trxPriceUsd, tokenMeta);
+	const totalUsd = tokens.reduce((sum, t) => sum + (typeof t.valueUsd === 'number' ? t.valueUsd : 0), 0);
 	await db.execute({
 		sql: `INSERT INTO wallet_snapshots
 		        (tenant_id, wallet_id, chain, totals_usd,
@@ -125,13 +198,27 @@ export async function snapshotTronBalance(
 	trxPriceUsd?: number | null,
 	opts?: TronRequestOptions,
 ): Promise<boolean> {
+	return (await readAndSnapshot(tenantId, walletId, address, trxPriceUsd, opts)) !== null;
+}
+
+type Snapshotted = { balances: TronBalances; price: number | null; unnamed: string[] };
+
+/** Reads and stores the balance; null (nothing written) when it cannot be read. `unnamed`: held tokens whose name is not known yet. */
+async function readAndSnapshot(
+	tenantId: string,
+	walletId: string,
+	address: string,
+	trxPriceUsd?: number | null,
+	opts?: TronRequestOptions,
+): Promise<Snapshotted | null> {
 	try {
 		const [balances, price] = await Promise.all([fetchTronBalances(address, opts), trxPriceUsd !== undefined ? trxPriceUsd : fetchTrxPriceUsd()]);
-		await writeTronSnapshot(tenantId, walletId, balances, price);
-		return true;
+		const meta = await readTokenMeta((balances.tokens ?? []).map((t) => t.contract));
+		await writeTronSnapshot(tenantId, walletId, balances, price, meta);
+		return { balances, price, unnamed: (balances.tokens ?? []).map((t) => t.contract).filter((c) => !meta.has(c)) };
 	} catch (err) {
 		console.error('[tron-sync] balance unavailable', err instanceof Error ? err.message : err);
-		return false;
+		return null;
 	}
 }
 
@@ -242,12 +329,15 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 	const batchId = randomUUID();
 
 	// Balance first: a failure reading the history must never cost the wallet its balance.
-	const snapshotWritten = await snapshotTronBalance(tenantId, walletId, address, undefined, opts);
+	const snap = await readAndSnapshot(tenantId, walletId, address, undefined, opts);
+	const snapshotWritten = snap !== null;
+	const learned = new Map<string, TronTokenMeta>();
 
-	const [usdtCursor, trxCursor, usdtNewest, trxNewest] = await Promise.all([
-		readCursor(tenantId, walletId, 'usdt'),
+	// The token list keeps its own read mark only: the newest stored USDT row says nothing about
+	// how far the other tokens were read.
+	const [trc20Cursor, trxCursor, trxNewest] = await Promise.all([
+		readCursor(tenantId, walletId, 'trc20'),
 		readCursor(tenantId, walletId, 'trx'),
-		newestStoredMs(tenantId, walletId, TRON_USDT_SYMBOL),
 		newestStoredMs(tenantId, walletId, TRX_SYMBOL),
 	]);
 
@@ -259,10 +349,15 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 
 	const read = await readTronHistory(address, {
 		...opts,
-		after: { usdt: tronReadFrom(usdtCursor, usdtNewest), trx: tronReadFrom(trxCursor, trxNewest) },
+		after: { trc20: tronReadFrom(trc20Cursor, null), trx: tronReadFrom(trxCursor, trxNewest) },
 		budgetMs: opts.budgetMs ?? TRON_SYNC_BUDGET_MS,
 		onPage: async ({ transfers, stream, lastSeenMs }) => {
 			if (transfers.length) {
+				for (const [contract, meta] of tokenMetaOf(transfers)) {
+					if (learned.has(contract)) continue;
+					learned.set(contract, meta);
+					await setCache(tronTokenMetaKey(contract), meta, TOKEN_META_TTL_SECONDS).catch(() => {});
+				}
 				const rows = transfers.map((t) => ({ transfer: t, rowHash: tronRowHash(address, t) }));
 				txCount += rows.length;
 
@@ -278,7 +373,7 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 					for (const r of res.rows) stored.set(String((r as { row_hash?: unknown }).row_hash ?? ''), (r as { native_usd?: unknown }).native_usd ?? null);
 				}
 
-				// TRX is valued at its UTC day's price; USDT at $1.
+				// TRX is valued at its UTC day's price; USDT at $1; any other token is left unpriced.
 				const toPrice = rows.filter((r) => r.transfer.asset === TRX_SYMBOL && stored.get(r.rowHash) == null);
 				const days = [...new Set(toPrice.flatMap((r) => utcDay(r.transfer.timestamp) ?? []))].filter((d) => !dayCache.has(d));
 				const looked = await priceDays(TRX_SYMBOL, days, { max: dayBudget });
@@ -290,6 +385,7 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 				const normRows = rows.map((r) => {
 					const t = r.transfer;
 					if (t.asset === TRON_USDT_SYMBOL) return { ...r, nativeUsd: usdAt(t.amount, TRON_USDT_PRICE_USD) };
+					if (t.asset !== TRX_SYMBOL) return { ...r, nativeUsd: null };
 					const day = utcDay(t.timestamp);
 					const p = stored.get(r.rowHash) == null && day ? dayCache.get(day) : null;
 					if (p) priced.set(r.rowHash, p);
@@ -298,19 +394,22 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 
 				const importRows: ImportTxRow[] = normRows.map((r) => {
 					const t = r.transfer;
-					const amount = roundTo(t.amount, t.asset === TRX_SYMBOL ? TRX_DECIMALS : TRON_USDT_DECIMALS);
+					const amount = roundTo(t.amount, t.decimals);
 					return {
 						timestampUtc: t.timestamp,
 						// The plain word: the other address is in counterparty_address.
 						description: t.direction === 'in' ? 'receive' : 'send',
 						currency: t.asset,
-						amount: t.direction === 'out' ? -amount : amount,
+						amount: t.direction === 'out' && amount !== 0 ? -amount : amount,
 						nativeCurrency: 'USD',
 						nativeUsd: r.nativeUsd,
 						kind: t.direction === 'in' ? 'receive' : 'send',
 						txHash: t.txId,
 						direction: t.direction,
 						assetSymbol: t.asset,
+						// A zero-value transfer moved nothing: it is kept for the poisoning rules, out of
+						// Needs Attention like any other dust.
+						category: t.amount === 0 ? 'dust' : null,
 						notes: null,
 						rowHash: r.rowHash,
 						counterparty: t.counterparty,
@@ -333,6 +432,16 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 			if (lastSeenMs !== null) await writeCursor(tenantId, walletId, stream, lastSeenMs);
 		},
 	});
+
+	// A held token the snapshot could not name before this read: store the snapshot again with what
+	// the history taught it (the balance just read, no second call).
+	if (snap && snap.unnamed.some((c) => learned.has(c))) {
+		const meta = await readTokenMeta(snap.balances.tokens.map((t) => t.contract));
+		for (const [c, m] of learned) if (!meta.has(c)) meta.set(c, m);
+		await writeTronSnapshot(tenantId, walletId, snap.balances, snap.price, meta).catch((err) => {
+			console.error('[tron-sync] snapshot rewrite failed', err instanceof Error ? err.message : err);
+		});
+	}
 
 	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
 }

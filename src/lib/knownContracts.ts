@@ -1,7 +1,7 @@
 /**
  * knownContracts.ts
  *
- * Canonical token contract addresses for mainstream EVM tokens.
+ * Canonical token contract addresses for mainstream EVM tokens, and Tether's USDT on Tron.
  * Keyed by chain name (matching the `chain` column in `transactions`)
  * then by UPPERCASE token symbol.
  *
@@ -90,6 +90,15 @@ const CONTRACTS: Record<string, ChainContracts> = {
     WETH:  new Set(['0x2170ed0880ac9a755fd29b2688956bd959f933f8']),
     BTCB:  new Set(['0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c']),
   },
+
+  // ── Tron (TRC-20) ─────────────────────────────────────────────────────────
+  // Base58 contracts, lowercased here like every other entry (comparison only). Tron poisoning
+  // runs on fake "USDT" tokens; TRX is the chain's own coin, so any TRC-20 calling itself TRX is
+  // a fake (an empty set: no contract is the real one).
+  tron: {
+    USDT:  new Set(['tr7nhqjekqxgtci8q8zy4pl8otszgjlj6t']), // Tether, as src/lib/tron/assets.ts
+    TRX:   new Set<string>(),
+  },
 };
 
 // The key of this file's CONTRACTS table for a chain string. Not chains.normalizeChain on
@@ -103,6 +112,7 @@ function contractTableChain(chain: string): string {
   if (c === 'arbitrum' || c === 'arb' || c === 'arbitrum_one') return 'arbitrum';
   if (c === 'avax' || c === 'avalanche' || c === 'avaxc') return 'avax';
   if (c === 'bsc' || c === 'bnb' || c === 'bnbchain') return 'bsc';
+  if (c === 'tron' || c === 'trx') return 'tron';
   return c;
 }
 

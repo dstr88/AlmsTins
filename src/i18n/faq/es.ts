@@ -117,7 +117,7 @@ export const items: FaqItem[] = [
           <li>Solana (SOL) — saldos de wallet nativos</li>
           <li>Bitcoin (BTC) y Litecoin (LTC) — seguimiento de direcciones</li>
           <li>XPR Network (XPR) — saldos de la cuenta (la moneda y cada token) e historial de transferencias; una cuenta se añade por su nombre</li>
-          <li>Tron (TRX): saldos de TRX (incluidos los TRX en stake) y del USDT de Tether, e historial de sus transferencias. Las comisiones de la red y los demás tokens de Tron todavía no se leen</li>
+          <li>Tron (TRX): saldos de TRX (incluidos los TRX en stake), del USDT de Tether y de cualquier otro token TRC-20, e historial de sus transferencias. Solo el contrato de Tether cuenta como USDT; cualquier otro token aparece con su nombre y su contrato, sin precio, así que un USDT falso nunca se cuenta como USDT. Las transferencias de valor cero se guardan en el historial para que los avisos de envenenamiento de direcciones las vean. Las comisiones de la red y los tokens TRC-10 todavía no se leen</li>
           <li>Saldos de monedas, antigüedad de las tenencias, ticker, cantidad, valor actual, ganancia/pérdida</li>
           <li>Posiciones DeFi de Aave — salud del préstamo, desglose de colateral, seguimiento de deuda</li>
         </ul>

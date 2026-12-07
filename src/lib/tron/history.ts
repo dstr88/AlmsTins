@@ -1,11 +1,17 @@
 /**
- * A Tron address's transfer history from TronGrid, in two lists, USDT first, then TRX:
+ * A Tron address's transfer history from TronGrid, in two lists, TRC-20 tokens first, then TRX:
  *
- *   TRX   GET /v1/accounts/{address}/transactions: every transaction the address took part in.
- *         Only plain TRX transfers (TransferContract) that succeeded are kept; the amount is in
- *         sun and the two sides are hex addresses (41…), turned into the usual T… form.
- *   USDT  GET /v1/accounts/{address}/transactions/trc20?contract_address=TRON_USDT_CONTRACT: every
- *         transfer of Tether's USDT token to or from the address, already in T… form.
+ *   TRX     GET /v1/accounts/{address}/transactions: every transaction the address took part in.
+ *           Only plain TRX transfers (TransferContract) that succeeded are kept; the amount is in
+ *           sun and the two sides are hex addresses (41…), turned into the usual T… form.
+ *   TRC-20  GET /v1/accounts/{address}/transactions/trc20: every transfer of any TRC-20 token to or
+ *           from the address, already in T… form. Tether's own contract is USDT; every other token
+ *           is 'SYMBOL@contract' (src/lib/tron/assets.ts), so a token that calls itself USDT is
+ *           never read as USDT.
+ *
+ * Zero-value transfers are kept. They move nothing, but they are the usual shape of address
+ * poisoning on Tron (a scammer makes a 0 USDT transfer appear between the victim and a look-alike
+ * address), and the poisoning rules (src/lib/addressPoisoning.ts) need to see them.
  *
  * Both are read oldest first (order_by=block_timestamp,asc), confirmed blocks only, 200 to a page,
  * from `after` (min_timestamp) on, following TronGrid's `fingerprint` to the next page. Each page
@@ -13,13 +19,13 @@
  * it stored and the next sync continues. A page that cannot be read throws
  * (TronUnavailableError); pages handed over before it stay stored.
  *
- * Not read yet: network fees (TRX burned for bandwidth and energy), other TRC-20 tokens, TRC-10
- * tokens and TRX moved by a smart contract (internal transactions).
+ * Not read yet: network fees (TRX burned for bandwidth and energy), TRC-10 tokens and TRX moved
+ * by a smart contract (internal transactions).
  */
 
 import { tronGet, type TronRequestOptions } from './client';
 import { tronAddressFromHex } from './address';
-import { TRON_USDT_CONTRACT, TRON_USDT_DECIMALS, TRON_USDT_SYMBOL, TRX_DECIMALS, TRX_SYMBOL, unitsToAmount } from './assets';
+import { tokenDecimals, tronTokenAsset, TRX_DECIMALS, TRX_SYMBOL, unitsToAmount } from './assets';
 
 export interface TronTransfer {
 	/** The transaction id: 64 lowercase hex digits. */
@@ -27,9 +33,12 @@ export interface TronTransfer {
 	/** ISO time of the block. */
 	timestamp: string;
 	blockTimestampMs: number;
-	asset: 'TRX' | 'USDT';
-	/** Positive amount in coins. */
+	/** 'TRX', 'USDT' (Tether's contract only) or 'SYMBOL@contract' for any other TRC-20 token. */
+	asset: string;
+	/** Amount in coins: zero for a zero-value transfer, else positive. */
 	amount: number;
+	/** The asset's decimals (6 for TRX and USDT; a token's own for any other). */
+	decimals: number;
 	/** The base units as the chain wrote them (sun for TRX). */
 	units: string;
 	direction: 'in' | 'out';
@@ -37,8 +46,11 @@ export interface TronTransfer {
 	counterparty: string;
 	from: string;
 	to: string;
-	/** For USDT: the token contract the transfer came from. */
+	/** For a TRC-20 token: its contract. Null for TRX. */
 	contract: string | null;
+	/** For a TRC-20 token: the symbol and name its contract gives itself (spam often puts a link here). */
+	tokenSymbol: string | null;
+	tokenName: string | null;
 }
 
 export const TRON_PAGE_SIZE = 200;
@@ -66,6 +78,7 @@ export function trxTransferOf(address: string, tx: unknown): TronTransfer | null
 	const units = typeof value.amount === 'number' && Number.isSafeInteger(value.amount) ? String(value.amount) : typeof value.amount === 'string' ? value.amount : '';
 	const amount = unitsToAmount(units, TRX_DECIMALS);
 	const ms = Number(tx.block_timestamp);
+	// The chain refuses a TRX transfer of 0, so a zero amount here is a malformed answer.
 	if (!from || !to || amount === null || amount <= 0 || !Number.isFinite(ms) || ms <= 0) return null;
 	if (from === to) return null; // a send to itself moves nothing
 	const direction = from === address ? 'out' : to === address ? 'in' : null;
@@ -74,49 +87,66 @@ export function trxTransferOf(address: string, tx: unknown): TronTransfer | null
 		txId: String(tx.txID).trim().toLowerCase(),
 		timestamp: new Date(ms).toISOString(),
 		blockTimestampMs: ms,
-		asset: TRX_SYMBOL as 'TRX',
+		asset: TRX_SYMBOL,
 		amount,
+		decimals: TRX_DECIMALS,
 		units,
 		direction,
 		counterparty: direction === 'out' ? to : from,
 		from,
 		to,
 		contract: null,
+		tokenSymbol: null,
+		tokenName: null,
 	};
 }
 
-/** One entry of the /transactions/trc20 list as a USDT transfer seen from `address`; null for anything else. */
-export function usdtTransferOf(address: string, entry: unknown): TronTransfer | null {
+/**
+ * One entry of the /transactions/trc20 list as a token transfer seen from `address`; null for
+ * anything else. Any TRC-20 token is read; only Tether's own contract is USDT. A zero-value
+ * transfer is kept (amount 0).
+ */
+export function trc20TransferOf(address: string, entry: unknown): TronTransfer | null {
 	if (!isObj(entry) || !isTxId(entry.transaction_id)) return null;
 	const info = isObj(entry.token_info) ? entry.token_info : null;
-	// Only Tether's own contract: a token that merely calls itself USDT is not read.
-	if (!info || info.address !== TRON_USDT_CONTRACT) return null;
+	if (!info) return null;
+	const asset = tronTokenAsset(info.symbol, info.address);
+	const decimals = tokenDecimals(info.decimals);
+	if (!asset || decimals === null) return null;
 	if (entry.type !== undefined && entry.type !== 'Transfer') return null;
 	const from = typeof entry.from === 'string' ? entry.from.trim() : '';
 	const to = typeof entry.to === 'string' ? entry.to.trim() : '';
 	const units = typeof entry.value === 'string' ? entry.value.trim() : '';
-	const amount = unitsToAmount(units, TRON_USDT_DECIMALS);
+	const amount = unitsToAmount(units, decimals);
 	const ms = Number(entry.block_timestamp);
-	if (!from || !to || amount === null || amount <= 0 || !Number.isFinite(ms) || ms <= 0) return null;
+	if (!from || !to || amount === null || amount < 0 || !Number.isFinite(ms) || ms <= 0) return null;
 	if (from === to) return null;
 	const direction = from === address ? 'out' : to === address ? 'in' : null;
 	if (!direction) return null;
+	const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : null);
 	return {
 		txId: String(entry.transaction_id).trim().toLowerCase(),
 		timestamp: new Date(ms).toISOString(),
 		blockTimestampMs: ms,
-		asset: TRON_USDT_SYMBOL,
+		asset,
 		amount,
+		decimals,
 		units,
 		direction,
 		counterparty: direction === 'out' ? to : from,
 		from,
 		to,
-		contract: TRON_USDT_CONTRACT,
+		contract: String(info.address).trim(),
+		tokenSymbol: text(info.symbol),
+		tokenName: text(info.name),
 	};
 }
 
-export type TronStream = 'trx' | 'usdt';
+/**
+ * The two lists. 'trc20' replaced the USDT-only list ('usdt') on December 7, 2026: its read mark is
+ * kept under its own name, so a wallet synced before reads every token from the start once.
+ */
+export type TronStream = 'trx' | 'trc20';
 
 export interface TronHistoryOptions extends TronRequestOptions {
 	/** ISO time per list: read only from this time on (min_timestamp). Missing means from the start. */
@@ -149,12 +179,10 @@ function listParams(after: string | null | undefined): URLSearchParams {
 
 function streams(address: string, after: TronHistoryOptions['after']): Stream[] {
 	const a = encodeURIComponent(address);
-	const trc20 = listParams(after?.usdt);
-	trc20.set('contract_address', TRON_USDT_CONTRACT);
-	// USDT first: it is what most Tron wallets hold, and the TRX list is the longer one (it lists
-	// every USDT transaction too).
+	// Tokens first: USDT is what most Tron wallets hold, and the TRX list is the longer one (it lists
+	// every token transaction too).
 	return [
-		{ name: 'usdt', path: `/v1/accounts/${a}/transactions/trc20?${trc20}`, parse: usdtTransferOf },
+		{ name: 'trc20', path: `/v1/accounts/${a}/transactions/trc20?${listParams(after?.trc20)}`, parse: trc20TransferOf },
 		{ name: 'trx', path: `/v1/accounts/${a}/transactions?${listParams(after?.trx)}`, parse: trxTransferOf },
 	];
 }

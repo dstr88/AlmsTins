@@ -31,6 +31,12 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 7, 2026</time>
           <div class="entry-body">
+            <p>Tron wallets now show every TRC-20 token, not only USDT, and the address-poisoning warnings and Quarantine now see the zero-value and fake-token transfers that plant look-alike addresses in a Tron history. Only Tether's own contract counts as USDT; any other token is listed by its name and contract and left unpriced, so a token that calls itself USDT is never counted or valued as USDT, and one with a link in its name, or one claiming the USDT or TRX name, is left out of the balance. Zero-value transfers are kept in the history and marked as dust, so they stay out of Needs Attention. A wallet synced before reads its token history once more from the start. Network fees and TRC-10 tokens are still not read.</p>
+          </div>
+        </article>
+        <article class="entry">
+          <time class="entry-date">December 7, 2026</time>
+          <div class="entry-body">
             <p>Almstins now reads Tron wallets. Paste a Tron address (it starts with T) in Add wallet and it is picked up as Tron; Almstins checks that the address is a real one before saving it. It reads the wallet's TRX, staked TRX included, and its USDT (Tether's own token on Tron, no look-alike), and their transfer history, through TronGrid by address, with no wallet connection. TRX is valued at CoinGecko's price and USDT at one dollar. Not read yet: the network fees a Tron wallet pays in TRX, so its history adds up to a little more TRX than its balance, and other Tron tokens. The Privacy Policy now names TronGrid among the services that receive public wallet addresses.</p>
           </div>
         </article>
