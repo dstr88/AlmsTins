@@ -1,0 +1,35 @@
+/* Records by month: the strip under the Bookkeeping completeness bar (src/lib/yearEnd/recordMonths.ts). */
+.record-months {
+  padding: 0 1rem 0.65rem;
+}
+.record-months__cells,
+.record-months__labels {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+}
+.record-months__cell {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--border-subtle);
+}
+/* A month with records. */
+.record-months__cell--records { background: var(--accent); }
+/* A month with no records inside the history: a gap worth a look. */
+.record-months__cell--empty { background: var(--warning-border); }
+/* Before the first record, or a month not yet come: nothing expected. */
+.record-months__cell--before { background: var(--border-subtle); }
+.record-months__cell--future { background: transparent; border: 1px dashed var(--border-subtle); }
+.record-months__cell--first { box-shadow: 0 0 0 1px var(--accent-glow); }
+.record-months__labels {
+  margin-top: 0.25rem;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  text-align: right;
+}
+.record-months__note {
+  margin: 0.35rem 0 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+.record-months__note[hidden] { display: none; }

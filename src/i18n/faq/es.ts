@@ -85,6 +85,10 @@ export const items: FaqItem[] = [
 
         <p>
           Al final de la página, la <strong>vista de Reconciliation</strong> compara los saldos que calculó el pipeline contra lo que tus wallets y exchanges en vivo realmente muestran — para que puedas detectar datos faltantes antes de que se conviertan en un problema en época de impuestos.
+        </p>
+
+        <p>
+          Cerca del inicio, una barra mide qué tan completos están tus registros en el año que elegiste. Debajo, un bloque pequeño por mes muestra dónde tienes registros: los meses rellenos los tienen, un mes en ámbar es un mes vacío dentro de tu historial, y los meses anteriores a tu primer registro o que aún no llegan quedan sin color. Pasa el cursor sobre un mes para ver cuántos registros tiene. Un año que termina antes de tu primer registro no cuenta como un hueco. La página abre en el año pasado si tienes registros en él, y en este año si no.
         </p>`,
   },
   {
