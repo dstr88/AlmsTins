@@ -19,7 +19,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
-import { networthSummaryCacheKey } from '@/lib/snapshotRows';
+import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 import { runTransferMatching } from '@/lib/transferMatcher';
 import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
 import { logActivity } from '@/lib/activityLog';
@@ -90,7 +90,7 @@ export async function writeXprSnapshot(tenantId: string, walletId: string, balan
 		      VALUES (?, ?, ?, ?, 0, 0, NULL, NULL, 0, ?, to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'))`,
 		args: [tenantId, walletId, 'xpr', totalUsd, JSON.stringify(tokens)],
 	});
-	await db.execute({ sql: `DELETE FROM cache WHERE cache_key = ?`, args: [networthSummaryCacheKey(tenantId)] }).catch(() => {});
+	await forgetNetworthSummary(tenantId);
 }
 
 /**

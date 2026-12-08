@@ -47,6 +47,20 @@ export function syncedSince(value: unknown, cutoffMs: number): boolean {
 	return Number.isFinite(ms) && ms > cutoffMs;
 }
 
+/**
+ * The later of two sync times (either format), or null when neither reads as a time. A wallet's
+ * last sync is the later of its last_run_at and its newest wallet_snapshots.captured_at: the EVM
+ * sync writes last_run_at, while the Bitcoin, Litecoin, XPR and Tron syncs record their time only
+ * as a snapshot, so reading last_run_at alone called every such wallet "never synced".
+ */
+export function laterSyncAt(a: unknown, b: unknown): string | null {
+	const ma = parseSyncRunAt(a);
+	const mb = parseSyncRunAt(b);
+	if (!Number.isFinite(ma) && !Number.isFinite(mb)) return null;
+	if (!Number.isFinite(mb) || (Number.isFinite(ma) && ma >= mb)) return String(a);
+	return String(b);
+}
+
 /** The one-time rewrite of ISO values to the one format. Touches only rows still in ISO. */
 export const SYNC_RUN_AT_REWRITE = `UPDATE wallet_sync_state SET last_run_at = ${syncRunAtSql()} WHERE CAST(last_run_at AS TEXT) LIKE '____-__-__T%'`;
 

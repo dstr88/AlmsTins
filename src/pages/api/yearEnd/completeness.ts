@@ -26,7 +26,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { db } from '@/lib/db';
 import { getCache, setCache } from '@/lib/tursoCache';
 import { json } from '@/lib/http';
-import { latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
+import { laterSyncAt, latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
 
 export const prerender = false;
 
@@ -114,7 +114,9 @@ export const GET: APIRoute = async ({ request }) => {
 			// 2. Wallets — all onchain wallets + their latest sync time
 			db.execute({
 				sql: `SELECT w.id, w.label, w.address,
-				             ${latestSyncRunSql('s.last_run_at')} AS last_sync
+				             ${latestSyncRunSql('s.last_run_at')} AS last_sync,
+				             (SELECT MAX(ws.captured_at) FROM wallet_snapshots ws
+				               WHERE ws.wallet_id = w.id AND ws.tenant_id = w.tenant_id) AS last_snapshot
 				      FROM wallets w
 				      LEFT JOIN wallet_sync_state s ON s.wallet_id = w.id AND s.tenant_id = w.tenant_id
 				      WHERE w.tenant_id = ?
@@ -201,7 +203,9 @@ export const GET: APIRoute = async ({ request }) => {
 		};
 
 		// ── Pillar 2: Wallet Sync Freshness ───────────────────────────────────
-		const walletRows  = walletsResult.rows as DbRow[];
+		// A wallet's last sync is the later of last_run_at (EVM sync) and its newest snapshot
+		// (Bitcoin, Litecoin, XPR, Tron and the balance refresh record only a snapshot).
+		const walletRows  = (walletsResult.rows as DbRow[]).map((w): DbRow => ({ ...w, last_sync: laterSyncAt(w.last_sync, w.last_snapshot) }));
 		const totalWallets = walletRows.length;
 		const staleWallets = walletRows.filter(w => {
 			// Read as a time, not compared as text: last_run_at was once written in two formats.

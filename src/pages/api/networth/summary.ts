@@ -6,6 +6,7 @@ import { getCache, setCache } from '@/lib/tursoCache';
 import { tryAcquireLock } from '@/lib/cacheLock';
 import { normalizeNetWorthSummary } from '@/lib/networth/summaryContract';
 import { DEMO_TENANT_ID } from '@/lib/demo';
+import { networthSummaryMemCache, networthSummaryMemKey } from '@/lib/networth/summaryCache';
 
 export const prerender = false;
 
@@ -13,7 +14,8 @@ const SUMMARY_TTL_SECONDS = 90;
 const SUMMARY_STALE_MAX_SECONDS = 30 * 60;
 const REFRESH_LOCK_SECONDS = 20;
 
-const memCache = new Map<string, { data: object; expiresAt: number }>();
+// L1 lives in summaryCache.ts so a snapshot writer can clear it (forgetNetworthSummary).
+const memCache = networthSummaryMemCache;
 
 // What a total may leave out (an Aave position no price source could value). The page shows a partial total
 // as partial instead of a clean figure.
@@ -87,7 +89,7 @@ export const GET: APIRoute = async ({ request, locals }) => {
 
 		const cacheKey = networthSummaryCacheKey(tenantId);
 		const lockKey = `lock:${cacheKey}`;
-		const memKey  = `networth:${tenantId}`;
+		const memKey  = networthSummaryMemKey(tenantId);
 
 		// L1 — in-memory, zero-latency
 		const mem = memCache.get(memKey);
