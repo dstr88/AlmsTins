@@ -39,8 +39,8 @@ function filesUnder(dir: string): string[] {
 }
 
 describe('the completeness bar key', () => {
-	it('is v6, and the clearing pattern matches every year of that tenant only', () => {
-		expect(completenessCacheKey('t1', 2025)).toBe('t:t1:completeness:2025:v6');
+	it('is v7, and the clearing pattern matches every year of that tenant only', () => {
+		expect(completenessCacheKey('t1', 2025)).toBe('t:t1:completeness:2025:v7');
 		const re = new RegExp('^' + completenessCachePattern('t1').replace('%', '.*') + '$');
 		expect(re.test(completenessCacheKey('t1', 2025))).toBe(true);
 		expect(re.test(completenessCacheKey('t1', 2026))).toBe(true);

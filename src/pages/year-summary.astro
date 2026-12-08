@@ -238,6 +238,14 @@ const availableYears = bd?.availableYears ?? [priorYear];
             ))}
           </div>
         </div>
+
+        <!-- How complete the year's records are (/api/yearEnd/completeness). Moved here from the
+             Bookkeeping bar on Dec 7, 2026: that bar now shows only how far the wallets are read. -->
+        <div class="year-grade" id="year-grade" data-year={selectedYear} hidden>
+          <span class="year-grade__letter" id="year-grade-letter"></span>
+          <span class="year-grade__score" id="year-grade-score"></span>
+          <span class="year-grade__label" id="year-grade-label"></span>
+        </div>
       </div>
     </header>
 
@@ -939,6 +947,33 @@ const availableYears = bd?.availableYears ?? [priorYear];
 
   <!-- Wallet Year Changes Modal Wrapper -->
   <WalletYearChangesWrapper client:load selectedYear={selectedYear} />
+<script>
+  // The year's record-completeness grade: letter, score, and the first two open items.
+  (async () => {
+    const box = document.getElementById('year-grade');
+    const letter = document.getElementById('year-grade-letter');
+    const score = document.getElementById('year-grade-score');
+    const label = document.getElementById('year-grade-label');
+    if (!box || !letter || !score || !label) return;
+    try {
+      const res = await fetch(`/api/yearEnd/completeness?year=${encodeURIComponent(box.dataset.year ?? '')}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.ok || typeof data.score !== 'number') return;
+      const issues = Array.isArray(data.pillars)
+        ? data.pillars.filter((p: { issueCount: number }) => p.issueCount > 0).map((p: { detail: string }) => p.detail)
+        : [];
+      letter.textContent = String(data.grade ?? '');
+      score.textContent = `${data.score}%`;
+      label.textContent = [data.label, ...issues.slice(0, 2)].filter(Boolean).join(' · ');
+      const tone = data.score >= 90 ? 'good' : data.score >= 70 ? 'fair' : 'poor';
+      box.classList.add(`year-grade--${tone}`);
+      box.hidden = false;
+    } catch {
+      // the grade stays hidden
+    }
+  })();
+</script>
 </Layout>
 
 

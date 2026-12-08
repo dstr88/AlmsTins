@@ -1,0 +1,39 @@
+/* The read line on a wallet card (WalletReadProgress.tsx). Tokens only. */
+.wallet-read {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+}
+.wallet-read__track {
+	height: 3px;
+	border-radius: 2px;
+	background: var(--border-bright);
+	overflow: hidden;
+}
+.wallet-read__fill {
+	height: 100%;
+	background: var(--warning);
+	transition: width 0.6s ease;
+}
+.wallet-read--done .wallet-read__fill { background: var(--accent); }
+.wallet-read__line,
+.wallet-read__balance {
+	margin: 0;
+	font-size: 0.76rem;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+.wallet-read--behind .wallet-read__line { color: var(--warning); }
+.wallet-read__tick,
+.wallet-read__balance--match { color: var(--accent); }
+.wallet-read__balance--gap { color: var(--text-secondary); }
+.wallet-read__balance a {
+	color: var(--accent);
+	text-decoration: none;
+	white-space: nowrap;
+}
+.wallet-read__balance a:hover { opacity: 0.8; }
+.wallet-read__why {
+	display: block;
+	color: var(--text-muted);
+}

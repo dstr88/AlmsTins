@@ -30,6 +30,8 @@ import { formatDate } from '@/lib/format';
 import { laterSyncAt, latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
 import { completenessCacheKey } from '@/lib/yearEnd/completenessCache';
 import { yearBeforeFirstRecord } from '@/lib/yearEnd/recordMonths';
+import { syncProgress, type SyncProgress } from '@/lib/sync/readProgress';
+import { walletReadInputs } from '@/lib/sync/server/readProgressQuery';
 import { firstRecordAt as readFirstRecordAt, recordsByMonth } from '@/lib/yearEnd/recordMonthsQuery';
 
 export const prerender = false;
@@ -64,6 +66,8 @@ export interface CompletenessPayload {
 	months:     number[];
 	/** When the account's first record happened, as stored, or null (src/lib/yearEnd/recordMonths.ts). */
 	firstRecordAt: string | null;
+	/** How far each wallet has been read (src/lib/sync/readProgress.ts): what the Bookkeeping bar shows. */
+	progress:   SyncProgress;
 	cached:     boolean;
 }
 
@@ -111,6 +115,7 @@ export const GET: APIRoute = async ({ request }) => {
 			pipelineRunResult,
 			months,
 			firstRecordAt,
+			readInputs,
 		] = await Promise.all([
 
 			// 1. Review queue — unresolved items for any year (they pile up)
@@ -139,7 +144,8 @@ export const GET: APIRoute = async ({ request }) => {
 			db.execute({
 				sql: `SELECT COUNT(*) AS cnt FROM import_transactions
 				      WHERE tenant_id = ?
-				        AND timestamp_utc >= ? AND timestamp_utc <= ?`,
+				        AND timestamp_utc >= ? AND timestamp_utc <= ?
+				        AND (category IS NULL OR category <> 'dust')`,
 				args: [tenantId, yearStart, yearEnd],
 			}),
 
@@ -148,7 +154,8 @@ export const GET: APIRoute = async ({ request }) => {
 				sql: `SELECT COUNT(*) AS cnt FROM import_transactions
 				      WHERE tenant_id = ?
 				        AND timestamp_utc >= ? AND timestamp_utc <= ?
-				        AND (native_usd IS NULL OR native_usd = 0)`,
+				        AND (native_usd IS NULL OR native_usd = 0)
+				        AND (category IS NULL OR category <> 'dust')`,
 				args: [tenantId, yearStart, yearEnd],
 			}),
 
@@ -182,6 +189,12 @@ export const GET: APIRoute = async ({ request }) => {
 			// 7. Records per month of the year, and the account's first record (the month strip)
 			recordsByMonth(tenantId, year),
 			readFirstRecordAt(tenantId),
+
+			// 8. How far each wallet's history has been read (the Bookkeeping bar)
+			walletReadInputs(tenantId).catch((err) => {
+				console.warn('[completeness] wallet read progress unavailable', err instanceof Error ? err.message : err);
+				return [];
+			}),
 		]);
 
 		type DbRow = Record<string, unknown>;
@@ -400,7 +413,8 @@ export const GET: APIRoute = async ({ request }) => {
 		const score = Math.round((totalEarned / MAX_SCORE) * 100);
 		const { grade, label } = gradeFrom(score);
 
-		const payload: CompletenessPayload = { ok: true, year, score, grade, label, pillars, months, firstRecordAt, cached: false };
+		const progress = syncProgress(readInputs, Date.now());
+		const payload: CompletenessPayload = { ok: true, year, score, grade, label, pillars, months, firstRecordAt, progress, cached: false };
 		await setCache(cacheKey, payload, CACHE_TTL);
 
 		return json(payload);

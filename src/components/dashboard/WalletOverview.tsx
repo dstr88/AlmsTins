@@ -11,6 +11,7 @@ import { onQuarantine } from '@/components/poisoning/quarantineEvents';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
 import { WalletApprovals } from './WalletApprovals';
 import { WalletOwnAddresses } from './WalletOwnAddresses';
+import { WalletReadProgress } from './WalletReadProgress';
 
 // The same limit the server applies (src/lib/walletOwnerLabel.ts OWNER_LABEL_MAX).
 const OWNER_LABEL_MAX = 60;
@@ -381,6 +382,9 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 									</span>
 									<CopyButton value={wallet.address} variant="icon" />
 								</div>
+
+								{/* How far the history has been read, and the balance check (WalletReadProgress.tsx). */}
+								{!isEditing && <WalletReadProgress walletId={wallet.id} />}
 
 								{/* Standing approvals: Ethereum, Polygon, Avalanche and Arbitrum, read by address (WalletApprovals.tsx). */}
 								{chain.label === 'EVM' && !isEditing && (

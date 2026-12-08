@@ -31,8 +31,25 @@ export interface BookkeepingLocale {
   pdfPremiumBadge: string;
 
   // Record-completeness bar (the link is shown to the owner only)
-  readinessCalculating: string;
   readinessLink: string;
+  // The wallets-read bar (src/lib/sync/readProgress.ts): it measures only how far the app has read
+  // each wallet, so it reaches 100% when every wallet is read to today.
+  /** "Checking how far your wallets have been read…" */
+  readingCalculating: string;
+  /** "All {n} wallets are read to today" */
+  readAllUpToDate: string;
+  /** One wallet, read to today. */
+  readOneUpToDate: string;
+  /** "{wallet} is {behind} behind" ({behind} is "6 months") */
+  readBehind: string;
+  /** "{wallet} hasn't been read yet" */
+  readNever: string;
+  /** "{done} of {n} wallets read to today" */
+  readSomeUpToDate: string;
+  /** No on-chain wallets. */
+  readNoWallets: string;
+  /** Needs Attention items beside the bar: they never lower it. */
+  readReviewCount: (n: number) => string;
   // Records by month, under the completeness bar (src/lib/yearEnd/recordMonths.ts).
   /** Screen-reader name of the strip: "Records by month, {year}" */
   recordMonthsLabel: string;
@@ -145,7 +162,14 @@ export const en: BookkeepingLocale = {
   pdfLockedLabel: 'Year Summary PDF',
   pdfPremiumBadge: 'Unlimited',
 
-  readinessCalculating: 'Checking record completeness…',
+  readingCalculating: 'Checking how far your wallets have been read…',
+  readAllUpToDate: 'All {n} wallets are read to today',
+  readOneUpToDate: 'Your wallet is read to today',
+  readBehind: '{wallet} is {behind} behind',
+  readNever: "{wallet} hasn't been read yet",
+  readSomeUpToDate: '{done} of {n} wallets read to today',
+  readNoWallets: 'No wallets to read yet',
+  readReviewCount: (n) => n === 1 ? '1 item for you to review →' : `${n} items for you to review →`,
   readinessLink: 'Year Summary →',
   recordMonthsLabel: 'Records by month, {year}',
   recordsStartIn: 'Your records start in {month}.',
@@ -239,7 +263,14 @@ export const es: BookkeepingLocale = {
   pdfLockedLabel: 'Resumen anual PDF',
   pdfPremiumBadge: 'Unlimited',
 
-  readinessCalculating: 'Comprobando si los registros están completos…',
+  readingCalculating: 'Comprobando hasta dónde se han leído tus billeteras…',
+  readAllUpToDate: 'Las {n} billeteras están leídas hasta hoy',
+  readOneUpToDate: 'Tu billetera está leída hasta hoy',
+  readBehind: '{wallet} lleva {behind} de retraso',
+  readNever: '{wallet} aún no se ha leído',
+  readSomeUpToDate: '{done} de {n} billeteras leídas hasta hoy',
+  readNoWallets: 'Aún no hay billeteras que leer',
+  readReviewCount: (n) => n === 1 ? '1 elemento para que revises →' : `${n} elementos para que revises →`,
   readinessLink: 'Resumen anual →',
   recordMonthsLabel: 'Registros por mes, {year}',
   recordsStartIn: 'Tus registros empiezan en {month}.',
@@ -333,7 +364,14 @@ export const fr: BookkeepingLocale = {
   pdfLockedLabel: 'Récapitulatif annuel PDF',
   pdfPremiumBadge: 'Unlimited',
 
-  readinessCalculating: 'Vérification de l\'exhaustivité des registres…',
+  readingCalculating: 'Vérification de la lecture de vos portefeuilles…',
+  readAllUpToDate: 'Les {n} portefeuilles sont lus jusqu\'à aujourd\'hui',
+  readOneUpToDate: 'Votre portefeuille est lu jusqu\'à aujourd\'hui',
+  readBehind: '{wallet} a {behind} de retard',
+  readNever: '{wallet} n\'a pas encore été lu',
+  readSomeUpToDate: '{done} portefeuilles sur {n} lus jusqu\'à aujourd\'hui',
+  readNoWallets: 'Aucun portefeuille à lire pour l\'instant',
+  readReviewCount: (n) => n === 1 ? '1 élément à vérifier →' : `${n} éléments à vérifier →`,
   readinessLink: 'Récapitulatif annuel →',
   recordMonthsLabel: 'Enregistrements par mois, {year}',
   recordsStartIn: 'Vos enregistrements commencent en {month}.',

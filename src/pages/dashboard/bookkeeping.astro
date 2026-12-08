@@ -346,7 +346,18 @@ const syncRelative = !hasSync ? '' :
       </div>
       <div class="readiness-bar__body">
         <span class="readiness-bar__score" id="readiness-score">—</span>
-        <span class="readiness-bar__label" id="readiness-label">{t.readinessCalculating}</span>
+        <span class="readiness-bar__label" id="readiness-label"
+          data-lang={lang}
+          data-all={t.readAllUpToDate}
+          data-one={t.readOneUpToDate}
+          data-behind={t.readBehind}
+          data-never={t.readNever}
+          data-some={t.readSomeUpToDate}
+          data-none={t.readNoWallets}>{t.readingCalculating}</span>
+        <button type="button" class="readiness-bar__sync" id="readiness-sync" hidden>{t.syncNow}</button>
+        {needsAttention.length > 0 && (
+          <a href="#needs-attention" class="readiness-bar__review">{t.readReviewCount(needsAttention.length)}</a>
+        )}
         {canTax && (
           <a href="/year-summary" class="readiness-bar__link">{t.readinessLink}</a>
         )}
@@ -371,7 +382,7 @@ const syncRelative = !hasSync ? '' :
     <div class="breakdown-grid">
 
       <!-- 1. Needs Attention -->
-      <div class="grid-cell">
+      <div class="grid-cell" id="needs-attention">
         <OrnateTin label={t.tinNeedsAttention} class="tin-section tin-section--alert">
           <div class="tin-toolbar">
             <span class="tin-toolbar__count">{t.countItems(needsAttention.length)}</span>
@@ -752,7 +763,7 @@ const syncRelative = !hasSync ? '' :
     .readiness-bar__fill {
       height: 4px;
       width: 0%;
-      background: var(--accent);
+      background: var(--warning);
       transition: width 0.9s cubic-bezier(0.4, 0, 0.2, 1), background 0.4s ease;
       border-radius: 0 2px 2px 0;
     }
@@ -786,6 +797,30 @@ const syncRelative = !hasSync ? '' :
       flex-shrink: 0;
     }
     .readiness-bar__link:hover { color: var(--accent); opacity: 0.8; }
+    /* Read to today: accent. Behind: the caution tone, never the loss red (nothing is wrong, just unfinished). */
+    .readiness-bar--done .readiness-bar__fill { background: var(--accent); }
+    .readiness-bar--done .readiness-bar__score { color: var(--accent); }
+    .readiness-bar--behind .readiness-bar__score { color: var(--warning); }
+    .readiness-bar__sync {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: transparent;
+      border: 1px solid var(--border-bright);
+      border-radius: 0.4rem;
+      padding: 0.2rem 0.6rem;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .readiness-bar__sync:hover { background: var(--surface-hover); }
+    .readiness-bar__review {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .readiness-bar__review:hover { color: var(--text-primary); }
 
     /* ── Page shell ─────────────────────────────────────────── */
     .bookkeeping-page {
@@ -1359,7 +1394,8 @@ const syncRelative = !hasSync ? '' :
   <script>
     // ── Tax Readiness Bar ──────────────────────────────────────────────────────
     import { monthStates, gapRanges } from '@/lib/yearEnd/recordMonths';
-    import { formatDate, toLang } from '@/lib/format';
+    import { formatDate, formatNumber, toLang } from '@/lib/format';
+    import { behindIn, progressPercent, shortWalletName, type SyncProgress } from '@/lib/sync/readProgress';
     (async () => {
       const bar   = document.getElementById('readiness-bar');
       const fill  = document.getElementById('readiness-fill') as HTMLElement | null;
@@ -1369,27 +1405,38 @@ const syncRelative = !hasSync ? '' :
 
       const year = bar.dataset.year ?? String(new Date().getFullYear() - 1);
 
-      function scoreColor(s: number) {
-        if (s >= 90) return '#10b981'; // emerald
-        if (s >= 70) return '#f59e0b'; // amber
-        return '#ef4444';              // red
+      // The wallets-read line. The bar measures only the app's job: how far each wallet has been
+      // read. Items only the user can decide are counted beside it and never lower it.
+      function readLine(p: SyncProgress): string {
+        const d = label!.dataset;
+        const lang = toLang(d.lang);
+        if (p.walletCount === 0) return d.none ?? '';
+        if (p.allUpToDate) return p.walletCount === 1 ? d.one ?? '' : (d.all ?? '').replace('{n}', formatNumber(p.walletCount, lang));
+        const w = p.furthest;
+        const parts: string[] = [];
+        if (w) {
+          const name = shortWalletName(w.name);
+          if (w.neverRead || w.behindMs === null) parts.push((d.never ?? '').replace('{wallet}', name));
+          else {
+            const { n, unit } = behindIn(w.behindMs);
+            const behind = formatNumber(n, lang, { style: 'unit', unit, unitDisplay: 'long' });
+            parts.push((d.behind ?? '').replace('{wallet}', name).replace('{behind}', behind));
+          }
+        }
+        if (p.walletCount > 1) {
+          parts.push((d.some ?? '').replace('{done}', formatNumber(p.upToDateCount, lang)).replace('{n}', formatNumber(p.walletCount, lang)));
+        }
+        return parts.join(' · ');
       }
 
-      function buildLabel(data: {
-        score: number;
-        label: string;
-        pillars: { status: string; label: string; detail: string; issueCount: number }[];
-      }) {
-        // Pull the most actionable issue across all pillars
-        const issues: string[] = [];
-        for (const p of data.pillars) {
-          if (p.issueCount > 0) issues.push(p.detail);
-        }
-        // Middle dots, no em dash: the grade labels already carry a colon ("Good: a few gaps to close").
-        return issues.length > 0
-          ? [data.label, ...issues.slice(0, 2)].join(' · ')
-          : data.label;
-      }
+      const syncBtn = document.getElementById('readiness-sync') as HTMLButtonElement | null;
+      syncBtn?.addEventListener('click', () => {
+        const main = document.getElementById('bk-sync-now') as HTMLButtonElement | null;
+        if (!main || main.disabled) return;
+        syncBtn.disabled = true;
+        main.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        main.click();
+      });
 
       // The month strip: one cell per month, filled where the account has records, with Mar, Jun,
       // Sep and Dec labelled, a marker on the first record's month, and one plain line under it.
@@ -1448,14 +1495,15 @@ const syncRelative = !hasSync ? '' :
         const data = await res.json();
         if (!data.ok) return;
 
-        const pct   = data.score as number;
-        const color = scoreColor(pct);
-
-        fill.style.width      = `${pct}%`;
-        fill.style.background = color;
-        score.textContent     = `${pct}%`;
-        score.style.color     = color;
-        label.textContent     = buildLabel(data);
+        const progress = data.progress as SyncProgress | undefined;
+        if (progress) {
+          const pct = progressPercent(progress);
+          fill.style.width  = `${pct}%`;
+          score.textContent = `${pct}%`;
+          label.textContent = readLine(progress);
+          bar.classList.add(progress.allUpToDate ? 'readiness-bar--done' : 'readiness-bar--behind');
+          if (syncBtn) syncBtn.hidden = progress.allUpToDate;
+        }
         if (Array.isArray(data.months)) renderRecordMonths(Number(year), data.months, data.firstRecordAt ?? null);
       } catch {
         // silent — bar stays in loading state

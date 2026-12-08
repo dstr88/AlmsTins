@@ -298,7 +298,8 @@ export async function syncXprAddress(tenantId: string, rawName: string, knownWal
 	});
 
 	// The history read did not fail (a failed page throws above): record the sync time.
-	await recordSyncRun(tenantId, walletId, SOURCE);
+	// Read through now when the read reached the present, else as far as it got (null: nothing new read).
+	await recordSyncRun(tenantId, walletId, SOURCE, read.complete ? undefined : read.reachedAt);
 
 	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
 }

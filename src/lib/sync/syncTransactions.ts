@@ -7,6 +7,7 @@ import { walletSyncRows, type WalletSyncEvmChain } from '@/lib/sync/evmSyncRows'
 import type { SupportedChain } from '@/lib/constants';
 import { DEFAULT_ERC20_CHAINS } from '@/lib/constants';
 import { WALLET_SYNC_EVM_CHAINS, normalizeChain } from '@/lib/chains';
+import { forgetCompleteness } from '@/lib/networth/summaryCache';
 import { isEvmAddress } from '@/lib/addressFormats';
 
 const MAX_OFFSET = 100;
@@ -110,6 +111,8 @@ export async function updateLastSyncedCursorForWallet(
           last_run_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')`,
 		args: [tenantId, walletId, chain, cursor.block ?? 0, cursor.timestamp ?? null],
 	});
+	// The Bookkeeping bar reads this row (src/lib/sync/readProgress.ts): show the new date at once.
+	await forgetCompleteness(tenantId);
 }
 
 type ListingAction = 'txlist' | 'txlistinternal' | 'tokentx';

@@ -76,7 +76,7 @@ describe('public and in-app copy does not sell a tax product', () => {
 	});
 
 	it.each(LANGS)('%s: the Bookkeeping completeness bar talks about records, not tax readiness', (lang) => {
-		expect(bookkeeping[lang].readinessCalculating).not.toMatch(/tax|fiscal|impuesto|impôt/i);
+		expect(bookkeeping[lang].readingCalculating).not.toMatch(/tax|fiscal|impuesto|impôt/i);
 		expect(bookkeeping[lang].readinessLink).not.toMatch(/readiness|preparación|préparation/i);
 	});
 
@@ -95,8 +95,8 @@ describe('public and in-app copy does not sell a tax product', () => {
 		}
 	});
 
-	it('es: the completeness bar checks whether records are complete, not their integrity', () => {
-		expect(bookkeeping.es.readinessCalculating).toBe('Comprobando si los registros están completos…');
+	it('es: the Bookkeeping bar says it checks how far wallets are read, not their integrity', () => {
+		expect(bookkeeping.es.readingCalculating).toBe('Comprobando hasta dónde se han leído tus billeteras…');
 	});
 
 	it.each(LANGS)('%s: the FAQ calls it the pipeline, not a tax pipeline', (lang) => {
@@ -136,7 +136,7 @@ describe('public and in-app copy does not sell a tax product', () => {
 			e[3].paragraphs[2],
 			billing[lang].starterFeat3,
 			settings[lang].usProfileDesc,
-			bookkeeping[lang].readinessCalculating,
+			bookkeeping[lang].readingCalculating,
 			bookkeeping[lang].readinessLink,
 			yearSummarySentence,
 		];
@@ -207,9 +207,16 @@ describe('the completeness score speaks about records, not returns', () => {
 		expect(grades).toMatch(/records look complete/);
 	});
 
-	it('the Bookkeeping bar joins the grade and its details without an em dash', () => {
+	it('the Year Summary grade joins the grade and its details without an em dash', () => {
+		const src = read('src/pages/year-summary.astro');
+		const fn = src.slice(src.indexOf("getElementById('year-grade')"), src.indexOf('} catch', src.indexOf("getElementById('year-grade')")));
+		expect(fn).toMatch(/join\(' · '\)/);
+		expect(fn).not.toMatch(/—/);
+	});
+
+	it('the Bookkeeping bar joins its parts without an em dash', () => {
 		const src = read('src/pages/dashboard/bookkeeping.astro');
-		const fn = src.slice(src.indexOf('function buildLabel'), src.indexOf('try {', src.indexOf('function buildLabel')));
+		const fn = src.slice(src.indexOf('function readLine'), src.indexOf('const syncBtn'));
 		expect(fn).toMatch(/join\(' · '\)/);
 		expect(fn).not.toMatch(/—/);
 	});

@@ -11,6 +11,7 @@ import type { Wallet } from '@/lib/wallets';
 import { fillCounterparties, suiCounterpartyUpdate } from '@/lib/counterpartyColumn';
 import { canonicalAddress } from '@/lib/wallets-service';
 import { syncRunAtNow } from '@/lib/sync/syncRunAt';
+import { forgetCompleteness } from '@/lib/networth/summaryCache';
 
 const SUI_CHAIN = 'sui';
 
@@ -217,6 +218,7 @@ ON CONFLICT DO NOTHING`,
 			syncRunAtNow(),
 		],
 	});
+	await forgetCompleteness(tenantId);
 
 	return { inserted, skipped };
 }
