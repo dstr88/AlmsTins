@@ -47,7 +47,7 @@ describe('the Kraken FAQ answer and the changelog', () => {
 	const answers = { en: faqEn, es: faqEs, fr: faqFr } as Record<string, Record<string, unknown>>;
 	const kraken = (lang: string): string => {
 		const found = JSON.stringify(Object.values(answers[lang])).split('faq-kraken-export')[1] ?? '';
-		return found.split('faq-pnl')[0];
+		return found.split('faq-coinbase-currency')[0];
 	};
 
 	it.each([

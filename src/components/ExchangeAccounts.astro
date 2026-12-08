@@ -329,7 +329,7 @@ try {
 					const msg = payload.insertedNormalized === 0
 						? `No new rows — ${payload.skippedDuplicates} duplicates skipped (already imported).`
 						: `✓ Imported ${payload.insertedNormalized} rows, skipped ${payload.skippedDuplicates} duplicates.`;
-					// Kraken: rows an earlier import stored with a foreign amount as dollars, corrected by this one.
+					// Kraken and Coinbase: rows an earlier import stored with a foreign amount as dollars, corrected by this one.
 					const corrected = payload.correctedRows > 0 ? ` ${payload.correctedRows} earlier rows corrected.` : '';
 					status.textContent = msg + corrected;
 				}

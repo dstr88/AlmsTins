@@ -1,3 +1,13 @@
+/**
+ * POST /api/import/coinbase — imports a Coinbase transaction history CSV.
+ *
+ * Every row carries a value in the account's own currency. A dollar file is stored as it always
+ * was. A file in another currency keeps that currency and amount on each row, and the dollar
+ * value is the amount at the European Central Bank's rate for the row's day
+ * (src/lib/import/coinbaseFiat.ts). Importing a file again corrects rows an earlier import stored
+ * with the foreign amount as dollars, or with no value because the amount carried a currency sign
+ * (src/lib/import/server/storedValueCorrection.ts).
+ */
 import type { APIRoute } from 'astro';
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
@@ -7,6 +17,11 @@ import { snapshotCexAccount } from '@/lib/cexSnapshot';
 import { runTransferMatching } from '@/lib/transferMatcher';
 import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
 import { logActivity } from '@/lib/activityLog';
+import { rebuildAssetLifecycles } from '@/lib/lifecycle';
+import { getEcbRates } from '@/lib/fx/server/ecbDailyRates';
+import { coinbaseTimestamp, coinbaseValue, isForeignRow } from '@/lib/import/coinbaseFiat';
+import type { StoredValue } from '@/lib/import/fiatValue';
+import { applyStoredValues, COINBASE_CORRECTION } from '@/lib/import/server/storedValueCorrection';
 
 type CsvRow = Record<string, string>;
 
@@ -98,15 +113,6 @@ const parseCsv = (input: string): CsvRow[] => {
 		});
 		return record;
 	});
-};
-
-const normalizeTimestamp = (value: string) => {
-	if (!value) return '';
-	const hasTimezone = /z$|[+-]\d{2}:?\d{2}$/i.test(value);
-	const normalized = hasTimezone ? value : `${value.replace(' ', 'T')}Z`;
-	const date = new Date(normalized);
-	if (Number.isNaN(date.getTime())) return value;
-	return date.toISOString();
 };
 
 const parseNumber = (value: string | null | undefined) => {
@@ -218,11 +224,17 @@ export const POST: APIRoute = async ({ request }) => {
 	const rows = parseCsv(content);
 	const batchId = randomUUID();
 
+	// The day's exchange rates, read only when the file is in another currency. Null when they
+	// cannot be read: those rows are then stored without a dollar value.
+	const rates = rows.some(isForeignRow) ? await getEcbRates() : null;
+
 	const rawRows: RawImportRow[] = [];
 	const txRows: ImportTxRow[] = [];
+	const foreignValues: StoredValue[] = []; // rows valued in another currency, in txRows order
+	const foreignIndex: number[] = [];
 
 	for (const row of rows) {
-		const timestampUtc = normalizeTimestamp(row['Timestamp'] || '');
+		const timestampUtc = coinbaseTimestamp(row['Timestamp'] || '');
 		if (!timestampUtc) continue;
 		const kind = row['Transaction Type'] || '';
 		const kindLower = kind.toLowerCase();
@@ -248,7 +260,7 @@ export const POST: APIRoute = async ({ request }) => {
 		const direction = resolveDirection(kind, quantity);
 		const signedAmount =
 			quantity === null ? null : direction === 'out' ? -Math.abs(quantity) : Math.abs(quantity);
-		const totalUsd = parseNumber(row['Total (inclusive of fees and/or spread)']);
+		const { value, convertible } = coinbaseValue(row, timestampUtc.slice(0, 10), rates);
 		const normalized: NormalizedRow = {
 			timestampUtc,
 			description: row['Notes'] || row['Transaction Type'] || '',
@@ -256,9 +268,9 @@ export const POST: APIRoute = async ({ request }) => {
 			amount: signedAmount,
 			toCurrency: '',
 			toAmount: null,
-			nativeCurrency: 'USD',
-			nativeAmount: totalUsd,
-			nativeUsd: totalUsd,
+			nativeCurrency: value.nativeCurrency,
+			nativeAmount: value.nativeAmount,
+			nativeUsd: value.nativeUsd,
 			kind: kind,
 			txHash: null,
 			direction,
@@ -268,6 +280,10 @@ export const POST: APIRoute = async ({ request }) => {
 		const rowHash = buildRowHash(normalized);
 		const groupId = buildGroupId('coinbase', normalized.assetSymbol, normalized.timestampUtc);
 
+		if (convertible) {
+			foreignValues.push({ rowHash, value });
+			foreignIndex.push(txRows.length);
+		}
 		rawRows.push({ rowJson: JSON.stringify(row), rowHash });
 		txRows.push({
 			timestampUtc: normalized.timestampUtc,
@@ -288,16 +304,35 @@ export const POST: APIRoute = async ({ request }) => {
 		});
 	}
 
-	const { insertedRaw, insertedNormalized } = await insertImportBatch({
+	const { inserted, insertedRaw, insertedNormalized } = await insertImportBatch({
 		tenantId, accountId: resolvedAccountId, source: 'coinbase', batchId, rawRows, rows: txRows,
 	});
 
 	const skippedDuplicates = rawRows.length - insertedRaw;
 
+	// Rows valued in another currency: record how new rows were priced, and correct rows an
+	// earlier import of this file stored as dollars or with no value.
+	const correctedRows = await applyStoredValues(
+		'coinbase',
+		tenantId,
+		resolvedAccountId,
+		foreignValues.filter((_, i) => inserted[foreignIndex[i]]),
+		foreignValues.filter((_, i) => !inserted[foreignIndex[i]]),
+		COINBASE_CORRECTION,
+	);
+	// Cost basis was built from the wrong values; build it again from the corrected ones.
+	if (correctedRows > 0) void rebuildAssetLifecycles(tenantId);
+
 	void snapshotCexAccount(tenantId, resolvedAccountId, 'coinbase', 'Coinbase');
 	void runTransferMatching(tenantId, resolvedAccountId);
 	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(tenantId, 'import', `${insertedNormalized} imported, ${skippedDuplicates} skipped`, { inserted: insertedNormalized, skipped: skippedDuplicates }, { source: 'coinbase' });
+	logActivity(
+		tenantId,
+		'import',
+		`${insertedNormalized} imported, ${skippedDuplicates} skipped${correctedRows ? `, ${correctedRows} corrected` : ''}`,
+		{ inserted: insertedNormalized, skipped: skippedDuplicates, ...(correctedRows ? { corrected: correctedRows } : {}) },
+		{ source: 'coinbase' },
+	);
 
 	return new Response(
 		JSON.stringify({
@@ -306,6 +341,8 @@ export const POST: APIRoute = async ({ request }) => {
 			insertedRaw,
 			insertedNormalized,
 			skippedDuplicates,
+			// Present only when an earlier import's rows were corrected (see storedValueCorrection.ts).
+			...(correctedRows ? { correctedRows } : {}),
 		}),
 		{ status: 200, headers: { 'Content-Type': 'application/json' } }
 	);

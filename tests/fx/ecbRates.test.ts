@@ -25,10 +25,10 @@ describe('reading the ECB history file', () => {
 		expect(table.days.has('2024-01-06')).toBe(false); // a Saturday
 	});
 
-	it('keeps the dollar and the currencies an exchange file is read in, and drops the rest', () => {
+	it('keeps every currency the file quotes, since a Coinbase file can be in any of them', () => {
 		const day = table.days.get('2024-01-02')!;
-		expect(Object.keys(day).sort()).toEqual(['AUD', 'CAD', 'CHF', 'DKK', 'GBP', 'JPY', 'NOK', 'SEK', 'USD']);
-		expect(day.CZK).toBeUndefined();
+		expect(Object.keys(day).sort()).toEqual(['AUD', 'CAD', 'CHF', 'CZK', 'DKK', 'GBP', 'JPY', 'NOK', 'SEK', 'USD']);
+		expect(day.CZK).toBe(25);
 	});
 
 	it('refuses a text that is not the file, or a file cut short, so it is never read as "no rates"', () => {
@@ -54,8 +54,8 @@ describe('US dollars for one unit of a currency', () => {
 		expect(usdPerUnit(day, 'USD')).toBe(1);
 	});
 
-	it('a currency the day does not quote has no rate', () => {
-		expect(usdPerUnit(day, 'CZK')).toBeNull(); // in the file, not kept
+	it('a currency the day does not quote has no rate; one it does quote always has', () => {
+		expect(usdPerUnit(day, 'CZK')).toBeCloseTo(1.0956 / 25, 12); // beyond the Kraken list, still kept
 		expect(usdPerUnit(day, 'XXX')).toBeNull();
 		expect(usdPerUnit({ GBP: 0.85 }, 'GBP')).toBeNull(); // no dollar rate that day
 	});
