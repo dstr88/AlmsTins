@@ -36,6 +36,8 @@ export interface SmartImportLocale {
   // Success
   /** Interpolated: call dupesSkipped(count) */
   dupesSkipped: (count: number | string) => string;
+  /** Interpolated: rows an earlier import stored with a wrong dollar value, now corrected (Kraken). */
+  rowsCorrected: (count: number | string) => string;
   /** Interpolated: call importSuccess(name, inserted, skipped) — skipped is already-formatted string or '' */
   importSuccess: (name: string, inserted: number | string, skipped: string) => string;
 
@@ -60,6 +62,7 @@ export const en: SmartImportLocale = {
   importFailed: (status) => `Import failed (${status})`,
 
   dupesSkipped: (count) => ` · ${count} dupes skipped`,
+  rowsCorrected: (count) => ` · ${count} earlier rows corrected`,
   importSuccess: (name, inserted, skipped) => `${name} — ${inserted} rows imported${skipped}`,
 
   unexpectedError: (message) => `Unexpected error: ${message}`,
@@ -81,6 +84,7 @@ export const es: SmartImportLocale = {
   importFailed: (status) => `Error al importar (${status})`,
 
   dupesSkipped: (count) => ` · ${count} duplicados omitidos`,
+  rowsCorrected: (count) => ` · ${count} filas anteriores corregidas`,
   importSuccess: (name, inserted, skipped) => `${name} — ${inserted} filas importadas${skipped}`,
 
   unexpectedError: (message) => `Error inesperado: ${message}`,
@@ -102,6 +106,7 @@ export const fr: SmartImportLocale = {
   importFailed: (status) => `Echec de l'importation (${status})`,
 
   dupesSkipped: (count) => ` · ${count} doublons ignores`,
+  rowsCorrected: (count) => ` · ${count} lignes antérieures corrigées`,
   importSuccess: (name, inserted, skipped) => `${name} — ${inserted} lignes importees${skipped}`,
 
   unexpectedError: (message) => `Erreur inattendue : ${message}`,

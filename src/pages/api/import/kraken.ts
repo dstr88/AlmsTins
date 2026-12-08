@@ -8,7 +8,11 @@
  *
  * Key normalisation steps:
  *  1. Strip vendor-prefixed asset symbols  (XXBT → BTC, XETH → ETH, ZUSD → USD)
- *  2. Pair trade rows by refid so we can attach the USD value to the crypto leg
+ *  2. Pair trade rows by refid so the money side's value goes on the coin row. A trade paid in
+ *     another currency keeps that currency and amount, and its US-dollar value is converted at
+ *     the European Central Bank's rate for the day (src/lib/import/krakenFiat.ts). Importing a
+ *     file again corrects rows an earlier import stored with the foreign amount as dollars
+ *     (src/lib/import/server/krakenValueCorrection.ts).
  *  3. Derive direction from the amount sign (positive = in, negative = out)
  *  4. Map Kraken "type" to our internal kind string
  */
@@ -22,6 +26,10 @@ import { snapshotCexAccount } from '@/lib/cexSnapshot';
 import { runTransferMatching } from '@/lib/transferMatcher';
 import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
 import { logActivity } from '@/lib/activityLog';
+import { fiatLegsByRefid, isForeignLeg, nativeValue } from '@/lib/import/krakenFiat';
+import { applyKrakenValues, type KrakenValue } from '@/lib/import/server/krakenValueCorrection';
+import { getEcbRates } from '@/lib/fx/server/ecbDailyRates';
+import { rebuildAssetLifecycles } from '@/lib/lifecycle';
 
 type CsvRow = Record<string, string>;
 
@@ -236,8 +244,8 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 
 	// ── First pass: collect all rows and group by refid ──────────────────────
-	// We do this so trade pairs (crypto leg + USD leg) can cross-reference the
-	// USD value and attach it to the crypto leg as native_usd.
+	// We do this so trade pairs (coin side + money side) can cross-reference the
+	// money side's value and attach it to the coin row.
 
 	type ParsedRow = {
 		txid:      string;
@@ -267,20 +275,20 @@ export const POST: APIRoute = async ({ request }) => {
 		parsed.push({ txid, refid, time, type, asset: rawAsset, symbol, amount, fee, rawRow: row });
 	}
 
-	// Build refid → USD amount map from fiat legs of trade pairs
-	const refidUsd = new Map<string, number>();
-	for (const r of parsed) {
-		if (r.refid && isFiat(r.symbol) && r.amount !== null) {
-			// USD leg is negative (spent) for buys, positive (received) for sells.
-			// We want the absolute value to attach to the crypto leg.
-			refidUsd.set(r.refid, Math.abs(r.amount));
-		}
-	}
+	// refid → the money side of each trade (its currency and absolute amount)
+	const fiatLegs = fiatLegsByRefid(parsed, isFiat);
+
+	// The day's exchange rates, read only when the file has a trade paid in another currency.
+	// Null when they cannot be read: those rows are then stored without a dollar value.
+	const hasForeignTrade = parsed.some((r) => !isFiat(r.symbol) && isForeignLeg(fiatLegs.get(r.refid)));
+	const rates = hasForeignTrade ? await getEcbRates() : null;
 
 	// ── Second pass: build DB statements ─────────────────────────────────────
 
 	const rawRows: RawImportRow[] = [];
 	const txRows:  ImportTxRow[] = [];
+	const foreignValues: KrakenValue[] = []; // coin rows whose money side is not in dollars, in txRows order
+	const foreignIndex: number[] = [];
 	const batchId = randomUUID();
 
 	for (const r of parsed) {
@@ -292,15 +300,17 @@ export const POST: APIRoute = async ({ request }) => {
 		const direction: 'in' | 'out' = r.amount > 0 ? 'in' : 'out';
 		const absAmount = Math.abs(r.amount);
 
-		// native_usd: from refid pairing (trade), else for staking/deposits treat as 0
-		let nativeUsd: number | null = null;
-		if (r.refid && refidUsd.has(r.refid)) {
-			nativeUsd = refidUsd.get(r.refid) ?? null;
-		}
-
 		const kind     = resolveKind(r.type, r.symbol);
 		const rowHash  = buildRowHash(r.txid, r.refid, r.time, r.asset, String(r.amount ?? ''));
 		const datePart = r.time.slice(0, 10);
+
+		// The value from the trade's money side; none for staking, deposits and coin-for-coin trades.
+		const leg   = r.refid ? fiatLegs.get(r.refid) : undefined;
+		const value = nativeValue(leg, datePart, rates);
+		if (isForeignLeg(leg)) {
+			foreignValues.push({ rowHash, value });
+			foreignIndex.push(txRows.length);
+		}
 		const groupId  = buildGroupId(r.symbol, datePart);
 
 		rawRows.push({ rowJson: JSON.stringify(r.rawRow), rowHash });
@@ -311,9 +321,9 @@ export const POST: APIRoute = async ({ request }) => {
 			amount:         direction === 'out' ? -absAmount : absAmount,  // signed
 			toCurrency:     null,
 			toAmount:       null,
-			nativeCurrency: 'USD',
-			nativeAmount:   nativeUsd,
-			nativeUsd,
+			nativeCurrency: value.nativeCurrency,
+			nativeAmount:   value.nativeAmount,
+			nativeUsd:      value.nativeUsd,
 			kind,
 			txHash:         r.txid || null,   // Kraken txid serves as tx hash
 			direction,
@@ -325,16 +335,33 @@ export const POST: APIRoute = async ({ request }) => {
 
 	// ── Store (src/lib/importRows.ts) ─────────────────────────────────────────
 
-	const { insertedRaw, insertedNormalized } = await insertImportBatch({
+	const { inserted, insertedRaw, insertedNormalized } = await insertImportBatch({
 		tenantId, accountId: resolvedAccountId, source: 'kraken', batchId, rawRows, rows: txRows,
 	});
 
 	const skippedDuplicates = rawRows.length - insertedRaw;
 
+	// Trades paid in another currency: record how new rows were priced, and correct rows an
+	// earlier import of this file stored with the foreign amount as dollars.
+	const correctedRows = await applyKrakenValues(
+		tenantId,
+		resolvedAccountId,
+		foreignValues.filter((_, i) => inserted[foreignIndex[i]]),
+		foreignValues.filter((_, i) => !inserted[foreignIndex[i]]),
+	);
+	// Cost basis was built from the wrong values; build it again from the corrected ones.
+	if (correctedRows > 0) void rebuildAssetLifecycles(tenantId);
+
 	void snapshotCexAccount(tenantId, resolvedAccountId, 'kraken', 'Kraken');
 	void runTransferMatching(tenantId, resolvedAccountId);
 	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(tenantId, 'import', `${insertedNormalized} imported, ${skippedDuplicates} skipped`, { inserted: insertedNormalized, skipped: skippedDuplicates }, { source: 'kraken' });
+	logActivity(
+		tenantId,
+		'import',
+		`${insertedNormalized} imported, ${skippedDuplicates} skipped${correctedRows ? `, ${correctedRows} corrected` : ''}`,
+		{ inserted: insertedNormalized, skipped: skippedDuplicates, ...(correctedRows ? { corrected: correctedRows } : {}) },
+		{ source: 'kraken' },
+	);
 
 	return new Response(
 		JSON.stringify({
@@ -343,6 +370,8 @@ export const POST: APIRoute = async ({ request }) => {
 			insertedRaw,
 			insertedNormalized,
 			skippedDuplicates,
+			// Present only when an earlier import's rows were corrected (see krakenValueCorrection.ts).
+			...(correctedRows ? { correctedRows } : {}),
 		}),
 		{ status: 200, headers: { 'Content-Type': 'application/json' } },
 	);

@@ -42,6 +42,7 @@ const t = getSmartImport(lang);
     tplDetectedToast:     t.detectedToast('{name}'),
     tplImportFailed:      t.importFailed('{status}'),
     tplDupesSkipped:      t.dupesSkipped('{count}'),
+    tplRowsCorrected:     t.rowsCorrected('{count}'),
     tplImportSuccess:     t.importSuccess('{name}', '{inserted}', '{skipped}'),
     tplUnexpectedError:   t.unexpectedError('{message}'),
   }
@@ -76,6 +77,7 @@ const t = getSmartImport(lang);
     detectedToast: function(n)            { return _t(_i.tplDetectedToast     || '{name} detected — importing…',           { name: n }); },
     importFailed:  function(s)            { return _t(_i.tplImportFailed      || 'Import failed ({status})',                         { status: s }); },
     dupesSkipped:  function(c)            { return _t(_i.tplDupesSkipped      || ' · {count} dupes skipped',                   { count: c }); },
+    rowsCorrected: function(c)            { return _t(_i.tplRowsCorrected     || ' · {count} earlier rows corrected',        { count: c }); },
     importSuccess: function(n, ins, skip) { return _t(_i.tplImportSuccess     || '{name} — {inserted} rows imported{skipped}',  { name: n, inserted: ins, skipped: skip }); },
     unexpectedError: function(m)          { return _t(_i.tplUnexpectedError   || 'Unexpected error: {message}',                     { message: m }); },
   };
@@ -168,7 +170,9 @@ const t = getSmartImport(lang);
       const inserted = result.insertedNormalized ?? result.inserted ?? result.count ?? '?';
       const dupes    = result.skippedDuplicates  ?? result.skipped  ?? null;
       const skipped  = dupes != null ? i18n.dupesSkipped(dupes) : '';
-      const successMsg = i18n.importSuccess(detected.name, inserted, skipped);
+      // Kraken: rows an earlier import stored with a foreign amount as dollars, corrected by this one.
+      const corrected = result.correctedRows > 0 ? i18n.rowsCorrected(result.correctedRows) : '';
+      const successMsg = i18n.importSuccess(detected.name, inserted, skipped + corrected);
 
       setResult(row, 'success', file.name, successMsg);
       swapToast('success', successMsg, 7000);

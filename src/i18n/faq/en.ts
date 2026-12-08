@@ -414,6 +414,15 @@ export const items: FaqItem[] = [
           The <em>Ledgers</em> export contains every deposit, withdrawal, trade, and staking
           reward in one file. The <em>Trades</em> export only covers spot trades and will not
           import correctly.
+        </p>
+        <p>
+          A trade paid in euros, pounds or another currency keeps that currency and amount.
+          Almstins values it in US dollars at the European Central Bank's reference rate for
+          the day of the trade; a weekend or bank holiday uses the last business day's rate.
+          Until December 2026 the import stored such a trade with the foreign amount as if it
+          were dollars. If your Kraken file has trades paid in another currency and you first
+          imported it in 2026 or earlier, upload the same file again. Rows already stored are
+          skipped, and those trades are corrected. A value you changed yourself is left as it is.
         </p>`,
   },
   {
