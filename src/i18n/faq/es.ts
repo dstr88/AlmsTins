@@ -1053,4 +1053,27 @@ export const items: FaqItem[] = [
           <strong>Lo que ninguna herramienta puede ver:</strong> un permit, una firma de Permit2 o una venta de NFT que firmaste y que nadie ha usado todavía. No está en la cadena hasta que se usa, así que ni Almstins ni revoke.cash pueden listarla. La lista corresponde a la hora que aparece arriba; la pestaña <strong>Cómo funciona</strong> tiene los detalles.
         </p>`,
   },
+  {
+    id: "faq-delegation",
+    q: "¿Qué es una delegación (EIP-7702) y cómo reviso si tengo una?",
+    a: `<p>
+          Una delegación hace que una billetera ejecute el código de un contrato. Desde la actualización de Ethereum de 2025, una billetera puede firmar una sola autorización que apunta su dirección a un contrato; a partir de ahí, una llamada o un pago a la billetera ejecuta el código de ese contrato. Las apps de billetera la usan para convertir una billetera común en una cuenta inteligente. Los drainers también la usan: una billetera delegada a un contrato barredor pierde todo lo que le llega. Una aprobación cubre un token, mientras que una delegación alcanza todo lo que la billetera tiene en esa red.
+        </p>
+
+        <p>
+          <strong>En tus propias billeteras:</strong> la sección <strong>Aprobaciones</strong> de cada billetera de Ethereum, Polygon, Avalanche o Arbitrum la lee en la misma revisión. Una delegación que encuentra aparece encima de las aprobaciones, con el contrato al que apunta. Va en <strong>Revocar primero</strong> cuando las fuentes del verificador de billeteras marcan ese contrato, y en cualquier caso se muestra como un riesgo. Ninguna delegación se muestra nunca como segura.
+        </p>
+
+        <p>
+          <strong>En cualquier dirección:</strong> el Verificador de billeteras y sitios muestra un aviso cuando la dirección que compruebas tiene una delegación. El aviso nombra el contrato y dice si las fuentes del verificador lo marcan, y la pestaña Actividad lista las redes que se leyeron. Es un dato sobre la dirección, no forma parte del resultado.
+        </p>
+
+        <p>
+          <strong>Cómo quitarla:</strong> usa la app de billetera que la configuró y vuelve a una cuenta estándar. Eso requiere una firma en tu propia billetera; Almstins nunca te pide firmar nada. Si tú no la configuraste, considera expuesta la clave de la billetera. Quitar la delegación no lo arregla, así que mueve lo que puedas a una billetera nueva creada por ti y deja de usar la anterior.
+        </p>
+
+        <p>
+          <strong>Lo que ninguna herramienta puede ver:</strong> una autorización que firmaste y que nadie ha enviado todavía. No está en la cadena hasta que se usa. La delegación se fija por red, y Almstins lee Ethereum, Polygon, Arbitrum y Avalanche. Cuando una red no se puede leer, la página lo dice y nunca la muestra como "ninguna".
+        </p>`,
+  },
 ];

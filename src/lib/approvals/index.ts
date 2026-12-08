@@ -7,6 +7,9 @@
  *   3. spenders.ts who holds each one, when it last did anything, what the checker says
  *   4. flags.ts    the order to look at them ("Revoke first", "Still a risk"); nothing is "safe"
  *
+ * Beside the approvals, delegation.ts reads whether the wallet itself runs a contract's code on each
+ * chain (an EIP-7702 delegation), apart from the approvals read so neither waits for the other.
+ *
  * Computed when asked and cached by the caller (the route keeps it 30 minutes); nothing is stored.
  */
 
@@ -17,6 +20,7 @@ import { knownContract } from '@/lib/knownProtocolContracts';
 import { endedByLatestEvent, fetchApprovalEvents, latestPerApproval, approvalKey, type ApprovalEvent } from './events';
 import { flagApproval, isUnlimitedApproval, sortApprovals } from './flags';
 import { approvalCheckerUrl, revokeCashUrl } from './links';
+import { checkChainDelegation, readAccountCode, sortDelegations, DELEGATION_DEADLINE_MS, type DelegationOutcome } from './delegation';
 import { mapLimit, describeSpender } from './spenders';
 import { checkCurrentState, decodeString, decodeUint, SELECTORS, type CallFn, type CurrentState } from './state';
 import type { ApprovalSpender, ApprovalToken, ApprovalsReport, ChainReadStatus, StandingApproval } from './types';
@@ -53,6 +57,8 @@ export interface ApprovalDeps {
 	fetchEvents?: typeof fetchApprovalEvents;
 	caller?: (chain: ApprovalChain) => CallFn;
 	spender?: (chainId: number, address: string) => Promise<ApprovalSpender>;
+	/** The wallet's code on a chain (hex), for the delegation read; throws when it couldn't be read. */
+	readCode?: (chain: ApprovalChain, address: string) => Promise<string>;
 	now?: () => number;
 }
 
@@ -194,8 +200,8 @@ async function checkChain(chain: ApprovalChain, wallet: string, deps: Required<A
 	return { status: found.complete && overflow.length === 0 ? 'read' : 'partial', approvals };
 }
 
-/** One chain's finished read. */
-export type ChainOutcome = { status: ChainReadStatus; approvals: StandingApproval[] };
+/** One chain's finished read. `delegation` absent: the wallet's code wasn't read (shown as "couldn't be read"). */
+export type ChainOutcome = { status: ChainReadStatus; approvals: StandingApproval[]; delegation?: DelegationOutcome };
 
 /**
  * The longest one chain may take inside a check. A busy wallet on Avalanche can take minutes; past this
@@ -220,8 +226,12 @@ export function buildReport(walletId: string, address: string, outcomes: Array<C
 			status: outcomes[i]?.status ?? 'pending',
 			revoke: revokeCashUrl(chain, wallet),
 			checker: approvalCheckerUrl(chain),
+			delegation: outcomes[i] === undefined ? ('pending' as const) : outcomes[i]?.delegation?.status === 'read' ? ('read' as const) : ('unread' as const),
 		})),
 		approvals,
+		delegations: sortDelegations(
+			outcomes.flatMap((o) => (o?.delegation?.status === 'read' && o.delegation.item ? [o.delegation.item] : [])),
+		),
 		counts: {
 			total: approvals.length,
 			revokeFirst: approvals.filter((a) => a.group === 'revoke_first').length,
@@ -248,11 +258,22 @@ export async function checkWalletApprovals(walletId: string, address: string, op
 		fetchEvents: opts.fetchEvents ?? ((chainId, owner) => fetchApprovalEvents(chainId, owner)),
 		caller: opts.caller ?? callerFor,
 		spender: opts.spender ?? describeSpender,
+		readCode: opts.readCode ?? readAccountCode,
 		now: opts.now ?? Date.now,
 	};
 	const deadline = opts.chainDeadlineMs ?? CHAIN_DEADLINE_MS;
 	const outcomes = await Promise.all(
 		APPROVAL_CHAINS.map(async (chain, i) => {
+			// The delegation is read at the same time as the approvals, under its own shorter deadline,
+			// so an approvals read that fails or runs out of time never hides it.
+			let delegationTimer: ReturnType<typeof setTimeout> | undefined;
+			const delegationLate = new Promise<DelegationOutcome>((resolve) => {
+				delegationTimer = setTimeout(() => resolve({ status: 'unread' }), Math.min(DELEGATION_DEADLINE_MS, deadline));
+			});
+			const delegationRead = Promise.race([
+				checkChainDelegation(chain, wallet, full).catch((): DelegationOutcome => ({ status: 'unread' })),
+				delegationLate,
+			]).finally(() => clearTimeout(delegationTimer));
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			const timedOut = new Promise<ChainOutcome>((resolve) => {
 				timer = setTimeout(() => {
@@ -260,11 +281,14 @@ export async function checkWalletApprovals(walletId: string, address: string, op
 					resolve({ status: 'unavailable', approvals: [] });
 				}, deadline);
 			});
-			const outcome = await Promise.race([
-				checkChain(chain, wallet, full).catch((): ChainOutcome => ({ status: 'unavailable', approvals: [] })),
-				timedOut,
+			const [read, delegation] = await Promise.all([
+				Promise.race([
+					checkChain(chain, wallet, full).catch((): ChainOutcome => ({ status: 'unavailable', approvals: [] })),
+					timedOut,
+				]).finally(() => clearTimeout(timer)),
+				delegationRead,
 			]);
-			clearTimeout(timer);
+			const outcome: ChainOutcome = { ...read, delegation };
 			opts.onChain?.(i, outcome);
 			return outcome;
 		}),

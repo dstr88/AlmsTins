@@ -13,6 +13,14 @@
  *   - Alchemy JSON-RPC (ALCHEMY_API_KEY), when set: the account nonce, contract code and
  *     ETH balance, so those reads do not use the explorers' scarce rate-limit slots. Any
  *     Alchemy failure falls back to the explorer.
+ *
+ * Delegation (EIP-7702, src/lib/evm/delegation.ts): the account's code is read on every chain
+ * above, apart from the history, and says whether the address runs a contract's code there.
+ * That read goes through Alchemy only: the explorers' slots are already spent on the history
+ * (Etherscan's lane is full inside the 9 s budget), so without Alchemy, or when it does not
+ * answer, the delegation on that chain is "could not be read", never "none". The one exception
+ * costs nothing: when the transactions-sent count already read the code through the explorer,
+ * that answer is used.
  *   - Not covered: Base (its Blockscout API answered with a Cloudflare bot challenge),
  *     OP Mainnet (its Blockscout API allows about 10 keyless calls per IP per quarter hour,
  *     too few for a public checker) and BNB Chain (no free history source found). They are
@@ -44,6 +52,7 @@
 import { CHAIN_IDS, SNOWTRACE_BASE_URL } from './etherscan';
 import { ACTIVITY_MAX_WAIT_MS, etherscanGate, GATE_PRIORITY, routescanGate } from './explorerGates';
 import { RateGateTimeout } from './rateGate';
+import { delegateOf } from './evm/delegation';
 import {
   emptyActivity, summarizeChains,
   type ActivityChain, type ActivityGapReason, type WalletActivity,
@@ -304,12 +313,10 @@ async function alchemyRead(source: ChainSource, method: string, ctx: ReadContext
   }
 }
 
-/** eth_getCode / eth_getTransactionCount: Alchemy first, else the explorer's proxy module. Null when unreadable. */
-async function rpcRead(
+/** One read through the explorer's proxy module. Null when unreadable. */
+async function explorerRpc(
   source: ChainSource, method: 'eth_getCode' | 'eth_getTransactionCount', ctx: ReadContext,
 ): Promise<string | null> {
-  const viaAlchemy = await alchemyRead(source, method, ctx);
-  if (viaAlchemy !== undefined) return viaAlchemy;
   try {
     const json = await explorerCall(source, { module: 'proxy', action: method, address: ctx.address, tag: 'latest' }, ctx, 'later');
     const hex = json?.result;
@@ -317,6 +324,35 @@ async function rpcRead(
   } catch {
     return null;
   }
+}
+
+/** eth_getTransactionCount: Alchemy first, else the explorer's proxy module. Null when unreadable. */
+async function readNonce(source: ChainSource, ctx: ReadContext): Promise<string | null> {
+  const viaAlchemy = await alchemyRead(source, 'eth_getTransactionCount', ctx);
+  return viaAlchemy !== undefined ? viaAlchemy : explorerRpc(source, 'eth_getTransactionCount', ctx);
+}
+
+/**
+ * The account's code on one chain, read once and shared: the delegation read (always, through
+ * Alchemy) and the transactions-sent count (only for a busy wallet, with the explorer as its
+ * fallback). `viaExplorer` is filled when that fallback ran.
+ */
+interface CodeRead {
+  viaAlchemy: Promise<string | undefined>;
+  viaExplorer?: string;
+}
+
+function startCodeRead(source: ChainSource, ctx: ReadContext): CodeRead {
+  return { viaAlchemy: alchemyRead(source, 'eth_getCode', ctx) };
+}
+
+/** The code for the transactions-sent count: the shared Alchemy read, else the explorer. Null when unreadable. */
+async function accountCode(source: ChainSource, ctx: ReadContext, code: CodeRead): Promise<string | null> {
+  const viaAlchemy = await code.viaAlchemy;
+  if (viaAlchemy !== undefined) return viaAlchemy;
+  const viaExplorer = await explorerRpc(source, 'eth_getCode', ctx);
+  if (viaExplorer !== null) code.viaExplorer = viaExplorer;
+  return viaExplorer;
 }
 
 function rowTimeMs(row: ExplorerRow): number | null {
@@ -345,10 +381,10 @@ function sentFromNewest(newest: ExplorerRow[], address: string): number | null {
  * Safe, a smart account) the count is unknown (null), never its nonce. An EIP-7702 account
  * (code 0xef0100…) is still externally owned, so its nonce counts.
  */
-async function sentFromNonce(source: ChainSource, ctx: ReadContext): Promise<number | null> {
+async function sentFromNonce(source: ChainSource, ctx: ReadContext, codeRead: CodeRead): Promise<number | null> {
   const [code, nonce] = await Promise.all([
-    rpcRead(source, 'eth_getCode', ctx),
-    rpcRead(source, 'eth_getTransactionCount', ctx),
+    accountCode(source, ctx, codeRead),
+    readNonce(source, ctx),
   ]);
   if (code === null || nonce === null || nonce === '0x') return null;
   const externallyOwned = /^0x0*$/i.test(code) || /^0xef0100/i.test(code);
@@ -367,7 +403,19 @@ function rowTimes(...pages: ExplorerRow[][]): number[] {
   return pages.flat().map(rowTimeMs).filter((t): t is number => t !== null);
 }
 
+/**
+ * One chain: its history, and (read apart from it) whether the address has delegated there.
+ * The delegation is left off when the code could not be read, so it shows as unknown.
+ */
 async function readChain(source: ChainSource, ctx: ReadContext): Promise<ActivityChain> {
+  const code = startCodeRead(source, ctx);
+  const history = await readHistory(source, ctx, code);
+  const delegate = delegateOf((await code.viaAlchemy) ?? code.viaExplorer);
+  if (delegate === undefined) return history;
+  return { ...history, delegation: delegate ? { delegate, hits: [], checked: false, goplus: false } : null };
+}
+
+async function readHistory(source: ChainSource, ctx: ReadContext, code: CodeRead): Promise<ActivityChain> {
   const base: ActivityChain = {
     id: source.id, name: source.name, checked: false,
     firstSeen: null, lastActivity: null, txCount: null,
@@ -408,7 +456,7 @@ async function readChain(source: ChainSource, ctx: ReadContext): Promise<Activit
   // + 1 is the count; failing that (none of the newest 10 is outgoing), the account nonce.
   let txCount: number | null;
   if (txAll) txCount = txOldest.filter((row) => isFrom(row, ctx.address)).length;
-  else txCount = sentFromNewest(txNewestRows, ctx.address) ?? await sentFromNonce(source, ctx);
+  else txCount = sentFromNewest(txNewestRows, ctx.address) ?? await sentFromNonce(source, ctx, code);
 
   return {
     ...base,

@@ -31,6 +31,11 @@ export function approvalCheckerUrl(chain: ApprovalChain): string {
 	return `${CHECKER_HOST[chain]}/tokenapprovalchecker`;
 }
 
+/** A contract's page on the chain's explorer (the contract a wallet has delegated to, say). */
+export function explorerAddressUrl(chain: ApprovalChain, address: string): string {
+	return `${CHECKER_HOST[chain]}/address/${encodeURIComponent(address.toLowerCase())}`;
+}
+
 /** The checker's name as a link shows it. */
 export function approvalCheckerName(chain: ApprovalChain): string {
 	const names: Record<ApprovalChain, string> = { ethereum: 'Etherscan', polygon: 'Polygonscan', avalanche: 'Snowtrace', arbitrum: 'Arbiscan' };

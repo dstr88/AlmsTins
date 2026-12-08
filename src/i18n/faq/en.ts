@@ -1053,4 +1053,27 @@ export const items: FaqItem[] = [
           <strong>What no tool can see:</strong> a permit, Permit2 signature or NFT listing you signed that nobody has used yet. It isn't on the chain until it's used, so neither Almstins nor revoke.cash can list it. The list is as of the time shown at the top; the <strong>How it works</strong> tab has the details.
         </p>`,
   },
+  {
+    id: "faq-delegation",
+    q: "What is a delegation (EIP-7702), and how do I check for one?",
+    a: `<p>
+          A delegation makes a wallet run a contract's code. Since Ethereum's 2025 upgrade, a wallet can sign one authorization that points its address at a contract; from then on, a call or payment to the wallet runs that contract's code. Wallet apps use it to turn an ordinary wallet into a smart account. Drainers use it too: a wallet delegated to a sweeper contract loses whatever arrives. An approval covers one token, while a delegation reaches everything the wallet holds on that network.
+        </p>
+
+        <p>
+          <strong>On your own wallets:</strong> the <strong>Approvals</strong> section on each Ethereum, Polygon, Avalanche or Arbitrum wallet reads it in the same check. A delegation it finds is listed above the approvals, with the contract it points to. It goes under <strong>Revoke first</strong> when the wallet checker's sources flag that contract, and it is shown as a risk either way. No delegation is ever shown as safe.
+        </p>
+
+        <p>
+          <strong>On any address:</strong> the Wallet &amp; Site Checker shows a notice when the address you check has a delegation. The notice names the contract and says whether the checker's sources flag it, and the Activity tab lists the networks that were read. It is a fact about the address, not part of the result.
+        </p>
+
+        <p>
+          <strong>Clearing one:</strong> use the wallet app that set it up and switch the account back to a standard account. That takes a signature in your own wallet; Almstins never asks you to sign anything. If you didn't set it up, treat the wallet's key as exposed. Clearing the delegation won't fix that, so move what you can to a new wallet you created and stop using the old one.
+        </p>
+
+        <p>
+          <strong>What no tool can see:</strong> an authorization you signed that nobody has submitted yet. It isn't on the chain until it's used. A delegation is set per network, and Almstins reads Ethereum, Polygon, Arbitrum and Avalanche. When a network can't be read, the page says so and never shows it as "none".
+        </p>`,
+  },
 ];

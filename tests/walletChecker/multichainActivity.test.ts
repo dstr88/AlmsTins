@@ -21,7 +21,7 @@ import {
   checkWallet, fetchWalletActivity, calculateScamScore, CONTRACT_NAME_UNAVAILABLE,
   type WalletActivityResult,
 } from '../../src/lib/walletChecker';
-import { showNewWalletNote, summarizeChains, type ActivityChain, type WalletActivity } from '../../src/lib/walletActivity';
+import { delegationSummary, showNewWalletNote, summarizeChains, type ActivityChain, type WalletActivity } from '../../src/lib/walletActivity';
 import { classifyExplorerError, readExplorerList, resetActivitySourceState } from '../../src/lib/evmActivity';
 import { en, es, fr } from '../../src/i18n/walletChecker';
 
@@ -86,6 +86,8 @@ let sourceCode: unknown;
 let calls: URL[];
 /** Alchemy answers by network slug; a number is an HTTP status. Absent: a normal answer from `chains`. */
 let alchemy: Record<string, number | undefined>;
+/** Every Alchemy read made, as "network:method". */
+let alchemyReads: string[];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -124,6 +126,7 @@ function alchemyRpc(network: string, init?: RequestInit): Response {
   if (forced) return json({ jsonrpc: '2.0', id: 1, error: { code: -32600, message: 'not enabled' } }, forced);
   const c = chains[ALCHEMY_CHAIN[network] ?? ''] ?? {};
   const { method } = JSON.parse(String(init?.body ?? '{}'));
+  alchemyReads.push(`${network}:${method}`);
   const result =
     method === 'eth_getTransactionCount' ? `0x${(c.nonce ?? 0).toString(16)}`
     : method === 'eth_getCode' ? (c.code ?? '0x')
@@ -164,6 +167,7 @@ beforeEach(() => {
   goplus = { blacklist_doubt: '0', sanctioned: '0', mixer: '0' };
   sourceCode = { status: '1', message: 'OK', result: [{ ContractName: '' }] };
   alchemy = {};
+  alchemyReads = [];
   calls = [];
   resetActivitySourceState();
   fetchMock.mockClear();
@@ -474,7 +478,10 @@ describe('Alchemy for the nonce, contract code and balance', () => {
     expect(r.activity.txCount).toBe(26);
     expect(r.activity.ethBalance).toBe('2.000000');
     expect(calls.some((u) => u.hostname === 'api.etherscan.io' && (u.searchParams.get('module') === 'proxy' || u.searchParams.get('action') === 'balance'))).toBe(false);
-    expect(alchemyCalls().every((u) => u.hostname === 'eth-mainnet.g.alchemy.com')).toBe(true);
+    // The nonce and the balance are read on Ethereum only; the code is read on every chain (the delegation read).
+    expect(alchemyReads.filter((x) => !x.endsWith(':eth_getCode')).sort()).toEqual(['eth-mainnet:eth_getBalance', 'eth-mainnet:eth_getTransactionCount']);
+    expect(alchemyReads.filter((x) => x.endsWith(':eth_getCode')).sort())
+      .toEqual(['arb-mainnet:eth_getCode', 'avax-mainnet:eth_getCode', 'eth-mainnet:eth_getCode', 'polygon-mainnet:eth_getCode']);
     expect(r.errors.join(' ')).not.toContain(ALCHEMY_KEY);
   });
 
@@ -488,6 +495,98 @@ describe('Alchemy for the nonce, contract code and balance', () => {
     calls = [];
     await read();
     expect(alchemyCalls().some((u) => u.hostname === 'arb-mainnet.g.alchemy.com')).toBe(false);
+  });
+});
+
+describe('EIP-7702 delegation, read from the account code on each chain', () => {
+  const DELEGATE = '0x63c0c19a282a1b52b07dd5a65b58948a07dae32b';
+  const DESIGNATOR = `0xef0100${DELEGATE.slice(2)}`;
+  const delegation = (r: R, id: string) => chain(r, id)?.delegation;
+
+  it('no delegation: read on Ethereum, Polygon, Arbitrum and Avalanche, and none found', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    const r = await read();
+    for (const id of ['ethereum', 'polygon', 'arbitrum', 'avalanche']) expect(delegation(r, id)).toBeNull();
+    const summary = delegationSummary(r.activity.chains);
+    expect(summary.found).toEqual([]);
+    expect(summary.none.map((c) => c.id)).toEqual(['ethereum', 'polygon', 'arbitrum', 'avalanche']);
+    expect(summary.unread).toEqual([]);
+    // Chains with no source are never read, so they are in none of the three lists.
+    expect(delegation(r, 'base')).toBeUndefined();
+    // No delegation, so the checker's sources are asked nothing.
+    expect(calls.some((u) => u.hostname === 'api.gopluslabs.io')).toBe(false);
+  });
+
+  it('a delegation on one chain names the contract there, and only there', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['1'] = { txs: [sent(30, 0)], code: DESIGNATOR };
+    const r = await read();
+    expect(delegation(r, 'ethereum')).toEqual({ delegate: DELEGATE, hits: [], checked: true, goplus: true });
+    expect(delegation(r, 'polygon')).toBeNull();
+    expect(delegationSummary(r.activity.chains).found.map((c) => c.id)).toEqual(['ethereum']);
+    // The history is untouched: a delegated wallet is still a wallet.
+    expect(chain(r, 'ethereum')).toMatchObject({ checked: true, txCount: 1 });
+  });
+
+  it("a delegate the checker's sources flag carries the hits", async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['137'] = { code: DESIGNATOR };
+    goplus = { ...goplus, stealing_attack: '1' };
+    const r = await read();
+    expect(delegation(r, 'polygon')?.delegate).toBe(DELEGATE);
+    expect(delegation(r, 'polygon')?.hits).toContain('stealingAttack');
+  });
+
+  it('the same delegate on two chains is checked once', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['1'] = { code: DESIGNATOR };
+    chains['42161'] = { code: DESIGNATOR };
+    const r = await read();
+    expect(delegationSummary(r.activity.chains).found.map((c) => c.id)).toEqual(['ethereum', 'arbitrum']);
+    const asked = calls.filter((u) => u.hostname === 'api.gopluslabs.io').map((u) => u.pathname + u.search);
+    expect(new Set(asked).size).toBe(asked.length);
+  });
+
+  it('a network Alchemy refuses is "could not be read", never "none"', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    alchemy['arb-mainnet'] = 403;
+    const r = await read();
+    expect(delegation(r, 'arbitrum')).toBeUndefined();
+    expect(delegation(r, 'ethereum')).toBeNull();
+    expect(delegationSummary(r.activity.chains).unread.map((c) => c.id)).toEqual(['arbitrum']);
+    // The explorer is not asked for the code in its place: its slots go to the history.
+    expect(explorerCalls('42161').some((u) => u.searchParams.get('action') === 'eth_getCode')).toBe(false);
+  });
+
+  it('without Alchemy the delegation is unknown on every chain, and costs the explorers nothing', async () => {
+    const r = await read();
+    expect(delegationSummary(r.activity.chains).unread.map((c) => c.id)).toEqual(['ethereum', 'polygon', 'arbitrum', 'avalanche']);
+    expect(delegationSummary(r.activity.chains).none).toEqual([]);
+    expect(calls.some((u) => u.searchParams.get('action') === 'eth_getCode')).toBe(false);
+  });
+
+  it('without Alchemy, a code read the sent count already made through the explorer is used', async () => {
+    chains['1'] = { txs: Array.from({ length: 25 }, (_, i) => received(100 - i)), nonce: 26, code: DESIGNATOR };
+    const r = await read();
+    expect(delegation(r, 'ethereum')?.delegate).toBe(DELEGATE);
+    // A delegated wallet is still externally owned, so its nonce counts.
+    expect(chain(r, 'ethereum')?.txCount).toBe(26);
+    expect(explorerCalls('1').filter((u) => u.searchParams.get('action') === 'eth_getCode')).toHaveLength(1);
+  });
+
+  it('the delegation is read on a chain whose history could not be', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['137'] = { http: 500, code: DESIGNATOR };
+    const r = await read();
+    expect(chain(r, 'polygon')).toMatchObject({ checked: false, reason: 'unavailable' });
+    expect(delegation(r, 'polygon')?.delegate).toBe(DELEGATE);
+  });
+
+  it('a contract (a Safe) has code and no delegation', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['1'] = { code: '0x608060405234801561001057600080fd5b50' };
+    const r = await read();
+    expect(delegation(r, 'ethereum')).toBeNull();
   });
 });
 
@@ -740,6 +839,29 @@ describe('<WalletActivityPanel>', () => {
     expect(html).toContain(en.checker.activityUnknownNote);
     expect(html).toContain('Could not be read right now: Ethereum, Polygon, Arbitrum, Avalanche');
     expect(html).toContain('Not covered yet: Base, Optimism, BNB Chain');
+  });
+
+  it('delegation: none found names the chains read; a chain not read is said so, never "none"', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    alchemy['avax-mainnet'] = 403;
+    const html = render((await read()).activity);
+    expect(html).toContain('Delegation (EIP-7702)');
+    expect(html).toContain('No delegation found on Ethereum, Polygon, Arbitrum. Other networks are not read.');
+    expect(html).toContain('Delegation could not be read right now: Avalanche');
+  });
+
+  it('delegation: a found one is listed with its chain and contract, as a caution', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['1'] = { txs: [sent(30, 0)], code: `0xef0100${'ab'.repeat(20)}` };
+    const html = render((await read()).activity);
+    expect(html).toContain('activity-delegation__found');
+    expect(html).toMatch(/Ethereum: runs the code of 0xabab/);
+    expect(html).toContain('No delegation found on Polygon, Arbitrum, Avalanche.');
+  });
+
+  it('delegation: nothing is said for a Sui address, or when the activity read failed', async () => {
+    expect(render(null, en.checker, { status: 'failed' })).not.toContain('Delegation');
+    expect(renderToStaticMarkup(React.createElement(Panel, { activity: null, chain: 'sui', c: en.checker, status: 'failed' }))).not.toContain('Delegation');
   });
 
   it('a read wallet with no history says "None found", not a dash', async () => {

@@ -1,5 +1,6 @@
 // Standing approvals on the Wallets page (EN · ES · FR): the Approvals section on each Ethereum-family
-// wallet card and its "How it works" tab (src/components/dashboard/WalletApprovals.tsx).
+// wallet card and its "How it works" tab (src/components/dashboard/WalletApprovals.tsx), and the
+// EIP-7702 delegation block above the list (the `delegation…` keys).
 //
 // Donnie's rule (Nov 28, 2026): no approval is ever shown as safe. The word appears only in the negated
 // "Why none of these is safe" heading (his wording, Nov 28 review); nothing else calls an approval, a contract
@@ -83,6 +84,22 @@ export interface WalletApprovalsLocale {
 	howItWorks: HowItWorksItem[];
 	/** The GoPlus credit (a brand credit, the same English phrase in every language). */
 	poweredByGoPlus: string;
+	/**
+	 * EIP-7702 delegation (Dec 2026): the wallet itself runs a contract's code. Shown above the approvals,
+	 * under the same rule: never shown as fine, and a network that wasn't read is said so, never "none".
+	 */
+	delegationCount: (n: number) => string;
+	delegationTitle: string;
+	delegationLead: string;
+	delegationContract: string;
+	delegationNoFlag: string;
+	delegationClear: string;
+	delegationNotYours: string;
+	delegationContractLink: (explorer: string) => string;
+	delegationNone: (chains: string) => string;
+	delegationUnread: (chains: string) => string;
+	/** Its own "How it works" item, kept apart from the five approval items. */
+	delegationHow: HowItWorksItem;
 }
 
 const CHAIN_NAMES: Record<string, string> = {
@@ -168,6 +185,23 @@ export const en: WalletApprovalsLocale = {
 	failed: "Approvals couldn't be checked right now. Try again in a few minutes.",
 	howItWorksTitle: 'How it works',
 	poweredByGoPlus: 'Powered by GoPlus Security',
+	delegationCount: (n) => (n === 1 ? '1 delegation' : `${n} delegations`),
+	delegationTitle: 'Delegation',
+	delegationLead:
+		'This wallet has delegated to a contract (EIP-7702). The contract’s code now runs as the wallet, so it reaches everything the wallet holds on that network, not one token.',
+	delegationContract: 'Runs the code of',
+	delegationNoFlag: 'No flag. Still a risk until you clear it.',
+	delegationClear:
+		'To clear it, use the wallet app that set it up and switch the account back to a standard account. That takes a signature in your own wallet. Almstins never asks you to sign anything.',
+	delegationNotYours:
+		'If you didn’t set this up, treat this wallet’s key as exposed. Clearing the delegation won’t fix that: move what you can to a new wallet you created, and stop using this one.',
+	delegationContractLink: (x) => `See the contract on ${x}`,
+	delegationNone: (c) => `No delegation found on ${c}.`,
+	delegationUnread: (c) => `The delegation couldn’t be read on ${c}. That doesn’t mean there is none.`,
+	delegationHow: {
+		title: 'Delegation (EIP-7702)',
+		body: 'A wallet can sign one authorization that makes it run a contract’s code. Wallet apps use it for smart accounts; drainers use it to sweep whatever arrives. Almstins reads the wallet’s own code on each network: a delegated wallet’s code is a fixed marker followed by the contract’s address. A delegation is set per network. One that was signed but not yet submitted isn’t on the chain, so no tool can see it.',
+	},
 	howItWorks: [
 		{
 			title: 'What it reads',
@@ -267,6 +301,23 @@ export const es: WalletApprovalsLocale = {
 	failed: 'No se pudieron revisar las aprobaciones en este momento. Inténtalo de nuevo en unos minutos.',
 	howItWorksTitle: 'Cómo funciona',
 	poweredByGoPlus: 'Powered by GoPlus Security',
+	delegationCount: (n) => (n === 1 ? '1 delegación' : `${n} delegaciones`),
+	delegationTitle: 'Delegación',
+	delegationLead:
+		'Esta wallet delegó en un contrato (EIP-7702). El código del contrato ahora se ejecuta como la wallet, así que alcanza todo lo que la wallet tiene en esa red, no un solo token.',
+	delegationContract: 'Ejecuta el código de',
+	delegationNoFlag: 'Sin alerta. Sigue siendo un riesgo hasta que la quites.',
+	delegationClear:
+		'Para quitarla, usa la app de wallet que la configuró y vuelve a una cuenta estándar. Eso requiere una firma en tu propia wallet. Almstins nunca te pide firmar nada.',
+	delegationNotYours:
+		'Si tú no la configuraste, considera expuesta la clave de esta wallet. Quitar la delegación no lo arregla: mueve lo que puedas a una wallet nueva creada por ti y deja de usar esta.',
+	delegationContractLink: (x) => `Ver el contrato en ${x}`,
+	delegationNone: (c) => `No se encontró ninguna delegación en ${c}.`,
+	delegationUnread: (c) => `No se pudo leer la delegación en ${c}. Eso no significa que no exista.`,
+	delegationHow: {
+		title: 'Delegación (EIP-7702)',
+		body: 'Una wallet puede firmar una sola autorización que la hace ejecutar el código de un contrato. Las apps de wallet la usan para cuentas inteligentes; los drainers la usan para barrer todo lo que llega. Almstins lee el código de la propia wallet en cada red: el código de una wallet delegada es un marcador fijo y, a continuación, la dirección del contrato. La delegación se fija por red. Una firmada pero aún no enviada no está en la cadena, así que ninguna herramienta puede verla.',
+	},
 	howItWorks: [
 		{
 			title: 'Qué lee',
@@ -366,6 +417,23 @@ export const fr: WalletApprovalsLocale = {
 	failed: 'Les autorisations n’ont pas pu être vérifiées pour le moment. Réessayez dans quelques minutes.',
 	howItWorksTitle: 'Comment ça marche',
 	poweredByGoPlus: 'Powered by GoPlus Security',
+	delegationCount: (n) => (n === 1 ? '1 délégation' : `${n} délégations`),
+	delegationTitle: 'Délégation',
+	delegationLead:
+		'Ce portefeuille a délégué à un contrat (EIP-7702). Le code du contrat s’exécute désormais comme le portefeuille : il atteint tout ce que le portefeuille détient sur ce réseau, pas un seul jeton.',
+	delegationContract: 'Exécute le code de',
+	delegationNoFlag: 'Aucune alerte. Toujours un risque tant que vous ne la retirez pas.',
+	delegationClear:
+		'Pour la retirer, utilisez l’application de portefeuille qui l’a mise en place et revenez à un compte standard. Cela demande une signature dans votre propre portefeuille. Almstins ne vous demande jamais de signer quoi que ce soit.',
+	delegationNotYours:
+		'Si vous ne l’avez pas mise en place, considérez la clé de ce portefeuille comme exposée. Retirer la délégation n’y change rien : déplacez ce que vous pouvez vers un nouveau portefeuille créé par vous, et cessez d’utiliser celui-ci.',
+	delegationContractLink: (x) => `Voir le contrat sur ${x}`,
+	delegationNone: (c) => `Aucune délégation trouvée sur ${c}.`,
+	delegationUnread: (c) => `La délégation n’a pas pu être lue sur ${c}. Cela ne veut pas dire qu’il n’y en a pas.`,
+	delegationHow: {
+		title: 'Délégation (EIP-7702)',
+		body: 'Un portefeuille peut signer une seule autorisation qui lui fait exécuter le code d’un contrat. Les applications de portefeuille s’en servent pour les comptes intelligents ; les drainers s’en servent pour vider tout ce qui arrive. Almstins lit le code du portefeuille lui-même sur chaque réseau : le code d’un portefeuille délégué est un marqueur fixe suivi de l’adresse du contrat. Une délégation se fixe par réseau. Une délégation signée mais pas encore soumise n’est pas sur la chaîne : aucun outil ne peut la voir.',
+	},
 	howItWorks: [
 		{
 			title: 'Ce qui est lu',

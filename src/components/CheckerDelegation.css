@@ -1,0 +1,76 @@
+/* EIP-7702 delegation in the public wallet checker (CheckerDelegation.tsx). Amber by default, red
+   (poison-warning--red) when the checker's sources flag the contract. All colors via design tokens. */
+
+.checker-delegation {
+	margin: 0 0 1rem;
+	padding: 0.75rem 0.9rem;
+	font-size: 0.85rem;
+}
+
+.checker-delegation__title {
+	margin: 0 0 0.3rem;
+	font-weight: 700;
+}
+
+.checker-delegation__text {
+	margin: 0 0 0.5rem;
+}
+
+.checker-delegation__list {
+	margin: 0 0 0.5rem;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 0.5rem;
+}
+
+.checker-delegation__item {
+	display: grid;
+	gap: 0.15rem;
+	padding: 0.5rem 0.6rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 6px;
+	background: var(--surface-card);
+}
+
+.checker-delegation__chain {
+	font-weight: 700;
+}
+
+.checker-delegation__contract {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+}
+
+.checker-delegation__contract code {
+	font-family: monospace;
+	font-size: 0.8rem;
+	word-break: break-all;
+}
+
+.checker-delegation__contract a {
+	color: var(--accent);
+}
+
+.checker-delegation__check {
+	color: var(--text-secondary);
+}
+
+.poison-warning--red .checker-delegation__check {
+	color: var(--loss);
+	font-weight: 600;
+}
+
+.checker-delegation__note {
+	margin: 0;
+	font-size: 0.75rem;
+	color: var(--text-muted);
+}
+
+/* The Activity tab's line for a delegation that was found: a caution, never the plain row colour. */
+.activity-delegation__found {
+	color: var(--warning);
+	font-weight: 600;
+}
