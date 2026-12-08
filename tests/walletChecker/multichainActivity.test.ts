@@ -22,7 +22,9 @@ import {
   type WalletActivityResult,
 } from '../../src/lib/walletChecker';
 import { delegationSummary, showNewWalletNote, summarizeChains, type ActivityChain, type WalletActivity } from '../../src/lib/walletActivity';
-import { classifyExplorerError, readExplorerList, resetActivitySourceState } from '../../src/lib/evmActivity';
+import {
+  ACTIVITY_BUDGET_MS, classifyExplorerError, isRateLimitAnswer, readExplorerList, resetActivitySourceState, _setRateLimitRetryPauseMs,
+} from '../../src/lib/evmActivity';
 import { en, es, fr } from '../../src/i18n/walletChecker';
 
 /**
@@ -67,6 +69,8 @@ interface FakeChain {
   http?: number;
   /** Answer only newest-first (sort=desc) pages with this JSON body. */
   descBody?: unknown;
+  /** Answer this many calls to the chain with the rate-limit error, then answer normally. */
+  rateLimitFirst?: number;
 }
 
 let seq = 0;
@@ -103,6 +107,10 @@ function explorer(chainId: string, q: URLSearchParams): Response {
   }
   const c = chains[chainId] ?? {};
   if (c.http) return new Response('upstream error', { status: c.http });
+  if (c.rateLimitFirst && c.rateLimitFirst > 0) {
+    c.rateLimitFirst -= 1;
+    return json(RATE_LIMITED);
+  }
   if (c.body) return json(c.body);
   if (c.descBody && q.get('sort') === 'desc') return json(c.descBody);
   if (q.get('module') === 'proxy' && q.get('action') === 'eth_getTransactionCount') {
@@ -170,6 +178,8 @@ beforeEach(() => {
   alchemyReads = [];
   calls = [];
   resetActivitySourceState();
+  // A rate-limit answer is asked once more after a pause of one gate window; no pause here.
+  _setRateLimitRetryPauseMs(0);
   fetchMock.mockClear();
   vi.stubGlobal('fetch', fetchMock);
   vi.stubEnv('ETHERSCAN_API_KEY', KEY);
@@ -177,6 +187,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  _setRateLimitRetryPauseMs(null);
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -754,8 +765,11 @@ describe('a failed read says why in the server log (Dec 8, 2026)', () => {
     await read();
     expect(lines().some((l) => /^\[activity\] polygon etherscan (txlist|tokentx): answered: NOTOK Max calls per sec rate limit reached \(3\/sec\)$/.test(l))).toBe(true);
     expect(lines().some((l) => /^\[activity\] arbitrum etherscan (txlist|tokentx): HTTP 502 no JSON body$/.test(l))).toBe(true);
-    // One line for each chain, service and kind of failure, however many calls failed.
-    expect(lines().filter((l) => l.startsWith('[activity] polygon etherscan')).length).toBe(1);
+    // One line for each chain, service and kind of failure, however many calls failed: here the
+    // second ask after the rate limit, then the refusal that stood.
+    const polygon = lines().filter((l) => l.startsWith('[activity] polygon etherscan'));
+    expect(polygon.filter((l) => l.endsWith('(asking once more)')).length).toBe(1);
+    expect(polygon.filter((l) => !l.endsWith('(asking once more)')).length).toBe(1);
   });
 
   it('without an Alchemy key it says the code was not asked for', async () => {
@@ -781,6 +795,71 @@ describe('a failed read says why in the server log (Dec 8, 2026)', () => {
     chains['1'] = { txs: [sent(400, 0)] };
     await read();
     expect(lines()).toEqual([]);
+  });
+});
+
+describe('a rate-limit answer is asked once more (Dec 8, 2026)', () => {
+  // Etherscan refused the second three of every check's six first pages, so Polygon and Arbitrum
+  // read "could not be read right now" on every check. A refused call now waits one gate window
+  // and is asked again, once.
+  const historyCallsOn = (chainId: string) => explorerCalls(chainId)
+    .filter((u) => ['txlist', 'tokentx'].includes(u.searchParams.get('action') ?? ''));
+
+  it('a chain refused on the first ask is read on the second', async () => {
+    chains['1'] = { txs: [sent(400, 0)] };
+    chains['137'] = { txs: [sent(300, 0), sent(20, 1)], rateLimitFirst: 2 };
+    chains['42161'] = { tokens: [received(50)], rateLimitFirst: 2 };
+    const r = await read();
+    expect(checkedIds(r)).toEqual(['ethereum', 'polygon', 'arbitrum', 'avalanche']);
+    expect(chain(r, 'polygon')).toMatchObject({ firstSeen: isoDaysAgo(300), lastActivity: isoDaysAgo(20), txCount: 2 });
+    expect(chain(r, 'arbitrum')).toMatchObject({ firstSeen: isoDaysAgo(50), txCount: 0 });
+    // Two first pages, each refused once and asked once more. Never a third ask.
+    expect(historyCallsOn('137').length).toBe(4);
+    expect(historyCallsOn('42161').length).toBe(4);
+  });
+
+  it('a chain that answers at once is asked once: no extra calls', async () => {
+    chains['137'] = { txs: [sent(300, 0)] };
+    await read();
+    expect(historyCallsOn('137').length).toBe(2);
+    expect(historyCallsOn('1').length).toBe(2);
+  });
+
+  it('refused twice: not checked, and not asked a third time', async () => {
+    chains['42161'] = { body: RATE_LIMITED };
+    const r = await read();
+    expect(chain(r, 'arbitrum')).toMatchObject({ checked: false, reason: 'unavailable' });
+    expect(historyCallsOn('42161').length).toBe(4);
+  });
+
+  it('with no time left for the pause, the refusal stands and nothing more is asked', async () => {
+    _setRateLimitRetryPauseMs(ACTIVITY_BUDGET_MS + 1);
+    chains['137'] = { txs: [sent(300, 0)], rateLimitFirst: 2 };
+    const r = await read();
+    expect(chain(r, 'polygon')).toMatchObject({ checked: false, reason: 'unavailable' });
+    expect(historyCallsOn('137').length).toBe(2);
+  });
+
+  it('the second ask is logged as such; a read that then works logs no failure', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['137'] = { txs: [sent(300, 0)], rateLimitFirst: 2 };
+    await read();
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith('[activity] '));
+    warn.mockRestore();
+    expect(lines.length).toBe(1);
+    expect(lines[0]).toMatch(/^\[activity\] polygon etherscan (txlist|tokentx): answered: NOTOK Max calls per sec rate limit reached \(3\/sec\) \(asking once more\)$/);
+  });
+
+  it('isRateLimitAnswer: only an error answer that says so', () => {
+    expect(isRateLimitAnswer(RATE_LIMITED)).toBe(true);
+    expect(isRateLimitAnswer({ status: '0', message: 'NOTOK', result: 'Max rate limit reached' })).toBe(true);
+    expect(isRateLimitAnswer(FREE_PLAN)).toBe(false);
+    expect(isRateLimitAnswer({ status: '0', message: 'No transactions found', result: [] })).toBe(false);
+    // A status 1 answer that only mentions a rate limit is a real answer.
+    expect(isRateLimitAnswer({ status: '1', message: 'OK-Missing/Invalid API Key, rate limit of 1/5sec applied', result: [] })).toBe(false);
+    expect(isRateLimitAnswer({ jsonrpc: '2.0', id: 1, result: '0x' })).toBe(false);
+    expect(isRateLimitAnswer(null)).toBe(false);
   });
 });
 
