@@ -26,8 +26,11 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { db } from '@/lib/db';
 import { getCache, setCache } from '@/lib/tursoCache';
 import { json } from '@/lib/http';
+import { formatDate } from '@/lib/format';
 import { laterSyncAt, latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
 import { completenessCacheKey } from '@/lib/yearEnd/completenessCache';
+import { yearBeforeFirstRecord } from '@/lib/yearEnd/recordMonths';
+import { firstRecordAt as readFirstRecordAt, recordsByMonth } from '@/lib/yearEnd/recordMonthsQuery';
 
 export const prerender = false;
 
@@ -57,6 +60,10 @@ export interface CompletenessPayload {
 	grade:      string;       // A B C D F
 	label:      string;       // "Excellent", "Good", etc.
 	pillars:    Pillar[];
+	/** Records in each month of the year, January first (the month strip under the bar). */
+	months:     number[];
+	/** When the account's first record happened, as stored, or null (src/lib/yearEnd/recordMonths.ts). */
+	firstRecordAt: string | null;
 	cached:     boolean;
 }
 
@@ -102,6 +109,8 @@ export const GET: APIRoute = async ({ request }) => {
 			missingBasisResult,
 			lifecycleResult,
 			pipelineRunResult,
+			months,
+			firstRecordAt,
 		] = await Promise.all([
 
 			// 1. Review queue — unresolved items for any year (they pile up)
@@ -169,6 +178,10 @@ export const GET: APIRoute = async ({ request }) => {
 				      LIMIT 1`,
 				args: [tenantId],
 			}).catch(() => ({ rows: [] })),  // table may not exist yet
+
+			// 7. Records per month of the year, and the account's first record (the month strip)
+			recordsByMonth(tenantId, year),
+			readFirstRecordAt(tenantId),
 		]);
 
 		type DbRow = Record<string, unknown>;
@@ -263,8 +276,23 @@ export const GET: APIRoute = async ({ request }) => {
 		const hasData = importTotal > 0 || lifecycleCount > 0;
 		const hasEnough = importTotal + lifecycleCount >= 5;
 
+		// A year that ends before the account's first record is not a gap: the account was not in
+		// use yet. Not applicable, full marks, like Wallet Sync for an account with no wallets.
+		const beforeHistory = !hasData && yearBeforeFirstRecord(firstRecordAt, year);
+		const firstMonthName = firstRecordAt
+			? formatDate(`${firstRecordAt.slice(0, 7)}-01`, 'en', { style: 'monthYearLong', timeZone: 'UTC' })
+			: '';
+
 		const dataScore = !hasData ? 0 : !hasEnough ? Math.round(PILLAR_MAX * 0.5) : PILLAR_MAX;
-		const p4: Pillar = {
+		const p4: Pillar = beforeHistory ? {
+			key: 'transaction_data', label: 'Transaction Data',
+			score: PILLAR_MAX, maxScore: PILLAR_MAX,
+			status: 'na',
+			issueCount: 0,
+			detail: `Your records start in ${firstMonthName}, after ${year}`,
+			issues: [],
+			link: '/dashboard/transactions',
+		} : {
 			key: 'transaction_data', label: 'Transaction Data',
 			score: dataScore, maxScore: PILLAR_MAX,
 			status: !hasData ? 'error' : !hasEnough ? 'warning' : 'ok',
@@ -372,7 +400,7 @@ export const GET: APIRoute = async ({ request }) => {
 		const score = Math.round((totalEarned / MAX_SCORE) * 100);
 		const { grade, label } = gradeFrom(score);
 
-		const payload: CompletenessPayload = { ok: true, year, score, grade, label, pillars, cached: false };
+		const payload: CompletenessPayload = { ok: true, year, score, grade, label, pillars, months, firstRecordAt, cached: false };
 		await setCache(cacheKey, payload, CACHE_TTL);
 
 		return json(payload);

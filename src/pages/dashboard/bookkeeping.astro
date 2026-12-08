@@ -24,6 +24,9 @@ import { loadCounterparties, splitQuarantinedDust } from '../../lib/quarantineBo
 import { getQuarantine } from '@/i18n/components/quarantine';
 import { latestSyncRunSql, parseSyncRunAt } from '@/lib/sync/syncRunAt';
 import '../../components/poisoning/quarantine.css';
+import '../../components/dashboard/recordMonths.css';
+import { defaultBookkeepingYear } from '@/lib/yearEnd/recordMonths';
+import { yearHasRecords } from '@/lib/yearEnd/recordMonthsQuery';
 
 const lang = getLang(Astro.request);
 const t = getBookkeeping(lang);
@@ -41,11 +44,13 @@ const canDownloadPdf = canDownloadYearSummaryPdf(activePlan.id, tenantId);
 const canDownloadHistory = canDownloadHistoryByWallet(activePlan.id, tenantId);
 const canCsv = canDownloadBookkeepingCsv(activePlan.id);
 
-// Year selector — default to last year
+// Year selector: last year when the account has records in it, otherwise this year
+// (src/lib/yearEnd/recordMonths.ts), so someone who started this year lands on their own records.
 const currentYear = new Date().getFullYear();
-const defaultYear = currentYear - 1;
 const yearParam   = Astro.url.searchParams.get('year');
-const selectedYear = yearParam ? Number(yearParam) : defaultYear;
+const selectedYear = yearParam
+  ? Number(yearParam)
+  : defaultBookkeepingYear(currentYear, await yearHasRecords(tenantId, currentYear - 1));
 
 const bd      = await buildAnnualBreakdown(tenantId, selectedYear, 'fifo', undefined, 'auto');
 
@@ -345,6 +350,20 @@ const syncRelative = !hasSync ? '' :
         {canTax && (
           <a href="/year-summary" class="readiness-bar__link">{t.readinessLink}</a>
         )}
+      </div>
+      <!-- Records by month (src/lib/yearEnd/recordMonths.ts), filled from the completeness answer. -->
+      <div class="record-months" id="record-months" hidden
+        data-lang={lang}
+        data-label={t.recordMonthsLabel}
+        data-starts={t.recordsStartIn}
+        data-none={t.recordsNone}
+        data-gap={t.recordsGap}
+        data-tip={t.recordsMonthTip}
+        data-tip-one={t.recordsMonthTipOne}
+        data-first={t.recordsFirst}>
+        <div class="record-months__cells" id="record-months-cells" role="img"></div>
+        <div class="record-months__labels" id="record-months-labels" aria-hidden="true"></div>
+        <p class="record-months__note" id="record-months-note"></p>
       </div>
     </div>
 
@@ -1339,6 +1358,8 @@ const syncRelative = !hasSync ? '' :
 
   <script>
     // ── Tax Readiness Bar ──────────────────────────────────────────────────────
+    import { monthStates, gapRanges } from '@/lib/yearEnd/recordMonths';
+    import { formatDate, toLang } from '@/lib/format';
     (async () => {
       const bar   = document.getElementById('readiness-bar');
       const fill  = document.getElementById('readiness-fill') as HTMLElement | null;
@@ -1370,6 +1391,57 @@ const syncRelative = !hasSync ? '' :
           : data.label;
       }
 
+      // The month strip: one cell per month, filled where the account has records, with Mar, Jun,
+      // Sep and Dec labelled, a marker on the first record's month, and one plain line under it.
+      function renderRecordMonths(y: number, counts: number[], first: string | null) {
+        const box = document.getElementById('record-months');
+        const cells = document.getElementById('record-months-cells');
+        const labels = document.getElementById('record-months-labels');
+        const note = document.getElementById('record-months-note');
+        if (!box || !cells || !labels || !note || counts.length !== 12) return;
+        const d = box.dataset;
+        const lang = toLang(d.lang);
+        const now = new Date();
+        const states = monthStates(counts, y, first, { year: now.getFullYear(), month: now.getMonth() + 1 });
+        const monthName = (m: number, style: 'short' | 'long') =>
+          formatDate(`${y}-${String(m).padStart(2, '0')}-01`, lang, { style: style === 'short' ? 'monthShort' : 'monthLong', timeZone: 'UTC' });
+        const firstInYear = first && Number(first.slice(0, 4)) === y ? Number(first.slice(5, 7)) : null;
+
+        cells.replaceChildren(...states.map((state, i) => {
+          const cell = document.createElement('span');
+          cell.className = `record-months__cell record-months__cell--${state}`;
+          if (firstInYear === i + 1) cell.classList.add('record-months__cell--first');
+          const n = counts[i];
+          cell.title = (n === 1 ? d.tipOne ?? '' : d.tip ?? '')
+            .replace('{month}', `${monthName(i + 1, 'long')} ${y}`)
+            .replace('{count}', n.toLocaleString(lang));
+          return cell;
+        }));
+        cells.setAttribute('aria-label', (d.label ?? '').replace('{year}', String(y)));
+        labels.replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+          const span = document.createElement('span');
+          const m = i + 1;
+          span.textContent = m % 3 === 0 ? monthName(m, 'short') : firstInYear === m ? '▲' : '';
+          if (firstInYear === m && m % 3 !== 0) span.title = d.first ?? '';
+          return span;
+        }));
+
+        const firstLong = first ? formatDate(`${first.slice(0, 7)}-01`, lang, { style: 'monthYearLong', timeZone: 'UTC' }) : '';
+        const gaps = gapRanges(states);
+        let line = '';
+        if (first && Number(first.slice(0, 4)) > y) line = (d.starts ?? '').replace('{month}', firstLong);
+        else if (states.every((s) => s !== 'records')) line = (d.none ?? '').replace('{year}', String(y));
+        else if (firstInYear && firstInYear > 1) line = (d.starts ?? '').replace('{month}', firstLong);
+        if (gaps.length) {
+          const list = gaps.slice(0, 2).map(([a, b]) => a === b ? monthName(a, 'short') : `${monthName(a, 'short')}–${monthName(b, 'short')}`);
+          const gapLine = (d.gap ?? '').replace('{months}', list.join(', '));
+          line = line ? `${line} ${gapLine}` : gapLine;
+        }
+        note.textContent = line;
+        note.hidden = !line;
+        box.hidden = false;
+      }
+
       try {
         const res  = await fetch(`/api/yearEnd/completeness?year=${year}`);
         if (!res.ok) return;
@@ -1384,6 +1456,7 @@ const syncRelative = !hasSync ? '' :
         score.textContent     = `${pct}%`;
         score.style.color     = color;
         label.textContent     = buildLabel(data);
+        if (Array.isArray(data.months)) renderRecordMonths(Number(year), data.months, data.firstRecordAt ?? null);
       } catch {
         // silent — bar stays in loading state
       }

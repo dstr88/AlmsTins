@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 7, 2026</time>
           <div class="entry-body">
+            <p>Bookkeeping now shows where your records are, month by month. Under the completeness bar, one small block per month is filled where you have records and amber where a month inside your history is empty, with Mar, Jun, Sep and Dec marked and a marker on the month your records start; hover a month to see its count. A year that ends before your first record no longer counts as missing data, so an account started this year no longer reads "No transaction data found" for last year. Bookkeeping also opens on last year only when you have records in it, and on this year otherwise.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 7, 2026</time>
+          <div class="entry-body">
             <p>Sync now on the Bookkeeping and Transactions pages now syncs every wallet with its own chain: Bitcoin, Litecoin, Solana, Tron and XPR Network as well as Ethereum, Polygon and Avalanche. Before, it read only those three and did nothing for the others. If it runs out of time before the last wallets, it says how many are left, and pressing it again picks them up. Bitcoin, Litecoin, Tron and XPR wallets now record when they were last synced, so the Bookkeeping page no longer says "On-chain transactions never synced" and the completeness bar no longer calls them stale right after a sync. The Vault total and the completeness bar now show a sync's result at once; the Vault could show the old total for up to 90 seconds, and the bar for over an hour.</p>
           </div>
         </article>

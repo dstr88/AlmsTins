@@ -204,8 +204,10 @@ export function formatPercent(fraction: number, lang: Lang, maximumFractionDigit
  *   dayMonth Oct 25 · 25 oct · 25 oct.
  *   monthYearLong  October 2026 · octubre de 2026 · octobre 2026
  *   monthYearShort Oct 26 · oct 26 · oct. 26
+ *   monthShort     Oct · oct · oct.
+ *   monthLong      October · octubre · octobre
  */
-export type DateStyle = 'medium' | 'long' | 'short' | 'numeric' | 'dayMonth' | 'monthYearLong' | 'monthYearShort';
+export type DateStyle = 'medium' | 'long' | 'short' | 'numeric' | 'dayMonth' | 'monthYearLong' | 'monthYearShort' | 'monthShort' | 'monthLong';
 
 const DATE_STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
 	medium: { year: 'numeric', month: 'short', day: 'numeric' },
@@ -215,6 +217,8 @@ const DATE_STYLES: Record<DateStyle, Intl.DateTimeFormatOptions> = {
 	dayMonth: { month: 'short', day: 'numeric' },
 	monthYearLong: { year: 'numeric', month: 'long' },
 	monthYearShort: { year: '2-digit', month: 'short' },
+	monthShort: { month: 'short' },
+	monthLong: { month: 'long' },
 };
 
 export interface DateOptions {

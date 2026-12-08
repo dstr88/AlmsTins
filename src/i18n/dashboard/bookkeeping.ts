@@ -33,6 +33,20 @@ export interface BookkeepingLocale {
   // Record-completeness bar (the link is shown to the owner only)
   readinessCalculating: string;
   readinessLink: string;
+  // Records by month, under the completeness bar (src/lib/yearEnd/recordMonths.ts).
+  /** Screen-reader name of the strip: "Records by month, {year}" */
+  recordMonthsLabel: string;
+  /** "Your records start in {month}." ({month} is "September 2026") */
+  recordsStartIn: string;
+  /** "No records in {year}." */
+  recordsNone: string;
+  /** "No records in {months}." ({months} is "Apr–Jul, Oct") */
+  recordsGap: string;
+  /** Hover on a month: "{month}: {count} records" */
+  recordsMonthTip: string;
+  recordsMonthTipOne: string;
+  /** Hover on the first record's marker. */
+  recordsFirst: string;
 
   // On-chain transaction-sync freshness strip
   txSyncedPrefix: string;
@@ -133,6 +147,13 @@ export const en: BookkeepingLocale = {
 
   readinessCalculating: 'Checking record completeness…',
   readinessLink: 'Year Summary →',
+  recordMonthsLabel: 'Records by month, {year}',
+  recordsStartIn: 'Your records start in {month}.',
+  recordsNone: 'No records in {year}.',
+  recordsGap: 'No records in {months}.',
+  recordsMonthTip: '{month}: {count} records',
+  recordsMonthTipOne: '{month}: 1 record',
+  recordsFirst: 'First record',
   txSyncedPrefix: 'On-chain transactions synced',
   txSyncedNever: 'On-chain transactions never synced',
   syncStaleNote: 'May be out of date — sync to pull the latest.',
@@ -220,6 +241,13 @@ export const es: BookkeepingLocale = {
 
   readinessCalculating: 'Comprobando si los registros están completos…',
   readinessLink: 'Resumen anual →',
+  recordMonthsLabel: 'Registros por mes, {year}',
+  recordsStartIn: 'Tus registros empiezan en {month}.',
+  recordsNone: 'No hay registros en {year}.',
+  recordsGap: 'No hay registros en {months}.',
+  recordsMonthTip: '{month}: {count} registros',
+  recordsMonthTipOne: '{month}: 1 registro',
+  recordsFirst: 'Primer registro',
   txSyncedPrefix: "Transacciones on-chain sincronizadas",
   txSyncedNever: "Transacciones on-chain nunca sincronizadas",
   syncStaleNote: "Puede estar desactualizado — sincroniza para obtener lo último.",
@@ -307,6 +335,13 @@ export const fr: BookkeepingLocale = {
 
   readinessCalculating: 'Vérification de l\'exhaustivité des registres…',
   readinessLink: 'Récapitulatif annuel →',
+  recordMonthsLabel: 'Enregistrements par mois, {year}',
+  recordsStartIn: 'Vos enregistrements commencent en {month}.',
+  recordsNone: 'Aucun enregistrement en {year}.',
+  recordsGap: 'Aucun enregistrement en {months}.',
+  recordsMonthTip: '{month} : {count} enregistrements',
+  recordsMonthTipOne: '{month} : 1 enregistrement',
+  recordsFirst: 'Premier enregistrement',
   txSyncedPrefix: "Transactions on-chain synchronisées",
   txSyncedNever: "Transactions on-chain jamais synchronisées",
   syncStaleNote: "Peut être obsolète — synchronisez pour les dernières.",

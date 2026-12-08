@@ -85,6 +85,10 @@ export const items: FaqItem[] = [
 
         <p>
           En bas de la page, la <strong>vue Reconciliation</strong> compare les soldes calculés par le pipeline avec ce que vos wallets et exchanges en direct affichent réellement — afin que vous puissiez repérer les données manquantes avant qu'elles ne deviennent un problème à la période fiscale.
+        </p>
+
+        <p>
+          En haut de la page, une barre mesure à quel point vos enregistrements sont complets pour l'année choisie. Juste en dessous, un petit bloc par mois montre où vous avez des enregistrements : les mois remplis en ont, un mois ambre est un mois vide au milieu de votre historique, et les mois avant votre premier enregistrement ou encore à venir restent neutres. Survolez un mois pour voir combien d'enregistrements il contient. Une année qui se termine avant votre premier enregistrement n'est pas comptée comme un manque. La page s'ouvre sur l'année dernière si vous y avez des enregistrements, et sur l'année en cours sinon.
         </p>`,
   },
   {

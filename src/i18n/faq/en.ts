@@ -87,6 +87,10 @@ export const items: FaqItem[] = [
 
         <p>
           At the bottom of the page, the <strong>Reconciliation view</strong> compares the balances the pipeline computed against what your live wallets and exchanges actually show — so you can spot missing data before it becomes a problem at tax time.
+        </p>
+
+        <p>
+          Near the top, a bar scores how complete your records are for the year you picked. Under it, one small block per month shows where you have records: filled months have them, an amber month is an empty month inside your history, and months before your first record or still to come stay plain. Hover a month to see how many records it holds. A year that ends before your first record isn't counted as a gap. The page opens on last year if you have records in it, and on this year if you don't.
         </p>`,
   },
   {
