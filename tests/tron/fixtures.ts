@@ -13,6 +13,9 @@ export const HEX_CAROL = '41' + '33'.repeat(20);
 export const ALICE = tronAddressFromHex(HEX_ALICE)!;
 export const BOB = tronAddressFromHex(HEX_BOB)!;
 export const CAROL = tronAddressFromHex(HEX_CAROL)!;
+/** An invented token contract (a TRC-20 token no one deployed). */
+export const HEX_TOKEN = '41' + '44'.repeat(20);
+export const TOKEN = tronAddressFromHex(HEX_TOKEN)!;
 export const USDT = TRON_USDT_CONTRACT;
 
 /** A transaction id: 64 hex digits made from a number. */
@@ -72,9 +75,14 @@ export function contractCallTx(n: number, fromHex: string) {
 
 /** One entry of GET /v1/accounts/{address}/transactions/trc20. */
 export function usdtTx(n: number, from: string, to: string, units: string, contract = USDT) {
+	return tokenTx(n, from, to, units, { contract, symbol: 'USDT', decimals: 6, name: 'Tether USD' });
+}
+
+/** The same list's entry for any TRC-20 token. */
+export function tokenTx(n: number, from: string, to: string, units: string, token: { contract: string; symbol: string; decimals: number | string; name?: string }) {
 	return {
 		transaction_id: TXID(n),
-		token_info: { symbol: 'USDT', address: contract, decimals: 6, name: 'Tether USD' },
+		token_info: { symbol: token.symbol, address: token.contract, decimals: token.decimals, name: token.name ?? token.symbol },
 		block_timestamp: AT(n),
 		from,
 		to,

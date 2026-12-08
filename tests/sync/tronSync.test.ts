@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assertInsertColumnsExist, migrationColumns } from '../helpers/migrationColumns';
 import { MemoryTables, type MemRow } from '../helpers/memoryTable';
-import { ALICE, AT, BOB, CAROL, HEX_ALICE, HEX_BOB, HEX_CAROL, TXID, accountAnswer, contractCallTx, fakeFetch, page, trxTx, usdtTx } from '../tron/fixtures';
+import { ALICE, AT, BOB, CAROL, HEX_ALICE, HEX_BOB, HEX_CAROL, TOKEN, TXID, accountAnswer, contractCallTx, fakeFetch, page, tokenTx, trxTx, usdtTx } from '../tron/fixtures';
+import { tronAddressFromHex } from '../../src/lib/tron/address';
 
 /**
  * A Tron wallet gets a balance snapshot and its TRX and USDT transfer history.
@@ -211,6 +212,57 @@ describe('syncTronAddress', () => {
 			expect.objectContaining({ symbol: 'USDT', amount: 125.5, priceUsd: 1, valueUsd: 125.5, tokenAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t' }),
 		]);
 		expect(snap.totals_usd).toBe(150.5);
+	});
+
+	it('stores every TRC-20 token: other tokens unpriced as SYMBOL@contract, a fake USDT never as USDT, a zero-value transfer as dust', async () => {
+		const FAKE = tronAddressFromHex('41' + '55'.repeat(20))!;
+		env.usdt = [
+			usdtTx(2, BOB, ALICE, '500000000'),
+			tokenTx(5, BOB, ALICE, '3000000000000000000', { contract: TOKEN, symbol: 'ABC', decimals: 18 }),
+			usdtTx(6, CAROL, ALICE, '9000000', FAKE),
+			usdtTx(7, ALICE, CAROL, '0'),
+		];
+		state.wallets.push(wallet('w-alice', ALICE, ['tron']));
+		const { syncTronAddress } = await load();
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+
+		const tokenRows = importRows().filter((r) => r.asset_symbol !== 'TRX').sort((a, b) => String(a.timestamp_utc).localeCompare(String(b.timestamp_utc)));
+		expect(tokenRows.map((r) => [r.asset_symbol, r.direction, Number(r.amount), r.native_usd ?? null, r.category ?? null])).toEqual([
+			['USDT', 'in', 500, 500, null],
+			[`ABC@${TOKEN}`, 'in', 3, null, null],
+			[`USDT@${FAKE}`, 'in', 9, null, null],
+			['USDT', 'out', 0, 0, 'dust'],
+		]);
+	});
+
+	it('lists a held token once its name is known, unpriced; leaves out a token that claims USDT at another contract', async () => {
+		const FAKE = tronAddressFromHex('41' + '55'.repeat(20))!;
+		env.usdt = [
+			tokenTx(5, BOB, ALICE, '1000000000000000000', { contract: TOKEN, symbol: 'ABC', decimals: 18 }),
+			usdtTx(6, CAROL, ALICE, '9000000', FAKE),
+		];
+		env.account = accountAnswer({ sun: 40_000_000, usdtUnits: '125500000', otherTokens: [{ [TOKEN]: '2000000000000000000' }, { [FAKE]: '9000000' }] });
+		state.wallets.push(wallet('w-alice', ALICE, ['tron']));
+		const { syncTronAddress } = await load();
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+
+		// First snapshot: names unknown, so only TRX and USDT; rewritten once the history named ABC.
+		expect(state.snapshots).toHaveLength(2);
+		const before = JSON.parse(String(state.snapshots[0].payload_json));
+		expect(before.map((t: { symbol: string }) => t.symbol)).toEqual(['TRX', 'USDT']);
+		const after = JSON.parse(String(state.snapshots[1].payload_json));
+		expect(after).toEqual([
+			expect.objectContaining({ symbol: 'TRX' }),
+			expect.objectContaining({ symbol: 'USDT', valueUsd: 125.5 }),
+			{ symbol: `ABC@${TOKEN}`, amount: 2, priceUsd: null, valueUsd: null, tokenAddress: TOKEN },
+		]);
+		expect(state.snapshots[1].totals_usd).toBe(state.snapshots[0].totals_usd);
+
+		// The next sync knows the names at once: one snapshot, the same list.
+		state.snapshots = [];
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+		expect(state.snapshots).toHaveLength(1);
+		expect(JSON.parse(String(state.snapshots[0].payload_json)).map((t: { symbol: string }) => t.symbol)).toEqual(['TRX', 'USDT', `ABC@${TOKEN}`]);
 	});
 
 	it('adds nothing the second time, and starts each list from where it was read to', async () => {
