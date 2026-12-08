@@ -15,7 +15,8 @@
  * Not tax documents, and not gated here: the Year Summary PDF and proof bundle (Unlimited
  * or owner, src/lib/yearSummaryAccess.ts), the bookkeeping Needs Attention and Income CSV
  * sections (any paid plan: lists of records with no basis, gain/loss or holding term), the
- * tables and totals shown on Bookkeeping, and the completeness score shown there.
+ * tables and totals shown on Bookkeeping, and the completeness score (the endpoint Bookkeeping's
+ * wallets-read bar also reads).
  *
  * Access is decided by the signed-in tenant only. There is no passphrase or cookie way in
  * (the old TAX_SECRET passphrase path was removed on Oct 12 2026).

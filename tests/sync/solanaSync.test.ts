@@ -162,7 +162,8 @@ describe('syncSolanaAddress', () => {
 	it('scopes every statement it sends by the tenant', async () => {
 		await syncSolanaAddress(TENANT, wallet);
 		// The schema check for counterparty_address (once per process) reads no row.
-		const rowStatements = state.calls.filter((c) => !/information_schema|^\s*ALTER TABLE/i.test(c.sql));
+		// Clearing the tenant's cached completeness answer is keyed by a pattern built from the tenant.
+		const rowStatements = state.calls.filter((c) => !/information_schema|^\s*ALTER TABLE|^\s*DELETE FROM cache/i.test(c.sql));
 		expect(rowStatements.length).toBeGreaterThan(0);
 		for (const c of rowStatements) expect(c.args).toContain(TENANT);
 	});

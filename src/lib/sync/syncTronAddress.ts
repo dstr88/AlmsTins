@@ -18,7 +18,8 @@
  * Every TRC-20 token is read. Tether's own contract is USDT, valued at $1; TRX is valued at its UTC
  * day's price; every other token is stored as 'SYMBOL@contract' (src/lib/tron/assets.ts) and left
  * unpriced, so it is counted but never valued, and a token that calls itself USDT is never USDT.
- * A zero-value transfer is stored with the category 'dust': it moves nothing, but it is the usual
+ * A zero-value transfer, and TRX worth under a cent (isTronDust), is stored with the category
+ * 'dust': it moves nothing, but it is the usual
  * shape of address poisoning, and the poisoning rules read it from the history
  * (src/lib/poisoningFlags.ts). A token whose name carries a link, or that claims a ticker it does
  * not own (classifyContract), is left out of the balance snapshot, the way EVM wallets drop them;
@@ -53,6 +54,34 @@ import type { TronRequestOptions } from '@/lib/tron/client';
 import type { WalletSyncStats } from '@/lib/sync/syncTransactions';
 
 const SOURCE = 'tron';
+
+/** TRX below this many coins counts as dust when its day price is not known (0.01 TRX is well under a cent). */
+export const TRX_DUST_MAX_AMOUNT = 0.01;
+
+/**
+ * Dust: a transfer that moved nothing worth recording. Any zero-value transfer (the poisoning
+ * kind), and TRX worth under a cent: 0.000001 TRX, the smallest amount Tron allows, is sent to
+ * plant look-alike addresses and rounds to $0.00, which the bar once read as a missing price.
+ */
+export function isTronDust(asset: string, amount: number, nativeUsd: number | null): boolean {
+	if (amount === 0) return true;
+	if (asset !== TRX_SYMBOL) return false;
+	return nativeUsd !== null ? nativeUsd < 0.01 : Math.abs(amount) < TRX_DUST_MAX_AMOUNT;
+}
+
+/**
+ * Marks the wallet's stored TRX rows under TRX_DUST_MAX_AMOUNT as dust (rows stored before the
+ * rule, Dec 2026). Leaves a row the user or another rule already categorised. Best-effort.
+ */
+async function markStoredTronDust(tenantId: string, walletId: string): Promise<void> {
+	await db.execute({
+		sql: `UPDATE import_transactions SET category = 'dust'
+		      WHERE tenant_id = ? AND wallet_id = ? AND source = ? AND asset_symbol = ?
+		        AND ABS(CAST(amount AS DOUBLE PRECISION)) < ?
+		        AND (category IS NULL OR category = '')`,
+		args: [tenantId, walletId, SOURCE, TRX_SYMBOL, TRX_DUST_MAX_AMOUNT],
+	}).catch((err) => console.warn('[tron-sync] could not mark stored dust', err instanceof Error ? err.message : err));
+}
 
 /**
  * A sync stops starting new pages after this long. A web request must answer within Render's 30
@@ -348,6 +377,9 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 	const dayCache = new Map<string, DayPrice | null>();
 	let dayBudget = MAX_PRICE_DAYS_PER_SYNC;
 
+	// How far each list has been read: this run's last page, else the mark an earlier sync left.
+	const reached: Record<TronStream, number | null> = { trc20: trc20Cursor, trx: trxCursor };
+
 	const read = await readTronHistory(address, {
 		...opts,
 		after: { trc20: tronReadFrom(trc20Cursor, null), trx: tronReadFrom(trxCursor, trxNewest) },
@@ -408,9 +440,9 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 						txHash: t.txId,
 						direction: t.direction,
 						assetSymbol: t.asset,
-						// A zero-value transfer moved nothing: it is kept for the poisoning rules, out of
-						// Needs Attention like any other dust.
-						category: t.amount === 0 ? 'dust' : null,
+						// A zero-value transfer, or TRX worth under a cent, moved nothing that counts: it is
+						// kept for the poisoning rules, out of Needs Attention like any other dust.
+						category: isTronDust(t.asset, t.amount, r.nativeUsd) ? 'dust' : null,
 						notes: null,
 						rowHash: r.rowHash,
 						counterparty: t.counterparty,
@@ -430,7 +462,10 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 				});
 			}
 			// Only after the page is stored: the next sync starts from here.
-			if (lastSeenMs !== null) await writeCursor(tenantId, walletId, stream, lastSeenMs);
+			if (lastSeenMs !== null) {
+				await writeCursor(tenantId, walletId, stream, lastSeenMs);
+				reached[stream] = lastSeenMs;
+			}
 		},
 	});
 
@@ -444,8 +479,13 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 		});
 	}
 
+	await markStoredTronDust(tenantId, walletId);
+
 	// The history read did not fail (a failed page throws above): record the sync time.
-	await recordSyncRun(tenantId, walletId, 'tron');
+	// Read through now when both lists reached the present, else through the older of the two
+	// marks (null when a list has none yet: nothing to claim).
+	const partialThrough = reached.trc20 !== null && reached.trx !== null ? new Date(Math.min(reached.trc20, reached.trx)).toISOString() : null;
+	await recordSyncRun(tenantId, walletId, 'tron', read.complete ? undefined : partialThrough);
 
 	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
 }

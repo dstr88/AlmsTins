@@ -25,6 +25,7 @@ import { logActivity } from '@/lib/activityLog';
 import { insertImportBatch } from '@/lib/importRows';
 import { canonicalAddress } from '@/lib/wallets-service';
 import { syncRunAtNow } from '@/lib/sync/syncRunAt';
+import { forgetCompleteness } from '@/lib/networth/summaryCache';
 import type { Wallet } from '@/lib/wallets';
 import type { WalletSyncStats } from '@/lib/sync/syncTransactions';
 
@@ -304,6 +305,7 @@ export async function syncSolanaAddress(
 		        last_run_at    = excluded.last_run_at`,
 		args: [walletId, SOLANA_CHAIN, tenantId, newestSignature ?? now, syncRunAtNow()],
 	});
+	await forgetCompleteness(tenantId);
 
 	return { inserted, skipped: normRows.length - inserted, txCount: sigs.length };
 }

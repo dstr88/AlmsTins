@@ -760,6 +760,23 @@
   .year-bar { padding: .75rem 1.25rem; }
 }
 
+/* ── Record-completeness grade (under the year bar) ─────────────────────────── */
+.year-grade {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.75rem 2.25rem 0;
+  flex-wrap: wrap;
+}
+.year-grade[hidden] { display: none; }
+.year-grade__letter { font-size: 1.25rem; font-weight: 800; color: var(--text-primary); }
+.year-grade__score { font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); }
+.year-grade__label { font-size: 0.85rem; color: var(--text-muted); flex: 1; min-width: 12rem; }
+.year-grade--good .year-grade__letter { color: var(--accent); }
+.year-grade--fair .year-grade__letter { color: var(--warning); }
+.year-grade--poor .year-grade__letter { color: var(--loss); }
+@media (max-width: 700px) { .year-grade { padding: 0.6rem 1.25rem 0; } }
+
 /* ── Aave deposits — potential tax events (review surface) ─────────────────── */
 .aave-tax { margin: 1.5rem 0; padding: 1.25rem; border-radius: 14px; background: var(--surface-card); border: 1px solid var(--border-subtle); }
 .aave-tax__head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }

@@ -31,6 +31,11 @@ export async function forgetNetworthSummary(tenantId: string): Promise<void> {
 	} catch (err) {
 		console.warn('[networth] summary cache invalidation failed', err instanceof Error ? err.message : err);
 	}
+	await forgetCompleteness(tenantId);
+}
+
+/** Drops every year's completeness bar for the tenant (a sync or a new balance changes it). Best-effort. */
+export async function forgetCompleteness(tenantId: string): Promise<void> {
 	try {
 		await db.execute({ sql: `DELETE FROM cache WHERE cache_key LIKE ?`, args: [completenessCachePattern(tenantId)] });
 	} catch (err) {
