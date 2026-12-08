@@ -19,6 +19,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
+import { recordSyncRun } from '@/lib/sync/syncRunAt';
 import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 import { runTransferMatching } from '@/lib/transferMatcher';
 import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
@@ -295,6 +296,9 @@ export async function syncXprAddress(tenantId: string, rawName: string, knownWal
 			});
 		},
 	});
+
+	// The history read did not fail (a failed page throws above): record the sync time.
+	await recordSyncRun(tenantId, walletId, SOURCE);
 
 	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
 }

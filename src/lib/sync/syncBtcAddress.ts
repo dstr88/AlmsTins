@@ -18,6 +18,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 import { db } from '@/lib/db';
+import { recordSyncRun } from '@/lib/sync/syncRunAt';
 import { getTickersUSD } from '@/lib/coinpaprikaProvider';
 import { runTransferMatching } from '@/lib/transferMatcher';
 import { autoClassifyOwnWalletTransfers } from '@/lib/autoClassify';
@@ -335,6 +336,10 @@ export async function syncUtxoAddress(
 	});
 
 	await recordRowPrices({ tenantId, chain, accountId, rows: normRows, inserted, storedUsd, priced });
+
+	// fetchAllTxs stops quietly on an explorer error, so only a sync whose balance read from the same
+	// explorer succeeded counts as a sync.
+	if (snapshotWritten) await recordSyncRun(tenantId, walletId, chain);
 
 	return {
 		inserted: insertedNorm,

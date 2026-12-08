@@ -27,6 +27,7 @@ import { db } from '@/lib/db';
 import { getCache, setCache } from '@/lib/tursoCache';
 import { json } from '@/lib/http';
 import { laterSyncAt, latestSyncRunSql, syncedSince } from '@/lib/sync/syncRunAt';
+import { completenessCacheKey } from '@/lib/yearEnd/completenessCache';
 
 export const prerender = false;
 
@@ -84,7 +85,7 @@ export const GET: APIRoute = async ({ request }) => {
 		const year = parseInt(url.searchParams.get('year') ?? String(new Date().getFullYear() - 1), 10);
 		if (isNaN(year) || year < 2009 || year > 2100) return json({ ok: false, error: 'Invalid year' }, 400);
 
-		const cacheKey = `t:${tenantId}:completeness:${year}:v4`; // v4: record-completeness labels
+		const cacheKey = completenessCacheKey(tenantId, year); // src/lib/yearEnd/completenessCache.ts
 		const cached   = await getCache<CompletenessPayload>(cacheKey, { allowStale: true, staleMaxAgeSeconds: 60 * 60 });
 		if (cached.value) return json({ ...cached.value, cached: true });
 

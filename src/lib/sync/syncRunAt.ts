@@ -61,6 +61,28 @@ export function laterSyncAt(a: unknown, b: unknown): string | null {
 	return String(b);
 }
 
+/**
+ * Records that a wallet's transaction history was read on `chain` just now. The EVM, Solana and
+ * Sui syncs write this row themselves; the Tron, Bitcoin/Litecoin and XPR syncs call this after a
+ * history read that did not fail, so the Bookkeeping strip and the completeness bar stop saying
+ * "never synced" for those wallets. last_timestamp is set only when the row is new (the EVM, Solana
+ * and Sui syncs keep their cursor there; these syncs keep theirs elsewhere). Best-effort: a failed
+ * write is logged and never fails the sync.
+ */
+export async function recordSyncRun(tenantId: string, walletId: string, chain: string): Promise<void> {
+	const at = syncRunAtNow();
+	try {
+		await db.execute({
+			sql: `INSERT INTO wallet_sync_state (tenant_id, wallet_id, chain, last_block_number, last_timestamp, last_run_at)
+			      VALUES (?, ?, ?, 0, ?, ?)
+			      ON CONFLICT(tenant_id, wallet_id, chain) DO UPDATE SET last_run_at = excluded.last_run_at`,
+			args: [tenantId, walletId, chain, at, at],
+		});
+	} catch (error) {
+		console.warn('[sync] could not record the sync time', chain, error instanceof Error ? error.message : '');
+	}
+}
+
 /** The one-time rewrite of ISO values to the one format. Touches only rows still in ISO. */
 export const SYNC_RUN_AT_REWRITE = `UPDATE wallet_sync_state SET last_run_at = ${syncRunAtSql()} WHERE CAST(last_run_at AS TEXT) LIKE '____-__-__T%'`;
 

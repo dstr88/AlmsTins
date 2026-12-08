@@ -30,6 +30,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
+import { recordSyncRun } from '@/lib/sync/syncRunAt';
 import { getCache, setCache } from '@/lib/tursoCache';
 import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 import { runTransferMatching } from '@/lib/transferMatcher';
@@ -442,6 +443,9 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 			console.error('[tron-sync] snapshot rewrite failed', err instanceof Error ? err.message : err);
 		});
 	}
+
+	// The history read did not fail (a failed page throws above): record the sync time.
+	await recordSyncRun(tenantId, walletId, 'tron');
 
 	return { inserted, skipped: txCount - inserted, txCount, snapshotWritten, complete: read.complete };
 }

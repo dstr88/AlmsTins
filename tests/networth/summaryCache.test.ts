@@ -12,6 +12,7 @@ vi.mock('@/lib/db', () => ({
 
 import { forgetNetworthSummary, networthSummaryMemCache, networthSummaryMemKey } from '@/lib/networth/summaryCache';
 import { networthSummaryCacheKey } from '@/lib/snapshotRows';
+import { completenessCacheKey, completenessCachePattern } from '@/lib/yearEnd/completenessCache';
 
 describe('forgetNetworthSummary', () => {
 	beforeEach(() => { executed.length = 0; networthSummaryMemCache.clear(); });
@@ -22,7 +23,10 @@ describe('forgetNetworthSummary', () => {
 		await forgetNetworthSummary('t1');
 		expect(networthSummaryMemCache.has(networthSummaryMemKey('t1'))).toBe(false);
 		expect(networthSummaryMemCache.has(networthSummaryMemKey('t2'))).toBe(true);
-		expect(executed).toEqual([{ sql: 'DELETE FROM cache WHERE cache_key = ?', args: [networthSummaryCacheKey('t1')] }]);
+		expect(executed).toEqual([
+			{ sql: 'DELETE FROM cache WHERE cache_key = ?', args: [networthSummaryCacheKey('t1')] },
+			{ sql: 'DELETE FROM cache WHERE cache_key LIKE ?', args: [completenessCachePattern('t1')] },
+		]);
 	});
 });
 
@@ -33,6 +37,21 @@ function filesUnder(dir: string): string[] {
 		return statSync(p).isDirectory() ? filesUnder(p) : /\.(ts|tsx|astro|mjs)$/.test(name) ? [p] : [];
 	});
 }
+
+describe('the completeness bar key', () => {
+	it('is v5, and the clearing pattern matches every year of that tenant only', () => {
+		expect(completenessCacheKey('t1', 2025)).toBe('t:t1:completeness:2025:v5');
+		const re = new RegExp('^' + completenessCachePattern('t1').replace('%', '.*') + '$');
+		expect(re.test(completenessCacheKey('t1', 2025))).toBe(true);
+		expect(re.test(completenessCacheKey('t1', 2026))).toBe(true);
+		expect(re.test(completenessCacheKey('t2', 2025))).toBe(false);
+	});
+	it('the endpoint uses the shared key', () => {
+		const src = read('src/pages/api/yearEnd/completeness.ts');
+		expect(src).toContain('completenessCacheKey(tenantId, year)');
+		expect(src).not.toMatch(/:completeness:\$\{year\}:v/);
+	});
+});
 
 describe('every writer clears both copies', () => {
 	it('the summary endpoint reads the shared in-memory copy', () => {
