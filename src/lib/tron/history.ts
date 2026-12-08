@@ -19,8 +19,11 @@
  * it stored and the next sync continues. A page that cannot be read throws
  * (TronUnavailableError); pages handed over before it stay stored.
  *
- * Not read yet: network fees (TRX burned for bandwidth and energy), TRC-10 tokens and TRX moved
- * by a smart contract (internal transactions).
+ * Network fees: every transaction in the TRX list says how much TRX it burned for bandwidth and
+ * energy (ret[0].fee, in sun, a new account's activation fee included), failed ones too. When the
+ * address sent the transaction, that fee is read as a TRX transfer of its own, marked `fee`.
+ *
+ * Not read yet: TRC-10 tokens and TRX moved by a smart contract (internal transactions).
  */
 
 import { tronGet, type TronRequestOptions } from './client';
@@ -51,6 +54,8 @@ export interface TronTransfer {
 	/** For a TRC-20 token: the symbol and name its contract gives itself (spam often puts a link here). */
 	tokenSymbol: string | null;
 	tokenName: string | null;
+	/** True for the network fee the address paid on a transaction it sent (TRX burned; no other side). */
+	fee?: boolean;
 }
 
 export const TRON_PAGE_SIZE = 200;
@@ -98,6 +103,44 @@ export function trxTransferOf(address: string, tx: unknown): TronTransfer | null
 		contract: null,
 		tokenSymbol: null,
 		tokenName: null,
+	};
+}
+
+/**
+ * The network fee `address` paid on one transaction of the /transactions list, as a TRX transfer
+ * out with no other side; null when the address did not send it or it burned nothing (bandwidth
+ * covered by the free daily allowance or by staked TRX). A failed transaction still burns its fee.
+ */
+export function trxFeeOf(address: string, tx: unknown): TronTransfer | null {
+	if (!isObj(tx) || !isTxId(tx.txID)) return null;
+	const ret = Array.isArray(tx.ret) ? tx.ret[0] : null;
+	const fee = isObj(ret) ? ret.fee : undefined;
+	const units = typeof fee === 'number' && Number.isSafeInteger(fee) ? String(fee) : typeof fee === 'string' && /^\d+$/.test(fee) ? fee : '';
+	const amount = unitsToAmount(units, TRX_DECIMALS);
+	if (amount === null || amount <= 0) return null;
+	const raw = isObj(tx.raw_data) ? tx.raw_data : null;
+	const contracts = raw && Array.isArray(raw.contract) ? raw.contract : [];
+	const c = contracts[0];
+	const value = isObj(c) && isObj(c.parameter) && isObj(c.parameter.value) ? c.parameter.value : null;
+	if (!value || tronAddressFromHex(value.owner_address) !== address) return null;
+	const ms = Number(tx.block_timestamp);
+	if (!Number.isFinite(ms) || ms <= 0) return null;
+	return {
+		txId: String(tx.txID).trim().toLowerCase(),
+		timestamp: new Date(ms).toISOString(),
+		blockTimestampMs: ms,
+		asset: TRX_SYMBOL,
+		amount,
+		decimals: TRX_DECIMALS,
+		units,
+		direction: 'out',
+		counterparty: '',
+		from: address,
+		to: '',
+		contract: null,
+		tokenSymbol: null,
+		tokenName: null,
+		fee: true,
 	};
 }
 
@@ -168,7 +211,9 @@ export interface TronHistoryResult {
 	pages: number;
 }
 
-type Stream = { name: TronStream; path: string; parse: (address: string, item: unknown) => TronTransfer | null };
+type Stream = { name: TronStream; path: string; parse: (address: string, item: unknown) => TronTransfer[] };
+
+const present = (...ts: Array<TronTransfer | null>): TronTransfer[] => ts.filter((t): t is TronTransfer => t !== null);
 
 function listParams(after: string | null | undefined): URLSearchParams {
 	const params = new URLSearchParams({ only_confirmed: 'true', order_by: 'block_timestamp,asc', limit: String(TRON_PAGE_SIZE) });
@@ -182,8 +227,9 @@ function streams(address: string, after: TronHistoryOptions['after']): Stream[] 
 	// Tokens first: USDT is what most Tron wallets hold, and the TRX list is the longer one (it lists
 	// every token transaction too).
 	return [
-		{ name: 'trc20', path: `/v1/accounts/${a}/transactions/trc20?${listParams(after?.trc20)}`, parse: trc20TransferOf },
-		{ name: 'trx', path: `/v1/accounts/${a}/transactions?${listParams(after?.trx)}`, parse: trxTransferOf },
+		{ name: 'trc20', path: `/v1/accounts/${a}/transactions/trc20?${listParams(after?.trc20)}`, parse: (addr, item) => present(trc20TransferOf(addr, item)) },
+		// A transaction in the TRX list can give a TRX transfer, the fee the address paid, both or neither.
+		{ name: 'trx', path: `/v1/accounts/${a}/transactions?${listParams(after?.trx)}`, parse: (addr, item) => present(trxTransferOf(addr, item), trxFeeOf(addr, item)) },
 	];
 }
 
@@ -228,7 +274,7 @@ export async function readTronHistory(address: string, opts: TronHistoryOptions)
 			const json = await tronGet(path, opts);
 			pages += 1;
 			const data = Array.isArray(json.data) ? json.data : [];
-			const transfers = data.map((item) => stream.parse(address, item)).filter((t): t is TronTransfer => t !== null);
+			const transfers = data.flatMap((item) => stream.parse(address, item));
 			await opts.onPage({ transfers, stream: stream.name, lastSeenMs: newestBlockMs(data) });
 			path = data.length >= TRON_PAGE_SIZE ? nextPath(path, json) : null;
 		}

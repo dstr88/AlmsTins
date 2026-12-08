@@ -75,7 +75,7 @@ export function WalletReadProgress({ walletId }: { walletId: string }) {
 								{text}
 								{' '}
 								<a href={`/dashboard/yearEnd/memory-lane?year=${year}&symbol=${encodeURIComponent(d.symbol)}`}>{t.investigate}</a>
-								{d.knownGap === 'tron_fees' && <span className="wallet-read__why">{t.tronFees}</span>}
+								{d.knownGap === 'tron_unread' && <span className="wallet-read__why">{t.tronUnread}</span>}
 							</p>
 						);
 					})
