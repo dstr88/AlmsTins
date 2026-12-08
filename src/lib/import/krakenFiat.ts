@@ -9,25 +9,16 @@
  *
  * Now the row keeps the real currency and amount (native_currency, native_amount, as the
  * Crypto.com import does), and its dollar value is the amount at the European Central Bank's
- * reference rate for the trade's day (src/lib/fx/ecbRates.ts). When no rate can be had, the dollar
- * value is left empty, so the row reads as a missing price and never as a wrong one.
+ * reference rate for the trade's day (src/lib/import/fiatValue.ts). When no rate can be had, the
+ * dollar value is left empty, so the row reads as a missing price and never as a wrong one.
  *
  * Pure: no I/O.
  */
 
-import { ECB_SOURCE, usdRateOn, type RateTable } from '@/lib/fx/ecbRates';
+import { isForeignLeg, nativeValue, type FiatLeg, type NativeValue } from '@/lib/import/fiatValue';
 
-/** The money side of a trade: the absolute amount and its currency. */
-export type FiatLeg = { currency: string; amount: number };
-
-/** What the import stores on the coin row. */
-export type NativeValue = {
-	nativeCurrency: string;
-	nativeAmount: number | null;
-	nativeUsd: number | null;
-	/** How the dollar value was derived; null when the file carried it in dollars or there is none. */
-	priceSource: string | null;
-};
+// The value rules are shared with the Coinbase import (src/lib/import/fiatValue.ts).
+export { isForeignLeg, nativeValue, type FiatLeg, type NativeValue };
 
 type LedgerRow = { refid: string; symbol: string; amount: number | null };
 
@@ -41,27 +32,4 @@ export function fiatLegsByRefid(rows: readonly LedgerRow[], isFiat: (symbol: str
 		}
 	}
 	return legs;
-}
-
-/** True when the leg has to be converted: it is in a currency other than the US dollar. */
-export function isForeignLeg(leg: FiatLeg | undefined): leg is FiatLeg {
-	return !!leg && leg.currency !== 'USD';
-}
-
-const round6 = (n: number) => Math.round(n * 1e6) / 1e6;
-
-/**
- * The value fields of a coin row. `day` is the trade's UTC day (YYYY-MM-DD); `rates` is null when
- * the rate file could not be read.
- * - no money side (a deposit, a withdrawal, a coin-for-coin trade): no value, as before;
- * - dollars: the amount, unchanged from before;
- * - another currency: the real currency and amount, and the dollar value at that day's rate, or
- *   no dollar value when there is no rate.
- */
-export function nativeValue(leg: FiatLeg | undefined, day: string, rates: RateTable | null): NativeValue {
-	if (!leg) return { nativeCurrency: 'USD', nativeAmount: null, nativeUsd: null, priceSource: null };
-	if (leg.currency === 'USD') return { nativeCurrency: 'USD', nativeAmount: leg.amount, nativeUsd: leg.amount, priceSource: null };
-	const fx = rates ? usdRateOn(rates, leg.currency, day) : null;
-	if (!fx) return { nativeCurrency: leg.currency, nativeAmount: leg.amount, nativeUsd: null, priceSource: null };
-	return { nativeCurrency: leg.currency, nativeAmount: leg.amount, nativeUsd: round6(leg.amount * fx.rate), priceSource: ECB_SOURCE };
 }

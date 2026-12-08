@@ -431,6 +431,28 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-coinbase-currency",
+    q: "Mon compte Coinbase n'est pas en dollars américains. Comment mes transactions sont-elles valorisées ?",
+    a: `<p>
+          Un fichier Coinbase donne chaque valeur dans la devise de votre compte : euros, livres,
+          etc. Almstins garde cette devise et ce montant sur chaque ligne et le valorise en
+          dollars américains au taux de référence de la Banque centrale européenne du jour ; un
+          week-end ou un jour férié bancaire utilise le taux du dernier jour ouvré. Lorsque la
+          banque ne publie pas de taux pour la devise, ou que le montant ne peut pas être lu avec
+          certitude, la ligne est enregistrée sans valeur en dollars et apparaît comme un prix
+          manquant.
+        </p>
+        <p>
+          Jusqu'en décembre 2026, l'import lisait tous les fichiers Coinbase comme s'ils étaient
+          en dollars américains. Un montant écrit comme un simple nombre était enregistré comme
+          autant de dollars, et un montant écrit avec le signe d'une devise était enregistré sans
+          valeur. Si vous avez importé un fichier Coinbase d'un compte dans une autre devise en
+          2026 ou avant, envoyez de nouveau le même fichier. Les lignes déjà enregistrées sont
+          ignorées et leurs valeurs sont corrigées. Une valeur que vous avez modifiée vous-même
+          reste telle quelle.
+        </p>`,
+  },
+  {
     id: "faq-pnl",
     q: "Qu'est-ce que le chiffre P&L à côté de Market Value ?",
     a: `<p>

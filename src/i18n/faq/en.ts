@@ -426,6 +426,26 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-coinbase-currency",
+    q: "My Coinbase account is not in US dollars. How are my transactions valued?",
+    a: `<p>
+          A Coinbase file gives every value in your account's currency: euros, pounds and so on.
+          Almstins keeps that currency and amount on each row and values it in US dollars at the
+          European Central Bank's reference rate for the day; a weekend or bank holiday uses the
+          last business day's rate. When the bank publishes no rate for the currency, or the
+          amount can't be read with certainty, the row is stored with no dollar value and shows
+          as a missing price.
+        </p>
+        <p>
+          Until December 2026 the import read every Coinbase file as if it were in US dollars.
+          An amount written as a plain number was stored as that many dollars, and an amount
+          written with a currency sign was stored with no value. If you imported a Coinbase file
+          from an account in another currency in 2026 or earlier, upload the same file again.
+          Rows already stored are skipped, and their values are corrected. A value you changed
+          yourself is left as it is.
+        </p>`,
+  },
+  {
     id: "faq-pnl",
     q: "What is the P&L number next to Market Value?",
     a: `<p>

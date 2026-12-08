@@ -1,0 +1,69 @@
+name: Correct Coinbase Values
+
+# A one-time pass over stored Coinbase rows from files in a currency other than the US dollar
+# (src/lib/import/server/coinbaseStoredPass.ts). Run by hand only; there is no schedule.
+#
+#   Count only (changes nothing):  gh workflow run "Correct Coinbase Values" -R dstr88/AlmsTins --ref production
+#   Correct the rows it counted:   gh workflow run "Correct Coinbase Values" -R dstr88/AlmsTins --ref production -f apply=true
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Correct the rows (leave off to count only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  correct-coinbase-values:
+    runs-on: ubuntu-latest
+    steps:
+      # Only the curl wrapper. It retries a request that never reached the server, nothing else.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/cron-curl.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Run the pass
+        env:
+          SYNC_URL:    ${{ secrets.SYNC_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APPLY:       ${{ inputs.apply }}
+        run: |
+          if [ -z "$SYNC_URL" ]; then
+            echo "SYNC_URL secret missing."
+            exit 1
+          fi
+          QUERY=""
+          if [ "$APPLY" = "true" ]; then
+            QUERY="&apply=1"
+            echo "Correcting rows."
+          else
+            echo "Counting only. Nothing is changed."
+          fi
+          FROM=0
+          : > "$RUNNER_TEMP/all.jsonl"
+          # The pass works in short calls and says where to continue. 60 calls is far more than it needs.
+          for CALL in $(seq 1 60); do
+            bash scripts/cron-curl.sh -sS --fail --max-time 600 \
+              -o "$RUNNER_TEMP/cron-response.json" -w 'HTTP %{http_code}\n' \
+              "$SYNC_URL/api/cron/correct-coinbase-values?from=$FROM$QUERY" \
+              -H "x-cron-secret: $CRON_SECRET"
+            # The response holds numbers and true/false only. Print just those, as every cron job does:
+            # this repo's Actions logs are public.
+            jq -c 'with_entries(select(.value | type == "number" or type == "boolean"))' "$RUNNER_TEMP/cron-response.json" | tee -a "$RUNNER_TEMP/all.jsonl"
+            if [ "$(jq -r '.done' "$RUNNER_TEMP/cron-response.json")" = "true" ]; then
+              break
+            fi
+            FROM=$(jq -r '.next' "$RUNNER_TEMP/cron-response.json")
+            case "$FROM" in
+              ''|*[!0-9]*) echo "The pass did not say where to continue."; exit 1 ;;
+            esac
+          done
+          echo "Totals over every call:"
+          jq -sc 'map(with_entries(select(.value | type == "number")) | del(.next))
+                  | reduce .[] as $r ({}; reduce ($r | to_entries[]) as $e (.; .[$e.key] += $e.value))' "$RUNNER_TEMP/all.jsonl"

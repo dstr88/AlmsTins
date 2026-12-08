@@ -22,7 +22,11 @@
 /** price_source of a row whose dollar value was converted with these rates. */
 export const ECB_SOURCE = 'ecb:reference-rate';
 
-/** The currencies an exchange file is read in, besides the US dollar. */
+/**
+ * The currencies the Kraken import reads as money, besides the US dollar. Every one must have a
+ * rate here (a test checks it). The table itself keeps every currency the file quotes, about
+ * thirty a day, because a Coinbase file can be in any of them.
+ */
 export const ECB_CONVERTIBLE = ['EUR', 'GBP', 'CAD', 'JPY', 'AUD', 'CHF', 'SEK', 'NOK', 'DKK'] as const;
 
 export const MAX_LOOKBACK_DAYS = 7;
@@ -48,12 +52,9 @@ export type UsdRate = {
 	rateDay: string;
 };
 
-const KEEP = new Set<string>(['USD', ...ECB_CONVERTIBLE]);
-
 /**
- * Reads the ECB history file (eurofxref-hist.xml). Keeps the currencies in ECB_CONVERTIBLE and the
- * dollar. Throws when the text is not that file or holds too few days, so a broken download is
- * never mistaken for "no rates".
+ * Reads the ECB history file (eurofxref-hist.xml), every currency it quotes. Throws when the text
+ * is not that file or holds too few days, so a broken download is never mistaken for "no rates".
  */
 export function parseEcbHistory(xml: string): RateTable {
 	const days = new Map<string, DayRates>();
@@ -63,7 +64,6 @@ export function parseEcbHistory(xml: string): RateTable {
 	for (const day of xml.matchAll(dayRe)) {
 		const rates: Record<string, number> = {};
 		for (const m of day[2].matchAll(/currency="([A-Z]{3})" rate="([0-9.]+)"/g)) {
-			if (!KEEP.has(m[1])) continue;
 			const rate = Number(m[2]);
 			if (Number.isFinite(rate) && rate > 0) rates[m[1]] = rate;
 		}
