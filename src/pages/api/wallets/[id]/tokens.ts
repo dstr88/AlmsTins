@@ -5,6 +5,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { db } from '@/lib/db';
 import { requireWalletOwnedByTenant } from '@/lib/walletOwnership';
 import { computeWalletValue } from '@/lib/sync/syncWalletValue';
+import { isEvmAddress } from '@/lib/addressFormats';
 import { snapshotUtxoBalance, utxoChainOf } from '@/lib/sync/syncBtcAddress';
 import { DEMO_TENANT_ID, DEMO_WALLET_CONFIGS, isDemoWalletAddress } from '@/lib/demo';
 import { EVM_DISCOVERY_CHAINS, normalizeChain } from '@/lib/chains';
@@ -506,7 +507,9 @@ export const GET: APIRoute = async ({ params, request }) => {
 				                    || /^ltc1/i.test(walletAddress);
 				// XPR Network: only the wallet's chain tag says so (an account name has no shape).
 				const isXpr       = walletChains.some((c) => normalizeChain(c) === 'xpr');
-				const isEvm       = !isSolana && !isSui && !isRootstock && !isBitcoin && !isXpr && !isTron;
+				// Whatever is left is an EVM wallet only if its address is one: an exchange account (`cex:…`)
+				// or a custom wallet (`custom_…`) is none of the above and is never sent to an EVM reader.
+				const isEvm       = !isSolana && !isSui && !isRootstock && !isBitcoin && !isXpr && !isTron && isEvmAddress(walletAddress);
 
 				if (isEvm) {
 					// Same function Sync Tins uses, so both write identical, priced snapshots. Ethereum

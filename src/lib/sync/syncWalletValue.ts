@@ -8,6 +8,7 @@ import { buildTickerPriceMap } from '@/lib/aave/pricing';
 import { walletTokenUsdPrice } from '@/lib/prices/walletTokenPricing';
 import { normalizeChain } from '@/lib/chains';
 import { isTronWalletRow } from '@/lib/sync/syncTronAddress';
+import { isEvmAddress } from '@/lib/addressFormats';
 
 export type TokenSnapshot = {
 	chain: SupportedChain;
@@ -47,6 +48,12 @@ export async function syncWalletValuesForAllWallets(tenantId: string): Promise<W
 		// XPR Network and Tron are read by their own syncs (/api/import/xpr-sync, /api/import/tron-sync):
 		// an account name or a Tron address is no address for the EVM readers here.
 		if (isTronWalletRow(wallet.chains, wallet.address)) continue;
+		// An exchange account (`cex:…`), a custom wallet (`custom_…`) or any other address that is not
+		// an EVM address has no balance the readers below can read. Its chain list can still name EVM
+		// chains (an empty list is read as the default three, src/lib/wallets.ts), so until Dec 8, 2026
+		// its internal id was sent to Alchemy and Etherscan on every sync. computeWalletValue refuses
+		// it too; skipping here keeps it out of the log as well.
+		if (!isEvmAddress(wallet.address)) continue;
 		const chains = ((wallet.chains ?? []) as SupportedChain[]).filter((c) => normalizeChain(c) !== 'xpr');
 		console.info('[VALUE] syncing wallet', wallet.id, wallet.address, chains);
 
@@ -134,6 +141,10 @@ export async function computeWalletValue(
 	address: string,
 	chains: SupportedChain[],
 ) {
+	// Every chain read here is an EVM chain (Alchemy discovery, balances.ts). Anything that is not an
+	// EVM address is never sent to them: no outside call, and no breakdown, so no snapshot is written.
+	if (!isEvmAddress(address)) return [];
+
 	const balances: TokenBalance[] = [];
 
 	for (const chain of chains) {
