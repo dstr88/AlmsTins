@@ -42,6 +42,9 @@ export const CLOCK_JOBS: readonly ClockJob[] = [
   // alert line (src/lib/aave/healthCheckCadence.ts; owner decision, Dec 5, 2026).
   { id: 'health-alerts', path: '/api/cron/health-alerts', schedule: every(1, 0), timeoutSeconds: 240 },
   { id: 'upgrade-anchors', path: '/api/cron/upgrade-anchors', schedule: every(60, 15), timeoutSeconds: 600 },
+  // One Bitcoin stamp an hour over every new signature (Dec 8, 2026). Late runs leave signatures
+  // undated for longer, which is the gap this job exists to close.
+  { id: 'signature-checkpoint', path: '/api/cron/signature-checkpoint', schedule: every(60, 45), timeoutSeconds: 300 },
   { id: 'onboarding-drip', path: '/api/cron/onboarding-drip', schedule: every(60, 0), timeoutSeconds: 300 },
   { id: 'purge-documents', path: '/api/cron/purge-documents', schedule: every(60, 35), timeoutSeconds: 600 },
   { id: 'refresh-threat-lists', path: '/api/cron/refresh-threat-lists', schedule: every(180, 17), timeoutSeconds: 600 },

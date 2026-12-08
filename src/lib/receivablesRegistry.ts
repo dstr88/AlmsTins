@@ -144,6 +144,8 @@ import {
   listPending, listUnanchored, readRecordForAnchor, writeRecordAnchor, noteAttempt, clearAttempts,
   type AnchorSource, type PendingAnchor as QueuedPending, type UnanchoredRecord as QueuedUnanchored,
 } from '@/lib/anchoring/server/anchorQueue';
+import type { SignatureSource } from '@/lib/anchoring/signatureSource';
+import { RECEIVABLES_SIGNATURE_SOURCE, RECEIVABLES_SIGNATURE_TABLES } from '@/lib/receivables/signatureSpec';
 
 import { answerReadWindow, todayUtc, type AnswerWindowBasis } from '@/lib/receivables/answerWindow';
 
@@ -3304,6 +3306,15 @@ const RECEIVABLES_ANCHORS: AnchorSource<AnchorRecordKind> = {
   attemptsTable: 'receivable_anchor_attempts',
   ensure: () => ensureReceivablesTables(),
   ready: anchorKindReady,
+};
+
+/** The receivables signatures as the hourly signature checkpoint sees them
+ *  (src/lib/anchoring/server/signatureCheckpoints.ts): one entry per kind above. */
+export const RECEIVABLES_SIGNATURES: SignatureSource = {
+  source: RECEIVABLES_SIGNATURE_SOURCE,
+  tables: RECEIVABLES_SIGNATURE_TABLES,
+  ensure: () => ensureReceivablesTables(),
+  ready: (kind) => isAnchorKind(kind) && anchorKindReady(kind),
 };
 
 /**

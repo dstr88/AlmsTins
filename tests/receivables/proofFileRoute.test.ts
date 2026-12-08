@@ -118,3 +118,49 @@ describe('GET /api/verify/receivables/proof-file', () => {
 		expect((await get(`kind=receivable&id=${r.id}`)).body.anchor).toBeNull();
 	});
 });
+
+describe('the signature checkpoint in the download', () => {
+	const stamp = async (root: string) => ({ type: 'opentimestamps' as const, digest: root, receipt: 'c2lnLW90cw==', anchoredAt: '2026-03-01T11:00:00.000Z' });
+	async function sealAll() {
+		const store = await import('../../src/lib/anchoring/server/signatureCheckpoints');
+		const { signatures } = await store.listUncheckpointed(reg.RECEIVABLES_SIGNATURES, 100);
+		const res = await store.sealCheckpoint(signatures, stamp);
+		if (!res.sealed) throw new Error('not sealed');
+		return res;
+	}
+
+	it('once the hourly run has sealed it, the file carries the path from this signature to the stamped root', async () => {
+		const r = await created();
+		await reg.createReceivable(OWNER, { ...INVOICE, invoiceNo: 'TEST-0043' } as any);
+		const sealed = await sealAll();
+
+		const { status, body } = await get(`kind=receivable&id=${r.id}`);
+		expect(status).toBe(200);
+		expect(body.signature_checkpoint).toMatchObject({
+			format: 'almstins-signature-checkpoint/v1', root: sealed.root, ots_base64: 'c2lnLW90cw==', bitcoin_time: '2026-03-01T11:00:00.000Z',
+		});
+		const { checkSignatureCheckpoint } = await import('../../src/lib/anchoring/signatureCheckpoint');
+		expect(checkSignatureCheckpoint(body.signature_checkpoint, body.signature.key_id, body.signature.signature_hex)).toBe('ok');
+		const { verifySignedRecord } = await import('../../src/lib/recordProof/signedRecord');
+		expect(verifySignedRecord(body, [{ key_id: KID, public_key_hex: PUB }]).code).toBe('ok');
+	});
+
+	it('the checkpoint is read only after the record was found under the asker\'s own tenant', async () => {
+		const r = await created();
+		await sealAll();
+		mem.session = { tenantId: OTHER, isDemo: false };
+		const before = fake.log.length;
+		expect((await get(`kind=receivable&id=${r.id}`)).status).toBe(404);
+		expect(fake.log.slice(before).some((s) => /signature_checkpoint_leaves/.test(s.sql) && /^SELECT/.test(s.sql))).toBe(false);
+	});
+
+	it('a fault reading the checkpoint never fails the download: the file comes without one', async () => {
+		const r = await created();
+		await sealAll();
+		fake.options.failDml = (sql) => /^SELECT l\.leaf/.test(sql);
+		const { status, body } = await get(`kind=receivable&id=${r.id}`);
+		expect(status).toBe(200);
+		expect(body.signature_checkpoint).toBeNull();
+		expect(body.signature.key_id).toBe(KID);
+	});
+});

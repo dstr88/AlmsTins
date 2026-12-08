@@ -36,6 +36,8 @@ import {
 import { stampRecord, type StampAccessor, type StampResult } from '@/lib/anchoring/server/stampRecord';
 import { createFixedWindowLimiter, type FixedWindowLimiter } from '@/lib/rateLimit';
 import { CAIRN_ANCHOR_KINDS, CAIRN_ANCHOR_SPEC, type CairnAnchorKind } from '@/lib/cairn/anchorSpec';
+import type { SignatureSource } from '@/lib/anchoring/signatureSource';
+import { CAIRN_SIGNATURE_SOURCE, CAIRN_SIGNATURE_TABLES } from '@/lib/cairn/signatureSpec';
 
 /** Timestamp matching the columns' to_char(now() … 'YYYY-MM-DD HH24:MI:SS') default. */
 const nowUtc = (): string => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -301,6 +303,13 @@ const CAIRN_ANCHORS: AnchorSource<CairnAnchorKind> = {
   attemptsTable: 'cairn_anchor_attempts',
   ensure: () => ensureCairnTables(),
   ready: () => true, // ensureCairnTables adds every column these kinds use
+};
+
+/** This desk's signatures as the hourly signature checkpoint sees them. */
+export const CAIRN_SIGNATURES: SignatureSource = {
+  source: CAIRN_SIGNATURE_SOURCE,
+  tables: CAIRN_SIGNATURE_TABLES,
+  ensure: () => ensureCairnTables(),
 };
 
 const CAIRN_STAMP_ACCESS: StampAccessor<CairnAnchorKind> = {

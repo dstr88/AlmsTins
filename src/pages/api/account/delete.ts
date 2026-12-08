@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { invalidateUserAuthFacts } from '@/lib/sessionGate';
 import { deleteVerifyAccountData } from '@/lib/verifyAccountDelete';
 import { TENANT_TABLES, USER_TABLES } from '@/lib/accountDeleteTables';
+import { RECORD_PROOF_SIGNATURE_SOURCE } from '@/lib/recordProof/signatureSpec';
 import { json } from '@/lib/http';
 
 const COOKIE_NAMES = [
@@ -69,7 +70,8 @@ async function siblingIdentities(userId: string, tenantId: string): Promise<stri
  */
 async function accountDeleteStatements(tenantId: string, userIds: string[]): Promise<Array<{ sql: string; args: string[] }>> {
   const tables = [...new Set([...TENANT_TABLES, ...USER_TABLES, 'petro_tins', 'asset_lifecycle_groups',
-    'protocol_events', 'promo_redemptions', 'tenant_memberships', 'tenants', 'auth_users'])];
+    'protocol_events', 'promo_redemptions', 'tenant_memberships', 'tenants', 'auth_users',
+    'signature_checkpoint_leaves'])];
   const res = await db.execute({
     sql: `SELECT table_name, column_name FROM information_schema.columns
           WHERE table_schema = current_schema() AND table_name IN (${tables.map(() => '?').join(', ')})`,
@@ -93,6 +95,15 @@ async function accountDeleteStatements(tenantId: string, userIds: string[]): Pro
   }
   if (has('protocol_events', 'wallet_id') && has('wallets', 'tenant_id')) {
     out.push({ sql: `DELETE FROM protocol_events WHERE wallet_id IN (SELECT id FROM wallets WHERE tenant_id = ?)`, args: [tenantId] });
+  }
+  // The signature checkpoint's bookkeeping for this account's stored record proofs (a record id
+  // and hashes, no tenant column), before the proofs themselves go. The rows for receivables and
+  // milestone-desk records stay with those records, which other parties rely on.
+  if (has('signature_checkpoint_leaves', 'record_id') && has('record_proofs', 'tenant_id')) {
+    out.push({
+      sql: `DELETE FROM signature_checkpoint_leaves WHERE source = '${RECORD_PROOF_SIGNATURE_SOURCE}' AND record_id IN (SELECT record_id FROM record_proofs WHERE tenant_id = ?)`,
+      args: [tenantId],
+    });
   }
   for (const t of TENANT_TABLES) {
     if (!has(t, 'tenant_id')) continue;

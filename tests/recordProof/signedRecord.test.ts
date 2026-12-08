@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -13,6 +13,7 @@ import { canonicalManifestBytes, signManifestWithKey } from '@/lib/recordProof/s
 import { buildRecordProofFile } from '@/lib/receivables/server/proofFile';
 import { verifySignedRecord, isSignedRecordFile, SIGNED_RECORD_FORMAT, type SignedRecordCode } from '@/lib/recordProof/signedRecord';
 import type { PublishedKey } from '@/lib/recordProof/verify';
+import { SIGNATURE_CHECKPOINT_FORMAT, buildCheckpointTree, signatureLeaf, type SignatureCheckpointProof } from '@/lib/anchoring/signatureCheckpoint';
 
 ed.hashes.sha512 = sha512;
 
@@ -27,7 +28,18 @@ let keys: PublishedKey[];
 let pub: string;
 let dir: string;
 
-function makeFile(withAnchor = true) {
+/** A checkpoint over this signature and a few others, the way the hourly run makes one. */
+function checkpointFor(keyId: string, signatureHex: string, bitcoinTime: string | null = '2026-03-01T11:00:00.000Z'): SignatureCheckpointProof {
+  const leaf = signatureLeaf(keyId, signatureHex)!;
+  const others = ['1', '2', '3', '4'].map((c) => signatureLeaf(keyId, c.repeat(128))!);
+  const tree = buildCheckpointTree([leaf, ...others])!;
+  return {
+    format: SIGNATURE_CHECKPOINT_FORMAT, leaf, siblings: tree.pathOf(leaf)!, root: tree.root,
+    ots_base64: Buffer.from('test-signature-ots-bytes').toString('base64'), bitcoin_time: bitcoinTime,
+  };
+}
+
+function makeFile(withAnchor = true, withCheckpoint = false) {
   const manifest = { v: 1, kind: 'receivable', receivable: { supplier: 'Example Supplier Co', buyer: 'Example Buyer Co', invoiceNo: 'TEST-001', face: 1234.5, currency: 'USD' } };
   const bytes = canonicalManifestBytes(manifest);
   const sig = signManifestWithKey(bytes)!;
@@ -39,8 +51,9 @@ function makeFile(withAnchor = true) {
     anchorJson: withAnchor
       ? JSON.stringify({ type: 'opentimestamps', digest, receipt: Buffer.from('test-ots-bytes').toString('base64'), anchoredAt: '2026-03-01T10:00:00.000Z' })
       : null,
-  })! as any;
+  }, withCheckpoint ? checkpointFor(sig.keyId, sig.signatureHex) : null)! as any;
 }
+const makeCheckpointed = () => makeFile(true, true);
 
 beforeAll(() => {
   process.env.ALMSTINS_SIGNING_KEY = bytesToHex(ed.utils.randomSecretKey());
@@ -64,6 +77,77 @@ const CASES: Array<{ name: string; change: (f: any) => void; verdict: string; co
   { name: 'no signature', change: (f) => { f.signature = null; }, verdict: 'unverifiable', code: 'unsigned' },
   { name: 'a key id nobody published', change: (f) => { f.signature.key_id = 'almstins-0000000000000000'; }, verdict: 'unverifiable', code: 'unknown_key' },
 ];
+
+/** The same, for a file that carries a signature checkpoint. */
+const CHECKPOINT_CASES: Array<{ name: string; change: (f: any) => void; verdict: string; code: SignedRecordCode }> = [
+  { name: 'a genuine file with a signature timestamp', change: () => {}, verdict: 'verified', code: 'ok' },
+  { name: 'a signature timestamp for another signature', change: (f) => { f.signature_checkpoint.leaf = signatureLeaf(f.signature.key_id, '9'.repeat(128)); }, verdict: 'tampered', code: 'checkpoint_mismatch' },
+  { name: 'a signature timestamp with a changed root', change: (f) => { f.signature_checkpoint.root = 'a'.repeat(64); }, verdict: 'tampered', code: 'checkpoint_mismatch' },
+  { name: 'a signature timestamp with a changed path', change: (f) => { f.signature_checkpoint.siblings[0].hash = 'b'.repeat(64); }, verdict: 'tampered', code: 'checkpoint_mismatch' },
+  { name: 'a signature timestamp that is not in the format', change: (f) => { f.signature_checkpoint = { root: 'x' }; }, verdict: 'tampered', code: 'checkpoint_mismatch' },
+  { name: 'a signature timestamp kept after the signature was swapped', change: (f) => { f.signature.signature_hex = 'c'.repeat(128); }, verdict: 'tampered', code: 'checkpoint_mismatch' },
+];
+
+describe('the signature checkpoint in a proof file', () => {
+  it('the download carries the checkpoint when it is the one for this signature', () => {
+    const f = makeCheckpointed();
+    expect(f.signature_checkpoint.format).toBe('almstins-signature-checkpoint/v1');
+    expect(f.signature_checkpoint.leaf).toBe(signatureLeaf(f.signature.key_id, f.signature.signature_hex));
+    expect(f.signature_checkpoint.bitcoin_time).toBe('2026-03-01T11:00:00.000Z');
+  });
+
+  it('a checkpoint for another signature is never put in a file: the slot stays empty', () => {
+    const manifest = { v: 1, kind: 'receivable', receivable: { supplier: 'Example Supplier Co', buyer: 'Example Buyer Co', invoiceNo: 'TEST-003', face: 10, currency: 'USD' } };
+    const bytes = canonicalManifestBytes(manifest);
+    const sig = signManifestWithKey(bytes)!;
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const file = buildRecordProofFile('receivable', digest, {
+      manifestJson: JSON.stringify(manifest),
+      signatureJson: JSON.stringify({ keyId: sig.keyId, alg: sig.alg, signatureHex: sig.signatureHex, publicKeyHex: sig.publicKeyHex }),
+      digest, anchorJson: null,
+    }, checkpointFor(sig.keyId, '7'.repeat(128)))!;
+    expect(file.signature_checkpoint).toBeNull();
+    expect(verifySignedRecord(file, keys).verdict).toBe('verified');
+  });
+
+  it.each(CHECKPOINT_CASES)('$name: $verdict ($code)', ({ change, verdict, code }) => {
+    const f = makeCheckpointed();
+    change(f);
+    const outcome = verifySignedRecord(f, keys);
+    expect(outcome.verdict).toBe(verdict);
+    expect(outcome.code).toBe(code);
+  });
+
+  it('says whether the file carries one', () => {
+    expect(verifySignedRecord(makeCheckpointed(), keys).checks.signature_checkpoint_present).toBe(true);
+    expect(verifySignedRecord(makeFile(), keys).checks.signature_checkpoint_present).toBe(false);
+  });
+
+  it.each(CHECKPOINT_CASES)('scripts/verify-record.mjs agrees: $name', ({ name, change, verdict }) => {
+    const f = makeCheckpointed();
+    change(f);
+    const path = join(dir, `cp-${name.replace(/\W+/g, '-')}.proof.json`);
+    writeFileSync(path, JSON.stringify(f));
+    const r = spawnSync('node', ['scripts/verify-record.mjs', path, '--pubkey', pub], { encoding: 'utf8' });
+    const text = (r.stdout ?? '') + (r.stderr ?? '');
+    if (verdict === 'verified') {
+      expect(r.status).toBe(0);
+      expect(text).toContain('VERIFIED');
+    } else {
+      expect(r.status).toBe(1);
+      expect(text).toContain('TAMPERED');
+    }
+  });
+
+  it('--write-signature-ots saves the exact bytes of the signature\'s Bitcoin proof', () => {
+    const path = join(dir, 'cp-write.proof.json');
+    writeFileSync(path, JSON.stringify(makeCheckpointed()));
+    const ots = join(dir, 'signature.ots');
+    const r = spawnSync('node', ['scripts/verify-record.mjs', path, '--pubkey', pub, '--write-signature-ots', ots], { encoding: 'utf8' });
+    expect(r.status).toBe(0);
+    expect(readFileSync(ots).toString()).toBe('test-signature-ots-bytes');
+  });
+});
 
 describe('verifySignedRecord', () => {
   it.each(CASES)('$name: $verdict ($code)', ({ change, verdict, code }) => {
@@ -147,5 +231,17 @@ describe('the result on /verify-record', () => {
     expect(html).toContain('The file says Bitcoin confirmed it at 2026-03-01T10:00:00.000Z');
     expect(html).toContain('Not checked here');
     expect(html).toContain('verify-without-almstins.md');
+  });
+
+  it('says whether the signature has a Bitcoin timestamp of its own, and never calls it checked', () => {
+    const without = makeFile();
+    const htmlWithout = renderToStaticMarkup(React.createElement(RecordResult, { file: without, outcome: verifySignedRecord(without, keys), keySource: 'published key' }));
+    expect(htmlWithout).toContain('Signature timestamp');
+    expect(htmlWithout).toContain('The Bitcoin proof above dates the content, not the signature.');
+
+    const withOne = makeCheckpointed();
+    const html = renderToStaticMarkup(React.createElement(RecordResult, { file: withOne, outcome: verifySignedRecord(withOne, keys), keySource: 'published key' }));
+    expect(html).toContain('The file says Bitcoin confirmed the signature at 2026-03-01T11:00:00.000Z; check that yourself with ots verify.');
+    expect(html).toContain('Not checked here: the Bitcoin proofs themselves');
   });
 });

@@ -2,7 +2,8 @@
  * GET /api/verify/receivables/proof-file?kind=<kind>&id=<id>
  *
  * Downloads one record's proof file (receivables/server/proofFile.ts): the signed manifest,
- * signature, public key, digest and Bitcoin .ots proof, so the record can be checked without
+ * signature, public key, digest and Bitcoin .ots proof, plus the signature's own Bitcoin
+ * timestamp once an hourly checkpoint covers it, so the record can be checked without
  * almstins.com. Signed in, and only for the tenant that owns the record, the same scope as the
  * anchor endpoint. A read: nothing is stamped, signed or written. Demo sessions may download.
  */
@@ -11,6 +12,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getRecordProofSource } from '@/lib/receivablesRegistry';
 import { isAnchorKind } from '@/lib/receivables/anchorSpec';
 import { buildRecordProofFile } from '@/lib/receivables/server/proofFile';
+import { recordSignatureCheckpoint } from '@/lib/receivables/server/signatureCheckpoint';
 import { createFixedWindowLimiter } from '@/lib/rateLimit';
 import { json } from '@/lib/http';
 
@@ -31,7 +33,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const src = await getRecordProofSource(session.tenantId, kind, id);
   if (!src) return json({ ok: false, error: 'not_found' }, 404, { noStore: true });
-  const file = buildRecordProofFile(kind, id, src);
+  const file = buildRecordProofFile(kind, id, src, await recordSignatureCheckpoint(kind, id, src));
   if (!file) return json({ ok: false, error: 'record_unreadable' }, 409, { noStore: true });
 
   const name = `almstins-${kind}-${file.digest.slice(0, 12)}.proof.json`;

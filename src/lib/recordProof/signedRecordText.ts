@@ -18,6 +18,7 @@ export const SIGNED_RECORD_DETAIL: Record<SignedRecordCode, string> = {
   ok: 'The record hashes to its fingerprint, and the signature is valid under the published Almstins key.',
   digest_mismatch: 'The record does not hash to the fingerprint in the file, so something in it was changed.',
   anchor_mismatch: 'The Bitcoin proof in the file is for a different fingerprint than this record.',
+  checkpoint_mismatch: 'The signature timestamp in the file is not for this record\'s signature.',
   key_mismatch: 'The file names a published Almstins key but carries a different public key.',
   bad_signature: 'The signature does not match the record under the published key.',
   unknown_key: 'Signed, but with a key id not in the published key list (paste the key, or it may be rotated or forged).',
@@ -49,8 +50,16 @@ export function bitcoinLine(anchor: { bitcoin_time: string | null } | null | und
   return 'Present, not yet confirmed in Bitcoin when this file was made';
 }
 
+/** What the file says about the Bitcoin timestamp of the signature itself (the hourly signature
+ *  checkpoint). Only the reader's own `ots verify` decides it. */
+export function signatureDateLine(checkpoint: { bitcoin_time: string | null } | null | undefined): string {
+  if (!checkpoint) return 'None in this file. The Bitcoin proof above dates the content, not the signature.';
+  if (checkpoint.bitcoin_time) return `Present. The file says Bitcoin confirmed the signature at ${checkpoint.bitcoin_time}; check that yourself with ots verify.`;
+  return 'Present, not yet confirmed in Bitcoin when this file was made';
+}
+
 export const SIGNED_RECORD_INTRO =
   'A receivables proof file: one signed record and its Bitcoin timestamp.';
 
 export const SIGNED_RECORD_NOT_CHECKED =
-  'Not checked here: the Bitcoin proof itself, and whether the signing key was ever revoked. Both are in the offline steps.';
+  'Not checked here: the Bitcoin proofs themselves, and whether the signing key was ever revoked. Both are in the offline steps.';

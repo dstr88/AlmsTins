@@ -27,6 +27,7 @@ const HANDLERS: Record<string, () => Promise<CronModule>> = {
   'price-alerts': () => import('./price-alerts'),
   'health-alerts': () => import('./health-alerts'),
   'upgrade-anchors': () => import('./upgrade-anchors'),
+  'signature-checkpoint': () => import('./signature-checkpoint'),
   'onboarding-drip': () => import('./onboarding-drip'),
   'purge-documents': () => import('./purge-documents'),
   'refresh-threat-lists': () => import('./refresh-threat-lists'),

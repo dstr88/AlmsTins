@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
+            <p>Almstins now timestamps its signatures to Bitcoin, as well as the records they sign. A record's Bitcoin timestamp covered its content only, and anyone can timestamp any content, so the date could not show when Almstins signed it. Once an hour, every new signature on a Receivables record, a milestone record or a Year Summary proof goes into one tree, and the tree's root is timestamped to Bitcoin through OpenTimestamps, which still receives only a fingerprint. A Receivables proof file downloaded after that run carries the path from its signature to the root, and almstins.com/verify-record says whether a file has one. If a signing key were ever stolen, a record whose signature Bitcoin dates before the theft would keep counting. Year Summary and milestone downloads do not carry the signature timestamp yet. Signatures made before the first run are dated from that run.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
             <p>The Kraken import now keeps the fees in your file. It had been reading the fee column and dropping it, so a purchase was recorded without its fee, a sale without the fee taken off, and a fee paid in a coin never left the account's balance in Almstins. Each fee is now its own record: the coin or currency Kraken charged it in, the amount, the date, the movement it was charged for and a dollar value. The movement itself keeps the amount and value the file gave. A fee in dollars or another currency is added to what a purchase cost and taken off what a sale brought in; one in euros or another currency is valued at the European Central Bank's reference rate for the day, as the trade is. A fee in a coin counts as that coin leaving the account. Your transaction downloads show each fee in the Fee and Fee asset columns. A fee in a coin has a dollar value only when the trade itself was paid in money. Otherwise the file gives no price for it and it is stored with none; Fill Missing Prices does not price fees yet. To add the fees to a file you imported before, upload the same Kraken file again. Rows already stored are skipped and nothing is stored twice.</p>
           </div>
         </article>

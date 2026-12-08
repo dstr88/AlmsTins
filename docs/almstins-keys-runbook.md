@@ -65,8 +65,12 @@ Old records keep verifying: the log keeps every key forever.
    Then stamp, commit and push right away. A revocation is final.
 3. Rotate to a new key (see above), and say so publicly.
 4. Records signed by the revoked key now verify only if a signature checkpoint dates them before
-   `compromised_since`. Until signature checkpoints ship, every record that key signed shows as
-   REJECTED, so turn them on before any theft.
+   `compromised_since`. The hourly signature checkpoint
+   (`/api/cron/signature-checkpoint`, on the Render clock) makes those. A record signed before
+   the checkpoints began is dated from the first run, so a `compromised_since` earlier than that
+   run rejects it. A holder of a Receivables record gets the checkpoint by downloading the proof
+   file again; Year Summary bundles and milestone records do not carry it in their downloads
+   yet, so after a revocation they show as REJECTED.
 
 ## If the root key is lost or exposed
 

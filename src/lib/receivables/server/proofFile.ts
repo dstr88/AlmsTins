@@ -2,7 +2,9 @@
  * A receivables record's proof file: everything a stranger needs to check the record with no
  * help from almstins.com. The signed manifest, its digest and Almstins signature, the public key
  * that made it, and the Bitcoin timestamp (the OpenTimestamps .ots proof). Plus where the public
- * key log lives, which says whether that key was genuine and still trusted at the time.
+ * key log lives, which says whether that key was genuine and still trusted at the time, and,
+ * once the hourly signature checkpoint has taken the record in, a second Bitcoin timestamp that
+ * covers the signature itself (src/lib/anchoring/signatureCheckpoint.ts).
  *
  * The record belongs to the person: the parties who can see a record get the evidence for it.
  * Nothing here is new data. It is the stored row, reshaped, and it is handed only to the tenant
@@ -15,6 +17,7 @@
 import { createHash } from 'node:crypto';
 import { canonicalManifestBytes, getPublishedKeys } from '@/lib/recordProof/signing';
 import type { AnchorRecordKind } from '@/lib/receivables/anchorSpec';
+import { checkSignatureCheckpoint, type SignatureCheckpointProof } from '@/lib/anchoring/signatureCheckpoint';
 
 import { SIGNED_RECORD_FORMAT } from '@/lib/recordProof/signedRecord';
 
@@ -34,8 +37,10 @@ export interface RecordProofFile {
   signature: { alg: 'Ed25519'; key_id: string; public_key_hex: string | null; signature_hex: string } | null;
   /** The record's Bitcoin timestamp. It covers the digest (the content), not the signature. */
   anchor: { type: 'opentimestamps'; digest: string; ots_base64: string; bitcoin_time: string | null } | null;
-  /** Phase 2: the hourly checkpoint that anchors the signature itself. Null until it ships. */
-  signature_checkpoint: null;
+  /** The hourly checkpoint that timestamps the signature itself: the signature's hash, its path
+   *  to a stamped root, and that root's .ots proof. Null until a checkpoint has taken the record
+   *  in (within about an hour of signing), and for an unsigned record. */
+  signature_checkpoint: SignatureCheckpointProof | null;
   key_log: { url: string; note: string };
   disclaimer: string;
 }
@@ -65,6 +70,7 @@ export function buildRecordProofFile(
   kind: AnchorRecordKind,
   recordId: string,
   src: { manifestJson: string; signatureJson: string | null; digest: string; anchorJson: string | null },
+  checkpoint: SignatureCheckpointProof | null = null,
 ): RecordProofFile | null {
   const manifest = parse(src.manifestJson);
   if (manifest == null || typeof manifest !== 'object') return null;
@@ -97,7 +103,11 @@ export function buildRecordProofFile(
     digest,
     signature,
     anchor,
-    signature_checkpoint: null,
+    // Carried only when it is the checkpoint for this very signature: a file never holds a
+    // checkpoint that would fail its own check.
+    signature_checkpoint:
+      signature && checkpoint && checkSignatureCheckpoint(checkpoint, signature.key_id, signature.signature_hex) === 'ok'
+        ? checkpoint : null,
     key_log: { url: KEY_LOG_URL, note: KEY_LOG_NOTE },
     disclaimer: DISCLAIMER,
   };
