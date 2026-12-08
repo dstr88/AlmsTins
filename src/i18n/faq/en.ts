@@ -423,6 +423,19 @@ export const items: FaqItem[] = [
           were dollars. If your Kraken file has trades paid in another currency and you first
           imported it in 2026 or earlier, upload the same file again. Rows already stored are
           skipped, and those trades are corrected. A value you changed yourself is left as it is.
+        </p>
+        <p>
+          Kraken writes a fee on many rows of the file. Almstins keeps each fee as its own record,
+          in the coin or currency Kraken charged it in, and leaves the amount and value of the
+          movement as the file wrote them. A fee in dollars or another currency is added to what a
+          purchase cost and taken off what a sale brought in. A fee in a coin counts as that coin
+          leaving your Kraken account, so the tin's balance goes down by it. Your transaction
+          downloads show each fee in the Fee and Fee asset columns, and a fee that belongs to no
+          stored movement (a margin rollover, for example) has a row of its own. A fee in a coin
+          has a dollar value only when the trade itself was paid in money; otherwise the file
+          gives no price for it and Almstins stores it with none. Until December 2026 the import
+          read the fee column and dropped it. If you imported your Kraken file before then, upload
+          the same file again: the fees are added and nothing is stored twice.
         </p>`,
   },
   {

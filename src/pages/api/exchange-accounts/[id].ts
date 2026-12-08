@@ -8,6 +8,7 @@ import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { removeAccountIdentity } from '@/lib/walletOwnerLabel';
+import { deleteAccountCosts } from '@/lib/costs/server/store';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -39,6 +40,9 @@ export const DELETE: APIRoute = async ({ params, request }) => {
 			args: [accountId, tenantId],
 		});
 		const txCount = Number((countRes.rows[0] as Record<string, unknown>)?.cnt ?? 0);
+
+		// What the exchange charged for those rows goes with them (transaction_costs).
+		await deleteAccountCosts(tenantId, accountId);
 
 		// Delete in dependency order: raw rows → normalised transactions → account
 		await db.batch([

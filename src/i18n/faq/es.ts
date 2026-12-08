@@ -424,6 +424,21 @@ export const items: FaqItem[] = [
           pagadas en otra moneda y lo importó por primera vez en 2026 o antes, suba el mismo
           archivo otra vez. Las filas ya guardadas se omiten y esas operaciones se corrigen. Un
           valor que usted cambió se deja como está.
+        </p>
+        <p>
+          Kraken escribe una comisión en muchas filas del archivo. Almstins guarda cada comisión
+          como un registro propio, en la moneda o criptomoneda en que Kraken la cobró, y deja el
+          importe y el valor del movimiento como los escribió el archivo. Una comisión en dólares
+          u otra moneda se suma a lo que costó una compra y se resta de lo que dio una venta. Una
+          comisión en una criptomoneda cuenta como esa criptomoneda saliendo de su cuenta de
+          Kraken, así que el saldo del tin baja en esa cantidad. Las descargas de sus
+          transacciones muestran cada comisión en las columnas Comisión y Activo de la comisión, y
+          una comisión que no pertenece a ningún movimiento guardado (un rollover de margen, por
+          ejemplo) tiene su propia fila. Una comisión en una criptomoneda tiene valor en dólares
+          solo cuando la operación misma se pagó en dinero; en los demás casos el archivo no le da
+          precio y Almstins la guarda sin valor. Hasta diciembre de 2026 la importación leía la
+          columna de comisiones y la descartaba. Si importó su archivo de Kraken antes, suba el
+          mismo archivo otra vez: las comisiones se añaden y nada se guarda dos veces.
         </p>`,
   },
   {

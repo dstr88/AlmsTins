@@ -35,6 +35,7 @@ export type TransactionClass =
 	| 'collateral_deposit'    // Token → aToken swap (supply) — NOT taxable
 	| 'collateral_withdrawal' // aToken → Token swap (withdraw) — NOT taxable
 	| 'interest_income'       // Lending yield received — taxable ordinary income
+	| 'transaction_cost'      // A fee paid in a coin, on top of a movement (src/lib/costs/rules.ts)
 	| 'other';                // Unclassified / regular transfer
 
 // ---------------------------------------------------------------------------

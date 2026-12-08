@@ -15,6 +15,9 @@
  *     (src/lib/import/server/krakenValueCorrection.ts).
  *  3. Derive direction from the amount sign (positive = in, negative = out)
  *  4. Map Kraken "type" to our internal kind string
+ *  5. Store each row's fee as a transaction cost of its own (src/lib/costs/krakenCosts.ts). The
+ *     movement's amount and value stay as the file wrote them. Importing a file again adds the
+ *     costs of rows an earlier import stored without them, and never the same cost twice.
  */
 
 import type { APIRoute } from 'astro';
@@ -30,6 +33,8 @@ import { fiatLegsByRefid, isForeignLeg, nativeValue } from '@/lib/import/krakenF
 import { applyKrakenValues, type KrakenValue } from '@/lib/import/server/krakenValueCorrection';
 import { getEcbRates } from '@/lib/fx/server/ecbDailyRates';
 import { rebuildAssetLifecycles } from '@/lib/lifecycle';
+import { hasForeignFee, isStoredKrakenRow, krakenCosts } from '@/lib/costs/krakenCosts';
+import { storeKrakenCosts } from '@/lib/costs/server/krakenCostImport';
 
 type CsvRow = Record<string, string>;
 
@@ -281,7 +286,8 @@ export const POST: APIRoute = async ({ request }) => {
 	// The day's exchange rates, read only when the file has a trade paid in another currency.
 	// Null when they cannot be read: those rows are then stored without a dollar value.
 	const hasForeignTrade = parsed.some((r) => !isFiat(r.symbol) && isForeignLeg(fiatLegs.get(r.refid)));
-	const rates = hasForeignTrade ? await getEcbRates() : null;
+	// A fee paid in another currency needs the same rates.
+	const rates = hasForeignTrade || hasForeignFee(parsed, isFiat) ? await getEcbRates() : null;
 
 	// ── Second pass: build DB statements ─────────────────────────────────────
 
@@ -290,18 +296,19 @@ export const POST: APIRoute = async ({ request }) => {
 	const foreignValues: KrakenValue[] = []; // coin rows whose money side is not in dollars, in txRows order
 	const foreignIndex: number[] = [];
 	const batchId = randomUUID();
+	const rowHashOf = new Map<ParsedRow, string>(); // each stored movement's row_hash, for its costs
 
 	for (const r of parsed) {
-		// Skip fiat-only rows (USD deposits/withdrawals are not crypto events)
-		if (isFiat(r.symbol)) continue;
-		// Skip empty or zero-amount rows
-		if (r.amount === null || r.amount === 0) continue;
+		// Skip fiat-only rows (USD deposits/withdrawals are not crypto events) and empty or
+		// zero-amount rows. A fee on a skipped row is still stored, as a cost (below).
+		if (!isStoredKrakenRow(r, isFiat) || r.amount === null) continue;
 
 		const direction: 'in' | 'out' = r.amount > 0 ? 'in' : 'out';
 		const absAmount = Math.abs(r.amount);
 
 		const kind     = resolveKind(r.type, r.symbol);
 		const rowHash  = buildRowHash(r.txid, r.refid, r.time, r.asset, String(r.amount ?? ''));
+		rowHashOf.set(r, rowHash);
 		const datePart = r.time.slice(0, 10);
 
 		// The value from the trade's money side; none for staking, deposits and coin-for-coin trades.
@@ -349,8 +356,16 @@ export const POST: APIRoute = async ({ request }) => {
 		foreignValues.filter((_, i) => inserted[foreignIndex[i]]),
 		foreignValues.filter((_, i) => !inserted[foreignIndex[i]]),
 	);
-	// Cost basis was built from the wrong values; build it again from the corrected ones.
-	if (correctedRows > 0) void rebuildAssetLifecycles(tenantId);
+	// The fees: one cost per fee, tied to the movement it was charged for. Rows stored by an
+	// earlier import get theirs now; a cost already stored is not stored again.
+	const { costs, negativeFees } = krakenCosts(parsed, { isFiat, fiatLegs, rates });
+	const costsAdded = await storeKrakenCosts({
+		tenantId, accountId: resolvedAccountId, batchId, costs, rowHashOf,
+	});
+	if (negativeFees > 0) console.warn('[import:kraken] fees below zero left out', { count: negativeFees });
+
+	// Cost basis was built from the wrong values, or without these costs: build it again.
+	if (correctedRows > 0 || costsAdded > 0) void rebuildAssetLifecycles(tenantId);
 
 	void snapshotCexAccount(tenantId, resolvedAccountId, 'kraken', 'Kraken');
 	void runTransferMatching(tenantId, resolvedAccountId);
@@ -358,8 +373,8 @@ export const POST: APIRoute = async ({ request }) => {
 	logActivity(
 		tenantId,
 		'import',
-		`${insertedNormalized} imported, ${skippedDuplicates} skipped${correctedRows ? `, ${correctedRows} corrected` : ''}`,
-		{ inserted: insertedNormalized, skipped: skippedDuplicates, ...(correctedRows ? { corrected: correctedRows } : {}) },
+		`${insertedNormalized} imported, ${skippedDuplicates} skipped${correctedRows ? `, ${correctedRows} corrected` : ''}${costsAdded ? `, ${costsAdded} costs` : ''}`,
+		{ inserted: insertedNormalized, skipped: skippedDuplicates, ...(correctedRows ? { corrected: correctedRows } : {}), ...(costsAdded ? { costs: costsAdded } : {}) },
 		{ source: 'kraken' },
 	);
 
@@ -372,6 +387,8 @@ export const POST: APIRoute = async ({ request }) => {
 			skippedDuplicates,
 			// Present only when an earlier import's rows were corrected (see krakenValueCorrection.ts).
 			...(correctedRows ? { correctedRows } : {}),
+			// Present only when this import stored fees as costs (src/lib/costs/krakenCosts.ts).
+			...(costsAdded ? { costsAdded } : {}),
 		}),
 		{ status: 200, headers: { 'Content-Type': 'application/json' } },
 	);

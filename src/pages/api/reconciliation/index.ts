@@ -17,6 +17,8 @@ import {
 } from '../../../lib/reconciliation';
 import { currentCoinSymbol, ON_CHAIN_IMPORT_SOURCES } from '@/lib/chains';
 import { shortenAddress } from '@/lib/addressDisplay';
+import { holdingRowsWithCosts, type TransactionCost } from '@/lib/costs/rules';
+import { loadTransactionCostsSafe } from '@/lib/costs/server/store';
 
 export const prerender = false;
 
@@ -79,7 +81,7 @@ export const GET: APIRoute = async ({ request }) => {
       }),
 
       db.execute({
-        sql: `SELECT ea.id AS account_id, ea.source, ea.name,
+        sql: `SELECT ea.id AS account_id, ea.source, ea.name, it.id,
                      it.timestamp_utc, it.asset_symbol, it.direction,
                      it.currency, it.amount, it.to_currency, it.to_amount,
                      it.native_usd, it.kind, it.description
@@ -161,8 +163,16 @@ export const GET: APIRoute = async ({ request }) => {
     }
 
     const exchangeBySymbol = new Map<string, { total: number; sources: SourceBreakdown[] }>();
-    for (const [, acct] of byAccount) {
-      const holdings = computeHoldings(acct.rows);
+    const costsByAccount = new Map<string, TransactionCost[]>();
+    for (const cost of await loadTransactionCostsSafe(tenantId)) {
+      if (!cost.accountId) continue;
+      const list = costsByAccount.get(cost.accountId) ?? [];
+      list.push(cost);
+      costsByAccount.set(cost.accountId, list);
+    }
+    for (const [accountId, acct] of byAccount) {
+      // What the exchange charged in a coin left the account too (src/lib/costs/rules.ts).
+      const holdings = computeHoldings(holdingRowsWithCosts(acct.rows, costsByAccount.get(accountId) ?? []));
       for (const h of holdings) {
         const sym = h.symbol.toUpperCase();
         const amount = h.balance + h.staked;
