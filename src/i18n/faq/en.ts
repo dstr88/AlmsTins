@@ -122,7 +122,7 @@ export const items: FaqItem[] = [
           <li>Solana (SOL) — native wallet balances</li>
           <li>Bitcoin (BTC) and Litecoin (LTC) — address tracking</li>
           <li>XPR Network (XPR) — account balances (the coin and every token) and transfer history; an account is added by its name</li>
-          <li>Tron (TRX): balances of TRX (staked TRX included), of Tether's USDT and of every other TRC-20 token, and their transfer history. Only Tether's own contract counts as USDT; any other token is listed by name and contract, unpriced, so a fake USDT is never counted as USDT. Zero-value transfers are kept in the history so the address-poisoning warnings can see them. Network fees and TRC-10 tokens are not read yet</li>
+          <li>Tron (TRX): balances of TRX (staked TRX included), of Tether's USDT and of every other TRC-20 token, and their transfer history. Only Tether's own contract counts as USDT; any other token is listed by name and contract, unpriced, so a fake USDT is never counted as USDT. Zero-value transfers are kept in the history so the address-poisoning warnings can see them. The network fee each transaction the wallet sent burned is read as a record of its own. TRC-10 tokens, TRX sent to the wallet by a smart contract and claimed staking rewards are not read yet</li>
           <li>Coin balances, age of holdings, ticker, amount, current value, profit/loss</li>
           <li>Aave DeFi positions — loan health, collateral breakdown, debt tracking</li>
         </ul>
