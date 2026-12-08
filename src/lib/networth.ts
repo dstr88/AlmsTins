@@ -6,6 +6,7 @@ import { repriceMissingWalletTokens } from '@/lib/repriceMissingWalletTokens';
 import { classifyContract } from '@/lib/knownContracts';
 import { isOnChainImportMirror, onePerWalletChain } from '@/lib/snapshotRows';
 import { NETWORTH_CHAINS } from '@/lib/chains';
+import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 
 export type NetWorthRow = {
 	walletId: string;
@@ -662,6 +663,9 @@ export async function insertWalletSnapshotFromValueBreakdown(breakdown: Snapshot
 	});
 
 	console.log('[snapshot job] inserted snapshot row result', result);
+
+	// A new total: the next summary read is computed fresh (both cached copies).
+	await forgetNetworthSummary(breakdown.tenantId);
 
 	// Reprice later if any token lacks a valid price/value (avoid zero poisoning).
 	const hasMissingPrices = normalizedTokens.some((token) => {

@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { networthSummaryCacheKey } from '@/lib/snapshotRows';
+import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 import { tryAcquireLock } from '@/lib/cacheLock';
 import { getTickersUSD } from '@/lib/coinpaprikaProvider';
 import { allowlistSymbols } from '@/lib/prices/sanitizeSymbols';
@@ -478,14 +478,7 @@ export async function repriceMissingWalletTokens(options: RepriceOptions) {
         invalidateWalletCache(walletId, tenantId);
       }
 
-      try {
-        await db.execute({
-          sql: 'DELETE FROM cache WHERE cache_key = ?',
-          args: [networthSummaryCacheKey(tenantId)],
-        });
-      } catch (err) {
-        console.warn('[reprice] networth cache invalidation failed', err);
-      }
+      await forgetNetworthSummary(tenantId);
 
       await rebuildAssetLifecycles(tenantId);
     }

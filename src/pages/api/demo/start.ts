@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { networthSummaryCacheKey } from '@/lib/snapshotRows';
+import { networthSummaryMemCache, networthSummaryMemKey } from '@/lib/networth/summaryCache';
 import { safeNextPath } from '@/lib/safeNext';
 import type { APIRoute } from 'astro';
 import { demoCookieSet, DEMO_TENANT_ID } from '../../../lib/demo';
@@ -140,6 +141,7 @@ export const GET: APIRoute = async ({ request }) => {
 		{ sql: `DELETE FROM cache WHERE cache_key = ?`, args: [networthSummaryCacheKey(DEMO_TENANT_ID)] },
 		{ sql: `DELETE FROM cache WHERE cache_key = ?`, args: [`t:${DEMO_TENANT_ID}:networth:summary:v2`] },
 	]);
+	networthSummaryMemCache.delete(networthSummaryMemKey(DEMO_TENANT_ID));
 	// Community trust tables may not exist yet — separate batch so failure here never blocks the main clear
 	await batch('clear-community-trust', [
 		{ sql: `DELETE FROM wallet_claims          WHERE address IN (?, ?)`, args: [ADDR_ETH, ADDR_SCAM_DEMO] },

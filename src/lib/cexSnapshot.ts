@@ -10,7 +10,8 @@ import { computeHoldings, type ImportRow } from '@/lib/exchangeHoldings';
 import { getTickersUSD } from '@/lib/coinpaprikaProvider';
 import { allowlistSymbols } from '@/lib/prices/sanitizeSymbols';
 import { fetchStockPrices } from '@/lib/stockPriceProvider';
-import { networthSummaryCacheKey, ON_CHAIN_IMPORT_SOURCES } from '@/lib/snapshotRows';
+import { ON_CHAIN_IMPORT_SOURCES } from '@/lib/snapshotRows';
+import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
 
 const STOCK_SOURCES = new Set(['robinhood']);
 
@@ -168,14 +169,7 @@ export async function snapshotCexAccount(
 		});
 
 		// Invalidate the cached networth summary so the portfolio tile reflects this import
-		try {
-			await db.execute({
-				sql: `DELETE FROM cache WHERE cache_key = ?`,
-				args: [networthSummaryCacheKey(tenantId)],
-			});
-		} catch {
-			// Cache invalidation is best-effort
-		}
+		await forgetNetworthSummary(tenantId);
 
 		console.log('[cexSnapshot] snapshot written', {
 			source,
