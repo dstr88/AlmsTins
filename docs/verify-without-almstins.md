@@ -8,7 +8,7 @@ key was ever stolen.
 Everything here uses open-source tools. Nothing contacts almstins.com.
 
 For a quick check, `almstins.com/verify-record` reads the same files in your browser. It takes
-the key list from almstins.com and does not check the Bitcoin proof or whether a key was revoked,
+the key list from almstins.com and does not check the Bitcoin proofs or whether a key was revoked,
 so it is a convenience, not a replacement for the steps below.
 
 ## What you need
@@ -48,35 +48,46 @@ Bitcoin proof for its altered head.
 
 ```bash
 node scripts/verify-record.mjs record.proof.json \
-  --key-log almstins-keys --root-fingerprint <posted fingerprint> --write-ots record.ots
+  --key-log almstins-keys --root-fingerprint <posted fingerprint> \
+  --write-ots record.ots --write-signature-ots signature.ots
 ```
 
 This recomputes the digest, which is SHA-256 of the RFC 8785 canonical JSON of the manifest. It
 checks the Ed25519 signature under the key from the log, never the key the file carries. It also
 saves the record's Bitcoin proof to `record.ots`.
 
-**4. Date the record in Bitcoin.**
+If the file carries a `signature_checkpoint`, the script checks that the checkpoint is the one for
+this record's signature, prints the checkpoint's root, and saves its Bitcoin proof to
+`signature.ots`. A file with no checkpoint says so, and `signature.ots` is not written.
+
+**4. Date the record in Bitcoin.** There are two proofs, and they date different things.
 
 ```bash
 ots verify -d <digest> record.ots
+ots verify -d <checkpoint root> signature.ots
 ```
 
-Note the block time it prints. Without a local node, run `ots info record.ots`, then check that
-block's Merkle root on two explorers run by different operators.
+The first shows when the record's content existed. The second shows when its signature existed.
+Note the block time each one prints. Without a local node, run `ots info` on the file, then check
+that block's Merkle root on two explorers run by different operators.
 
-**5. Apply the key rules.** Run step 3 again with that time:
+**5. Apply the key rules.** Run step 3 again with those times:
 
 ```bash
 node scripts/verify-record.mjs record.proof.json \
-  --key-log almstins-keys --root-fingerprint <posted fingerprint> --anchored-at <block time>
+  --key-log almstins-keys --root-fingerprint <posted fingerprint> \
+  --anchored-at <content block time> --signature-anchored-at <signature block time>
 ```
+
+The script takes both times from you. It never uses the dates written inside the file, because
+those are Almstins' own statement and the point of this recipe is not to rely on it.
 
 ## How to read the result
 
 | Result | Meaning |
 |---|---|
 | `VERIFIED` | Almstins signed this exact content with a key that was in force at a time Bitcoin proves. |
-| `VERIFIED (undated)` | The signature is good and the key has never been revoked, but nothing dates the signature. Year Summary bundles always land here. If the key is ever revoked, an undated record stops counting. |
+| `VERIFIED (undated)` | The signature is good and the key has never been revoked, but nothing dates the signature. Year Summary bundles always land here, because the bundle you download does not carry a signature checkpoint yet. If the key is ever revoked, an undated record stops counting. |
 | `REJECTED` | The key was revoked or retired, and the record can't be shown to have been signed before that. |
 | `UNKNOWN KEY` | The key is not in the log. |
 | `TAMPERED` | The content, digest or signature does not match. |
@@ -88,11 +99,57 @@ The record's Bitcoin proof covers its content, not its signature. Anyone can sta
 into Bitcoin. So someone who planned ahead could stamp a forged record early, steal the key
 later, then sign it. The anchor would look old even though the signature is new.
 
+The same holds if the signature algorithm itself were ever broken. That is the stolen-key case
+for every key at once.
+
 The rule: after a revocation, only a Bitcoin proof that covers the **signature itself** counts.
-Hourly signature checkpoints are planned to provide one. When a proof file carries a
-`signature_checkpoint`, it can still be `VERIFIED` after a revocation, as long as the checkpoint's
-block time is at least two hours before the revocation time (Bitcoin block times can be about
-two hours off).
+The signature checkpoint is that proof. When a proof file carries a `signature_checkpoint`, the
+record can still be `VERIFIED` after a revocation, as long as the checkpoint's block time is at
+least two hours before the revocation time (Bitcoin block times can be about two hours off).
+
+## The signature checkpoint
+
+Once an hour Almstins takes every signature made since the last run and puts them in one Merkle
+tree. It stamps the tree's root into Bitcoin with OpenTimestamps, the same way a record's content
+is stamped. A forger with a stolen key can sign new content, but cannot place that new signature
+in a tree whose root Bitcoin already holds.
+
+A Receivables proof file made after that run carries the checkpoint:
+
+| Field | What it is |
+|---|---|
+| `format` | `almstins-signature-checkpoint/v1` |
+| `leaf` | The hash of this record's signature (the rule is below) |
+| `siblings` | The other hashes on the way from the leaf to the root, each with the side it sits on (`L` or `R`) |
+| `root` | The value that was stamped. `ots verify -d <root>` checks it. |
+| `ots_base64` | The OpenTimestamps proof for the root |
+| `bitcoin_time` | The block time Almstins recorded, or `null` while Bitcoin has not confirmed it. A statement by Almstins. Your own `ots verify` is what counts. |
+
+The rules, so you can check them by hand:
+
+```
+leaf = SHA-256( 0x00 || UTF-8("almstins-signature-checkpoint/v1\n" + key_id + "\n" + signature_hex) )
+node = SHA-256( 0x01 || left || right )
+```
+
+Start from the leaf. For each sibling in order, hash it with what you have so far: the sibling
+goes on the left when its side is `L`, on the right when it is `R`. The last value must equal
+`root`. The leaf must be the hash of the `key_id` and `signature_hex` in the same file.
+`scripts/verify-record.mjs` does both checks and reports `TAMPERED` when either fails.
+
+A leaf is a hash of a signature and a path holds only other leaves' hashes, so a checkpoint tells
+a reader nothing about any other record.
+
+What it does not cover:
+
+- A record signed within the last hour or two may have no checkpoint yet, or one Bitcoin has not
+  confirmed. Download the proof file again later.
+- A proof file downloaded before its checkpoint was made does not carry one. The file is still
+  valid; a newer download of the same record adds the checkpoint.
+- Year Summary bundles and milestone records get their signatures checkpointed too, but their
+  downloads do not carry the checkpoint yet.
+- The earliest a signature can be dated is its first checkpoint. Records signed before
+  checkpoints began are dated from the first run, not from the day they were signed.
 
 ## What this does not prove
 

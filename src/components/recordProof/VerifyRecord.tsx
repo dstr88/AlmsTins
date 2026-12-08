@@ -5,7 +5,7 @@ import { entriesLine, ledgerNote, ledgerRangeLine, recordKindLabel, supersededNo
 import { isSignedRecordFile, verifySignedRecord, type SignedRecordFile, type SignedRecordOutcome } from '@/lib/recordProof/signedRecord';
 import {
   OFFLINE_STEPS_URL, SIGNED_RECORD_DETAIL, SIGNED_RECORD_NOT_CHECKED, SIGNED_RECORD_VERDICT,
-  bitcoinLine, signedRecordKindLabel,
+  bitcoinLine, signatureDateLine, signedRecordKindLabel,
 } from '@/lib/recordProof/signedRecordText';
 import './VerifyRecord.css';
 
@@ -195,6 +195,7 @@ export function RecordResult({ file, outcome, keySource }: { file: SignedRecordF
         <div><dt>Signed by</dt><dd>{file.signature ? `Almstins key ${file.signature.key_id}` : 'Unsigned'}</dd></div>
         <div><dt>Checked against</dt><dd>{keySource}</dd></div>
         <div><dt>Bitcoin proof</dt><dd>{bitcoinLine(file.anchor)}</dd></div>
+        <div><dt>Signature timestamp</dt><dd>{signatureDateLine(file.signature_checkpoint)}</dd></div>
       </dl>
 
       <button className="vr__toggle" onClick={() => setShowSigned((x) => !x)}>

@@ -8,6 +8,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { canonicalManifestBytes, signManifestWithKey } from '@/lib/recordProof/signing';
 import { buildRecordProofFile } from '@/lib/receivables/server/proofFile';
+import { SIGNATURE_CHECKPOINT_FORMAT, buildCheckpointTree, signatureLeaf } from '@/lib/anchoring/signatureCheckpoint';
 import { createHash } from 'node:crypto';
 import { buildRecordProof } from '@/lib/recordProof/buildProof';
 import { sampleBreakdown } from './_fixture';
@@ -37,6 +38,7 @@ let fingerprint: string;
 let recordPub: string;
 let keyId: string;
 let fileGood: string;
+let fileCheckpointed: string;
 
 beforeAll(() => {
 	dir = mkdtempSync(join(tmpdir(), 'almstins-keylog-'));
@@ -63,6 +65,25 @@ beforeAll(() => {
 	})!;
 	fileGood = join(dir, 'good.proof.json');
 	writeFileSync(fileGood, JSON.stringify(file, null, 2));
+
+	// The same record with a signature checkpoint: a Bitcoin timestamp over its signature, made
+	// the way the hourly run makes one (this signature among a few others).
+	const leaf = signatureLeaf(sig.keyId, sig.signatureHex)!;
+	const tree = buildCheckpointTree([leaf, ...['1', '2', '3'].map((c) => signatureLeaf(sig.keyId, c.repeat(128))!)])!;
+	const checkpointed = buildRecordProofFile('receivable', digest, {
+		manifestJson: JSON.stringify(manifest),
+		signatureJson: JSON.stringify({ keyId: sig.keyId, alg: sig.alg, signatureHex: sig.signatureHex, publicKeyHex: sig.publicKeyHex }),
+		digest,
+		anchorJson: JSON.stringify({ type: 'opentimestamps', digest, receipt: Buffer.from('test-ots-bytes').toString('base64'), anchoredAt: '2026-03-01T10:00:00.000Z' }),
+	}, {
+		format: SIGNATURE_CHECKPOINT_FORMAT, leaf, siblings: tree.pathOf(leaf)!, root: tree.root,
+		ots_base64: Buffer.from('test-signature-ots-bytes').toString('base64'),
+		// A claim in the file. The checker must never take its date from here.
+		bitcoin_time: '2026-03-01T11:00:00.000Z',
+	})!;
+	expect(checkpointed.signature_checkpoint).not.toBeNull();
+	fileCheckpointed = join(dir, 'checkpointed.proof.json');
+	writeFileSync(fileCheckpointed, JSON.stringify(checkpointed, null, 2));
 });
 afterAll(() => { delete process.env.ALMSTINS_SIGNING_KEY; });
 
@@ -154,5 +175,50 @@ describe('scripts/verify-record.mjs with a signed record proof file', () => {
 		expect(r.code).toBe(1);
 		expect(r.out).toContain('REJECTED');
 		expect(r.out).toMatch(/content, not its signature/);
+	});
+
+	// The key is revoked from here on (compromised since 2026-06-01).
+	it('a revoked key still verifies a record whose SIGNATURE is anchored before the exposure', () => {
+		const r = run('verify-record.mjs', [fileCheckpointed, '--key-log', logDir, '--root-fingerprint', fingerprint, '--anchored-at', '2026-03-01T10:00:00Z', '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain('✅ VERIFIED:');
+		expect(r.out).toMatch(/this signature is anchored in Bitcoin by 2026-03-01T11:00:00Z, before that/);
+	});
+
+	it('a signature anchored after the exposure, or inside the block-time margin before it, is REJECTED', () => {
+		const after = run('verify-record.mjs', [fileCheckpointed, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-07-01T00:00:00Z']);
+		expect(after.code).toBe(1);
+		expect(after.out).toContain('REJECTED');
+		expect(after.out).toMatch(/only shown to exist by 2026-07-01T00:00:00Z, which is not before then/);
+
+		const margin = run('verify-record.mjs', [fileCheckpointed, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-05-31T23:00:00Z']);
+		expect(margin.code).toBe(1);
+		expect(margin.out).toContain('REJECTED');
+	});
+
+	it('the date in the file is a claim: without the time from the reader\'s own ots verify, a revoked key is REJECTED', () => {
+		const r = run('verify-record.mjs', [fileCheckpointed, '--key-log', logDir, '--root-fingerprint', fingerprint, '--anchored-at', '2026-03-01T10:00:00Z']);
+		expect(r.code).toBe(1);
+		expect(r.out).toContain('REJECTED');
+		expect(r.out).toContain('pass --signature-anchored-at');
+	});
+
+	it('--signature-anchored-at is refused for a file with no signature checkpoint, and for a time that is not UTC', () => {
+		const none = run('verify-record.mjs', [fileGood, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(none.code).toBe(1);
+		expect(none.out).toMatch(/no signature checkpoint/);
+		const bad = run('verify-record.mjs', [fileCheckpointed, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', 'last Tuesday']);
+		expect(bad.code).toBe(1);
+		expect(bad.out).toMatch(/must be ISO 8601 UTC/);
+	});
+
+	it('a checkpoint lifted from another record does not date this one', () => {
+		const f = JSON.parse(readFileSync(fileCheckpointed, 'utf8'));
+		f.signature_checkpoint.leaf = '0'.repeat(64);
+		const p = join(dir, 'lifted.proof.json');
+		writeFileSync(p, JSON.stringify(f));
+		const r = run('verify-record.mjs', [p, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(r.code).toBe(1);
+		expect(r.out).toContain('TAMPERED');
 	});
 });

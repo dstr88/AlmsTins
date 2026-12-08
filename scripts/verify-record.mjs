@@ -4,7 +4,9 @@
 // (and ./keylog.mjs beside this file, for the public key log).
 //
 //   node scripts/verify-record.mjs <proof.json> [--key-log <log.jsonl> --root-fingerprint <hex>]
-//        [--anchored-at <iso>] [--write-ots <file>] [--pubkey <hex> | --well-known <url>]
+//        [--anchored-at <iso>] [--write-ots <file>]
+//        [--signature-anchored-at <iso>] [--write-signature-ots <file>]
+//        [--pubkey <hex> | --well-known <url>]
 //
 // Two inputs: a Year Summary / report bundle ({manifest, leaves, signature}), or a signed
 // record proof file (proof_format 'almstins-signed-record/v1', the receivables download).
@@ -18,6 +20,10 @@
 //   --well-known <url>  fetched from almstins.com. Needs the site to exist.
 // --anchored-at is the Bitcoin time `ots verify` printed for the record's .ots proof (use
 // --write-ots to save it); the file's own bitcoin_time is a claim and is never used to judge.
+// --signature-anchored-at is the same for the file's signature checkpoint (the Bitcoin proof
+// that covers the SIGNATURE; --write-signature-ots saves it). It is the only time that counts
+// once a key has been revoked, because anyone can stamp content but nobody can backdate a
+// signature.
 // The steps are in docs/verify-without-almstins.md.
 //
 // Exit 0 = verified · 1 = unverifiable/tampered/rejected/error. Makes NO network call unless
@@ -92,12 +98,43 @@ function parseArgs(argv) {
     else if (argv[i] === '--root-fingerprint') out.rootFingerprint = argv[++i];
     else if (argv[i] === '--anchored-at') out.anchoredAt = argv[++i];
     else if (argv[i] === '--write-ots') out.writeOts = argv[++i];
+    else if (argv[i] === '--signature-anchored-at') out.signatureAnchoredAt = argv[++i];
+    else if (argv[i] === '--write-signature-ots') out.writeSignatureOts = argv[++i];
     else out._.push(argv[i]);
   }
   return out;
 }
 
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+// The signature checkpoint (mirrors src/lib/anchoring/signatureCheckpoint.ts): the leaf is the
+// hash of the key id and signature, and the path must lead from it to the stamped root.
+const SIGNATURE_CHECKPOINT_FORMAT = 'almstins-signature-checkpoint/v1';
+const HEX64 = /^[0-9a-f]{64}$/;
+
+function signatureLeaf(keyId, signatureHex) {
+  const sig = typeof signatureHex === 'string' ? signatureHex.toLowerCase() : '';
+  if (typeof keyId !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(keyId) || !/^[0-9a-f]{128}$/.test(sig)) return null;
+  return bytesToHex(hashLeaf(utf8ToBytes(`${SIGNATURE_CHECKPOINT_FORMAT}\n${keyId}\n${sig}`)));
+}
+
+/** 'ok', or why the checkpoint is not the one for this signature. */
+function checkSignatureCheckpoint(cp, keyId, signatureHex) {
+  if (!cp || typeof cp !== 'object' || cp.format !== SIGNATURE_CHECKPOINT_FORMAT) return 'malformed';
+  const leaf = typeof cp.leaf === 'string' ? cp.leaf.toLowerCase() : '';
+  const root = typeof cp.root === 'string' ? cp.root.toLowerCase() : '';
+  if (!HEX64.test(leaf) || !HEX64.test(root) || !Array.isArray(cp.siblings) || cp.siblings.length > 64) return 'malformed';
+  for (const s of cp.siblings) {
+    if (!s || typeof s.hash !== 'string' || !HEX64.test(s.hash.toLowerCase()) || (s.side !== 'L' && s.side !== 'R')) return 'malformed';
+  }
+  if (signatureLeaf(keyId, signatureHex) !== leaf) return 'leaf_mismatch';
+  let acc = hexToBytes(leaf);
+  for (const s of cp.siblings) {
+    const h = hexToBytes(s.hash.toLowerCase());
+    acc = s.side === 'L' ? hashNode(h, acc) : hashNode(acc, h);
+  }
+  return bytesToHex(acc) === root ? 'ok' : 'path_mismatch';
+}
 
 /** Load and check the key log, or exit. Accepts the log.jsonl file or the directory holding it. */
 function loadKeyLog(args) {
@@ -153,6 +190,22 @@ async function verifyRecordFile(bundle, args) {
   const sig = bundle.signature;
   if (!sig) { console.warn('\n⚠️  UNVERIFIABLE: intact, but unsigned (origin not attested)'); process.exit(1); }
 
+  // The signature checkpoint: a Bitcoin proof that covers the signature itself.
+  const cp = bundle.signature_checkpoint ?? null;
+  if (cp) {
+    if (checkSignatureCheckpoint(cp, sig.key_id, sig.signature_hex) !== 'ok') {
+      console.error('\n❌ TAMPERED: the signature checkpoint is not for this record\'s signature');
+      process.exit(1);
+    }
+    if (args.writeSignatureOts) {
+      writeFileSync(args.writeSignatureOts, Buffer.from(String(cp.ots_base64), 'base64'));
+      console.log(`Wrote the signature checkpoint's .ots proof to ${args.writeSignatureOts}. Check it: ots verify -d ${cp.root} ${args.writeSignatureOts}`);
+    }
+    console.log(`Signature checkpoint: present, root ${cp.root} (the file says ${cp.bitcoin_time ?? 'pending'}; only your own ots verify counts)`);
+  } else {
+    console.log('Signature checkpoint: none in this file (the Bitcoin proof above dates the content, not the signature)');
+  }
+
   const state = loadKeyLog(args);
   let pub = null;
   let source = null;
@@ -192,9 +245,14 @@ async function verifyRecordFile(bundle, args) {
   }
   if (args.anchoredAt && !ISO_UTC.test(args.anchoredAt)) { console.error('❌ --anchored-at must be ISO 8601 UTC'); process.exit(1); }
   if (a && !args.anchoredAt) console.log('Note: pass --anchored-at <time from ots verify> to date the record.');
+  if (args.signatureAnchoredAt && !ISO_UTC.test(args.signatureAnchoredAt)) { console.error('❌ --signature-anchored-at must be ISO 8601 UTC'); process.exit(1); }
+  if (args.signatureAnchoredAt && !cp) { console.error('❌ --signature-anchored-at was given, but this file has no signature checkpoint'); process.exit(1); }
+  if (cp && !args.signatureAnchoredAt) console.log('Note: pass --signature-anchored-at <time from ots verify> to date the signature itself.');
   finishWithJudgement(judgeSignature(state, {
     keyId: sig.key_id, publicKeyHex: pub,
-    signatureProvenAt: null, // Phase 2: the signature checkpoint's Bitcoin time
+    // The time the reader's own `ots verify` printed for the signature checkpoint. The file's own
+    // bitcoin_time is a claim and is never used.
+    signatureProvenAt: cp ? args.signatureAnchoredAt ?? null : null,
     contentAnchoredAt: a ? args.anchoredAt ?? null : null,
   }), 'genuine, unaltered Almstins record');
 }
@@ -206,7 +264,7 @@ function verifyEd25519Hex(sigHex, bytes, pubHex) {
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   const file = args._[0];
-  if (!file) { console.error('usage: node scripts/verify-record.mjs <proof.json> [--key-log <log.jsonl> --root-fingerprint <hex>] [--anchored-at <iso>] [--write-ots <file>] [--pubkey <hex> | --well-known <url>]'); process.exit(1); }
+  if (!file) { console.error('usage: node scripts/verify-record.mjs <proof.json> [--key-log <log.jsonl> --root-fingerprint <hex>] [--anchored-at <iso>] [--write-ots <file>] [--signature-anchored-at <iso>] [--write-signature-ots <file>] [--pubkey <hex> | --well-known <url>]'); process.exit(1); }
 
   let bundle;
   try { bundle = JSON.parse(readFileSync(file, 'utf8')); }

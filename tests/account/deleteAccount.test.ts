@@ -73,7 +73,7 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   // Catalog: which tables and key columns exist (delete.ts accountDeleteStatements). A
   // table the test marks missing has no columns; every other one has the key columns.
   if (/^SELECT table_name, column_name FROM information_schema\.columns WHERE table_schema = current_schema\(\) AND table_name IN \(\?(, \?)*\)$/.test(sql)) {
-    const keyCols = ['id', 'tenant_id', 'user_id', 'tin_id', 'group_id', 'wallet_id', 'active_tenant_id'];
+    const keyCols = ['id', 'tenant_id', 'user_id', 'tin_id', 'group_id', 'wallet_id', 'active_tenant_id', 'record_id'];
     const rows = args.filter((t) => !mem.missing.has(String(t)))
       .flatMap((t) => keyCols.map((c) => ({ table_name: String(t), column_name: c })));
     return { rows, rowsAffected: 0 };
@@ -144,6 +144,13 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
     const before = t(child).length;
     mem.tables[child] = t(child).filter((r) => !ids.has(r[col]));
     return { rows: [], rowsAffected: before - mem.tables[child].length };
+  }
+  // The signature checkpoint's bookkeeping for the tenant's own stored record proofs.
+  if (sql === "DELETE FROM signature_checkpoint_leaves WHERE source = 'record_proofs' AND record_id IN (SELECT record_id FROM record_proofs WHERE tenant_id = ?)") {
+    const ids = new Set(t('record_proofs').filter((r) => r.tenant_id === args[0]).map((r) => r.record_id));
+    const before = t('signature_checkpoint_leaves').length;
+    mem.tables.signature_checkpoint_leaves = t('signature_checkpoint_leaves').filter((r) => !(r.source === 'record_proofs' && ids.has(r.record_id)));
+    return { rows: [], rowsAffected: before - mem.tables.signature_checkpoint_leaves.length };
   }
   // DELETE FROM <table> WHERE user_id = ? (the user's own rows), and the account itself:
   // tenants WHERE id = ? (the tenant) and auth_users WHERE id = ? (the user).
@@ -475,6 +482,8 @@ describe('POST /api/account/delete: Verify data', () => {
         || sql === "UPDATE promo_redemptions SET tenant_id = 'deleted:' || id WHERE tenant_id = ?"
         || sql === 'UPDATE auth_users SET active_tenant_id = NULL WHERE active_tenant_id = ?'
         || /^DELETE FROM \w+ WHERE \w+ IN \(SELECT id FROM \w+ WHERE tenant_id = \?\)$/.test(sql)
+        // The signature dates of the tenant's own record proofs, reached through the proofs' tenant_id.
+        || sql === "DELETE FROM signature_checkpoint_leaves WHERE source = 'record_proofs' AND record_id IN (SELECT record_id FROM record_proofs WHERE tenant_id = ?)"
         || /^UPDATE (receivable_invites|cairn_invites) SET revoked_at = .* WHERE from_tenant = \? AND accepted_at IS NULL AND revoked_at IS NULL$/.test(sql)
         || /^UPDATE cairn_share_links SET revoked_at = .* WHERE from_tenant = \? AND revoked_at IS NULL$/.test(sql);
       expect(scoped, sql).toBe(true);
@@ -644,6 +653,36 @@ describe('POST /api/account/delete: Verify data', () => {
     expect(rowsOf('verify_destinations', A)).toEqual([]);
     expect(await lookupVerifiedUrl('https://buy.stripe.com/late')).toBeNull();
     expect(rowsOf('verify_destinations', B)).toHaveLength(2);
+  });
+
+  it('takes the signature dates of the account\'s own record proofs with them, and nobody else\'s', async () => {
+    const leaf = (source: string, kind: string, record_id: string) => ({ source, kind, record_id, ref: 'r', key_id: 'k', leaf: 'h', checkpoint_id: 'cp-1', path_json: '[]' });
+    mem.tables.record_proofs = [{ record_id: 'proof-a', tenant_id: A }, { record_id: 'proof-b', tenant_id: B }];
+    mem.tables.signature_checkpoint_leaves = [
+      leaf('record_proofs', 'record', 'proof-a'),
+      leaf('record_proofs', 'record', 'proof-b'),
+      // A receivables record that happens to share the id: other parties rely on it, so it stays.
+      leaf('receivables', 'receivable', 'proof-a'),
+    ];
+    expect((await callPost()).status).toBe(200);
+
+    expect(mem.tables.signature_checkpoint_leaves.map((r) => [r.source, r.record_id])).toEqual([
+      ['record_proofs', 'proof-b'], ['receivables', 'proof-a'],
+    ]);
+    expect(mem.tables.record_proofs.map((r) => r.record_id)).toEqual(['proof-b']);
+    // The leaves go while the proofs still say whose they are.
+    const order = mem.calls.map((c) => c.sql);
+    const leaves = order.findIndex((q) => q.startsWith('DELETE FROM signature_checkpoint_leaves'));
+    const proofs = order.findIndex((q) => q === 'DELETE FROM record_proofs WHERE tenant_id = ?');
+    expect(leaves).toBeGreaterThanOrEqual(0);
+    expect(leaves).toBeLessThan(proofs);
+    expect(mem.calls[leaves].args).toEqual([A]);
+  });
+
+  it('with no signature checkpoint table yet, the deletion runs as before', async () => {
+    mem.missing.add('signature_checkpoint_leaves');
+    expect((await callPost()).status).toBe(200);
+    expect(mem.calls.some((c) => /signature_checkpoint_leaves/.test(c.sql) && c.sql.startsWith('DELETE'))).toBe(false);
   });
 
   it('still deletes the account when the final sweep fails', async () => {

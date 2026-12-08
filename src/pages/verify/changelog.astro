@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-08',
+    label: 'Tuesday',
+    entries: [
+      { kind: 'fix', what: 'Every signature now gets its own Bitcoin timestamp, and the proof file carries it.',
+        why: 'A record’s Bitcoin timestamp covered its content only. Anyone can timestamp any content, so that date could not show when Almstins signed the record. If a signing key were ever stolen, a forger could have timestamped a false record early and signed it later, and the only safe answer was to stop trusting every record that key had signed. Once an hour, every new signature now goes into one tree, and the tree’s root is timestamped to Bitcoin. A proof file downloaded after that run carries the path from its own signature to the root, so a record whose signature Bitcoin dates before a key was exposed keeps counting. Signatures made before the first run are dated from that run. A file you downloaded earlier does not carry the new timestamp; download it again to get one. The checker at almstins.com/verify-record says whether a file carries it, and the offline steps check it against Bitcoin. A timestamp still says nothing about whether a record is true.' },
+    ],
+  },
+  {
     date: '2026-12-06',
     label: 'Sunday',
     entries: [

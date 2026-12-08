@@ -13,6 +13,8 @@ import { db } from '@/lib/db';
 import type { ProofBundle, ProofManifest } from './buildProof';
 import type { CanonicalLeaf } from './leaf';
 import type { Hex } from './merkle';
+import type { SignatureSource } from '@/lib/anchoring/signatureSource';
+import { RECORD_PROOF_SIGNATURE_SOURCE, RECORD_PROOF_SIGNATURE_TABLES } from './signatureSpec';
 
 const ENSURE_PROOFS = `
   CREATE TABLE IF NOT EXISTS record_proofs (
@@ -154,3 +156,11 @@ export async function getRecordChain(tenantId: string, year: number): Promise<Ch
     prev_root: x.prev_root ? String(x.prev_root) : null, generated_at: String(x.generated_at),
   }));
 }
+
+/** The stored record proofs' signatures as the hourly signature checkpoint sees them
+ *  (src/lib/anchoring/server/signatureCheckpoints.ts). */
+export const RECORD_PROOF_SIGNATURES: SignatureSource = {
+  source: RECORD_PROOF_SIGNATURE_SOURCE,
+  tables: RECORD_PROOF_SIGNATURE_TABLES,
+  ensure: () => ensureRecordProofTables(),
+};

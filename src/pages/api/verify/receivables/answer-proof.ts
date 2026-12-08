@@ -12,6 +12,7 @@
 import type { APIRoute } from 'astro';
 import { getAnswerProofSource, type AnswerProofWhich } from '@/lib/receivablesRegistry';
 import { buildRecordProofFile } from '@/lib/receivables/server/proofFile';
+import { recordSignatureCheckpoint } from '@/lib/receivables/server/signatureCheckpoint';
 import { createFixedWindowLimiter } from '@/lib/rateLimit';
 import { admitByIp } from '@/lib/http/publicApi';
 import { json } from '@/lib/http';
@@ -42,7 +43,7 @@ export const GET: APIRoute = async ({ request }) => {
     return json({ ok: false, error: got.error }, GONE.has(got.error) ? 404 : 400, { noStore: true });
   }
   if (!got.src) return json({ ok: false, error: 'not_found' }, 404, { noStore: true });
-  const file = buildRecordProofFile(got.kind, got.id, got.src);
+  const file = buildRecordProofFile(got.kind, got.id, got.src, await recordSignatureCheckpoint(got.kind, got.id, got.src));
   if (!file) return json({ ok: false, error: 'record_unreadable' }, 409, { noStore: true });
 
   const name = `almstins-${got.kind}-${file.digest.slice(0, 12)}.proof.json`;
