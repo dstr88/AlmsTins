@@ -190,6 +190,9 @@ function run(stmt: string | { sql: string; args?: unknown[] }): { rows: Row[]; r
 		return ok([], before - accounts.length);
 	}
 	if (/^DELETE FROM (import_raw_rows|import_transactions) WHERE (account_id = \? AND tenant_id = \?|tenant_id = \? AND source = 'crypto_com' AND)/.test(sql)) return ok();
+	// What the exchange charged for the account's rows goes with them (src/lib/costs/server/store.ts).
+	if (/^CREATE (TABLE|INDEX) IF NOT EXISTS transaction_costs/.test(sql)) return ok();
+	if (sql === 'DELETE FROM transaction_costs WHERE tenant_id = ? AND account_id = ?') return ok();
 
 	throw new Error(`unexpected SQL: ${sql}`);
 }

@@ -12,6 +12,8 @@ import { allowlistSymbols } from '@/lib/prices/sanitizeSymbols';
 import { fetchStockPrices } from '@/lib/stockPriceProvider';
 import { ON_CHAIN_IMPORT_SOURCES } from '@/lib/snapshotRows';
 import { forgetNetworthSummary } from '@/lib/networth/summaryCache';
+import { holdingRowsWithCosts } from '@/lib/costs/rules';
+import { loadTransactionCostsSafe } from '@/lib/costs/server/store';
 
 const STOCK_SOURCES = new Set(['robinhood']);
 
@@ -105,7 +107,7 @@ export async function snapshotCexAccount(
 	if (ON_CHAIN_IMPORT_SOURCES.has(source.toLowerCase())) return;
 	try {
 		const result = await db.execute({
-			sql: `SELECT timestamp_utc, asset_symbol, direction, currency, amount,
+			sql: `SELECT id, timestamp_utc, asset_symbol, direction, currency, amount,
 			             to_currency, to_amount, native_usd, kind, description
 			      FROM import_transactions
 			      WHERE tenant_id = ? AND account_id = ?
@@ -115,7 +117,8 @@ export async function snapshotCexAccount(
 
 		if (!result.rows?.length) return;
 
-		const rows: ImportRow[] = (result.rows as any[]).map((row) => ({
+		const rows: Array<ImportRow & { id: string }> = (result.rows as any[]).map((row) => ({
+			id: String(row.id ?? ''),
 			timestamp_utc: String(row.timestamp_utc ?? ''),
 			asset_symbol: row.asset_symbol != null ? String(row.asset_symbol) : null,
 			direction: row.direction != null ? String(row.direction) : null,
@@ -128,7 +131,9 @@ export async function snapshotCexAccount(
 			description: row.description != null ? String(row.description) : null,
 		}));
 
-		const holdings = computeHoldings(rows);
+		// What the exchange charged in a coin left the account too (src/lib/costs/rules.ts).
+		const costs = await loadTransactionCostsSafe(tenantId, { accountId });
+		const holdings = computeHoldings(holdingRowsWithCosts(rows, costs));
 		const active = holdings.filter((h) => h.balance + h.staked > 0.000001);
 
 		// Even if the wallet is now empty (all transferred out), still write a

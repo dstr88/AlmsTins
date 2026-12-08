@@ -34,6 +34,8 @@ import { ensureCounterpartyColumns } from './counterpartyColumn';
 import { canonicalAddress } from './wallets-service';
 import { evmNativeSymbol } from './chains';
 import { plainNumber, rawToDecimal } from './decimalText';
+import { feeByParent, type TransactionCost } from './costs/rules';
+import { loadTransactionCostsSafe } from './costs/server/store';
 
 export type HistoryOrigin = 'import' | 'onchain' | 'sui';
 export type HistoryDirection = 'in' | 'out' | 'lost' | '';
@@ -537,5 +539,67 @@ export async function loadHistoryRows(tenantId: string, query: HistoryQuery = {}
 				.then((res) => st.map(res.rows as DbRow[])),
 		),
 	);
-	return halves.flat().sort(compareRows);
+	const rows = halves.flat();
+	// No statements means the query selects nothing at all (see historyStatements): no costs either.
+	// A query for one counterparty lists what moved to or from that address, and reads no costs.
+	const costs = statements.length && query.counterparty === undefined ? await loadTransactionCostsSafe(tenantId) : [];
+	return withCosts(rows, costs, query).sort(compareRows);
+}
+
+/** Category of a cost shown as a row of its own, as the Tron sync's network fee rows have it. */
+export const COST_ROW_CATEGORY = 'fee';
+
+/**
+ * What an exchange charged (src/lib/costs/rules.ts), put where History shows it. Pure.
+ * - A cost charged for a movement fills that row's Fee and Fee asset, unless the row carries a
+ *   fee of its own.
+ * - A cost that belongs to no movement (a margin rollover, a fee on a cash withdrawal) is a row
+ *   of its own: out, the cost's amount and coin or currency, category "fee". It follows the
+ *   query's year and exchange account; a query for one on-chain wallet has none.
+ * A query for one counterparty is given no costs at all (loadHistoryRows).
+ */
+export function withCosts(rows: readonly HistoryRow[], costs: readonly TransactionCost[], query: HistoryQuery = {}): HistoryRow[] {
+	if (!costs.length) return [...rows];
+	const fees = feeByParent(costs, 'import');
+	const out: HistoryRow[] = rows.map((row) => {
+		if (row.origin !== 'import' || row.fee) return row;
+		const fee = fees.get(row.id);
+		return fee ? { ...row, fee: plainNumber(fee.amount), feeAsset: fee.asset } : row;
+	});
+
+	if (query.counterparty !== undefined) return out;
+	const isMirror = !!query.wallet && /^cex:/i.test(query.wallet.address.trim());
+	if (query.wallet && !isMirror) return out;
+	const mirror = isMirror ? parseWalletKey(query.wallet!.address) : null;
+	const accountFilter = mirror?.kind === 'cex' ? mirror.accountId : null;
+	if (isMirror && !accountFilter) return out;
+	const bounds = yearBounds(query.year);
+
+	for (const c of costs) {
+		if (c.parentId) continue;
+		if (accountFilter && c.accountId !== accountFilter) continue;
+		const { date, sortKey } = toUtcDate(c.timestampUtc);
+		if (bounds && !(sortKey >= bounds[0] && sortKey < bounds[1])) continue;
+		out.push({
+			origin: 'import',
+			id: `cost:${c.id}`,
+			ref: refOfImportRow({ source: c.source, account_id: c.accountId }),
+			source: c.source,
+			chain: '',
+			date,
+			sortKey,
+			direction: 'out',
+			asset: c.assetSymbol,
+			amount: plainNumber(c.amount),
+			usdValue: plainNumber(c.usdValue),
+			fee: '',
+			feeAsset: '',
+			txHash: '',
+			counterparty: '',
+			category: COST_ROW_CATEGORY,
+			notes: c.kind ?? '',
+			failed: false,
+		});
+	}
+	return out;
 }

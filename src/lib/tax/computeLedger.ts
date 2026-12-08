@@ -28,6 +28,8 @@ import { selectionResolver } from './lotIdentification';
 import { inPerWalletRollout, PER_WALLET_FROM, PER_WALLET_METHOD, PER_WALLET_ROLLOUT, UNIVERSAL_METHOD, type BasisMethod } from './basisMethod';
 import { lifecycleToLedger, type LifecycleEventRow } from './ledgerAdapters/lifecycle';
 import { pipelineToLedger } from './ledgerAdapters/pipeline';
+import { applyCostsToLedger } from './ledgerAdapters/costs';
+import { loadTransactionCosts } from '../costs/server/store';
 import type { RefInfo } from './ledgerAdapters/shared';
 import { loadLedgerContext, type LedgerContext } from './ledgerContext';
 import { parseInstant } from './normalize';
@@ -117,8 +119,10 @@ export async function loadLifecycleRows(tenantId: string): Promise<LifecycleEven
 	// borrow proceeds in from the pool: neither is a real owned lot. interest_income feeds the income
 	// section separately.
 	const SKIP_CLASSES = new Set(['liability_increase', 'interest_income']);
+	// A fee paid in a coin has a lifecycle event of its own (source_type 'cost'). It is left out
+	// here: loadLedgerEvents applies every cost once, for both engines (ledgerAdapters/costs.ts).
 	const rows: LifecycleEventRow[] = (eventsResult.rows as unknown as LifecycleEventRow[]).filter(
-		(r) => r && !SKIP_CLASSES.has(toStr(r.transaction_class)),
+		(r) => r && !SKIP_CLASSES.has(toStr(r.transaction_class)) && toStr(r.source_type) !== 'cost',
 	);
 
 	// Sui wallet transactions: no source row to join, so no wallet.
@@ -211,10 +215,17 @@ async function pipelineEvents(tenantId: string, ctx: LedgerContext): Promise<{ e
 	});
 }
 
-/** The tenant's history as ledger events, read through the chosen engine's adapter. */
+/**
+ * The tenant's history as ledger events, read through the chosen engine's adapter, then with what
+ * exchanges and networks charged applied to them (ledgerAdapters/costs.ts).
+ */
 export async function loadLedgerEvents(tenantId: string, engine: LedgerEngine): Promise<{ events: LedgerEvent[]; refs: Map<string, RefInfo> }> {
 	const ctx = await loadLedgerContext(tenantId);
-	return engine === 'pipeline' ? pipelineEvents(tenantId, ctx) : lifecycleEvents(tenantId, ctx);
+	const [movements, costs] = await Promise.all([
+		engine === 'pipeline' ? pipelineEvents(tenantId, ctx) : lifecycleEvents(tenantId, ctx),
+		loadTransactionCosts(tenantId),
+	]);
+	return applyCostsToLedger(movements, costs);
 }
 
 // ── Snapshots ────────────────────────────────────────────────────────────────

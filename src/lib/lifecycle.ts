@@ -18,6 +18,8 @@ import { computeRebasingInterest } from './aave/classify';
 import { AMOUNT_TOLERANCE, LINK_WINDOW_MINUTES, selectArrivalMatch } from './tax/arrivalMatch';
 import { invalidateLedger } from './tax/computeLedger';
 import { normalizeAmount as parseOnchainAmount, normalizeAsset as normalizeSymbol } from './tax/normalize';
+import { coinCostsOut, moneyCostUsdByParent } from './costs/rules';
+import { loadTransactionCosts } from './costs/server/store';
 
 // The pure pieces moved to src/lib/tax so the ledger core can use them without this module's
 // database import. They are exported from here as before; nothing about how they work changed.
@@ -50,7 +52,8 @@ export type LifecycleGroup = {
 export type LifecycleEvent = {
 	id: string;
 	group_id: string;
-	source_type: 'import' | 'onchain';
+	/** 'cost': a fee paid in a coin (transaction_costs); source_id is the cost's id. */
+	source_type: 'import' | 'onchain' | 'cost';
 	source_id: string;
 	timestamp_utc: string;
 	direction: string | null;
@@ -210,6 +213,12 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 			WHERE tenant_id = ?`,
 		args: [tenantId],
 	});
+	// What exchanges and networks charged (src/lib/costs/rules.ts). A movement's own event keeps
+	// the movement's amount and value; a cost reaches cost basis in two ways only:
+	//   - paid in money, on top of a buy: it is added to what the buy cost in the asset's average;
+	//   - paid in a coin, on top: that coin left, as an event of its own (source_type 'cost').
+	const costs = await loadTransactionCosts(tenantId);
+	const moneyCostByImport = moneyCostUsdByParent(costs, 'import');
 	const dbQueryMs = Date.now() - queryStart;
 
 	const transformStart = Date.now();
@@ -544,7 +553,20 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 	});
 	const transformMs = Date.now() - transformStart;
 
-	const allEvents = [...importEvents, ...onchainEvents, ...syntheticInterestEvents].filter((event) => event.asset_symbol);
+	const costEvents = coinCostsOut(costs).map((cost) => ({
+		source_type: 'cost' as const,
+		source_id: cost.id,
+		asset_symbol: normalizeSymbol(cost.assetSymbol),
+		amount: cost.amount as number | null,
+		native_usd: cost.usdValue !== null && cost.usdValue > 0 ? cost.usdValue : null,
+		timestamp_utc: cost.timestampUtc,
+		direction: 'out' as string | null,
+		tx_hash: null as string | null,
+		exchange_withdrawal_id: null as string | null,
+		transaction_class: 'transaction_cost' as TransactionClass,
+	}));
+
+	const allEvents = [...importEvents, ...onchainEvents, ...syntheticInterestEvents, ...costEvents].filter((event) => event.asset_symbol);
 
 	// Link exchange withdrawals to on-chain transfers when confidence is high.
 	const groupStart = Date.now();
@@ -645,7 +667,8 @@ async function rebuildAssetLifecyclesLocked(tenantId: string, opts?: RebuildLife
 			const cost = lot.native_usd ?? 0;
 			if (!(amount > 0) || !(cost > 0)) continue;
 			totalQty += amount;
-			totalCost += cost;
+			// What the buy cost, with the money charged on top of it.
+			totalCost += cost + (moneyCostByImport.get(lot.source_id) ?? 0);
 			latestAcquiredAt = lot.timestamp_utc;
 		}
 

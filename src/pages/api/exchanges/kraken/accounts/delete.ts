@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { removeAccountIdentity } from '@/lib/walletOwnerLabel';
+import { deleteAccountCosts } from '@/lib/costs/server/store';
 
 export const POST: APIRoute = async ({ request }) => {
 	const session = await requireTenantSession(request);
@@ -25,6 +26,8 @@ export const POST: APIRoute = async ({ request }) => {
 		return new Response(JSON.stringify({ error: 'Account not found.' }), { status: 404 });
 	}
 
+	// What the exchange charged for those rows goes with them (transaction_costs).
+	await deleteAccountCosts(tenantId, accountId);
 	await db.execute({
 		sql: `DELETE FROM import_raw_rows WHERE account_id = ? AND tenant_id = ?`,
 		args: [accountId, tenantId],

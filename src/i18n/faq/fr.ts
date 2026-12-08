@@ -428,6 +428,23 @@ export const items: FaqItem[] = [
           vous l'avez importé pour la première fois en 2026 ou avant, envoyez de nouveau le même
           fichier. Les lignes déjà enregistrées sont ignorées et ces opérations sont corrigées.
           Une valeur que vous avez modifiée vous-même reste telle quelle.
+        </p>
+        <p>
+          Kraken inscrit des frais sur de nombreuses lignes du fichier. Almstins garde chaque
+          frais comme un enregistrement à part, dans la devise ou la cryptomonnaie dans laquelle
+          Kraken l'a prélevé, et laisse le montant et la valeur du mouvement tels que le fichier
+          les a écrits. Des frais en dollars ou dans une autre devise s'ajoutent à ce qu'un achat
+          a coûté et se retranchent de ce qu'une vente a rapporté. Des frais dans une
+          cryptomonnaie comptent comme cette cryptomonnaie quittant votre compte Kraken, et le
+          solde du tin baisse d'autant. Les téléchargements de vos transactions montrent chaque
+          frais dans les colonnes Frais et Actif des frais, et des frais qui ne se rattachent à
+          aucun mouvement enregistré (un report de position sur marge, par exemple) ont leur
+          propre ligne. Des frais dans une cryptomonnaie n'ont une valeur en dollars que si
+          l'opération elle-même a été payée en argent ; sinon le fichier ne leur donne aucun prix
+          et Almstins les enregistre sans valeur. Jusqu'en décembre 2026, l'import lisait la
+          colonne des frais et l'écartait. Si vous avez importé votre fichier Kraken avant,
+          envoyez de nouveau le même fichier : les frais sont ajoutés et rien n'est enregistré
+          deux fois.
         </p>`,
   },
   {

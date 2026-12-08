@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { requireTenantSession } from '../../../lib/requireTenantSession';
 import { db } from '../../../lib/db';
 import { canonicalImportSource } from '../../../lib/importSource';
+import { deleteBatchCosts } from '../../../lib/costs/server/store';
 
 export const GET: APIRoute = async ({ request }) => {
 	const session = await requireTenantSession(request);
@@ -101,6 +102,17 @@ export const DELETE: APIRoute = async ({ request }) => {
 			args: [tenantId, ...txIds],
 		});
 	}
+
+	// What the exchange charged for the batch's rows goes with them (transaction_costs), and so do
+	// the cost-basis events built from those costs.
+	await db.execute({
+		sql: `DELETE FROM asset_lifecycle_events WHERE tenant_id = ? AND source_type = 'cost'
+		        AND source_id IN (SELECT id FROM transaction_costs WHERE tenant_id = ?
+		                           AND (import_batch_id = ? OR (parent_type = 'import' AND parent_id IN
+		                                (SELECT id FROM import_transactions WHERE import_batch_id = ? AND tenant_id = ? AND source = ?))))`,
+		args: [tenantId, tenantId, batchId, batchId, tenantId, source],
+	}).catch((err) => console.error('[import/batches] cost events', err instanceof Error ? err.message : String(err)));
+	await deleteBatchCosts(tenantId, batchId, txIds);
 
 	const txResult = await db.execute({
 		sql: `DELETE FROM import_transactions WHERE import_batch_id = ? AND tenant_id = ? AND source = ?`,

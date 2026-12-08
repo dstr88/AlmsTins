@@ -10,6 +10,8 @@ import { isLongTermHold } from '@/lib/yearEnd/holdingPeriod';
 import { sanitizeSymbols } from '@/lib/prices/sanitizeSymbols';
 import { computeHoldings, EARNED_SYMBOL_TITLES, type ImportRow, type Holding } from '@/lib/exchangeHoldings';
 import { loadOwnerIndex, ownerForAccount, type OwnerIndex } from '@/lib/walletIdentity';
+import { holdingRowsWithCosts } from '@/lib/costs/rules';
+import { loadTransactionCostsSafe } from '@/lib/costs/server/store';
 
 const CURRENT_YEAR = String(new Date().getFullYear());
 
@@ -28,10 +30,13 @@ const toAccountRow = (row: unknown): AccountRow | null => {
 	return { id: toStr(r.id), name: toStr(r.name) };
 };
 
-const toImportRow = (row: unknown): ImportRow | null => {
+type StoredImportRow = ImportRow & { id: string };
+
+const toImportRow = (row: unknown): StoredImportRow | null => {
 	if (!row || typeof row !== 'object') return null;
 	const r = row as DbRow;
 	return {
+		id: toStr(r.id),
 		timestamp_utc: toStr(r.timestamp_utc),
 		asset_symbol: toStrOrNull(r.asset_symbol),
 		direction: toStrOrNull(r.direction),
@@ -76,14 +81,16 @@ try {
 
 	for (const account of accounts) {
 		const txResult = await db.execute({
-			sql: `SELECT timestamp_utc, asset_symbol, direction, currency, amount, to_currency, to_amount, native_usd, kind, description
+			sql: `SELECT id, timestamp_utc, asset_symbol, direction, currency, amount, to_currency, to_amount, native_usd, kind, description
 				FROM import_transactions
 				WHERE tenant_id = ? AND source = ? AND account_id = ?
 				ORDER BY timestamp_utc ASC`,
 			args: [tenantId, source, account.id],
 		});
-		const rows = txResult.rows.map(toImportRow).filter((r): r is ImportRow => r !== null);
-		const holdings = computeHoldings(rows);
+		const rows = txResult.rows.map(toImportRow).filter((r): r is StoredImportRow => r !== null);
+		// What the exchange charged in a coin left the account too (src/lib/costs/rules.ts).
+		const costs = await loadTransactionCostsSafe(tenantId, { accountId: account.id });
+		const holdings = computeHoldings(holdingRowsWithCosts(rows, costs));
 		holdings.forEach((h) => priceSymbols.add(h.symbol));
 		accountsWithHoldings.push({ ...account, holdings });
 	}
