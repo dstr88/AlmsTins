@@ -47,12 +47,18 @@
  * Remembered refusals: a refusal that retrying cannot fix (the plan does not cover the
  * chain, or the key is rejected) skips that chain for an hour; three failures in a row
  * skip it for 30 s. Either way the chain is listed as not checked, without spending calls.
+ *
+ * Why a read failed: every failed call logs one line, `[activity] <chain> <service> <what>:
+ * <what came back>` (activityReadLog.ts), at most once a minute for each chain, service and kind
+ * of failure. The line never holds the address or a key. A chain skipped from memory logs
+ * nothing: its refusal was logged when it happened.
  */
 
 import { CHAIN_IDS, SNOWTRACE_BASE_URL } from './etherscan';
 import { ACTIVITY_MAX_WAIT_MS, etherscanGate, GATE_PRIORITY, routescanGate } from './explorerGates';
 import { RateGateTimeout } from './rateGate';
 import { delegateOf } from './evm/delegation';
+import { cleanProviderMessage, logReadFailure, providerMessage, resetReadFailureLog, type ReadFailureKind } from './activityReadLog';
 import {
   emptyActivity, summarizeChains,
   type ActivityChain, type ActivityGapReason, type WalletActivity,
@@ -176,6 +182,26 @@ function noteSuccess(source: ChainSource): void {
 export function resetActivitySourceState(): void {
   sourceStates.clear();
   alchemyRefusedUntil.clear();
+  resetReadFailureLog();
+}
+
+// ─── Why a read failed (server log) ───────────────────────────────────────────
+
+/**
+ * One log line for a failed read (activityReadLog.ts): the chain, the service, what was asked
+ * and what came back. Never the address or a key: a provider's words are cleaned of both.
+ */
+function noteReadFailure(
+  source: ChainSource, service: 'alchemy' | Provider, what: string, kind: ReadFailureKind, detail: string, ctx: ReadContext,
+): void {
+  logReadFailure({ chain: source.id, service, what, kind, detail: cleanProviderMessage(detail, [ctx.address, etherscanKey(), routescanKey(), alchemyKey()]) });
+}
+
+/** A read that threw before any answer: the budget ran out (never asked), or the service did not answer. */
+function noteNoAnswer(source: ChainSource, service: 'alchemy' | Provider, what: string, err: unknown, ctx: ReadContext): void {
+  const notAsked = err instanceof ActivityReadError && !err.fromSource;
+  noteReadFailure(source, service, what, notAsked ? 'not_asked' : 'no_answer',
+    notAsked ? 'not asked (time budget spent)' : 'no answer (timeout or network error)', ctx);
 }
 
 // ─── Requests ─────────────────────────────────────────────────────────────────
@@ -228,21 +254,36 @@ function gatePriority(source: ChainSource, stage: 'first' | 'later'): number {
 async function explorerCall(
   source: ChainSource, params: Record<string, string>, ctx: ReadContext, stage: 'first' | 'later',
 ): Promise<any> {
+  const what = params.action ?? 'call';
   const remaining = ctx.deadline - Date.now();
-  if (remaining <= 0) throw new ActivityReadError('unavailable', false);
+  if (remaining <= 0) {
+    const spent = new ActivityReadError('unavailable', false);
+    noteNoAnswer(source, source.provider, what, spent, ctx);
+    throw spent;
+  }
   const gate = source.provider === 'etherscan' ? etherscanGate : routescanGate;
+  let answer: { status: number; body: any };
   try {
-    const { status, body } = await gate.schedule(() => timedFetch(buildUrl(source, params), undefined, ctx), {
+    answer = await gate.schedule(() => timedFetch(buildUrl(source, params), undefined, ctx), {
       priority: gatePriority(source, stage),
       maxWaitMs: Math.min(ACTIVITY_MAX_WAIT_MS, remaining),
     });
-    if (status < 200 || status >= 300) throw new ActivityReadError('unavailable', true);
-    return body;
   } catch (err) {
-    if (err instanceof ActivityReadError) throw err;
+    if (err instanceof ActivityReadError) {
+      noteNoAnswer(source, source.provider, what, err, ctx);
+      throw err;
+    }
     // RateGateTimeout: our own queue was full, so the source was never asked.
-    throw new ActivityReadError('unavailable', !(err instanceof RateGateTimeout));
+    const gateFull = err instanceof RateGateTimeout;
+    if (gateFull) noteReadFailure(source, source.provider, what, 'not_asked', 'not asked (our rate gate was full)', ctx);
+    else noteNoAnswer(source, source.provider, what, err, ctx);
+    throw new ActivityReadError('unavailable', !gateFull);
   }
+  if (answer.status < 200 || answer.status >= 300) {
+    noteReadFailure(source, source.provider, what, 'http', `HTTP ${answer.status} ${providerMessage(answer.body)}`, ctx);
+    throw new ActivityReadError('unavailable', true);
+  }
+  return answer.body;
 }
 
 /**
@@ -280,9 +321,16 @@ export function readExplorerList(json: any): ExplorerRow[] {
 async function listPage(
   source: ChainSource, action: 'txlist' | 'tokentx', sort: 'asc' | 'desc', ctx: ReadContext,
 ): Promise<ExplorerRow[]> {
-  return readExplorerList(await explorerCall(source, {
+  const json = await explorerCall(source, {
     module: 'account', action, address: ctx.address, page: '1', offset: String(PAGE_SIZE), sort,
-  }, ctx, sort === 'asc' ? 'first' : 'later'));
+  }, ctx, sort === 'asc' ? 'first' : 'later');
+  try {
+    return readExplorerList(json);
+  } catch (err) {
+    // The explorer answered, with an error in place of a list.
+    noteReadFailure(source, source.provider, action, 'answered', `answered: ${providerMessage(json)}`, ctx);
+    throw err;
+  }
 }
 
 const HEX = /^0x[0-9a-f]*$/i;
@@ -294,23 +342,35 @@ const HEX = /^0x[0-9a-f]*$/i;
  */
 async function alchemyRead(source: ChainSource, method: string, ctx: ReadContext): Promise<string | undefined> {
   const key = alchemyKey();
-  if (!key || (alchemyRefusedUntil.get(source.alchemyNetwork) ?? 0) > Date.now()) return undefined;
+  if (!key) {
+    noteReadFailure(source, 'alchemy', method, 'not_asked', 'not asked (ALCHEMY_API_KEY is not set)', ctx);
+    return undefined;
+  }
+  // A refusal already logged when it happened: not asked again, and not logged again, for the hour.
+  if ((alchemyRefusedUntil.get(source.alchemyNetwork) ?? 0) > Date.now()) return undefined;
+  let answer: { status: number; body: any };
   try {
-    const { status, body } = await timedFetch(`https://${source.alchemyNetwork}.g.alchemy.com/v2/${key}`, {
+    answer = await timedFetch(`https://${source.alchemyNetwork}.g.alchemy.com/v2/${key}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: [ctx.address, 'latest'] }),
     }, ctx);
-    // 401/403: a rejected key, or a network not enabled for the app. Both will repeat.
-    if (status === 401 || status === 403) {
-      alchemyRefusedUntil.set(source.alchemyNetwork, Date.now() + PERMANENT_SKIP_MS);
-      return undefined;
-    }
-    const result = body?.result;
-    return status >= 200 && status < 300 && typeof result === 'string' && HEX.test(result) ? result : undefined;
-  } catch {
+  } catch (err) {
+    noteNoAnswer(source, 'alchemy', method, err, ctx);
     return undefined;
   }
+  const { status, body } = answer;
+  // 401/403: a rejected key, or a network not enabled for the app. Both will repeat.
+  if (status === 401 || status === 403) {
+    alchemyRefusedUntil.set(source.alchemyNetwork, Date.now() + PERMANENT_SKIP_MS);
+    noteReadFailure(source, 'alchemy', method, 'http', `HTTP ${status} ${providerMessage(body)} (not asked again for an hour)`, ctx);
+    return undefined;
+  }
+  const ok = status >= 200 && status < 300;
+  const result = body?.result;
+  if (ok && typeof result === 'string' && HEX.test(result)) return result;
+  noteReadFailure(source, 'alchemy', method, ok ? 'answered' : 'http', `HTTP ${status} ${providerMessage(body)}`, ctx);
+  return undefined;
 }
 
 /** One read through the explorer's proxy module. Null when unreadable. */
@@ -320,7 +380,9 @@ async function explorerRpc(
   try {
     const json = await explorerCall(source, { module: 'proxy', action: method, address: ctx.address, tag: 'latest' }, ctx, 'later');
     const hex = json?.result;
-    return typeof hex === 'string' && HEX.test(hex) ? hex : null;
+    if (typeof hex === 'string' && HEX.test(hex)) return hex;
+    noteReadFailure(source, source.provider, method, 'answered', `answered: ${providerMessage(json)}`, ctx);
+    return null;
   } catch {
     return null;
   }

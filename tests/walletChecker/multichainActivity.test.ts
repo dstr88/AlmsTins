@@ -732,6 +732,58 @@ describe('showNewWalletNote and summarizeChains', () => {
   });
 });
 
+describe('a failed read says why in the server log (Dec 8, 2026)', () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => { warn = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => warn.mockRestore());
+  const lines = () => warn.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith('[activity] '));
+
+  it('a network Alchemy refuses: one line with the status and its words, logged once while the refusal is remembered', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    alchemy['arb-mainnet'] = 403;
+    await read();
+    await read();
+    expect(lines().filter((l) => l.startsWith('[activity] arbitrum alchemy')))
+      .toEqual(['[activity] arbitrum alchemy eth_getCode: HTTP 403 -32600 not enabled (not asked again for an hour)']);
+  });
+
+  it('an explorer error answer is quoted; an HTTP error gives its status', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['137'] = { body: RATE_LIMITED };
+    chains['42161'] = { http: 502 };
+    await read();
+    expect(lines().some((l) => /^\[activity\] polygon etherscan (txlist|tokentx): answered: NOTOK Max calls per sec rate limit reached \(3\/sec\)$/.test(l))).toBe(true);
+    expect(lines().some((l) => /^\[activity\] arbitrum etherscan (txlist|tokentx): HTTP 502 no JSON body$/.test(l))).toBe(true);
+    // One line for each chain, service and kind of failure, however many calls failed.
+    expect(lines().filter((l) => l.startsWith('[activity] polygon etherscan')).length).toBe(1);
+  });
+
+  it('without an Alchemy key it says the code was not asked for', async () => {
+    await read();
+    expect(lines()).toContain('[activity] ethereum alchemy eth_getCode: not asked (ALCHEMY_API_KEY is not set)');
+  });
+
+  it('a line never holds the address or a key', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    alchemy['arb-mainnet'] = 403;
+    chains['1'] = { body: { status: '0', message: 'NOTOK', result: `Invalid address ${ADDR} for key ${KEY} or ${ALCHEMY_KEY}` } };
+    chains['137'] = { http: 500 };
+    await read();
+    const all = lines().join('\n');
+    expect(lines().length).toBeGreaterThan(0);
+    expect(all).not.toContain(ADDR);
+    expect(all).not.toContain(KEY);
+    expect(all).not.toContain(ALCHEMY_KEY);
+  });
+
+  it('a wallet read without a failure logs nothing', async () => {
+    vi.stubEnv('ALCHEMY_API_KEY', ALCHEMY_KEY);
+    chains['1'] = { txs: [sent(400, 0)] };
+    await read();
+    expect(lines()).toEqual([]);
+  });
+});
+
 describe('readExplorerList: only a real answer counts as a history', () => {
   it.each([
     [{ status: '1', message: 'OK', result: [{ timeStamp: '1' }] }, 1],
