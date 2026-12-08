@@ -14,9 +14,9 @@ describe('compareBalances', () => {
 		expect(c.diffs[0].diff).toBeCloseTo(0.02, 10);
 	});
 
-	it("flags Tron TRX's gap as the known fee gap", () => {
+	it("notes what Tron doesn't read yet beside a TRX gap", () => {
 		const c = compareBalances('tron', new Map([['TRX', 10]]), [{ symbol: 'TRX', amount: 9.58 }]);
-		expect(c.diffs[0].knownGap).toBe('tron_fees');
+		expect(c.diffs[0].knownGap).toBe('tron_unread');
 	});
 
 	it('compares only assets in both, and does not call nothing a match', () => {

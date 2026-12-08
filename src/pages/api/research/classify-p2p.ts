@@ -23,7 +23,7 @@ export const POST: APIRoute = async ({ request }) => {
 		      WHERE tenant_id = ?
 		        AND direction = 'out'
 		        AND (description LIKE 'To +%' OR description LIKE 'From +%')
-		        AND (category IS NULL OR category NOT IN ('legacy_exchange','own_wallet','purchase','income','dust','disposal'))
+		        AND (category IS NULL OR category NOT IN ('legacy_exchange','own_wallet','purchase','income','dust','fee','disposal'))
 		        AND NOT EXISTS (
 		          SELECT 1 FROM transfer_matches tm
 		          WHERE (tm.in_tx_id = import_transactions.id OR tm.out_tx_id = import_transactions.id)

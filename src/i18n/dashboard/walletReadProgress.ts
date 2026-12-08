@@ -20,8 +20,8 @@ export interface WalletReadProgressLocale {
 	unaccounted: string;
 	/** "{amount} {symbol} more in the history than on chain" */
 	overCounted: string;
-	/** After a Tron TRX gap: why it is there. */
-	tronFees: string;
+	/** After a Tron TRX gap: what is not read yet that could explain it. */
+	tronUnread: string;
 	/** Link to Memory Lane for the asset. */
 	investigate: string;
 }
@@ -33,7 +33,7 @@ const en: WalletReadProgressLocale = {
 	balancesMatch: 'History matches the balance',
 	unaccounted: '{amount} {symbol} unaccounted for',
 	overCounted: 'History shows {amount} {symbol} more than the balance',
-	tronFees: "Tron network fees aren't read yet, so TRX won't match until they are.",
+	tronUnread: "TRX sent to the wallet by a smart contract, and claimed staking rewards, aren't read yet.",
 	investigate: 'Memory Lane →',
 };
 
@@ -44,7 +44,7 @@ const es: WalletReadProgressLocale = {
 	balancesMatch: 'El historial coincide con el saldo',
 	unaccounted: '{amount} {symbol} sin explicar',
 	overCounted: 'El historial muestra {amount} {symbol} más que el saldo',
-	tronFees: 'Las comisiones de red de Tron aún no se leen, así que el TRX no coincidirá hasta que se lean.',
+	tronUnread: 'Aún no se lee el TRX que un contrato inteligente envía a la billetera ni las recompensas de staking reclamadas.',
 	investigate: 'Memory Lane →',
 };
 
@@ -55,7 +55,7 @@ const fr: WalletReadProgressLocale = {
 	balancesMatch: 'L\'historique correspond au solde',
 	unaccounted: '{amount} {symbol} non expliqués',
 	overCounted: 'L\'historique indique {amount} {symbol} de plus que le solde',
-	tronFees: 'Les frais de réseau Tron ne sont pas encore lus : le TRX ne correspondra pas avant.',
+	tronUnread: 'Le TRX envoyé au portefeuille par un contrat intelligent et les récompenses de staking réclamées ne sont pas encore lus.',
 	investigate: 'Memory Lane →',
 };
 

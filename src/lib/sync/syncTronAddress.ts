@@ -25,8 +25,10 @@
  * not own (classifyContract), is left out of the balance snapshot, the way EVM wallets drop them;
  * its transfers stay in the history, where they feed the same rules.
  *
- * Not recorded yet: network fees (TRX burned for bandwidth and energy). A Tron wallet's history
- * therefore adds up to a little more TRX than its balance.
+ * Network fees (TRX burned for bandwidth and energy, read from the TRX list, src/lib/tron/history.ts)
+ * are stored as rows of their own: kind 'Network Fee', category 'fee', TRX out, valued at the day's
+ * price, out of Needs Attention. With them, a wallet's TRX history adds up to its balance unless it
+ * received TRX from a smart contract or claimed staking rewards, which are not read yet.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -289,8 +291,15 @@ async function ensureTronExchangeAccount(tenantId: string): Promise<string> {
 
 /** The cache key of how far one list of one wallet was read. Tenant-scoped, like every cache key of an account. */
 export function tronCursorKey(tenantId: string, walletId: string, stream: TronStream): string {
-	return `t:${tenantId}:tron:cursor:${walletId}:${stream}`;
+	return `t:${tenantId}:tron:cursor:${walletId}:${stream === 'trx' ? TRX_FEES_MARK : stream}`;
 }
+
+/**
+ * The TRX list's read mark since network fees are read (Dec 7, 2026). A wallet synced before has no
+ * mark under this name, so its TRX list is read once from the start and the fees of transactions
+ * already stored are picked up; rows already stored are not added twice (row_hash).
+ */
+const TRX_FEES_MARK = 'trx-fees';
 
 async function readCursor(tenantId: string, walletId: string, stream: TronStream): Promise<number | null> {
 	try {
@@ -316,7 +325,7 @@ export function tronReadFrom(cursorMs: number | null, newestStoredMs: number | n
 /** One transfer seen from one address: unique by transaction, asset, sides and amount. */
 export function tronRowHash(address: string, t: TronTransfer): string {
 	return createHash('sha256')
-		.update(JSON.stringify([SOURCE, t.txId, address, t.direction, t.asset, t.from, t.to, t.units]))
+		.update(JSON.stringify(t.fee ? [SOURCE, t.txId, address, 'fee', t.asset, t.units] : [SOURCE, t.txId, address, t.direction, t.asset, t.from, t.to, t.units]))
 		.digest('hex');
 }
 
@@ -365,11 +374,13 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 
 	// The token list keeps its own read mark only: the newest stored USDT row says nothing about
 	// how far the other tokens were read.
-	const [trc20Cursor, trxCursor, trxNewest] = await Promise.all([
+	const [trc20Cursor, trxCursor, trxNewestStored] = await Promise.all([
 		readCursor(tenantId, walletId, 'trc20'),
 		readCursor(tenantId, walletId, 'trx'),
 		newestStoredMs(tenantId, walletId, TRX_SYMBOL),
 	]);
+	// Without the fees mark the TRX list is read from the start, whatever is already stored.
+	const trxNewest = trxCursor === null ? null : trxNewestStored;
 
 	let inserted = 0;
 	let txCount = 0;
@@ -428,6 +439,26 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 				const importRows: ImportTxRow[] = normRows.map((r) => {
 					const t = r.transfer;
 					const amount = roundTo(t.amount, t.decimals);
+					if (t.fee) {
+						// The TRX the wallet burned for bandwidth and energy: a fee, never a transfer to
+						// review, so it is out of Needs Attention from the start.
+						return {
+							timestampUtc: t.timestamp,
+							description: 'network fee',
+							currency: t.asset,
+							amount: -amount,
+							nativeCurrency: 'USD',
+							nativeUsd: r.nativeUsd,
+							kind: 'Network Fee',
+							txHash: t.txId,
+							direction: 'out',
+							assetSymbol: t.asset,
+							category: 'fee',
+							notes: null,
+							rowHash: r.rowHash,
+							counterparty: null,
+						};
+					}
 					return {
 						timestampUtc: t.timestamp,
 						// The plain word: the other address is in counterparty_address.

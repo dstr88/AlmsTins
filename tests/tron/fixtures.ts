@@ -25,9 +25,10 @@ export const TXID = (n: number) => n.toString(16).padStart(64, 'a');
 export const AT = (n: number) => Date.UTC(2026, 10, 1) + n * 3_600_000;
 
 /** One entry of GET /v1/accounts/{address}/transactions holding a plain TRX transfer. */
-export function trxTx(n: number, fromHex: string, toHex: string, sun: number, opts: { result?: string } = {}) {
+/** `fee`: the sun the transaction burned (ret[0].fee); 0 by default (free bandwidth). */
+export function trxTx(n: number, fromHex: string, toHex: string, sun: number, opts: { result?: string; fee?: number } = {}) {
 	return {
-		ret: [{ contractRet: opts.result ?? 'SUCCESS', fee: 0 }],
+		ret: [{ contractRet: opts.result ?? 'SUCCESS', fee: opts.fee ?? 0 }],
 		signature: ['00'],
 		txID: TXID(n),
 		net_usage: 268,
@@ -58,9 +59,9 @@ export function trxTx(n: number, fromHex: string, toHex: string, sun: number, op
 }
 
 /** A smart-contract call in the same list (a USDT transfer looks like this there): never a TRX transfer. */
-export function contractCallTx(n: number, fromHex: string) {
+export function contractCallTx(n: number, fromHex: string, fee = 0) {
 	return {
-		...trxTx(n, fromHex, HEX_CAROL, 0),
+		...trxTx(n, fromHex, HEX_CAROL, 0, { fee }),
 		raw_data: {
 			contract: [
 				{

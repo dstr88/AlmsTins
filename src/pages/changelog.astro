@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 7, 2026</time>
           <div class="entry-body">
+            <p>Tron wallets now record their network fees: the TRX each transaction the wallet sent burned for bandwidth and energy, failed transactions included. Each fee is its own record in the history, valued at that day's TRX price, and stays out of Needs Attention. Before, the fees were never read, so a Tron wallet's history added up to more TRX than it held. The next sync of each Tron wallet reads its TRX history once more from the start to pick up the fees of past transactions; nothing already stored is added twice.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 7, 2026</time>
+          <div class="entry-body">
             <p>The bar at the top of Bookkeeping now shows how far your wallets have been read, and nothing else. It reaches 100% when every wallet is read up to today; a wallet last synced six months ago shows as six months behind, with a Sync now button beside the bar. Items in Needs Attention are counted next to the bar and no longer lower it, since only you can decide them. Before, the bar could sit at 90% after a full sync because of a few tiny transfers. Each wallet card now shows the date its wallet was read through, and a Bitcoin, Litecoin, Tron or XPR wallet read to today also checks that its history adds up to its balance on chain. Tron network fees aren't read yet, so a Tron wallet's TRX shows the gap and says why. TRX transfers worth less than a cent now count as dust, like zero-value ones. The bar no longer shows a completeness grade.</p>
           </div>
         </article>

@@ -7,8 +7,9 @@
  * the chains store them, so a difference under BALANCE_TOLERANCE is a match (Tether's 6 decimals:
  * 168.096001 against 168.096).
  *
- * A Tron wallet's TRX never matches yet: network fees (TRX burned for bandwidth and energy) are not
- * read, so its gap is flagged as known rather than unexplained.
+ * Tron network fees are read since Dec 7, 2026. A Tron wallet's TRX can still differ when it
+ * received TRX from a smart contract or claimed staking rewards, which are not read yet, so a TRX
+ * gap on Tron carries that note.
  *
  * Pure: no database or server imports.
  */
@@ -29,8 +30,8 @@ export interface BalanceDiff {
 	balance: number;
 	/** balance − history: positive means the chain holds more than the history explains. */
 	diff: number;
-	/** A gap with a known cause: Tron network fees are not read yet. */
-	knownGap: 'tron_fees' | null;
+	/** A gap with a likely cause: on Tron, TRX from smart contracts and staking rewards are not read yet. */
+	knownGap: 'tron_unread' | null;
 }
 
 export interface BalanceCheck {
@@ -53,7 +54,7 @@ export function compareBalances(
 		checked += 1;
 		const diff = t.amount - h;
 		if (Math.abs(diff) < BALANCE_TOLERANCE) continue;
-		diffs.push({ symbol: t.symbol, history: h, balance: t.amount, diff, knownGap: chain === 'tron' && t.symbol === 'TRX' ? 'tron_fees' : null });
+		diffs.push({ symbol: t.symbol, history: h, balance: t.amount, diff, knownGap: chain === 'tron' && t.symbol === 'TRX' ? 'tron_unread' : null });
 	}
 	return { checked, diffs, matches: checked > 0 && diffs.length === 0 };
 }

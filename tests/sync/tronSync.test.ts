@@ -284,6 +284,44 @@ describe('syncTronAddress', () => {
 		expect(Number(trx.searchParams.get('min_timestamp'))).toBe(AT(4) - hour);
 	});
 
+	it('stores the network fee of each transaction the wallet sent as its own row, out of Needs Attention', async () => {
+		env.trx = [
+			trxTx(1, HEX_BOB, HEX_ALICE, 150_000_000, { fee: 268_000 }),
+			trxTx(3, HEX_ALICE, HEX_CAROL, 20_000_000, { fee: 1_100_000 }),
+			contractCallTx(4, HEX_ALICE, 345_000),
+		];
+		state.wallets.push(wallet('w-alice', ALICE, ['tron']));
+		const { syncTronAddress } = await load();
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+
+		const fees = importRows().filter((r) => r.kind === 'Network Fee').sort((a, b) => String(a.tx_hash).localeCompare(String(b.tx_hash)));
+		// The received transfer's fee was the sender's: no row.
+		expect(fees.map((r) => [r.tx_hash, r.asset_symbol, r.direction, Number(r.amount), r.category])).toEqual([
+			[TXID(3), 'TRX', 'out', -1.1, 'fee'],
+			[TXID(4), 'TRX', 'out', -0.345, 'fee'],
+		]);
+		// Valued at the day's TRX price ($0.25), to the cent.
+		expect(Number(fees[1].native_usd)).toBe(0.09);
+		// The TRX send keeps its own row; its fee is not folded into it.
+		expect(importRows().find((r) => r.tx_hash === TXID(3) && r.kind === 'send')?.amount).toBe(-20);
+
+		const again = await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+		expect(again.inserted).toBe(0);
+	});
+
+	it('reads the TRX list from the start once for a wallet synced before fees were read', async () => {
+		state.wallets.push(wallet('w-alice', ALICE, ['tron']));
+		const { syncTronAddress, tronCursorKey } = await load();
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+		// As before fees: no mark under the new name.
+		state.cache.delete(tronCursorKey(TENANT, 'w-alice', 'trx'));
+		env.urls.length = 0;
+		await syncTronAddress(TENANT, ALICE, 'w-alice', { retryPauseMs: 0 });
+		const trx = env.urls.map((u) => new URL(u)).find((u) => u.pathname.endsWith('/transactions'))!;
+		expect(trx.searchParams.get('min_timestamp')).toBeNull();
+		expect(tronCursorKey(TENANT, 'w-alice', 'trx')).toMatch(/:trx-fees$/);
+	});
+
 	it('writes no snapshot and stores nothing when TronGrid is down, and says so', async () => {
 		state.wallets.push(wallet('w-alice', ALICE, ['tron']));
 		env.down = true;
