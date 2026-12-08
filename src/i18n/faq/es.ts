@@ -470,13 +470,18 @@ export const items: FaqItem[] = [
         </p>
         <ol style="line-height: 1.9; margin: 0.5rem 0 1rem 1.25rem;">
           <li><strong>Recalcula los saldos de exchange</strong> — escribe un snapshot fresco a partir de todas tus transacciones de CSV importadas para que el tile de Portfolio muestre números actuales.</li>
-          <li><strong>Actualiza los valores de wallets on-chain</strong> — obtiene los últimos saldos de tus wallets EVM conectados (Ethereum, Polygon, Avalanche, Arbitrum), wallets de Sui y wallets de Solana.</li>
+          <li><strong>Actualiza los valores de wallets on-chain</strong> — obtiene los últimos saldos de tus wallets EVM conectados (Ethereum, Polygon, Avalanche, Arbitrum) y de tus wallets de Sui, Solana, Bitcoin, Litecoin, Tron y XPR Network.</li>
           <li><strong>Reconstruye el motor de bookkeeping</strong> — vuelve a ejecutar el cálculo de cost basis FIFO en cada transacción que hayas importado, de cada fuente. Esto es lo que mantiene precisa la página de Bookkeeping después de una nueva carga de CSV. Si una moneda aparecía en "Needs Attention" porque faltaba un registro de compra, sincronizar después de subir el CSV correcto lo resolverá.</li>
         </ol>
 
         <p>
           <strong>Lo que no hace:</strong><br />
           Sincronizar no obtiene datos nuevos de tu exchange. Solo recalcula con base en lo que ya importaste. Si hiciste nuevas operaciones o depósitos, sube un CSV fresco primero, y luego sincroniza.
+        </p>
+
+        <p>
+          <strong>Sincronizar ahora, en la página Bookkeeping:</strong><br />
+          Trae el historial de transacciones de cada wallet con la sincronización propia de su cadena: Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron y XPR Network. Después recalcula tu cost basis. Si tienes muchos wallets, puede quedarse sin tiempo antes de los últimos; te dice cuántos quedan, y al pulsar Sincronizar ahora otra vez se sincronizan.
         </p>`,
   },
   {

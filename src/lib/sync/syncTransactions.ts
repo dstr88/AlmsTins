@@ -45,8 +45,10 @@ export type WalletSyncStats = {
 	/**
 	 * Set when the wallet was not read at all because its address is not an EVM address (a custom
 	 * wallet's `custom_…`, a Solana or Bitcoin address). Not a failure: there is nothing to read.
+	 * 'time_budget': Sync now ran out of time before this wallet (src/lib/sync/syncWalletByChain.ts);
+	 * it syncs on the next press. Not a failure either.
 	 */
-	skippedReason?: 'not_evm_address';
+	skippedReason?: 'not_evm_address' | 'time_budget';
 	/** Set when the wallet failed before any chain was read. */
 	error?: string;
 };

@@ -32,16 +32,16 @@ const answer = {
 
 describe('syncFailures', () => {
   it('counts each wallet with a failed chain once and names each failed chain once', () => {
-    expect(syncFailures(answer)).toEqual({ failedWallets: 2, failedChains: ['ethereum', 'avalanche'], anySynced: true });
+    expect(syncFailures(answer)).toEqual({ failedWallets: 2, failedChains: ['ethereum', 'avalanche'], anySynced: true, deferredWallets: 0 });
   });
 
   it('counts nothing when every chain synced, and a skipped custom wallet is not a failure', () => {
     const ok = { perWallet: [answer.perWallet[2], answer.perWallet[3]] };
-    expect(syncFailures(ok)).toEqual({ failedWallets: 0, failedChains: [], anySynced: true });
+    expect(syncFailures(ok)).toEqual({ failedWallets: 0, failedChains: [], anySynced: true, deferredWallets: 0 });
   });
 
   it('counts a wallet that failed before any chain was read', () => {
-    expect(syncFailures({ perWallet: [{ walletId: 'w', chains: [], error: 'boom' }] })).toEqual({ failedWallets: 1, failedChains: [], anySynced: false });
+    expect(syncFailures({ perWallet: [{ walletId: 'w', chains: [], error: 'boom' }] })).toEqual({ failedWallets: 1, failedChains: [], anySynced: false, deferredWallets: 0 });
   });
 
   it('reads an unreadable answer as nothing failed', () => {
@@ -60,12 +60,12 @@ describe('the message under Sync now', () => {
   });
 
   it('says one wallet, and says when nothing synced', () => {
-    expect(syncFailureMessage({ failedWallets: 1, failedChains: ['ethereum'], anySynced: false }, en, 'en')).toBe('1 wallet could not be synced on Ethereum. Nothing was synced. Please try again later.');
-    expect(syncFailureMessage({ failedWallets: 1, failedChains: [], anySynced: true }, en, 'en')).toBe('1 wallet could not be synced. The rest synced and cost basis was rebuilt. Reload the page to see the new records.');
+    expect(syncFailureMessage({ failedWallets: 1, failedChains: ['ethereum'], anySynced: false, deferredWallets: 0 }, en, 'en')).toBe('1 wallet could not be synced on Ethereum. Nothing was synced. Please try again later.');
+    expect(syncFailureMessage({ failedWallets: 1, failedChains: [], anySynced: true, deferredWallets: 0 }, en, 'en')).toBe('1 wallet could not be synced. The rest synced and cost basis was rebuilt. Reload the page to see the new records.');
   });
 
   it('is null when nothing failed', () => {
-    expect(syncFailureMessage({ failedWallets: 0, failedChains: [], anySynced: true }, en, 'en')).toBeNull();
+    expect(syncFailureMessage({ failedWallets: 0, failedChains: [], anySynced: true, deferredWallets: 0 }, en, 'en')).toBeNull();
   });
 
   it('names chains by their names', () => {

@@ -6,6 +6,8 @@
  * well.
  *
  * A wallet skipped because its address is not an EVM address (a custom wallet) is not a failure.
+ * Nor is one Sync now had no time left for (skippedReason 'time_budget'): it is counted in
+ * `deferredWallets`, and the message says it syncs on the next press.
  *
  * No database or server imports: the page's bundled script uses this.
  */
@@ -19,6 +21,8 @@ export interface SyncFailures {
 	failedChains: string[];
 	/** True when at least one wallet and chain synced. */
 	anySynced: boolean;
+	/** Wallets Sync now had no time left for; they sync on the next press. */
+	deferredWallets: number;
 }
 
 type Obj = Record<string, unknown>;
@@ -30,7 +34,9 @@ export function syncFailures(answer: unknown): SyncFailures {
 	const chains = new Set<string>();
 	let failedWallets = 0;
 	let anySynced = false;
+	let deferredWallets = 0;
 	for (const w of perWallet) {
+		if (isObj(w) && w.skippedReason === 'time_budget') deferredWallets += 1;
 		if (!isObj(w) || w.skippedReason) continue;
 		const list = Array.isArray(w.chains) ? w.chains.filter(isObj) : [];
 		let failed = Boolean(w.error);
@@ -45,7 +51,7 @@ export function syncFailures(answer: unknown): SyncFailures {
 		}
 		if (failed) failedWallets += 1;
 	}
-	return { failedWallets, failedChains: [...chains], anySynced };
+	return { failedWallets, failedChains: [...chains], anySynced, deferredWallets };
 }
 
 /** The strings the message is built from (src/i18n/dashboard/bookkeeping.ts). */
@@ -60,6 +66,8 @@ export interface SyncFailureStrings {
 	syncFailedRest: string;
 	/** Said when nothing synced. */
 	syncFailedNone: string;
+	/** "{count} more wallets will sync when you press Sync now again." (optional: older pages lack it) */
+	syncDeferred?: string;
 }
 
 /** The chains' names joined the way the language joins a list: "Ethereum and Avalanche". */
@@ -72,12 +80,14 @@ export function chainNames(ids: readonly string[], lang: string): string {
 	}
 }
 
-/** The message shown under Sync now, or null when nothing failed. */
+/** The message shown under Sync now, or null when nothing failed and nothing was left for later. */
 export function syncFailureMessage(f: SyncFailures, s: SyncFailureStrings, lang: string): string | null {
-	if (f.failedWallets === 0) return null;
+	const later = f.deferredWallets > 0 && s.syncDeferred ? s.syncDeferred.replace('{count}', String(f.deferredWallets)) : '';
+	if (f.failedWallets === 0) return later ? `${later} ${f.anySynced ? s.syncFailedRest : ''}`.trim() : null;
 	const where = f.failedChains.length ? s.syncFailedWhere.replace('{chains}', chainNames(f.failedChains, lang)) : '';
 	const head = (f.failedWallets === 1 ? s.syncFailedOne : s.syncFailedMany)
 		.replace('{count}', String(f.failedWallets))
 		.replace('{where}', where);
-	return `${head} ${f.anySynced ? s.syncFailedRest : s.syncFailedNone}`;
+	const tail = `${head} ${f.anySynced ? s.syncFailedRest : s.syncFailedNone}`;
+	return later ? `${tail} ${later}` : tail;
 }

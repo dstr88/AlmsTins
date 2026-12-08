@@ -470,13 +470,18 @@ export const items: FaqItem[] = [
         </p>
         <ol style="line-height: 1.9; margin: 0.5rem 0 1rem 1.25rem;">
           <li><strong>Recalculates exchange balances</strong> — writes a fresh snapshot from all your imported CSV transactions so the Portfolio tile shows current numbers.</li>
-          <li><strong>Refreshes on-chain wallet values</strong> — pulls the latest balances from your connected EVM wallets (Ethereum, Polygon, Avalanche, Arbitrum), Sui wallets, and Solana wallets.</li>
+          <li><strong>Refreshes on-chain wallet values</strong> — pulls the latest balances from your connected EVM wallets (Ethereum, Polygon, Avalanche, Arbitrum), Sui, Solana, Bitcoin, Litecoin, Tron and XPR Network wallets.</li>
           <li><strong>Rebuilds the bookkeeping engine</strong> — re-runs the FIFO cost basis calculation across every transaction you've ever imported, from every source. This is what keeps the Bookkeeping page accurate after a new CSV upload. If a coin was showing in "Needs Attention" because a purchase record was missing, syncing after uploading the correct CSV will resolve it.</li>
         </ol>
 
         <p>
           <strong>What it doesn't do:</strong><br />
           Syncing does not pull new data from your exchange. It only recalculates based on what you've already imported. If you made new trades or deposits, upload a fresh CSV first, then sync.
+        </p>
+
+        <p>
+          <strong>Sync now on the Bookkeeping page:</strong><br />
+          It pulls each wallet's transaction history with that chain's own sync: Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. Then it rebuilds your cost basis. If you have many wallets, it may run out of time before the last ones; it says how many are left, and pressing Sync now again picks them up.
         </p>`,
   },
   {
