@@ -21,8 +21,9 @@
  * - `no_answer`: it was called and did not answer (timeout or network error).
  * - `http`: it answered with a non-2xx status.
  * - `answered`: it answered 2xx, with an error in place of the data.
+ * - `retried`: it answered with a rate limit and is asked once more (not yet a failed read).
  */
-export type ReadFailureKind = 'not_asked' | 'no_answer' | 'http' | 'answered';
+export type ReadFailureKind = 'not_asked' | 'no_answer' | 'http' | 'answered' | 'retried';
 
 export const READ_FAILURE_LOG_EVERY_MS = 60_000;
 const MAX_MESSAGE_CHARS = 140;

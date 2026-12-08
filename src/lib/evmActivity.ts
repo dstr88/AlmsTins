@@ -52,6 +52,9 @@
  * <what came back>` (activityReadLog.ts), at most once a minute for each chain, service and kind
  * of failure. The line never holds the address or a key. A chain skipped from memory logs
  * nothing: its refusal was logged when it happened.
+ *
+ * Rate-limit answers: an explorer call refused with "rate limit reached" waits one gate window
+ * and is asked once more (explorerCall). Only a second refusal makes the read fail.
  */
 
 import { CHAIN_IDS, SNOWTRACE_BASE_URL } from './etherscan';
@@ -247,11 +250,56 @@ function gatePriority(source: ChainSource, stage: 'first' | 'later'): number {
 }
 
 /**
+ * True when an explorer answered with its rate-limit error ("Max calls per sec rate limit
+ * reached (3/sec)", "Max rate limit reached"): status '0' and those words in its message or its
+ * text result. A list, or a status '1' answer that only mentions a rate limit, is not one. Pure.
+ */
+export function isRateLimitAnswer(json: any): boolean {
+  if (!json || typeof json !== 'object' || String(json.status ?? '') !== '0') return false;
+  const text = `${json.message ?? ''} ${typeof json.result === 'string' ? json.result : ''}`;
+  return /rate limit/i.test(text);
+}
+
+/**
+ * How long to wait before asking again after a rate-limit answer: one gate window
+ * (explorerGates.ts), so the second ask cannot land in the second that refused the first.
+ */
+export const RATE_LIMIT_RETRY_PAUSE_MS = 1_100;
+let rateLimitRetryPauseMs = RATE_LIMIT_RETRY_PAUSE_MS;
+
+/** For tests: the pause before the second ask (null restores the default). */
+export function _setRateLimitRetryPauseMs(ms: number | null): void {
+  rateLimitRetryPauseMs = ms ?? RATE_LIMIT_RETRY_PAUSE_MS;
+}
+
+/**
+ * One explorer call, asked once more when the explorer answers with its rate limit.
+ *
+ * Why: our gate starts at most 3 Etherscan calls in any 1.1 s, yet on Dec 8, 2026 Etherscan
+ * refused the second three of every check's six first pages ("Max calls per sec rate limit
+ * reached (3/sec)"), so Polygon and Arbitrum read "could not be read right now" every time. The
+ * explorer counts arrivals, not our starts, and the first calls of a check arrive late on a new
+ * connection. A refused call waits one window and goes through the gate again, once, inside the
+ * same budget. A second refusal is returned as it is and the caller reports it.
+ */
+async function explorerCall(
+  source: ChainSource, params: Record<string, string>, ctx: ReadContext, stage: 'first' | 'later',
+): Promise<any> {
+  const body = await explorerAsk(source, params, ctx, stage);
+  if (!isRateLimitAnswer(body)) return body;
+  // No time left to wait and ask again: the refusal stands.
+  if (ctx.deadline - Date.now() <= rateLimitRetryPauseMs) return body;
+  noteReadFailure(source, source.provider, params.action ?? 'call', 'retried', `answered: ${providerMessage(body)} (asking once more)`, ctx);
+  if (rateLimitRetryPauseMs > 0) await new Promise((resolve) => setTimeout(resolve, rateLimitRetryPauseMs));
+  return explorerAsk(source, params, ctx, stage);
+}
+
+/**
  * One explorer call through the provider's rate gate, inside the activity budget.
  * Resolves with the parsed JSON body; rejects with an ActivityReadError on a gate
  * timeout, a network error, a non-2xx status or an exhausted budget.
  */
-async function explorerCall(
+async function explorerAsk(
   source: ChainSource, params: Record<string, string>, ctx: ReadContext, stage: 'first' | 'later',
 ): Promise<any> {
   const what = params.action ?? 'call';
