@@ -251,7 +251,7 @@ export async function getNativeBalance(chain: SupportedChain, address: string): 
 			tokenSymbol: NATIVE_TOKEN_META[chain]?.symbol ?? chain.toUpperCase(),
 			tokenAddress: null,
 			decimals: NATIVE_TOKEN_META[chain]?.decimals ?? 18,
-			rawBalance: toBigInt(payload.result),
+			rawBalance: scanBalanceResult(payload),
 		};
 	}
 
@@ -299,7 +299,7 @@ export async function getErc20Balances(chain: SupportedChain, address: string): 
 			continue;
 		}
 
-		// Ethereum: safe wrapper already soft-fails (returns 0n on errors)
+		// Ethereum: the safe wrapper soft-fails per token (null when the read failed, so the token is skipped)
 		if (chain === 'ethereum') {
 			const payload = await safeFetchEthereumTokenBalance({
 				address,
@@ -497,6 +497,21 @@ async function fetchScan<T>(chain: SupportedChain, url: string): Promise<T> {
 	return payload as unknown as T;
 }
 
+/**
+ * The balance in an Etherscan `balance` / `tokenbalance` answer. Only status '1' with a whole number
+ * is a balance. An error answer (status '0': an invalid address, a rate limit, a rejected key) carries
+ * its message in `result`; until Dec 8, 2026 that text was read as a balance of 0, so a failed
+ * Ethereum read was stored as a $0 snapshot. It throws instead, like the other chains (fetchScan).
+ */
+export function scanBalanceResult(payload: unknown): bigint {
+	const p = (payload ?? {}) as { status?: unknown; message?: unknown; result?: unknown };
+	const result = typeof p.result === 'string' ? p.result.trim() : '';
+	if (String(p.status ?? '') !== '1' || !/^\d+$/.test(result)) {
+		throw new Error(`Scan balance error (ethereum): ${String(p.message ?? 'no message').slice(0, 80)}`);
+	}
+	return BigInt(result);
+}
+
 function toBigInt(value: string): bigint {
 	try {
 		return BigInt(value);
@@ -528,7 +543,7 @@ async function safeFetchEthereumTokenBalance(opts: {
 		return {
 			symbol,
 			tokenAddress: contractAddress,
-			rawBalance: toBigInt(data.result ?? '0'),
+			rawBalance: scanBalanceResult(data),
 		};
 	} catch (err) {
 		console.warn('[scan.skip]', {

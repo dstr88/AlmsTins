@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
+            <p>Sync no longer sends an exchange account, or a wallet you keep by hand, to the Ethereum, Polygon and Avalanche readers. Neither has a blockchain address, only an internal id. Until today the Vault's Sync button and the wallet card's refresh sent that id to Alchemy and Etherscan as if it were an address. They could not read it, so no balance came back, but the id should not have left Almstins. It is a random id Almstins made up, with the exchange's name in front; it is not your exchange account number. A wallet is now read on those networks only when its address is a real one for them. We also fixed what happened when an Ethereum balance could not be read: Etherscan's error answer was stored as a balance of zero. A read that fails now stores nothing, so the last balance read stays in place.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
             <p>Privacy Policy version 1.15 and User Agreement version 1.15 are in effect. The change is in the Privacy Policy, section 10. It now says that when a wallet or an address you check has delegated to a contract (an EIP-7702 delegation), GoPlus Security also receives that contract's address. The User Agreement's wording is unchanged; it moves to 1.15 so the two documents keep one version and one date. Read them at <a href="/privacy">almstins.com/privacy</a> and in the footer.</p>
           </div>
         </article>
