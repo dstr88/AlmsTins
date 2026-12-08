@@ -417,6 +417,17 @@ export const items: FaqItem[] = [
           L'export <em>Ledgers</em> contient chaque dépôt, retrait, échange et récompense de staking
           en un seul fichier. L'export <em>Trades</em> ne couvre que les transactions spot et ne
           s'importera pas correctement.
+        </p>
+        <p>
+          Une opération payée en euros, en livres ou dans une autre devise garde cette devise et
+          ce montant. Almstins la valorise en dollars américains au taux de référence de la
+          Banque centrale européenne du jour de l'opération ; un week-end ou un jour férié
+          bancaire utilise le taux du dernier jour ouvré. Jusqu'en décembre 2026, l'import
+          enregistrait ces opérations avec le montant étranger comme s'il s'agissait de dollars.
+          Si votre fichier Kraken contient des opérations payées dans une autre devise et que
+          vous l'avez importé pour la première fois en 2026 ou avant, envoyez de nouveau le même
+          fichier. Les lignes déjà enregistrées sont ignorées et ces opérations sont corrigées.
+          Une valeur que vous avez modifiée vous-même reste telle quelle.
         </p>`,
   },
   {

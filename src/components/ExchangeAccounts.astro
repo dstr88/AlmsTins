@@ -329,7 +329,9 @@ try {
 					const msg = payload.insertedNormalized === 0
 						? `No new rows — ${payload.skippedDuplicates} duplicates skipped (already imported).`
 						: `✓ Imported ${payload.insertedNormalized} rows, skipped ${payload.skippedDuplicates} duplicates.`;
-					status.textContent = msg;
+					// Kraken: rows an earlier import stored with a foreign amount as dollars, corrected by this one.
+					const corrected = payload.correctedRows > 0 ? ` ${payload.correctedRows} earlier rows corrected.` : '';
+					status.textContent = msg + corrected;
 				}
 				setTimeout(() => window.location.reload(), 3000);
 			} catch (error) {

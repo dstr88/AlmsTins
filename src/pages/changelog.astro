@@ -31,6 +31,20 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
+            <p>The Kraken import stored trades paid in euros, pounds, yen and other currencies with the wrong dollar value. It took the amount paid and stored it as US dollars whatever the currency was, so a purchase for 1,000 euros was recorded as $1,000, and one for 150,000 yen as $150,000. Cost basis and gains were built on those numbers. Trades paid in US dollars were always right. A trade paid in another currency now keeps its currency and amount, and its dollar value is the amount at the European Central Bank's reference rate for the day of the trade (the last business day's rate for a weekend or bank holiday). If the rate can't be read, the trade is stored with no dollar value and shows as a missing price. To correct trades already imported, upload the same Kraken file again: rows already stored are skipped, the affected trades are corrected, and a value you changed yourself is left as it is. Almstins can't find those trades without the file, because the earlier import never stored the currency.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
+            <p>Privacy Policy version 1.16 and User Agreement version 1.16 are in effect. The change is in the Privacy Policy, section 10. It now names the European Central Bank: to value a trade paid in a currency other than US dollars, Almstins downloads the bank's published exchange-rate file. The request is for the whole file and names no currency, no date and nothing about you. The User Agreement's wording is unchanged; it moves to 1.16 so the two documents keep one version and one date. Read them at <a href="/privacy">almstins.com/privacy</a> and in the footer.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
             <p>The Activity tab in the Wallet &amp; Site Checker now reads the history on Polygon and Arbitrum. It had been listing both under "Could not be read right now". Etherscan, the service we ask for that history, answered some of our requests with its rate limit, and the check took that answer as final. A request refused that way is now asked once more a second later, inside the same check. If it is refused a second time, the tab still says the network could not be read; it never shows an empty history in its place. Delegations on Arbitrum are read now as well. That read had been refused because Arbitrum was not switched on in our account with Alchemy, the service we ask for it.</p>
           </div>
         </article>
