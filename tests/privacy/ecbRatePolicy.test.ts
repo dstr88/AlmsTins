@@ -7,17 +7,18 @@ import * as faqEs from '@/i18n/faq/es';
 import * as faqFr from '@/i18n/faq/fr';
 
 /**
- * Privacy Policy v1.16 (Dec 8, 2026), Section 10: to value a Kraken trade paid in a currency other
- * than US dollars, Almstins downloads the European Central Bank's exchange-rate file
+ * Privacy Policy, Section 10 (v1.16, Dec 8, 2026; reworded in v1.17 the same day): to value a record
+ * in a currency other than US dollars (a Kraken trade, any row of a Coinbase file), Almstins
+ * downloads the European Central Bank's exchange-rate file
  * (src/lib/fx/server/ecbDailyRates.ts). The policy names the bank in each language, with what the
  * request carries: nothing. The Kraken FAQ answer and the changelog say what was wrong and how to
  * correct rows already imported.
  */
 
 const SENTENCE = {
-	en: 'The <strong>European Central Bank</strong> (its published exchange-rate file, used to value a trade paid in a currency other than US dollars) receives a request for the whole file and nothing else: no currency, no date, nothing about you.',
-	es: 'El <strong>Banco Central Europeo</strong> (su archivo publicado de tipos de cambio, que se usa para valorar una operación pagada en una moneda distinta del dólar estadounidense) recibe una solicitud del archivo completo y nada más: ninguna moneda, ninguna fecha, nada sobre usted.',
-	fr: "La <strong>Banque centrale européenne</strong> (son fichier publié de taux de change, utilisé pour valoriser une opération payée dans une devise autre que le dollar américain) reçoit une demande du fichier entier et rien d'autre : aucune devise, aucune date, rien sur vous.",
+	en: 'The <strong>European Central Bank</strong> (its published exchange-rate file, used to value a record in a currency other than US dollars) receives a request for the whole file and nothing else: no currency, no date, nothing about you.',
+	es: 'El <strong>Banco Central Europeo</strong> (su archivo publicado de tipos de cambio, que se usa para valorar un registro en una moneda distinta del dólar estadounidense) recibe una solicitud del archivo completo y nada más: ninguna moneda, ninguna fecha, nada sobre usted.',
+	fr: "La <strong>Banque centrale européenne</strong> (son fichier publié de taux de change, utilisé pour valoriser un enregistrement dans une devise autre que le dollar américain) reçoit une demande du fichier entier et rien d'autre : aucune devise, aucune date, rien sur vous.",
 } as const;
 
 const COINBASE = {
@@ -66,6 +67,18 @@ describe('the Kraken FAQ answer and the changelog', () => {
 		expect(changelog).toContain('a purchase for 1,000 euros was recorded as $1,000');
 		expect(changelog).toContain('upload the same Kraken file again');
 		expect(changelog).toContain('Privacy Policy version 1.16 and User Agreement version 1.16 are in effect');
+	});
+
+	it('v1.17: the policy says a record, not only a trade, and the changelog says why', () => {
+		for (const lang of ['en', 'es', 'fr'] as const) {
+			expect(policy[lang].body).not.toMatch(/a trade paid in a currency|una operación pagada en una moneda|une opération payée dans une devise/);
+		}
+		const changelog = readFileSync(path.resolve(__dirname, '../../src/pages/changelog.astro'), 'utf8');
+		const entry = changelog.split('Privacy Policy version 1.17 and User Agreement version 1.17 are in effect')[1]?.split('</article>')[0] ?? '';
+		expect(entry).toContain('a record in a currency other than US dollars');
+		expect(entry).toContain('rewards and transfers');
+		expect(entry).toContain('What the bank receives is unchanged');
+		expect(entry).not.toContain('—');
 	});
 
 	it('no em dash in the new text', () => {

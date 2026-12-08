@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
+            <p>Privacy Policy version 1.17 and User Agreement version 1.17 are in effect. The change is one phrase in the Privacy Policy, section 10. It said the European Central Bank's exchange-rate file is used to value a trade paid in a currency other than US dollars. It now says a record in a currency other than US dollars, because a Coinbase file also gives rewards and transfers in the account's own currency. What the bank receives is unchanged: a request for the whole file, with no currency, no date and nothing about you. The User Agreement's wording is unchanged; it moves to 1.17 so the two documents keep one version and one date. Read them at <a href="/privacy">almstins.com/privacy</a> and in the footer.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
             <p>The Coinbase import read every file as if it were in US dollars. A Coinbase file gives its values in the account's own currency, and the import never read which currency that was. In a file from a euro, pound or other non-dollar account, an amount written as a plain number was stored as that many dollars, so 1,000 euros was recorded as $1,000, and an amount written with a currency sign could not be read, so the row was stored with no value. Files from US dollar accounts were always right. The import now keeps the currency and amount on each row, and its dollar value is the amount at the European Central Bank's reference rate for that day (the last business day's rate for a weekend or bank holiday). When the bank publishes no rate for the currency, or the amount can't be read with certainty, the row is stored with no dollar value and shows as a missing price. To correct rows already imported, upload the same Coinbase file again: rows already stored are skipped, their values are corrected, and a value you changed yourself is left as it is.</p>
           </div>
         </article>
