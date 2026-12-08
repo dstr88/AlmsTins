@@ -286,6 +286,7 @@ const syncRelative = !hasSync ? '' :
       syncFailedWhere: t.syncFailedWhere,
       syncFailedRest: t.syncFailedRest,
       syncFailedNone: t.syncFailedNone,
+      syncDeferred: t.syncDeferred,
     } }}>window.__bkSyncI18n = bkSyncI18n;</script>
     <script>
       import { syncFailures, syncFailureMessage } from '@/lib/sync/syncReport';
@@ -300,8 +301,9 @@ const syncRelative = !hasSync ? '' :
           btn.textContent = I.syncing ?? 'Syncing…';
           if (result) result.hidden = true;
           try {
-            // 1. Pull the on-chain ledger (Etherscan/Snowtrace) into `transactions`. The answer lists
-            //    every wallet and chain; one that failed is in it with ok: false.
+            // 1. Pull every wallet's history with its own chain's sync (EVM, Bitcoin, Litecoin, Solana,
+            //    Tron, XPR). The answer lists every wallet and chain; one that failed is in it with
+            //    ok: false, one left for the next press with skippedReason 'time_budget'.
             const sync = await fetch('/api/wallets/sync-all', { method: 'POST' });
             if (!sync.ok) throw new Error('sync ' + sync.status);
             const failures = syncFailures(await sync.json().catch(() => null));

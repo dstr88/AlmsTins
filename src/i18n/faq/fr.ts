@@ -473,13 +473,18 @@ export const items: FaqItem[] = [
         </p>
         <ol style="line-height: 1.9; margin: 0.5rem 0 1rem 1.25rem;">
           <li><strong>Recalcule les soldes d'exchange</strong> — écrit un snapshot frais à partir de toutes vos transactions CSV importées afin que le tile Portfolio affiche des chiffres actuels.</li>
-          <li><strong>Actualise les valeurs des wallets on-chain</strong> — récupère les derniers soldes de vos wallets EVM connectés (Ethereum, Polygon, Avalanche, Arbitrum), wallets Sui et wallets Solana.</li>
+          <li><strong>Actualise les valeurs des wallets on-chain</strong> — récupère les derniers soldes de vos wallets EVM connectés (Ethereum, Polygon, Avalanche, Arbitrum) et de vos wallets Sui, Solana, Bitcoin, Litecoin, Tron et XPR Network.</li>
           <li><strong>Reconstruit le moteur de bookkeeping</strong> — réexécute le calcul du cost basis FIFO sur chaque transaction que vous avez importée, depuis chaque source. C'est ce qui maintient la page Bookkeeping précise après un nouveau téléversement CSV. Si une pièce apparaissait dans "Needs Attention" parce qu'un enregistrement d'achat manquait, synchroniser après avoir téléversé le bon CSV le résoudra.</li>
         </ol>
 
         <p>
           <strong>Ce qu'il ne fait pas :</strong><br />
           La synchronisation ne récupère pas de nouvelles données depuis votre exchange. Elle recalcule uniquement sur la base de ce que vous avez déjà importé. Si vous avez effectué de nouveaux échanges ou dépôts, téléversez d'abord un CSV frais, puis synchronisez.
+        </p>
+
+        <p>
+          <strong>Synchroniser, sur la page Bookkeeping :</strong><br />
+          Le bouton récupère l'historique des transactions de chaque wallet avec la synchronisation propre à sa chaîne : Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron et XPR Network. Il recalcule ensuite votre cost basis. Si vous avez beaucoup de wallets, il peut manquer de temps avant les derniers ; il indique combien il en reste, et un nouvel appui sur Synchroniser les reprend.
         </p>`,
   },
   {

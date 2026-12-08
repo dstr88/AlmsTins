@@ -50,6 +50,8 @@ export interface BookkeepingLocale {
   syncFailedWhere: string;
   syncFailedRest: string;
   syncFailedNone: string;
+  /** "{count} more wallets will sync when you press Sync now again." Sync now ran out of time before them. */
+  syncDeferred: string;
 
   // Needs Attention tin
   tinNeedsAttention: string;
@@ -142,6 +144,7 @@ export const en: BookkeepingLocale = {
   syncFailedWhere: ' on {chains}',
   syncFailedRest: 'The rest synced and cost basis was rebuilt. Reload the page to see the new records.',
   syncFailedNone: 'Nothing was synced. Please try again later.',
+  syncDeferred: '{count} more wallet(s) will sync when you press Sync now again.',
 
   tinNeedsAttention: 'Needs Attention',
   countItems: (n) => `${n} items`,
@@ -228,6 +231,7 @@ export const es: BookkeepingLocale = {
   syncFailedWhere: ' en {chains}',
   syncFailedRest: 'El resto se sincronizó y el cost basis se recalculó. Recarga la página para ver los registros nuevos.',
   syncFailedNone: 'No se sincronizó nada. Inténtalo de nuevo más tarde.',
+  syncDeferred: '{count} billetera(s) más se sincronizarán cuando vuelvas a pulsar Sincronizar ahora.',
 
   tinNeedsAttention: 'Requiere atención',
   countItems: (n) => `${n} elementos`,
@@ -314,6 +318,7 @@ export const fr: BookkeepingLocale = {
   syncFailedWhere: ' sur {chains}',
   syncFailedRest: 'Le reste a été synchronisé et le cost basis a été recalculé. Rechargez la page pour voir les nouveaux enregistrements.',
   syncFailedNone: "Rien n'a été synchronisé. Veuillez réessayer plus tard.",
+  syncDeferred: "{count} portefeuille(s) de plus seront synchronisés quand vous appuierez de nouveau sur Synchroniser.",
 
   tinNeedsAttention: 'Nécessite attention',
   countItems: (n) => `${n} éléments`,
