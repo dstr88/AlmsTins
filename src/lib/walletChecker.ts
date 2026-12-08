@@ -1160,6 +1160,35 @@ async function fetchChainavuseReports(address: string): Promise<{ count: number 
 
 // ─── Main orchestrator ────────────────────────────────────────────────────────
 
+/** The longest the delegate check may hold the activity answer back. */
+const DELEGATE_CHECK_TIMEOUT_MS = 4_000;
+
+/**
+ * For each contract the address has delegated to (EIP-7702, read by evmActivity.ts), what the
+ * checker's sources say about that contract: the same lean check a standing approval's spender
+ * gets. Filled in place. Most addresses have no delegation, so this usually asks nothing. A
+ * source that does not answer in time leaves the delegation listed with `checked: false`:
+ * the delegation is still shown, and "no hit" is never claimed for it. Never throws.
+ */
+async function checkDelegates(activity: WalletActivity): Promise<void> {
+  const found = (activity.chains ?? []).flatMap((c) => (c.delegation ? [c.delegation] : []));
+  const delegates = [...new Set(found.map((d) => d.delegate))];
+  if (delegates.length === 0) return;
+  const answers = await Promise.all(delegates.map((delegate) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), DELEGATE_CHECK_TIMEOUT_MS); });
+    return Promise.race([checkSpenderAddress(delegate).catch(() => null), late]).finally(() => clearTimeout(timer));
+  }));
+  const byDelegate = new Map(delegates.map((d, i) => [d, answers[i]]));
+  for (const d of found) {
+    const answer = byDelegate.get(d.delegate);
+    if (!answer) continue;
+    d.hits = [...answer.hits];
+    d.checked = answer.complete;
+    d.goplus = answer.goplus;
+  }
+}
+
 /** fetchWalletActivity()'s answer: the facts for /api/wallet-activity. */
 export interface WalletActivityResult {
   chain: Chain;
@@ -1177,7 +1206,11 @@ export async function fetchWalletActivity(input: string): Promise<WalletActivity
   const address = canonicalAddress(input);
   const chain = detectChain(address);
   try {
-    if (chain === 'evm') return { chain, ...(await fetchEvmActivity(address)) };
+    if (chain === 'evm') {
+      const read = await fetchEvmActivity(address);
+      await checkDelegates(read.activity);
+      return { chain, ...read };
+    }
     if (chain === 'sui') return { chain, ...(await fetchSuiActivity(address)) };
   } catch {
     return { chain, activity: emptyActivity(), errors: ['Activity check failed'] };

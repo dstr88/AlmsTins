@@ -17,10 +17,12 @@ import { checkCurrentState, decodeString, readState, SELECTORS, stateCalls } fro
 import { flagApproval, INACTIVE_MONTHS, isUnlimitedAmount, monthsBetween, sortApprovals } from '@/lib/approvals/flags';
 import { revokeCashUrl, approvalCheckerUrl } from '@/lib/approvals/links';
 import { buildReport, checkWalletApprovals } from '@/lib/approvals/index';
+import { buildDelegation, checkChainDelegation, sortDelegations } from '@/lib/approvals/delegation';
+import { explorerAddressUrl } from '@/lib/approvals/links';
 import { flaggedApprovalItems, APPROVAL_DIGEST_REASON } from '@/lib/approvals/digest';
 import { PERMIT2_ADDRESS } from '@/lib/knownProtocolContracts';
 import type { ExplorerLog } from '@/lib/etherscan';
-import type { ApprovalSpender, StandingApproval } from '@/lib/approvals/types';
+import type { ApprovalSpender, StandingApproval, StandingDelegation } from '@/lib/approvals/types';
 
 const OWNER = '0x1111111111111111111111111111111111111111';
 const OTHER = '0x2222222222222222222222222222222222222222';
@@ -305,9 +307,11 @@ describe('the whole report, from fake chain data', () => {
 		address, name: address === SPENDER ? 'Example Router' : null, nameSource: address === SPENDER ? 'known' : null,
 		lastActiveAt: '2026-11-01T00:00:00Z', lastActiveRead: true, checker: { hits: [], complete: true, goplus: true },
 	});
+	// The wallet's own code: none here (delegations are in their own describe below).
+	const noCode = async () => '0x';
 
 	it('lists what stands, drops the canceled one, keeps the unreadable one as couldn\'t check, and says which chain failed', async () => {
-		const report = await checkWalletApprovals('w-1', OWNER, { fetchEvents: events as never, caller: caller as never, spender, now: () => NOW });
+		const report = await checkWalletApprovals('w-1', OWNER, { fetchEvents: events as never, caller: caller as never, spender, readCode: noCode, now: () => NOW });
 		const groups = report.approvals.map((a) => [a.chain, a.spender.address, a.group]);
 		expect(groups).toEqual([
 			['ethereum', SPENDER, 'revoke_first'],
@@ -323,7 +327,7 @@ describe('the whole report, from fake chain data', () => {
 	});
 
 	it('the monthly check-up lists only the "Revoke first" ones, in the digest item shape', async () => {
-		const report = await checkWalletApprovals('w-1', OWNER, { fetchEvents: events as never, caller: caller as never, spender, now: () => NOW });
+		const report = await checkWalletApprovals('w-1', OWNER, { fetchEvents: events as never, caller: caller as never, spender, readCode: noCode, now: () => NOW });
 		const items = flaggedApprovalItems(report, 'w-1');
 		expect(items).toHaveLength(1);
 		expect(items[0]).toMatchObject({ sourceType: 'approval', reason: APPROVAL_DIGEST_REASON, amountUsd: null, counterparty: SPENDER });
@@ -351,6 +355,7 @@ describe('a slow chain never holds the check', () => {
 		const report = await checkWalletApprovals('w-1', OWNER, {
 			fetchEvents: fetchEvents as never,
 			caller: (() => async () => []) as never,
+			readCode: async () => '0x',
 			chainDeadlineMs: 80,
 			onChain: (i) => seen.push(i),
 		});
@@ -364,5 +369,101 @@ describe('a slow chain never holds the check', () => {
 		const r = buildReport('w-1', OWNER, [{ status: 'read', approvals: [] }, undefined, undefined, { status: 'partial', approvals: [] }], Date.now());
 		expect(r.complete).toBe(false);
 		expect(r.chains.map((c) => c.status)).toEqual(['read', 'pending', 'pending', 'partial']);
+	});
+});
+
+describe('EIP-7702 delegation: the wallet itself runs a contract\'s code', () => {
+	const NOW = Date.parse('2026-12-08T00:00:00Z');
+	const DELEGATE = '0x63c0c19a282a1b52b07dd5a65b58948a07dae32b';
+	const DESIGNATOR = `0xef0100${DELEGATE.slice(2)}`;
+	const noEvents = async () => ({ events: [], complete: true });
+	const noCalls = (() => async () => []) as never;
+	const describe_ = (hits: string[] = [], complete = true) => async (_chainId: number, address: string): Promise<ApprovalSpender> => ({
+		address, name: null, nameSource: null, lastActiveAt: null, lastActiveRead: true, checker: { hits, complete, goplus: true },
+	});
+	const run = (readCode: (chain: string) => Promise<string>, spender = describe_()) =>
+		checkWalletApprovals('w-1', OWNER, { fetchEvents: noEvents as never, caller: noCalls, spender, readCode: readCode as never, now: () => NOW });
+
+	it('no delegation: every chain is read, and none is listed', async () => {
+		const report = await run(async () => '0x');
+		expect(report.delegations).toEqual([]);
+		expect(report.chains.map((c) => c.delegation)).toEqual(['read', 'read', 'read', 'read']);
+		expect(report.complete).toBe(true);
+	});
+
+	it('a delegation on one chain is listed there, as still a risk, with the contract and its explorer page', async () => {
+		const report = await run(async (chain) => (chain === 'arbitrum' ? DESIGNATOR : '0x'));
+		expect(report.delegations).toHaveLength(1);
+		const d = report.delegations[0];
+		expect(d).toMatchObject({ id: 'arbitrum:delegation', chain: 'arbitrum', chainId: 42161, group: 'still_a_risk', reasons: [] });
+		expect(d.delegate.address).toBe(DELEGATE);
+		expect(d.links.contract).toBe(`https://arbiscan.io/address/${DELEGATE}`);
+		expect(explorerAddressUrl('ethereum', DELEGATE.toUpperCase().replace('0X', '0x'))).toBe(`https://etherscan.io/address/${DELEGATE}`);
+		// Approvals are counted apart: a delegation is not one of them.
+		expect(report.counts).toEqual({ total: 0, revokeFirst: 0, stillARisk: 0, unknown: 0 });
+	});
+
+	it("a contract the wallet checker's sources flag goes to \"Revoke first\", and sorts ahead", async () => {
+		const report = await run(async (chain) => (chain === 'ethereum' || chain === 'polygon' ? DESIGNATOR : '0x'), async (chainId, address) =>
+			describe_(chainId === 137 ? ['stealingAttack'] : [])(chainId, address));
+		expect(report.delegations.map((d) => [d.chain, d.group])).toEqual([['polygon', 'revoke_first'], ['ethereum', 'still_a_risk']]);
+		expect(report.delegations[0].reasons).toEqual([{ code: 'checker', hits: ['stealingAttack'] }]);
+	});
+
+	it('a chain whose code could not be read says so, and is never "none"', async () => {
+		const report = await run(async (chain) => {
+			if (chain === 'avalanche') throw new Error('explorer down');
+			return '0x';
+		});
+		expect(report.chains.find((c) => c.chain === 'avalanche')?.delegation).toBe('unread');
+		expect(report.chains.filter((c) => c.delegation === 'read').map((c) => c.chain)).toEqual(['ethereum', 'polygon', 'arbitrum']);
+		expect(report.delegations).toEqual([]);
+	});
+
+	it('an answer that is not hex is unread too', async () => {
+		expect(await checkChainDelegation('ethereum', OWNER, { readCode: async () => 'oops', spender: describe_() })).toEqual({ status: 'unread' });
+	});
+
+	it('a contract lookup that fails still lists the delegation', async () => {
+		const out = await checkChainDelegation('ethereum', OWNER, {
+			readCode: async () => DESIGNATOR,
+			spender: async () => { throw new Error('lookup down'); },
+		});
+		expect(out.status).toBe('read');
+		expect(out.status === 'read' && out.item).toMatchObject({ group: 'still_a_risk', delegate: { address: DELEGATE, checker: null } });
+	});
+
+	it('a delegation is read even when the approvals on that chain could not be', async () => {
+		const report = await checkWalletApprovals('w-1', OWNER, {
+			fetchEvents: (async () => { throw new Error('explorer down'); }) as never,
+			caller: noCalls, spender: describe_(), readCode: async () => DESIGNATOR, now: () => NOW,
+		});
+		expect(report.chains.every((c) => c.status === 'unavailable' && c.delegation === 'read')).toBe(true);
+		expect(report.delegations).toHaveLength(4);
+	});
+
+	it('a code read that never answers does not hold the check: that chain is unread', async () => {
+		const started = Date.now();
+		const report = await checkWalletApprovals('w-1', OWNER, {
+			fetchEvents: noEvents as never, caller: noCalls, spender: describe_(),
+			readCode: ((chain: string) => (chain === 'polygon' ? new Promise<never>(() => {}) : Promise.resolve('0x'))) as never,
+			chainDeadlineMs: 80, now: () => NOW,
+		});
+		expect(Date.now() - started).toBeLessThan(1000);
+		expect(report.chains.map((c) => c.delegation)).toEqual(['read', 'unread', 'read', 'read']);
+		expect(report.chains.map((c) => c.status)).toEqual(['read', 'read', 'read', 'read']);
+	});
+
+	it('the report so far marks unread chains pending; an outcome without a delegation read is unread', () => {
+		const r = buildReport('w-1', OWNER, [{ status: 'read', approvals: [], delegation: { status: 'read', item: null } }, undefined, undefined, { status: 'read', approvals: [] }], NOW);
+		expect(r.chains.map((c) => c.delegation)).toEqual(['read', 'pending', 'pending', 'unread']);
+		expect(r.delegations).toEqual([]);
+	});
+
+	it('buildDelegation and sortDelegations are pure and never produce a third group', () => {
+		const spender = (hits: string[]): ApprovalSpender => ({ address: DELEGATE, name: null, nameSource: null, lastActiveAt: null, lastActiveRead: false, checker: { hits, complete: true, goplus: false } });
+		const plain = buildDelegation('ethereum', spender([]));
+		const flagged = buildDelegation('polygon', spender(['sanctioned']));
+		expect(sortDelegations([plain, flagged]).map((d: StandingDelegation) => d.group)).toEqual(['revoke_first', 'still_a_risk']);
 	});
 });

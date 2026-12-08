@@ -3,6 +3,8 @@
  *
  * The wallet's standing approvals on Ethereum, Polygon, Avalanche and Arbitrum (src/lib/approvals),
  * read from public chain data by address. Read-only: no wallet connection, never a signature.
+ * The same report carries the wallet's EIP-7702 delegations (`delegations`, and `delegation` on each
+ * chain: read, unread or pending), read from the wallet's own code (src/lib/approvals/delegation.ts).
  *
  * - Owner only: the wallet must belong to the signed-in account (requireWalletOwnedByTenant), like
  *   every other wallet route. Anyone can read any address's approvals on a chain explorer; Almstins

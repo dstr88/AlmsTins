@@ -20,7 +20,10 @@
  *     which shows the scan page's own safety card
  *   - the safety screen in the Verify dashboard (/dashboard/verify)
  *   - the standing approvals list on the Wallets page (/dashboard/wallets), whose "flagged by the
- *     wallet checker's sources" reason reads GoPlus for each spender (src/lib/approvals/spenders.ts)
+ *     wallet checker's sources" reason reads GoPlus for each spender (src/lib/approvals/spenders.ts),
+ *     and for the contract of an EIP-7702 delegation (src/lib/approvals/delegation.ts)
+ *   - the checker's delegation notice (src/components/CheckerDelegation.tsx), which asks GoPlus
+ *     about the contract an address has delegated to
  * It is shown next to a result only when GoPlus actually answered for that check, so it never
  * sits beside a result that did not come from GoPlus. The wording is a brand credit that mirrors
  * the license, so it is the same in every language (the i18n files carry it as-is).

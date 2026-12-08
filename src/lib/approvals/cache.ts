@@ -40,7 +40,8 @@ let requestBudgetMs = REQUEST_BUDGET_MS;
 let checker: typeof checkWalletApprovals = checkWalletApprovals;
 
 export function approvalsCacheKey(tenantId: string, walletId: string): string {
-	return `t:${tenantId}:approvals:${walletId}:v2`;
+	// v3: the report gained delegations (Dec 2026); a v2 report has none, so it is never served.
+	return `t:${tenantId}:approvals:${walletId}:v3`;
 }
 
 function remember(key: string, report: ApprovalsReport, expiresAt: number) {

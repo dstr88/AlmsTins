@@ -549,6 +549,31 @@ export async function getCodeHex({
   return code;
 }
 
+/**
+ * An account's code through the explorer's proxy (module=proxy, action=eth_getCode) at the newest
+ * block. Unlike getCodeHex above it never answers "0x" for a read that did not happen: a missing
+ * key, an error or a malformed answer throws, so "no code" always means the chain said so. Used
+ * for the EIP-7702 delegation read on Avalanche, which Alchemy does not serve here.
+ */
+export async function getAccountCode({
+  chainId,
+  address,
+  requestId,
+}: {
+  chainId: number;
+  address: string;
+  requestId?: string;
+}): Promise<string> {
+  const provider = providerForChain(chainId);
+  const url = buildUrl(chainId, { module: 'proxy', action: 'eth_getCode', address: normalizeAddress(address), tag: 'latest' });
+  if (!url) throw new Error(`${provider} API key not set`);
+  const payload = await fetchJsonWithRetries(url, { provider, requestId, attempts: 2, minIntervalMs: 450 });
+  if (payload?.error) throw new Error(`${provider} eth_getCode error`);
+  const result = payload?.result;
+  if (typeof result !== 'string' || !/^0x[0-9a-f]*$/i.test(result)) throw new Error(`${provider} eth_getCode missing result`);
+  return result;
+}
+
 export async function isContract({
   chainId,
   address,

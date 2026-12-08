@@ -61,6 +61,18 @@ describe('standing approvals copy', () => {
 		});
 	}
 
+	it('delegation: its own "How it works" item beside the five, never shown as fine, and Almstins never asks for a signature', () => {
+		for (const t of [en, es, fr]) {
+			expect(t.howItWorks).toHaveLength(5);
+			expect(t.delegationHow.title).toMatch(/EIP-7702/);
+			expect(t.delegationHow.body.length).toBeGreaterThan(100);
+			expect(t.delegationUnread('Avalanche')).toContain('Avalanche');
+		}
+		expect(en.delegationNoFlag).toBe('No flag. Still a risk until you clear it.');
+		expect(en.delegationClear).toMatch(/Almstins never asks you to sign anything/);
+		expect(en.delegationUnread('Avalanche')).toMatch(/doesn’t mean there is none/);
+	});
+
 	it("the lead line and empty state are Donnie's wording", () => {
 		expect(en.lead).toBe('Each approval below lets a contract take these tokens or NFTs without asking you again, until you cancel it.');
 		expect(en.empty).toBe('No standing approvals found on Ethereum, Polygon, Avalanche or Arbitrum.');
@@ -80,10 +92,13 @@ describe('standing approvals copy', () => {
 		expect(types).not.toMatch(/'safe'|'ok'/);
 	});
 
-	it('credits GoPlus (licence s.3 and s.5) only when GoPlus answered for a spender', () => {
+	it('credits GoPlus (licence s.3 and s.5) only when GoPlus answered for a spender or for a delegation\'s contract', () => {
 		const tsx = readFileSync(path.resolve(__dirname, '../../src/components/dashboard/WalletApprovals.tsx'), 'utf8');
 		expect(tsx).toContain("import PoweredByGoPlus from '@/components/PoweredByGoPlus';");
-		expect(tsx).toMatch(/approvals\.some\(\(a\) => a\.spender\.checker\?\.goplus\) && <PoweredByGoPlus label=\{t\.poweredByGoPlus\} \/>/);
+		expect(tsx).toContain(
+			'{(report.approvals.some((a) => a.spender.checker?.goplus) || (report.delegations ?? []).some((d) => d.delegate.checker?.goplus)) && (',
+		);
+		expect(tsx.match(/<PoweredByGoPlus /g)).toHaveLength(1);
 		for (const t of [en, es, fr]) expect(t.poweredByGoPlus).toBe('Powered by GoPlus Security');
 	});
 });

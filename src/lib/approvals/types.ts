@@ -74,8 +74,34 @@ export interface StandingApproval {
 	links: { revoke: string; checker: string | null };
 }
 
+/**
+ * An EIP-7702 delegation: the wallet runs a contract's code on this chain (src/lib/evm/delegation.ts).
+ * It reaches further than any approval: the contract's code acts as the wallet itself, for everything
+ * the wallet holds there. At most one per chain. Like an approval, it is never shown as fine:
+ * `revoke_first` when the wallet checker's sources flag the contract, `still_a_risk` otherwise.
+ */
+export interface StandingDelegation {
+	/** Stable within one report: the chain. */
+	id: string;
+	chain: ApprovalChain;
+	chainId: number;
+	/** The contract whose code the wallet runs. */
+	delegate: ApprovalSpender;
+	group: Exclude<ApprovalGroup, 'unknown'>;
+	/** Only the checker's flag applies to a delegation. */
+	reasons: ApprovalReason[];
+	/** The contract's page on the chain's explorer. */
+	links: { contract: string };
+}
+
 /** `pending`: still being read (the list fills in as each chain finishes). */
 export type ChainReadStatus = 'read' | 'partial' | 'unavailable' | 'pending';
+
+/**
+ * Whether the wallet's code was read on a chain, apart from its approvals: `read` (a delegation is
+ * listed, or there is none), `unread` (couldn't be read: never shown as "none") or `pending`.
+ */
+export type DelegationReadStatus = 'read' | 'unread' | 'pending';
 
 export interface ApprovalsReport {
 	ok: true;
@@ -84,7 +110,9 @@ export interface ApprovalsReport {
 	checkedAt: string;
 	/** False while some chain is still being read: the list so far, never presented as the whole list. */
 	complete: boolean;
-	chains: Array<{ chain: ApprovalChain; status: ChainReadStatus; revoke: string; checker: string | null }>;
+	chains: Array<{ chain: ApprovalChain; status: ChainReadStatus; revoke: string; checker: string | null; delegation: DelegationReadStatus }>;
 	approvals: StandingApproval[];
+	/** EIP-7702 delegations found, flagged ones first. Counted apart from `counts`, which is approvals only. */
+	delegations: StandingDelegation[];
 	counts: { total: number; revokeFirst: number; stillARisk: number; unknown: number };
 }

@@ -3,6 +3,7 @@ import { emptyActivity, isNotCovered, isUnread, showNewWalletNote } from '@/lib/
 import { fillTemplate } from '@/lib/verifyPublicCard';
 import type { WalletCheckerLocale } from '@/i18n/walletChecker';
 import './WalletActivityPanel.css';
+import { ActivityDelegations } from './CheckerDelegation';
 import { formatDate, toLang } from '@/lib/format';
 
 type CheckerStrings = WalletCheckerLocale['checker'];
@@ -21,6 +22,9 @@ const fmt = (iso: string | null, locale: string): string => formatDate(iso, toLa
  * date found elsewhere is only "on or before" (first) or "on or after" (last). The new-wallet
  * note is a caution (amber) that states both sides, and follows showNewWalletNote() in
  * src/lib/walletActivity.ts.
+ *
+ * For an EVM address the tab also says, chain by chain, whether the address has an EIP-7702
+ * delegation (<ActivityDelegations>): found, none found, or could not be read.
  *
  * `now` is injectable for tests; it defaults to the render time.
  */
@@ -136,6 +140,8 @@ export default function WalletActivityPanel({ activity, status, chain, c, now = 
           {fillTemplate(c.activityNotCovered, { chains: names(notCovered) })}
         </p>
       )}
+
+      {chain === 'evm' && !failed && <ActivityDelegations chains={chains} lang={toLang(c.dateLocale)} />}
 
       <p className="wallet-activity__source">
         {chain === 'sui' ? c.activitySourceSui : c.activitySource}

@@ -29,6 +29,21 @@
 export type ActivityGapReason = 'no_source' | 'not_on_plan' | 'not_configured' | 'unavailable';
 
 /**
+ * An EIP-7702 delegation found on one chain: the address runs a contract's code there
+ * (src/lib/evm/delegation.ts). A fact shown to the person, never a verdict input.
+ */
+export interface ActivityDelegation {
+  /** The contract whose code the address runs (lowercase). */
+  delegate: string;
+  /** What the checker's sources say about that contract (flag keys); empty when none hit. */
+  hits: string[];
+  /** True when every source answered, so an empty `hits` means "no hit", not "not fully asked". */
+  checked: boolean;
+  /** GoPlus answered for the contract, so the result is credited to it (src/lib/goplusCredit.ts). */
+  goplus: boolean;
+}
+
+/**
  * Activity on one chain. `checked` is true when its history was read; a partial read is
  * still checked, with firstSeenComplete or lastActivityComplete set to false.
  */
@@ -56,6 +71,12 @@ export interface ActivityChain {
    * later than lastActivity. Absent means complete.
    */
   lastActivityComplete?: boolean;
+  /**
+   * The address's EIP-7702 delegation on this chain, read from its code apart from the
+   * history (so it can be known on a chain whose history was not read, and the reverse).
+   * Absent: the code was not read, so it is unknown. Null: read, and there is none.
+   */
+  delegation?: ActivityDelegation | null;
 }
 
 /** WalletCheckResult['activity']. The optional fields are additive; older results lack them. */
@@ -110,6 +131,24 @@ export function isNotCovered(c: ActivityChain): boolean {
 /** A chain with a source that was not read this time: its history is unknown. */
 export function isUnread(c: ActivityChain): boolean {
   return !c.checked && !isNotCovered(c);
+}
+
+/**
+ * The delegation read, chain by chain: where one was found, where the code was read and holds
+ * none, and where the code could not be read. A chain we never read (no source: Base, OP
+ * Mainnet, BNB Chain) is in none of the three, so "none found" always names its chains.
+ */
+export function delegationSummary(chains: ActivityChain[] | null | undefined): {
+  found: Array<ActivityChain & { delegation: ActivityDelegation }>;
+  none: ActivityChain[];
+  unread: ActivityChain[];
+} {
+  const list = chains ?? [];
+  return {
+    found: list.filter((c): c is ActivityChain & { delegation: ActivityDelegation } => Boolean(c.delegation)),
+    none: list.filter((c) => c.delegation === null),
+    unread: list.filter((c) => c.delegation === undefined && c.reason !== 'no_source'),
+  };
 }
 
 /**

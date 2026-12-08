@@ -242,6 +242,7 @@ export const en: WalletCheckerLocale = {
       'Multi-sig contract identification',
       'Token balance lookup',
       'Wallet age and activity history',
+      'EIP-7702 delegation detection',
     ],
   },
   nav: {
@@ -336,6 +337,7 @@ export const en: WalletCheckerLocale = {
       { icon: '💰', label: 'Token holdings',        body: 'Shows what\'s actually in the wallet. Scam wallets often hold worthless tokens designed to look valuable.' },
       { icon: '⚖️', label: 'Sanctions check',       body: 'Checks the address against the crypto addresses on the U.S. Treasury OFAC SDN sanctions list, using a public copy we refresh every few hours, and against GoPlus Security\'s sanctions flag on EVM chains. If the list cannot be read, the result says the check was limited.' },
       { icon: '🔑', label: 'Multi-sig detection',   body: 'Identifies if the address is a multi-sig contract. Legitimate investments never ask you to deposit into theirs.' },
+      { icon: '📜', label: 'Delegation (EIP-7702)', body: 'Shows whether the address runs a contract’s code on Ethereum, Polygon, Arbitrum or Avalanche, and names the contract. A fact about the address, never scored.' },
     ],
     dappSub: '🌐 dApp / Website checker',
     dappCards: [
@@ -552,6 +554,7 @@ export const es: WalletCheckerLocale = {
       'Identificación de contratos multi-sig',
       'Consulta de saldo de tokens',
       'Historial de actividad y antigüedad de la billetera',
+      'Detección de delegación EIP-7702',
     ],
   },
   nav: {
@@ -646,6 +649,7 @@ export const es: WalletCheckerLocale = {
       { icon: '💰', label: 'Tenencias de tokens',                body: 'Muestra lo que realmente hay en la billetera. Las billeteras de estafa suelen contener tokens sin valor diseñados para parecer valiosos.' },
       { icon: '⚖️', label: 'Verificación de sanciones',          body: 'Compara la dirección con las direcciones cripto de la lista de sanciones OFAC SDN del Tesoro de EE. UU., a partir de una copia pública que actualizamos cada pocas horas, y con la señal de sanciones de GoPlus Security en cadenas EVM. Si la lista no se puede leer, el resultado indica que la comprobación fue limitada.' },
       { icon: '🔑', label: 'Detección multi-sig',                body: 'Identifica si la dirección es un contrato multi-sig. Las inversiones legítimas nunca te piden depositar en los suyos.' },
+      { icon: '📜', label: 'Delegación (EIP-7702)',              body: 'Muestra si la dirección ejecuta el código de un contrato en Ethereum, Polygon, Arbitrum o Avalanche, y nombra el contrato. Un dato sobre la dirección, nunca una puntuación.' },
     ],
     dappSub: '🌐 Verificador de dApp / sitio web',
     dappCards: [
@@ -862,6 +866,7 @@ export const fr: WalletCheckerLocale = {
       'Identification des contrats multi-signatures',
       'Consultation du solde de tokens',
       'Âge du portefeuille et historique d’activité',
+      'Détection de délégation EIP-7702',
     ],
   },
   nav: {
@@ -956,6 +961,7 @@ export const fr: WalletCheckerLocale = {
       { icon: '💰', label: 'Avoirs en tokens', body: 'Montre ce qui se trouve réellement dans le portefeuille. Les portefeuilles d’arnaque contiennent souvent des tokens sans valeur conçus pour paraître précieux.' },
       { icon: '⚖️', label: 'Vérification des sanctions', body: 'Compare l’adresse aux adresses crypto de la liste de sanctions OFAC SDN du Trésor américain, à partir d’une copie publique que nous actualisons toutes les quelques heures, et au signal de sanctions de GoPlus Security sur les chaînes EVM. Si la liste ne peut pas être lue, le résultat indique que la vérification était limitée.' },
       { icon: '🔑', label: 'Détection multi-signature', body: 'Identifie si l’adresse est un contrat multi-signature. Les investissements légitimes ne vous demandent jamais de déposer dans le leur.' },
+      { icon: '📜', label: 'Délégation (EIP-7702)', body: 'Indique si l’adresse exécute le code d’un contrat sur Ethereum, Polygon, Arbitrum ou Avalanche, et nomme le contrat. Un fait sur l’adresse, jamais noté.' },
     ],
     dappSub: '🌐 Vérificateur de dApp / site web',
     dappCards: [

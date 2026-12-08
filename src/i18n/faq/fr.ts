@@ -1056,4 +1056,27 @@ export const items: FaqItem[] = [
           <strong>Ce qu'aucun outil ne peut voir :</strong> un permit, une signature Permit2 ou une mise en vente de NFT que vous avez signé et que personne n'a encore utilisé. Il n'est pas sur la chaîne avant d'être utilisé, donc ni Almstins ni revoke.cash ne peuvent le lister. La liste correspond à l'heure affichée en haut ; l'onglet <strong>Comment ça marche</strong> donne les détails.
         </p>`,
   },
+  {
+    id: "faq-delegation",
+    q: "Qu'est-ce qu'une délégation (EIP-7702), et comment vérifier si j'en ai une ?",
+    a: `<p>
+          Une délégation fait exécuter à un portefeuille le code d'un contrat. Depuis la mise à jour d'Ethereum de 2025, un portefeuille peut signer une seule autorisation qui fait pointer son adresse vers un contrat ; dès lors, un appel ou un paiement vers le portefeuille exécute le code de ce contrat. Les applications de portefeuille s'en servent pour transformer un portefeuille ordinaire en compte intelligent. Les drainers s'en servent aussi : un portefeuille délégué à un contrat balayeur perd tout ce qui lui arrive. Une autorisation couvre un token, alors qu'une délégation atteint tout ce que le portefeuille détient sur ce réseau.
+        </p>
+
+        <p>
+          <strong>Sur vos propres portefeuilles :</strong> la section <strong>Autorisations</strong> de chaque portefeuille Ethereum, Polygon, Avalanche ou Arbitrum la lit dans la même vérification. Une délégation trouvée est listée au-dessus des autorisations, avec le contrat vers lequel elle pointe. Elle va dans <strong>À révoquer d’abord</strong> quand les sources du vérificateur de portefeuille signalent ce contrat, et elle est présentée comme un risque dans tous les cas. Aucune délégation n'est jamais présentée comme sûre.
+        </p>
+
+        <p>
+          <strong>Sur n'importe quelle adresse :</strong> le vérificateur de portefeuilles et de sites affiche un avis quand l'adresse que vous vérifiez a une délégation. L'avis nomme le contrat et dit si les sources du vérificateur le signalent, et l'onglet Activité liste les réseaux qui ont été lus. C'est un fait sur l'adresse, pas une partie du résultat.
+        </p>
+
+        <p>
+          <strong>La retirer :</strong> utilisez l'application de portefeuille qui l'a mise en place et revenez à un compte standard. Cela demande une signature dans votre propre portefeuille ; Almstins ne vous demande jamais de signer quoi que ce soit. Si vous ne l'avez pas mise en place, considérez la clé du portefeuille comme exposée. Retirer la délégation n'y change rien : déplacez ce que vous pouvez vers un nouveau portefeuille créé par vous et cessez d'utiliser l'ancien.
+        </p>
+
+        <p>
+          <strong>Ce qu'aucun outil ne peut voir :</strong> une autorisation que vous avez signée et que personne n'a encore soumise. Elle n'est pas sur la chaîne avant d'être utilisée. Une délégation se fixe par réseau, et Almstins lit Ethereum, Polygon, Arbitrum et Avalanche. Quand un réseau ne peut pas être lu, la page le dit et ne l'affiche jamais comme « aucune ».
+        </p>`,
+  },
 ];

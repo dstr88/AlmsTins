@@ -7,6 +7,10 @@
  * Donnie's rule (Nov 28, 2026): no approval is shown as fine. Groups only set the order: "Revoke
  * first", then "Still a risk", then "Couldn't check". Canceling happens in the user's own wallet,
  * through revoke.cash or the explorer's checker; Almstins never asks for a signature.
+ *
+ * Above the approvals, the same check says whether the wallet itself runs a contract's code on a
+ * network (an EIP-7702 delegation, src/lib/approvals/delegation.ts), under the same rule: flagged
+ * or not, it is never shown as fine, and a network that wasn't read is said so, never "none".
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -19,7 +23,7 @@ import { shortenAddress } from '@/lib/addressDisplay';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { amountText, reasonText, spenderText, whatText } from '@/lib/approvals/describe';
 import { approvalCheckerName } from '@/lib/approvals/links';
-import type { ApprovalGroup, ApprovalsReport, StandingApproval } from '@/lib/approvals/types';
+import type { ApprovalGroup, ApprovalsReport, StandingApproval, StandingDelegation } from '@/lib/approvals/types';
 import type { Lang } from '@/lib/i18n/locale';
 import './walletApprovals.css';
 
@@ -123,6 +127,7 @@ export function WalletApprovals({ walletId, walletName }: { walletId: string; wa
 
 	const checking = status === 'checking';
 	const revokeFirst = report?.counts.revokeFirst ?? 0;
+	const delegated = report?.delegations?.length ?? 0;
 
 	return (
 		<section className="wa" aria-label={t.sectionTitle}>
@@ -131,6 +136,7 @@ export function WalletApprovals({ walletId, walletName }: { walletId: string; wa
 				{report && (
 					<span className="wa__summary">
 						{t.summary(report.counts.revokeFirst + report.counts.stillARisk)}
+						{delegated > 0 && <span className="wa__alert">{t.delegationCount(delegated)}</span>}
 						{revokeFirst > 0 && <span className="wa__alert">{t.revokeFirstCount(revokeFirst)}</span>}
 						{report.counts.unknown > 0 && <span className="wa__unknown">{t.unknownCount(report.counts.unknown)}</span>}
 					</span>
@@ -212,6 +218,7 @@ function ApprovalList({ report, t, lang }: { report: ApprovalsReport; t: WalletA
 			<p className="wa-list__lead">{t.lead}</p>
 			<p className="wa-list__asof">{t.asOf(formatDateTime(report.checkedAt, lang))}</p>
 			{pending.length > 0 && <p className="wa-list__pending" role="status">{t.stillReading(pending.join(', '))}</p>}
+			<DelegationBlock report={report} t={t} />
 			{notes.map((c) => (
 				<p key={c.chain} className="wa-list__chain-note">
 					{c.status === 'partial' ? t.chainPartial(c.chain) : t.chainUnavailable(c.chain)}{' '}
@@ -242,8 +249,82 @@ function ApprovalList({ report, t, lang }: { report: ApprovalsReport; t: WalletA
 				})
 			)}
 			<p className="wa-list__cancel">{t.cancelNote}</p>
-			{report.approvals.some((a) => a.spender.checker?.goplus) && <PoweredByGoPlus label={t.poweredByGoPlus} />}
+			{(report.approvals.some((a) => a.spender.checker?.goplus) || (report.delegations ?? []).some((d) => d.delegate.checker?.goplus)) && (
+				<PoweredByGoPlus label={t.poweredByGoPlus} />
+			)}
 		</div>
+	);
+}
+
+/**
+ * The wallet's EIP-7702 delegations, above the approvals: each one found, then the networks read with
+ * none, then the networks whose code couldn't be read. A report from before delegations were read has
+ * no `delegations` and shows nothing here.
+ */
+export function DelegationBlock({ report, t }: { report: ApprovalsReport; t: WalletApprovalsLocale }) {
+	if (!Array.isArray(report.delegations)) return null;
+	const found = report.delegations;
+	const foundOn = new Set(found.map((d) => d.chain));
+	const names = (status: 'read' | 'unread') =>
+		report.chains.filter((c) => c.delegation === status && !foundOn.has(c.chain)).map((c) => t.chainName(c.chain)).join(', ');
+	const none = names('read');
+	const unread = names('unread');
+	if (found.length === 0 && !none && !unread) return null;
+	return (
+		<section className={`wa-deleg${found.length > 0 ? ' wa-deleg--found' : ''}`} aria-label={t.delegationTitle}>
+			<h3 className="wa-group__title">
+				{t.delegationTitle}
+				{found.length > 0 && <span className="wa-group__count">{found.length}</span>}
+			</h3>
+			{found.length > 0 && (
+				<>
+					<p className="wa-deleg__lead">{t.delegationLead}</p>
+					<ul className="wa-items">
+						{found.map((d) => (
+							<DelegationItem key={d.id} d={d} t={t} />
+						))}
+					</ul>
+					<p className="wa-group__note">{t.delegationClear}</p>
+					<p className="wa-group__note">{t.delegationNotYours}</p>
+				</>
+			)}
+			{none && <p className="wa-group__note">{t.delegationNone(none)}</p>}
+			{unread && <p className="wa-list__chain-note">{t.delegationUnread(unread)}</p>}
+		</section>
+	);
+}
+
+function DelegationItem({ d, t }: { d: StandingDelegation; t: WalletApprovalsLocale }) {
+	const hits = d.reasons.flatMap((r) => (r.code === 'checker' ? r.hits : []));
+	return (
+		<li className={`wa-item wa-item--${d.group}`}>
+			<div className="wa-item__head">
+				<div className="wa-item__spender">
+					<span className="wa-item__label">{t.delegationContract}</span>
+					<span className="wa-item__name">{d.delegate.name || shortenAddress(d.delegate.address)}</span>
+					<span className="wa-item__address">
+						{shortenAddress(d.delegate.address)}
+						<CopyButton value={d.delegate.address} variant="icon" />
+					</span>
+				</div>
+				<span className="wa-item__chain">{t.chainName(d.chain)}</span>
+			</div>
+			<dl className="wa-item__facts">
+				<div className="wa-item__why">
+					<dt>{t.colWhy}</dt>
+					<dd>
+						{hits.length > 0 ? t.reasonChecker(hits.map((h) => t.checkerHit[h] ?? h).join(', ')) : t.delegationNoFlag}
+						{d.delegate.checker && !d.delegate.checker.complete && <span className="wa-item__sub">{t.checkerIncomplete}</span>}
+					</dd>
+				</div>
+				<div className="wa-item__cancel">
+					<dt>{t.colWhat}</dt>
+					<dd>
+						<a href={d.links.contract} target="_blank" rel="noopener noreferrer">{t.delegationContractLink(approvalCheckerName(d.chain))}</a>
+					</dd>
+				</div>
+			</dl>
+		</li>
 	);
 }
 
@@ -328,7 +409,7 @@ function ApprovalItem({ a, t, lang }: { a: StandingApproval; t: WalletApprovalsL
 function HowItWorks({ t }: { t: WalletApprovalsLocale }) {
 	return (
 		<div className="wa-how">
-			{t.howItWorks.map((item) => (
+			{[...t.howItWorks, t.delegationHow].map((item) => (
 				<section key={item.title} className="wa-how__item">
 					<h3 className="wa-how__title">{item.title}</h3>
 					<p className="wa-how__body">{item.body}</p>
