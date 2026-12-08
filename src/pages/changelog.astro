@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
+            <p>The Activity tab in the Wallet &amp; Site Checker now reads the history on Polygon and Arbitrum. It had been listing both under "Could not be read right now". Etherscan, the service we ask for that history, answered some of our requests with its rate limit, and the check took that answer as final. A request refused that way is now asked once more a second later, inside the same check. If it is refused a second time, the tab still says the network could not be read; it never shows an empty history in its place. Delegations on Arbitrum are read now as well. That read had been refused because Arbitrum was not switched on in our account with Alchemy, the service we ask for it.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
             <p>Sync no longer sends an exchange account, or a wallet you keep by hand, to the Ethereum, Polygon and Avalanche readers. Neither has a blockchain address, only an internal id. Until today the Vault's Sync button and the wallet card's refresh sent that id to Alchemy and Etherscan as if it were an address. They could not read it, so no balance came back, but the id should not have left Almstins. It is a random id Almstins made up, with the exchange's name in front; it is not your exchange account number. A wallet is now read on those networks only when its address is a real one for them. We also fixed what happened when an Ethereum balance could not be read: Etherscan's error answer was stored as a balance of zero. A read that fails now stores nothing, so the last balance read stays in place.</p>
           </div>
         </article>
