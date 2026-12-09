@@ -130,6 +130,15 @@ describe('the public check page draws both buttons through the helper', () => {
 		expect(page).toContain('ownerNoteHtml(rcv)');
 		expect(page).not.toMatch(/<button[^>]*data-(discharge|settle)=/);
 	});
+	it('on a narrow screen the amount and the button drop under the claim instead of leaving the page', () => {
+		// At 375px the amount and Release sat beside the claim and did not wrap: the button ended
+		// 84px outside the claim's box and the page scrolled sideways. One rule, phones only.
+		const phone = /@media \(max-width: 560px\) \{([^\n]*)\}\n/.exec(page)?.[1] ?? '';
+		expect(phone).toContain('.claim:has(> .claim-right) { flex-wrap: wrap; }');
+		expect(phone).toContain('.claim-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }');
+		// The desktop row is untouched: its own rules carry no wrap.
+		expect(page).toContain('.claim-right { display: flex; align-items: center; gap: .6rem; }');
+	});
 	it('the page still binds its clicks to the live buttons only', () => {
 		expect(page).toContain("out.querySelectorAll('[data-discharge]')");
 		expect(page).toContain("out.querySelectorAll('[data-settle]')");
