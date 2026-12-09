@@ -384,6 +384,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     import { ANCHOR_AFTER_WRITE } from '@/lib/receivables/copy/anchor';
     import { statusPillHtml, recordPill, duplicatePill } from '@/components/receivables/StatusPill/statusPill';
     import { agingPillHtml } from '@/components/receivables/AgingPill/agingPill';
+    import { ownerButtonHtml, ownerNoteHtml } from '@/components/receivables/OwnerButton/ownerButton';
     import { freshnessLineHtml } from '@/components/receivables/AgingPill/freshnessLine';
     import { anchorPillHtml, bindAnchorPills } from '@/components/receivables/AnchorPill/anchorPill';
     import { copyText } from '@/lib/receivables/client/copyText';
@@ -556,8 +557,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
       const over = rcv.status === 'over_financed';
       const claims = (rcv.claims || []).map((c: any) => {
         const discharged = c.status === 'discharged';
-        const release = (!discharged && !rcv.settled)
-          ? `<button class="btn btn-sm" data-discharge="${esc(c.id)}" type="button">Release</button>` : '';
+        const release = (!discharged && !rcv.settled) ? ownerButtonHtml('discharge', c.id, c) : '';
         const anchor = discharged ? '' : anchorPillHtml('claim', c, { actionable: true });
         return `
         <li class="claim${discharged ? ' claim-off' : ''}">
@@ -600,7 +600,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
       const reverifyBlock = reverifs ? `<div class="att-head">Verification history</div><ul class="claims">${reverifs}</ul>` : '';
       const settleBtn = rcv.settled
         ? `<div class="note note-gain"><b>Settled${rcv.settledAt ? ` ${esc(rcv.settledAt)}` : ''}.</b> The buyer paid — the receivable's lifecycle is closed.</div>`
-        : `<div class="row"><button class="btn btn-sm" data-settle="${esc(rcv.id)}" type="button">Mark settled (buyer paid)</button></div>`;
+        : `<div class="row">${ownerButtonHtml('settle', rcv.id, rcv)}</div>${ownerNoteHtml(rcv)}`;
       show(out, `
         <div class="status-head">
           <span class="status-lead">${esc(fmtNum(rcv.claimed, ccy))} of ${esc(fmtNum(rcv.face, ccy))} financed</span>

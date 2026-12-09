@@ -74,6 +74,7 @@ import {
   FRESHNESS_DETAIL_PAST_DUE_UNDATED,
 } from '@/lib/receivables/copy/aging';
 import { fillCopy } from '@/lib/receivables/fillCopy';
+import { NO_OWNERSHIP, type ViewerOwnership } from '@/lib/receivables/ownerMarks';
 import { NOTICE_TEMPLATE_VERSION } from '@/lib/receivables/copy/notices';
 import {
   ADD_RECEIVABLE_DELETED_AT,
@@ -1872,6 +1873,32 @@ export async function ownTransportDocNumber(receivableId: string, tenantId: stri
     return openOwnerCopy((r.rows[0] as any)?.transport_doc_owner);
   } catch {
     return null;
+  }
+}
+
+/**
+ * What the caller's own account holds on a record: whether it recorded the receivable, and which
+ * of the claims on it are its own. Both reads are scoped by `tenant_id = ?`, the same guard the
+ * settle and release writes use, so the answer can only ever describe the caller. Nothing for a
+ * caller with no tenant, and nothing on any error: a caller that cannot be placed is a stranger.
+ * The tenant ID is compared here and never returned.
+ */
+export async function viewerOwnership(receivableId: string, tenantId: string | null | undefined): Promise<ViewerOwnership> {
+  if (!tenantId) return NO_OWNERSHIP;
+  try {
+    const [rcv, claims] = await Promise.all([
+      db.execute({
+        sql: `SELECT id FROM receivables WHERE id = ? AND tenant_id = ? LIMIT 1`,
+        args: [String(receivableId), String(tenantId)],
+      }),
+      db.execute({
+        sql: `SELECT id FROM receivable_claims WHERE receivable_id = ? AND tenant_id = ?`,
+        args: [String(receivableId), String(tenantId)],
+      }),
+    ]);
+    return { receivable: rcv.rows.length > 0, claimIds: (claims.rows as any[]).map((r) => String(r.id)) };
+  } catch {
+    return NO_OWNERSHIP;
   }
 }
 
