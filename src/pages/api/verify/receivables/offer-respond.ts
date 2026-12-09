@@ -5,7 +5,11 @@
  * and his signature is worth most here: he accepts because that is how he gets funded.
  * After the money lands he has nothing to gain by signing anything.
  *
- * Body: { token, outcome: 'accept' | 'decline', by, title?, reason? }
+ * Body: { token, outcome: 'accept' | 'decline', by, title?, reason?, initials? }
+ *
+ * `initials` is what he typed against the recourse clause. An accept without them is refused
+ * (initials_required), so they must reach respondToOffer: this route once dropped them, and no
+ * offer could be accepted.
  */
 import type { APIRoute } from 'astro';
 import { respondToOffer } from '@/lib/receivablesRegistry';
@@ -28,6 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
     by: String(body.by ?? ''),
     title: body.title ? String(body.title) : null,
     reason: body.reason ? String(body.reason) : null,
+    initials: body.initials ? String(body.initials) : null,
   });
 
   if (result.ok) {
