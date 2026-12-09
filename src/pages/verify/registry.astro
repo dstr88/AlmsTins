@@ -64,7 +64,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     .field { margin-bottom: .85rem; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
     .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .85rem; }
-    @media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+    @media (max-width: 560px) { .grid2, .grid3 { grid-template-columns: 1fr; } .claim:has(> .claim-right) { flex-wrap: wrap; } .claim-right { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; } }
 
     .btn {
       appearance: none; border: 1px solid var(--border-bright); background: var(--surface-card-2); color: var(--text-primary);
