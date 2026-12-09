@@ -25,7 +25,9 @@ export const TRANSPORT_DOC_ANSWER_NOT_KNOWN = 'Not known yet (the shipping paper
 /** The type and number, shown when the answer is "It has a number". */
 export const TRANSPORT_DOC_TYPE_LABEL = 'Type';
 export const TRANSPORT_DOC_NUMBER_LABEL = 'Number';
-export const TRANSPORT_DOC_NUMBER_PLACEHOLDER = 'The number printed on the invoice';
+/** Shown in both number boxes: the create forms, and the check of a number someone holds. The
+ *  number is the transport document's own, so the placeholder points at that paper, not the invoice. */
+export const TRANSPORT_DOC_NUMBER_PLACEHOLDER = 'The number printed on the document';
 
 /** The types, by the value stored in details.transportDoc.type. */
 export const TRANSPORT_DOC_TYPE_NAMES = {
