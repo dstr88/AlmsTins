@@ -7,6 +7,7 @@ import {
   OFFLINE_STEPS_URL, SIGNED_RECORD_DETAIL, SIGNED_RECORD_NOT_CHECKED, SIGNED_RECORD_VERDICT,
   bitcoinLine, signatureDateLine, signedRecordKindLabel,
 } from '@/lib/recordProof/signedRecordText';
+import { BUNDLE_SIGNATURE_NOT_CHECKED, bundleSignatureDateLine } from '@/lib/recordProof/signatureDateText';
 import './VerifyRecord.css';
 
 const WELL_KNOWN = '/.well-known/almstins-signing-key.json';
@@ -28,6 +29,7 @@ const CODE_DETAIL: Record<VerifyOutcome['code'], string> = {
   ok: 'The Merkle root matches these entries and the signature is valid against the published Almstins key.',
   root_mismatch: 'The entries do not hash to the recorded Merkle root — at least one line was changed.',
   leaf_count_mismatch: 'The number of entries does not match the manifest.',
+  checkpoint_mismatch: 'The signature timestamp in the file is not for this record\'s signature.',
   bad_signature: 'The signature does not match the manifest under the published key.',
   unknown_key: 'Signed, but with a key id not in the published key list (provide the key, or it may be rotated/forged).',
   unsigned: 'No signature present — integrity holds, but origin cannot be attested.',
@@ -129,6 +131,8 @@ export function Result({ bundle, outcome, keySource }: { bundle: ProofBundle; ou
   // An Agent Vault ledger export says which days it covers and what its signature does not reach; any other record says nothing more.
   const range = ledgerRangeLine(m);
   const snapshot = ledgerNote(m);
+  // A Year Summary says where the Bitcoin date of its signature stands; any other bundle says so only when it carries one.
+  const signatureDate = bundleSignatureDateLine(m, !!bundle.signature, bundle.signature_checkpoint, outcome.code === 'checkpoint_mismatch');
   const [showCommit, setShowCommit] = useState(false);
   return (
     <div className="vr__out">
@@ -157,6 +161,7 @@ export function Result({ bundle, outcome, keySource }: { bundle: ProofBundle; ou
         <div><dt>Merkle root</dt><dd className="vr__mono">{m.merkle_root}</dd></div>
         <div><dt>Signed by</dt><dd>{bundle.signature ? `Almstins key ${bundle.signature.key_id}` : 'Unsigned'}</dd></div>
         <div><dt>Checked against</dt><dd>{keySource}</dd></div>
+        {signatureDate && <div><dt>Signature timestamp</dt><dd>{signatureDate}</dd></div>}
         {m.prev_root && <div><dt>Prior record</dt><dd className="vr__mono">{m.prev_root}</dd></div>}
       </dl>
 
@@ -169,6 +174,11 @@ export function Result({ bundle, outcome, keySource }: { bundle: ProofBundle; ou
         </ul>
       )}
 
+      {bundle.signature_checkpoint && (
+        <p className="vr__hint">
+          {BUNDLE_SIGNATURE_NOT_CHECKED} <a href={OFFLINE_STEPS_URL} target="_blank" rel="noopener noreferrer">Offline steps</a>
+        </p>
+      )}
       <p className="vr__disclaimer">{m.disclaimer}</p>
     </div>
   );

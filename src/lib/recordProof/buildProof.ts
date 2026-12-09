@@ -17,6 +17,7 @@ import { hashLeaf, buildMerkleRoot, toHex, type Hex } from './merkle';
 import type { BasisMethod } from '@/lib/tax/basisMethod';
 import { buildIdentificationSection, type BundleIdentifications, type YearIdentifications } from './identifications';
 import { signManifest, getSigningKeyId, canonicalManifestBytes } from './signing';
+import type { SignatureCheckpointProof } from '@/lib/anchoring/signatureCheckpoint';
 
 export const PROOF_FORMAT = 'almstins-merkle-v1';
 export const TREE_ALGO = 'sha256-merkle-v1';
@@ -62,6 +63,10 @@ export interface ProofBundle {
   proof_format: string;
   /** The dated lot identifications behind the figures, with their Bitcoin timestamps. Absent when none were recorded. */
   identifications?: BundleIdentifications;
+  /** The Bitcoin timestamp of the signature itself (the hourly signature checkpoint). Added when
+   *  the bundle is downloaded, once a checkpoint covers this record; absent before that. It is not
+   *  part of what was signed. */
+  signature_checkpoint?: SignatureCheckpointProof | null;
 }
 
 /** Opaque, non-reversible tenant correlation tag (NOT the tenant_id, NOT PII). */

@@ -82,12 +82,36 @@ node scripts/verify-record.mjs record.proof.json \
 The script takes both times from you. It never uses the dates written inside the file, because
 those are Almstins' own statement and the point of this recipe is not to rely on it.
 
+### A Year Summary bundle
+
+A Year Summary bundle (`almstins-<year>-proof.json`) goes through the same steps with one
+difference. It has no Bitcoin proof of its content, so there is no `record.ots` and no
+`--anchored-at`. Its only Bitcoin proof is the signature checkpoint. The signature covers the
+manifest, and the manifest holds the Merkle root of every entry, so a date on the signature also
+dates the entries.
+
+```bash
+node scripts/verify-record.mjs almstins-2025-proof.json \
+  --key-log almstins-keys --root-fingerprint <posted fingerprint> \
+  --write-signature-ots signature.ots
+ots verify -d <checkpoint root> signature.ots
+node scripts/verify-record.mjs almstins-2025-proof.json \
+  --key-log almstins-keys --root-fingerprint <posted fingerprint> \
+  --signature-anchored-at <signature block time>
+```
+
+The first run recomputes the Merkle root from the entries, checks the signature, checks that the
+checkpoint is the one for this bundle's signature, and prints the checkpoint's root. A bundle
+downloaded before its checkpoint was made has none, and the script says so. Each Year Summary PDF
+is its own record: the bundle that matches a PDF has the Record ID printed in that PDF's
+Verification section.
+
 ## How to read the result
 
 | Result | Meaning |
 |---|---|
 | `VERIFIED` | Almstins signed this exact content with a key that was in force at a time Bitcoin proves. |
-| `VERIFIED (undated)` | The signature is good and the key has never been revoked, but nothing dates the signature. Year Summary bundles always land here, because the bundle you download does not carry a signature checkpoint yet. If the key is ever revoked, an undated record stops counting. |
+| `VERIFIED (undated)` | The signature is good and the key has never been revoked, but nothing dates the signature. A Year Summary bundle lands here when it was downloaded before its signature checkpoint was made, or when you did not give `--signature-anchored-at`. If the key is ever revoked, an undated record stops counting. |
 | `REJECTED` | The key was revoked or retired, and the record can't be shown to have been signed before that. |
 | `UNKNOWN KEY` | The key is not in the log. |
 | `TAMPERED` | The content, digest or signature does not match. |
@@ -103,8 +127,8 @@ The same holds if the signature algorithm itself were ever broken. That is the s
 for every key at once.
 
 The rule: after a revocation, only a Bitcoin proof that covers the **signature itself** counts.
-The signature checkpoint is that proof. When a proof file carries a `signature_checkpoint`, the
-record can still be `VERIFIED` after a revocation, as long as the checkpoint's block time is at
+The signature checkpoint is that proof. When a proof file or a Year Summary bundle carries a
+`signature_checkpoint`, the record can still be `VERIFIED` after a revocation, as long as the checkpoint's block time is at
 least two hours before the revocation time (Bitcoin block times can be about two hours off).
 
 ## The signature checkpoint
@@ -114,7 +138,8 @@ tree. It stamps the tree's root into Bitcoin with OpenTimestamps, the same way a
 is stamped. A forger with a stolen key can sign new content, but cannot place that new signature
 in a tree whose root Bitcoin already holds.
 
-A Receivables proof file made after that run carries the checkpoint:
+A Receivables proof file or a Year Summary bundle downloaded after that run carries the
+checkpoint, in a field named `signature_checkpoint`:
 
 | Field | What it is |
 |---|---|
@@ -146,8 +171,10 @@ What it does not cover:
   confirmed. Download the proof file again later.
 - A proof file downloaded before its checkpoint was made does not carry one. The file is still
   valid; a newer download of the same record adds the checkpoint.
-- Year Summary bundles and milestone records get their signatures checkpointed too, but their
-  downloads do not carry the checkpoint yet.
+- A Year Summary bundle has no Bitcoin proof of its content. The signature checkpoint is its only
+  date, so a bundle without one is undated.
+- The milestone desk's records get their signatures checkpointed too, but the milestone desk has
+  no signed-record download yet, so no file carries those checkpoints.
 - The earliest a signature can be dated is its first checkpoint. Records signed before
   checkpoints began are dated from the first run, not from the day they were signed.
 

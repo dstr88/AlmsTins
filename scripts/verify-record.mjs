@@ -23,7 +23,9 @@
 // --signature-anchored-at is the same for the file's signature checkpoint (the Bitcoin proof
 // that covers the SIGNATURE; --write-signature-ots saves it). It is the only time that counts
 // once a key has been revoked, because anyone can stamp content but nobody can backdate a
-// signature.
+// signature. A Year Summary bundle has no content proof of its own: a bundle downloaded once
+// the hourly checkpoint covers it carries the signature checkpoint, and that is its only date
+// (the signature covers the manifest and its Merkle root, so it dates the entries too).
 // The steps are in docs/verify-without-almstins.md.
 //
 // Exit 0 = verified · 1 = unverifiable/tampered/rejected/error. Makes NO network call unless
@@ -286,6 +288,25 @@ async function main() {
   if (leaves.length !== m.leaf_count) { console.error('\n❌ TAMPERED: leaf count mismatch'); process.exit(1); }
   if (!bundle.signature) { console.warn('\n⚠️  UNVERIFIABLE: intact, but unsigned (origin not attested)'); process.exit(1); }
 
+  // The signature checkpoint: a Bitcoin proof that covers the signature itself. A bundle has no
+  // other Bitcoin proof, so this is the only thing that can date it.
+  const cp = bundle.signature_checkpoint ?? null;
+  if (cp) {
+    if (checkSignatureCheckpoint(cp, bundle.signature.key_id, bundle.signature.signature_hex) !== 'ok') {
+      console.error('\n❌ TAMPERED: the signature checkpoint is not for this record\'s signature');
+      process.exit(1);
+    }
+    if (args.writeSignatureOts) {
+      writeFileSync(args.writeSignatureOts, Buffer.from(String(cp.ots_base64), 'base64'));
+      console.log(`Wrote the signature checkpoint's .ots proof to ${args.writeSignatureOts}. Check it: ots verify -d ${cp.root} ${args.writeSignatureOts}`);
+    }
+    console.log(`Signature checkpoint: present, root ${cp.root} (the file says ${cp.bitcoin_time ?? 'pending'}; only your own ots verify counts)`);
+  } else {
+    console.log('Signature checkpoint: none in this file (nothing in it dates the signature; a bundle downloaded about an hour after the record was made carries one)');
+  }
+  if (args.signatureAnchoredAt && !ISO_UTC.test(args.signatureAnchoredAt)) { console.error('❌ --signature-anchored-at must be ISO 8601 UTC'); process.exit(1); }
+  if (args.signatureAnchoredAt && !cp) { console.error('❌ --signature-anchored-at was given, but this file has no signature checkpoint'); process.exit(1); }
+
   const state = loadKeyLog(args);
   const logged = state ? state.keys.get(bundle.signature.key_id) : null;
   if (state && !logged) finishWithJudgement(judgeSignature(state, { keyId: bundle.signature.key_id }), 'record');
@@ -297,10 +318,15 @@ async function main() {
   if (!sigOk) { console.error('\n❌ TAMPERED: signature does not verify under the supplied key'); process.exit(1); }
 
   if (state) {
-    // A bundle carries no Bitcoin proof of its own, so nothing dates its signature (Phase 2
-    // signature checkpoints will). Integrity and the signature are already proven above.
+    // Integrity and the signature are already proven above. The only date a bundle can have is
+    // the time the reader's own `ots verify` printed for its signature checkpoint; the file's own
+    // bitcoin_time is a claim and is never used.
+    if (cp && !args.signatureAnchoredAt) console.log('Note: pass --signature-anchored-at <time from ots verify> to date the signature.');
     console.log('   (Does NOT attest tax correctness: see the bundle disclaimer.)');
-    finishWithJudgement(judgeSignature(state, { keyId: bundle.signature.key_id, publicKeyHex: pub }), 'genuine, unaltered Almstins record (integrity + origin + source-traceability)');
+    finishWithJudgement(judgeSignature(state, {
+      keyId: bundle.signature.key_id, publicKeyHex: pub,
+      signatureProvenAt: cp ? args.signatureAnchoredAt ?? null : null,
+    }), 'genuine, unaltered Almstins record (integrity + origin + source-traceability)');
   }
   console.log('\n✅ VERIFIED: genuine, unaltered Almstins record (integrity + origin + source-traceability).');
   console.log('   (Does NOT attest tax correctness: see the bundle disclaimer.)');

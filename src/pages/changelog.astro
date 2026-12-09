@@ -31,7 +31,14 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 8, 2026</time>
           <div class="entry-body">
-            <p>Almstins now timestamps its signatures to Bitcoin, as well as the records they sign. A record's Bitcoin timestamp covered its content only, and anyone can timestamp any content, so the date could not show when Almstins signed it. Once an hour, every new signature on a Receivables record, a milestone record or a Year Summary proof goes into one tree, and the tree's root is timestamped to Bitcoin through OpenTimestamps, which still receives only a fingerprint. A Receivables proof file downloaded after that run carries the path from its signature to the root, and almstins.com/verify-record says whether a file has one. If a signing key were ever stolen, a record whose signature Bitcoin dates before the theft would keep counting. Year Summary and milestone downloads do not carry the signature timestamp yet. Signatures made before the first run are dated from that run.</p>
+            <p>A Year Summary's verification bundle now carries the Bitcoin timestamp of its signature. A bundle had no Bitcoin date of any kind before, so nothing showed when Almstins signed it. The signature covers every line of the report, so a date on the signature dates the report too. The timestamp is made about an hour after the record, and Bitcoin confirms it an hour or two after that, so a bundle downloaded straight away has none; download it again later and it does. Each PDF download is its own signed record with its own Record ID, printed in the PDF's Verification section, which now says where the date will be. almstins.com/verify-record shows a Signature timestamp line for a bundle and reports a timestamp that belongs to another record as altered. It does not check the Bitcoin proof itself: the offline checker does, and it takes the time from your own Bitcoin check, never from the date written in the file.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 8, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now timestamps its signatures to Bitcoin, as well as the records they sign. A record's Bitcoin timestamp covered its content only, and anyone can timestamp any content, so the date could not show when Almstins signed it. Once an hour, every new signature on a Receivables record, a milestone record or a Year Summary proof goes into one tree, and the tree's root is timestamped to Bitcoin through OpenTimestamps, which still receives only a fingerprint. A Receivables proof file downloaded after that run carries the path from its signature to the root, and almstins.com/verify-record says whether a file has one. If a signing key were ever stolen, a record whose signature Bitcoin dates before the theft would keep counting. The milestone desk has no signed-record download yet, so no file carries its records' signature timestamps. Signatures made before the first run are dated from that run.</p>
           </div>
         </article>
 

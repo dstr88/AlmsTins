@@ -10,7 +10,7 @@ import { canonicalManifestBytes, signManifestWithKey } from '@/lib/recordProof/s
 import { buildRecordProofFile } from '@/lib/receivables/server/proofFile';
 import { SIGNATURE_CHECKPOINT_FORMAT, buildCheckpointTree, signatureLeaf } from '@/lib/anchoring/signatureCheckpoint';
 import { createHash } from 'node:crypto';
-import { buildRecordProof } from '@/lib/recordProof/buildProof';
+import { buildRecordProof, type ProofBundle } from '@/lib/recordProof/buildProof';
 import { sampleBreakdown } from './_fixture';
 
 ed.hashes.sha512 = sha512;
@@ -39,6 +39,7 @@ let recordPub: string;
 let keyId: string;
 let fileGood: string;
 let fileCheckpointed: string;
+let bundleDated: string;
 
 beforeAll(() => {
 	dir = mkdtempSync(join(tmpdir(), 'almstins-keylog-'));
@@ -84,6 +85,20 @@ beforeAll(() => {
 	expect(checkpointed.signature_checkpoint).not.toBeNull();
 	fileCheckpointed = join(dir, 'checkpointed.proof.json');
 	writeFileSync(fileCheckpointed, JSON.stringify(checkpointed, null, 2));
+
+	// A Year Summary bundle downloaded after the hourly run: it has no content proof of its own,
+	// only the checkpoint over its signature.
+	const bundle: ProofBundle = buildRecordProof('t', 2025, sampleBreakdown(), null, '2026-03-01T09:00:00.000Z');
+	const bundleLeaf = signatureLeaf(bundle.signature!.key_id, bundle.signature!.signature_hex)!;
+	const bundleTree = buildCheckpointTree([bundleLeaf, leaf, ...['4', '5'].map((c) => signatureLeaf(sig.keyId, c.repeat(128))!)])!;
+	bundle.signature_checkpoint = {
+		format: SIGNATURE_CHECKPOINT_FORMAT, leaf: bundleLeaf, siblings: bundleTree.pathOf(bundleLeaf)!, root: bundleTree.root,
+		ots_base64: Buffer.from('test-bundle-signature-ots-bytes').toString('base64'),
+		// A claim in the file. The checker must never take its date from here.
+		bitcoin_time: '2026-03-01T11:00:00.000Z',
+	};
+	bundleDated = join(dir, 'bundle-dated.json');
+	writeFileSync(bundleDated, JSON.stringify(bundle));
 });
 afterAll(() => { delete process.env.ALMSTINS_SIGNING_KEY; });
 
@@ -160,12 +175,26 @@ describe('scripts/verify-record.mjs with a signed record proof file', () => {
 		expect(readFileSync(ots).toString()).toBe('test-ots-bytes');
 	});
 
-	it('a Year Summary bundle verifies against the key log too (undated: bundles carry no anchor)', () => {
+	it('a Year Summary bundle with no signature checkpoint verifies against the key log too, undated', () => {
 		const p = join(dir, 'bundle.json');
 		writeFileSync(p, JSON.stringify(buildRecordProof('t', 2025, sampleBreakdown(), null, '2025-07-01T00:00:00.000Z')));
 		const r = run('verify-record.mjs', [p, '--key-log', logDir, '--root-fingerprint', fingerprint]);
 		expect(r.code).toBe(0);
 		expect(r.out).toContain('VERIFIED (undated)');
+	});
+
+	it('a Year Summary bundle with a signature checkpoint is dated by the time the reader\'s own ots verify gave', () => {
+		const r = run('verify-record.mjs', [bundleDated, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain('✅ VERIFIED:');
+		expect(r.out).not.toContain('VERIFIED (undated)');
+	});
+
+	it('the date in a bundle is a claim: without the reader\'s own time it stays undated, and says how to date it', () => {
+		const r = run('verify-record.mjs', [bundleDated, '--key-log', logDir, '--root-fingerprint', fingerprint]);
+		expect(r.code).toBe(0);
+		expect(r.out).toContain('VERIFIED (undated)');
+		expect(r.out).toContain('pass --signature-anchored-at');
 	});
 
 	it('once the key is revoked, the record is REJECTED: its anchor dates the content, not the signature', () => {
@@ -201,6 +230,38 @@ describe('scripts/verify-record.mjs with a signed record proof file', () => {
 		expect(r.code).toBe(1);
 		expect(r.out).toContain('REJECTED');
 		expect(r.out).toContain('pass --signature-anchored-at');
+	});
+
+	it('a revoked key still verifies a Year Summary bundle whose signature is anchored before the exposure, and only then', () => {
+		const before = run('verify-record.mjs', [bundleDated, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(before.code).toBe(0);
+		expect(before.out).toContain('✅ VERIFIED:');
+		expect(before.out).toMatch(/this signature is anchored in Bitcoin by 2026-03-01T11:00:00Z, before that/);
+
+		const after = run('verify-record.mjs', [bundleDated, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-07-01T00:00:00Z']);
+		expect(after.code).toBe(1);
+		expect(after.out).toContain('REJECTED');
+		expect(after.out).toMatch(/only shown to exist by 2026-07-01T00:00:00Z, which is not before then/);
+
+		// The file says 2026-03-01, before the exposure. That is the file's word, so it does not count.
+		const claimOnly = run('verify-record.mjs', [bundleDated, '--key-log', logDir, '--root-fingerprint', fingerprint]);
+		expect(claimOnly.code).toBe(1);
+		expect(claimOnly.out).toContain('REJECTED');
+
+		// A bundle with no checkpoint has nothing that could date it.
+		const undatedBundle = join(dir, 'bundle-undated.json');
+		writeFileSync(undatedBundle, JSON.stringify(buildRecordProof('t', 2025, sampleBreakdown(), null, '2026-03-01T09:00:00.000Z')));
+		expect(run('verify-record.mjs', [undatedBundle, '--key-log', logDir, '--root-fingerprint', fingerprint]).out).toContain('REJECTED');
+	});
+
+	it('a checkpoint lifted into a bundle from another record does not date it', () => {
+		const b = JSON.parse(readFileSync(bundleDated, 'utf8'));
+		b.signature_checkpoint = JSON.parse(readFileSync(fileCheckpointed, 'utf8')).signature_checkpoint;
+		const p = join(dir, 'bundle-lifted.json');
+		writeFileSync(p, JSON.stringify(b));
+		const r = run('verify-record.mjs', [p, '--key-log', logDir, '--root-fingerprint', fingerprint, '--signature-anchored-at', '2026-03-01T11:00:00Z']);
+		expect(r.code).toBe(1);
+		expect(r.out).toContain('TAMPERED');
 	});
 
 	it('--signature-anchored-at is refused for a file with no signature checkpoint, and for a time that is not UTC', () => {

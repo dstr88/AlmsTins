@@ -1,0 +1,50 @@
+---
+/**
+ * The selected year's Year Summary records, newest first: each record's ID as the PDF prints it,
+ * when it was made, where its signature's Bitcoin date stands, and a link to that record's own
+ * verification bundle. Every PDF download makes a new record, so this is how a person gets the
+ * bundle that matches the PDF in their hand.
+ *
+ * The rows come from listYearRecords (tenant-scoped); the wording is in signatureDateText.ts.
+ */
+import './YearRecords.css';
+import type { YearRecords } from '@/lib/recordProof/server/signatureDate';
+import { YEAR_RECORDS_COPY as copy, YEAR_RECORDS_MAX, signatureDateLabel, utcMinute } from '@/lib/recordProof/signatureDateText';
+
+interface Props {
+  year: number;
+  list: YearRecords;
+  /** True when the page was asked for every record, not only the newest few. */
+  showingAll: boolean;
+}
+const { year, list, showingAll } = Astro.props;
+const hidden = list.total - list.records.length;
+---
+<div class="year-records" id="year-records">
+  <h3 class="year-records__title">{copy.title(year)}</h3>
+  <p class="year-records__note">{copy.intro}</p>
+  {list.records.length === 0 ? (
+    <p class="year-records__note">{copy.empty(year)}</p>
+  ) : (
+    <ul class="year-records__list">
+      {list.records.map((r) => (
+        <li class="year-records__row">
+          <span class="year-records__id" title={copy.recordId}>{r.recordId}</span>
+          <span class="year-records__made">{copy.made} {utcMinute(r.generatedAt)}</span>
+          <span class={`year-records__state year-records__state--${r.signatureDate.state}`}>{signatureDateLabel(r.signatureDate)}</span>
+          <a
+            class="year-records__link"
+            href={`/api/year-summary/proof-bundle?id=${encodeURIComponent(r.recordId)}`}
+            download
+            title={copy.bundleTitle}
+          >{copy.bundle}</a>
+        </li>
+      ))}
+    </ul>
+  )}
+  {!showingAll && hidden > 0 && (
+    <a class="year-records__more" href={`/year-summary?year=${year}&records=all#year-records`}>{copy.showAll(list.total)}</a>
+  )}
+  {showingAll && list.capped && <p class="year-records__note">{copy.capped(YEAR_RECORDS_MAX)}</p>}
+  <p class="year-records__note">{copy.hourNote}</p>
+</div>

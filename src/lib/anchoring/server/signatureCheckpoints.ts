@@ -226,7 +226,12 @@ export async function getSignatureCheckpoint(
           WHERE l.source = ? AND l.kind = ? AND l.record_id = ? AND l.ref = ? LIMIT 1`,
     args: [where.source, where.kind, where.recordId, where.ref],
   });
-  const row = r.rows[0] as any;
+  return proofFromRow(r.rows[0], leaf);
+}
+
+/** A stored leaf row joined to its checkpoint, shaped for a proof file; null when the stored leaf
+ *  is not `leaf` or the stored receipt is not an OpenTimestamps one for the checkpoint's root. */
+function proofFromRow(row: any, leaf: string): SignatureCheckpointProof | null {
   if (!row || String(row.leaf).toLowerCase() !== leaf) return null;
   const siblings = parse(row.path_json);
   const receipt = parse(row.anchor_json);
@@ -241,6 +246,39 @@ export async function getSignatureCheckpoint(
     ots_base64: receipt.receipt,
     bitcoin_time: typeof receipt.anchoredAt === 'string' ? receipt.anchoredAt : null,
   };
+}
+
+/** How many record ids one listing query names. */
+const LIST_CHUNK = 100;
+
+/**
+ * The checkpoints covering several records of one kind, in the order asked: each entry is that
+ * record's checkpoint as getSignatureCheckpoint would give it, or null. For a page that lists
+ * records with the state of each one's signature date. The caller must already have read every
+ * one of these records under the asking tenant.
+ */
+export async function listSignatureCheckpoints(
+  source: string, kind: string,
+  records: ReadonlyArray<{ recordId: string; ref: string; keyId: string; signatureHex: string }>,
+): Promise<Array<SignatureCheckpointProof | null>> {
+  if (records.length === 0) return [];
+  await ensureSignatureCheckpointTables();
+  const rows = new Map<string, any>();
+  for (let i = 0; i < records.length; i += LIST_CHUNK) {
+    const ids = [...new Set(records.slice(i, i + LIST_CHUNK).map((x) => x.recordId))];
+    const r = await db.execute({
+      sql: `SELECT l.record_id, l.ref, l.leaf, l.path_json, c.root, c.anchor_json
+            FROM signature_checkpoint_leaves l
+            JOIN signature_checkpoints c ON c.id = l.checkpoint_id
+            WHERE l.source = ? AND l.kind = ? AND l.record_id IN (${ids.map(() => '?').join(', ')})`,
+      args: [source, kind, ...ids],
+    });
+    for (const row of r.rows as any[]) rows.set(`${row.record_id}\n${row.ref}`, row);
+  }
+  return records.map((x) => {
+    const leaf = signatureLeaf(x.keyId, x.signatureHex);
+    return leaf ? proofFromRow(rows.get(`${x.recordId}\n${x.ref}`), leaf) : null;
+  });
 }
 
 /** Test seam: forget that the tables were made. */
