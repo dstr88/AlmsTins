@@ -16,7 +16,7 @@ import {
 const AT = '2026-10-12 09:30:00';
 const BODY = 'Everything already on file stays here, every claim and statement included. Almstins records nothing new against it, and a claim already on it can still be marked repaid.';
 const TAG = '<span class="rcv-pill rcv-pill--tag" title="Whoever recorded this receivable withdrew it. Your claim and the rest of its record stay on file.">withdrawn</span>';
-const DUP_TAG = '<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins matches this invoice.">possible duplicate</span>';
+const DUP_TAG = '<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins shares details with this one.">possible duplicate</span>';
 /** A cell that records appended nodes and answers a marker query from them, for any dataset key. */
 function fakeCell() {
 	const appended: unknown[] = [];

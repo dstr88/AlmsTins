@@ -11,7 +11,7 @@ import * as copy from '../../src/lib/receivables/copy/duplicate';
  */
 
 const RID = 'a'.repeat(64);
-const DUP_TAG = '<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins matches this invoice.">possible duplicate</span>';
+const DUP_TAG = '<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins shares details with this one.">possible duplicate</span>';
 
 interface FakeEl {
 	tag: string; className: string; textContent: string; href?: string; target?: string; rel?: string; hidden: boolean; innerHTML: string;

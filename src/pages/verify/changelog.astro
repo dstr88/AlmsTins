@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-09',
+    label: 'Wednesday',
+    entries: [
+      { kind: 'fix', what: 'An opened record no longer says a shipment match “matches this invoice”.',
+        why: 'An opened record and the public check never say which details matched, so they show one general notice for every match. That notice read “Another record at Almstins matches this invoice.” When the only match was the transport document, that was wrong: the invoice did not match, the shipment did, and one shipment often carries several genuine invoices. The notice now reads “Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance.” The same wording replaces the old line for an account that is not verified, in the hover text of the book’s “possible duplicate” tag, in the note after a claim and in the API’s answer. The check itself did not change: it compares the same details, and it still warns and leaves the decision to you. A Verify now run saved before this change keeps the sentence it was saved with.' },
+    ],
+  },
+  {
     date: '2026-12-08',
     label: 'Tuesday',
     entries: [

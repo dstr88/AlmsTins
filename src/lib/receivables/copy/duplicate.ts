@@ -25,8 +25,10 @@ export const DUPLICATE_DETAIL_MATCH = 'Another record at Almstins matches this i
 
 /** Verify now, warn, for an account that is not verified: another record matches. It says nothing
  *  about whether that record is financed or which details matched (owner decision 9). Also the
- *  wording kept in the stored re-verification, which anyone holding the receivable ID can read. */
-export const DUPLICATE_DETAIL_ANY_MATCH = 'Another record at Almstins matches this invoice. Check with the debtor before you advance.';
+ *  wording kept in the stored re-verification, which anyone holding the receivable ID can read, and
+ *  the line an opened record shows. The match may be on the shipment key alone, where the invoice
+ *  itself does not match, so the line says "shares details" and names every case without picking one. */
+export const DUPLICATE_DETAIL_ANY_MATCH = 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance.';
 
 /** Added after either verified-account match detail when only the debtor's reference matched. */
 export const DUPLICATE_DETAIL_REFERENCE_ONLY = 'It matches on the debtor’s reference and amount only, so it may be another installment under the same order.';
@@ -41,7 +43,7 @@ export const DUPLICATE_DETAIL_UNAVAILABLE = 'The duplicate check is not availabl
 export const POSSIBLE_DUPLICATE_MESSAGE = 'Another record at Almstins matches this invoice and is recorded as financed. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.';
 
 /** The same 409 for an account that is not verified: raised on any match, financed or not. */
-export const POSSIBLE_MATCH_MESSAGE = 'Another record at Almstins matches this invoice. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.';
+export const POSSIBLE_MATCH_MESSAGE = 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.';
 
 /** The 400 answer to an acknowledgment code this server does not know. */
 export const UNKNOWN_ACKNOWLEDGMENT_MESSAGE = 'One or more acknowledgment codes are not recognized.';
@@ -67,10 +69,10 @@ export const PRECHECK_PROCEED = 'You can still record it. The decision is yours.
 
 /** Client Portal, while he enters it: the client records his own invoice, so a match is often his
  *  financier’s own record of it. */
-export const CLIENT_MATCH = 'Another record at Almstins matches this invoice. If your financier already recorded it, you do not need to record it again.';
+export const CLIENT_MATCH = 'Another record at Almstins shares details with this one. If your financier already recorded this invoice, you do not need to record it again.';
 
 /** Client Portal, once recorded (just saved, or opened in "Where it stands"). */
-export const CLIENT_RECORD_MATCH = 'Another record at Almstins matches this invoice. It may be your financier’s own record of it.';
+export const CLIENT_RECORD_MATCH = 'Another record at Almstins shares details with this one. It may be your financier’s own record of it.';
 
 /** Lead line above the viewer's own matching records (a verified account only). */
 export const OWN_MATCHES_LEAD = 'Your own records that match:';
@@ -89,15 +91,17 @@ export const CLAIM_DUPLICATE_NOT_RECORDED = 'Nothing was recorded.';
 /** Added to the note after a recorded claim. The acknowledgment line is conditional on purpose: the
  *  server signs it only when the match still stood on that pass, and its answer does not say which. */
 export const CLAIM_NOTICE_ACKNOWLEDGED = 'You acknowledged the possible duplicate. If the match was still there when your claim was recorded, your acknowledgment is signed into the claim.';
-export const CLAIM_NOTICE_POSSIBLE_DUPLICATE = 'Another record at Almstins matches this invoice.';
+export const CLAIM_NOTICE_POSSIBLE_DUPLICATE = 'Another record at Almstins shares details with this one.';
 export const CLAIM_NOTICE_UNAVAILABLE = 'The duplicate check was not available, so this claim was recorded without it.';
 
 /** The claim answered possible_duplicate again after the acknowledgment was sent. */
 export const CLAIM_DUPLICATE_STILL = 'Your claim was not recorded: the duplicate check still asks for an acknowledgment. Reload the page and try again.';
 
-/** The book tag (StatusPill) beside a row that another record at Almstins matches, financed or not. */
+/** The book tag (StatusPill) beside a row that another record at Almstins matches, financed or not.
+ *  An account that is not verified gets this tag for a shipment-only match too, so the title says
+ *  "shares details", not "matches this invoice". */
 export const TAG_POSSIBLE_DUPLICATE = 'possible duplicate';
-export const TAG_POSSIBLE_DUPLICATE_TITLE = 'Another record at Almstins matches this invoice.';
+export const TAG_POSSIBLE_DUPLICATE_TITLE = 'Another record at Almstins shares details with this one.';
 
 /** The desk's "Before you advance": what the duplicate check does not prove. */
 export const NOT_PROVEN_DUPLICATE_TITLE = 'That the invoice is not a duplicate';

@@ -62,7 +62,7 @@ describe('statusPillHtml: tag pill goldens', () => {
 
 	it('possible-duplicate tag (S4), with its title', () => {
 		expect(statusPillHtml({ kind: 'tag', tag: 'possible_duplicate' })).toBe(
-			'<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins matches this invoice.">possible duplicate</span>',
+			'<span class="rcv-pill rcv-pill--tag" title="Another record at Almstins shares details with this one.">possible duplicate</span>',
 		);
 	});
 

@@ -321,8 +321,22 @@ describe('S3 duplicate copy', () => {
 	it('the wording for an account that is not verified says nothing about financing or which details matched', () => {
 		// Owner decision 9: whether a match is financed, and its basis, go only to a verified account.
 		for (const line of [duplicateCopy.DUPLICATE_DETAIL_ANY_MATCH, duplicateCopy.POSSIBLE_MATCH_MESSAGE]) {
-			expect(line).toMatch(/^Another record at Almstins matches this invoice\./);
-			expect(line).not.toMatch(/financ|installment|reference|invoice number/i);
+			expect(line).toMatch(/^Another record at Almstins shares details with this one\. It may be the same invoice, or another invoice for the same order or shipment\./);
+			expect(line).not.toMatch(/financ|installment|reference|invoice number|transport/i);
+		}
+	});
+
+	it('no line shown without the detail says the invoice itself matches', () => {
+		// A match on the shipment alone reaches these lines too (an opened record, the public lookup,
+		// an account that is not verified), and there the invoice does not match: only the shipment does.
+		const STATE_ONLY = [
+			duplicateCopy.DUPLICATE_DETAIL_ANY_MATCH, duplicateCopy.POSSIBLE_MATCH_MESSAGE,
+			duplicateCopy.CLIENT_MATCH, duplicateCopy.CLIENT_RECORD_MATCH,
+			duplicateCopy.CLAIM_NOTICE_POSSIBLE_DUPLICATE, duplicateCopy.TAG_POSSIBLE_DUPLICATE_TITLE,
+		];
+		for (const line of STATE_ONLY) {
+			expect(line).toMatch(/^Another record at Almstins shares details with this one\./);
+			expect(line).not.toMatch(/matches this invoice/i);
 		}
 	});
 });
@@ -431,9 +445,9 @@ describe('S4 duplicate UI copy', () => {
 		for (const line of [duplicateCopy.CLIENT_MATCH, duplicateCopy.CLIENT_RECORD_MATCH]) expect(line).not.toMatch(/financed|before you advance/i);
 	});
 
-	it('the book tag and the claim notice say only that another record matches', () => {
+	it('the book tag and the claim notice say only that another record shares details', () => {
 		for (const line of [duplicateCopy.TAG_POSSIBLE_DUPLICATE_TITLE, duplicateCopy.CLAIM_NOTICE_POSSIBLE_DUPLICATE]) {
-			expect(line).toBe('Another record at Almstins matches this invoice.');
+			expect(line).toBe('Another record at Almstins shares details with this one.');
 		}
 	});
 });
