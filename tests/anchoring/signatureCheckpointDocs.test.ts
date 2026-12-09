@@ -32,8 +32,8 @@ describe('the offline recipe', () => {
 
   it('no longer calls the checkpoints planned, and says what they do not cover', () => {
     expect(doc).not.toMatch(/checkpoints are planned/i);
-    expect(doc).toContain('do not carry the checkpoint yet');
     expect(doc).toContain('dated from the first run');
+    expect(doc).toContain('so a bundle without one is undated');
     expect(read('docs', 'almstins-keys-runbook.md')).not.toMatch(/Until signature checkpoints ship/i);
   });
 });
@@ -66,7 +66,20 @@ describe('the site pages', () => {
     expect(texts[1]).toContain('Neither timestamp says whether the record is true');
   });
 
-  it('downloads that do not carry it yet are named in the main changelog', () => {
-    expect(read('src', 'pages', 'changelog.astro')).toContain('Year Summary and milestone downloads do not carry the signature timestamp yet.');
+  it('a Year Summary bundle carries it, and the recipe shows how to check one', () => {
+    const doc = read('docs', 'verify-without-almstins.md');
+    expect(doc).toContain('### A Year Summary bundle');
+    expect(doc).toContain('A Receivables proof file or a Year Summary bundle downloaded after that run carries the');
+    expect(doc).not.toMatch(/Year Summary bundles always land here/);
+    expect(read('src', 'pages', 'changelog.astro')).toContain("A Year Summary's verification bundle now carries the Bitcoin timestamp of its signature.");
+    expect(read('docs', 'almstins-keys-runbook.md')).toContain('the holder of a Year Summary by downloading its bundle again');
+  });
+
+  it('no page says the milestone desk has a signed-record download: it has none yet', () => {
+    const pages = [read('src', 'pages', 'changelog.astro'), read('docs', 'verify-without-almstins.md'), read('docs', 'almstins-keys-runbook.md')];
+    for (const p of pages) {
+      expect(p).not.toMatch(/milestone downloads|milestone records do not carry/i);
+      expect(p.replace(/\s+/g, ' ')).toMatch(/milestone desk has no signed-record download yet/);
+    }
   });
 });

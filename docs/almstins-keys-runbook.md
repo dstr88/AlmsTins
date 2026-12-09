@@ -69,8 +69,10 @@ Old records keep verifying: the log keeps every key forever.
    (`/api/cron/signature-checkpoint`, on the Render clock) makes those. A record signed before
    the checkpoints began is dated from the first run, so a `compromised_since` earlier than that
    run rejects it. A holder of a Receivables record gets the checkpoint by downloading the proof
-   file again; Year Summary bundles and milestone records do not carry it in their downloads
-   yet, so after a revocation they show as REJECTED.
+   file again, and the holder of a Year Summary by downloading its bundle again. A copy
+   downloaded before its checkpoint was made carries none, so after a revocation that copy
+   shows as REJECTED until it is downloaded again. The milestone desk has no signed-record
+   download yet, so no file carries its records' checkpoints.
 
 ## If the root key is lost or exposed
 

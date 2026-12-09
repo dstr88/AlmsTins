@@ -9,6 +9,9 @@ import './year-summary.css';
  */
 import Layout from '../layouts/Layout.astro';
 import WalletYearChangesWrapper from '../components/WalletYearChangesWrapper';
+import YearRecords from '../components/yearEnd/YearRecords.astro';
+import { listYearRecords } from '@/lib/recordProof/server/signatureDate';
+import { YEAR_RECORDS_MAX, YEAR_RECORDS_SHOWN } from '@/lib/recordProof/signatureDateText';
 import { hasTaxAccess, TAX_DENIED_REDIRECT } from '@/lib/taxAuth';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { buildAnnualBreakdown, type AnnualBreakdownSource } from '@/lib/annualBreakdown';
@@ -44,6 +47,13 @@ const currentYear = new Date().getFullYear();
 const priorYear   = currentYear - 1;
 const yearParam   = Astro.url.searchParams.get('year');
 const selectedYear = yearParam ? Number(yearParam) : priorYear;
+
+// The year's signed records, for the list under the bundle button. Only for an account that can
+// download the bundle; a fault here leaves the list out and never fails the page.
+const showAllRecords = Astro.url.searchParams.get('records') === 'all';
+const yearRecords = canDownloadPdf && !isDemo && Number.isInteger(selectedYear)
+  ? await listYearRecords(tenantId, selectedYear, showAllRecords ? YEAR_RECORDS_MAX : YEAR_RECORDS_SHOWN).catch(() => null)
+  : null;
 
 // ── Parallel data fetch ──────────────────────────────────────────────────────
 const costMethod = await getCostBasisMethod(tenantId);
@@ -736,6 +746,7 @@ const availableYears = bd?.availableYears ?? [priorYear];
           <span>Verify a record</span>
         </a>
       </div>
+      {yearRecords && <YearRecords year={selectedYear} list={yearRecords} showingAll={showAllRecords} />}
 
       <!-- Admin-only: advanced tax forms (hidden entirely for non-admin) -->
       {isAdmin && (

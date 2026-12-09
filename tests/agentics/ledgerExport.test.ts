@@ -244,7 +244,8 @@ describe('the signed bundle', () => {
     const b = await exportOf(await seed());
     const outcome = ex.verifyLedgerBundle(b);
     expect(outcome).toMatchObject({ verdict: 'verified', code: 'ok' });
-    expect(outcome.checks).toEqual({ root_recomputed: true, leaf_count_match: true, signature_valid: true, key_published: true });
+    // A ledger export carries no signature checkpoint (its signatures are not in the hourly tree), and the check says so.
+    expect(outcome.checks).toEqual({ root_recomputed: true, leaf_count_match: true, signature_valid: true, key_published: true, signature_checkpoint_present: false });
     expect(verifyBundle(b as unknown as ProofBundle, [{ key_id: b.signature!.key_id, public_key_hex: pubHex }])).toMatchObject({ verdict: 'verified' });
   });
 

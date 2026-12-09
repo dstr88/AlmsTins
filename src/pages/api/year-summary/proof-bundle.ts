@@ -3,6 +3,12 @@
 // signature + the frozen ordered leaves + leaf hashes) for a generated record.
 // Same paywall as the PDF. The bundle is rebuilt from the FROZEN snapshot, so it
 // re-verifies forever regardless of later live-data changes. Tenant-scoped.
+//
+// A stored record's bundle also carries `signature_checkpoint` once the hourly signature
+// checkpoint covers its signature (src/lib/recordProof/server/signatureDate.ts): the Bitcoin
+// timestamp of the signature, which is the only thing that dates a Year Summary. The record is
+// read under the signed-in account first; the checkpoint is read only after that, and a fault
+// reading it never fails the download. A record made on demand by this request has none yet.
 import { canDownloadYearSummaryPdf } from '@/lib/yearSummaryAccess';
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
@@ -12,6 +18,7 @@ import { buildRecordProof, PROOF_FORMAT, type ProofBundle } from '@/lib/recordPr
 import { buildAnnualBreakdown, type AnnualBreakdownSource } from '@/lib/annualBreakdown';
 import { getCostBasisMethod } from '@/lib/costBasisMethodSetting';
 import { loadBundleIdentifications } from '@/lib/recordProof/identificationsStored';
+import { storedRecordSignatureCheckpoint } from '@/lib/recordProof/server/signatureDate';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -61,6 +68,8 @@ export const GET: APIRoute = async ({ request }) => {
     proof_format: PROOF_FORMAT,
     ...(await loadBundleIdentifications(tenantId, rec.manifest).then((i) => (i ? { identifications: i } : {}), () => ({}))),
   };
+  const checkpoint = await storedRecordSignatureCheckpoint(rec);
+  if (checkpoint) bundle.signature_checkpoint = checkpoint;
 
   return json(bundle, 200, {
     pretty: true,

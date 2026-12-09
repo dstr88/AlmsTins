@@ -1,0 +1,85 @@
+/* The list of a year's Year Summary records under the Downloads buttons (YearRecords.astro). */
+.year-records {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border-subtle);
+}
+.year-records__title {
+  font-size: .82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 .5rem;
+  line-height: 1.7;
+}
+.year-records__note {
+  font-size: .8rem;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  margin: 0 0 .75rem;
+  max-width: 46rem;
+}
+.year-records__list {
+  list-style: none;
+  margin: 0 0 .75rem;
+  padding: 0;
+  display: grid;
+  gap: .4rem;
+}
+.year-records__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  padding: .55rem .8rem;
+  background: var(--surface-card-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  font-size: .8rem;
+  line-height: 1.7;
+}
+.year-records__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+.year-records__made { color: var(--text-muted); }
+.year-records__state {
+  padding: .05rem .55rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-bright);
+  color: var(--text-secondary);
+}
+.year-records__state--confirmed {
+  color: var(--gain);
+  background: var(--gain-bg);
+  border-color: var(--gain-border);
+}
+.year-records__state--pending {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+.year-records__link {
+  margin-left: auto;
+  padding: .2rem .8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-bright);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background .15s, border-color .15s;
+}
+.year-records__link:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-dim);
+}
+.year-records__more {
+  display: inline-block;
+  margin: 0 0 .75rem;
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+@media (max-width: 700px) {
+  .year-records__link { margin-left: 0; }
+}

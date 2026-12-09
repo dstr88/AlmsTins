@@ -240,6 +240,46 @@ describe('getSignatureCheckpoint', () => {
   });
 });
 
+describe('listSignatureCheckpoints', () => {
+  it('gives several records their checkpoints in the order asked, exactly as the single read does, and null where there is none', async () => {
+    const a = await created(1);
+    const b = await created(2);
+    const { signatures } = await store.listUncheckpointed(reg.RECEIVABLES_SIGNATURES, 100);
+    await store.sealCheckpoint(signatures, stamp('2026-12-08T12:00:00.000Z'));
+    const c = await created(3); // made after the run: no checkpoint yet
+
+    const ask = [c, a, b].map((r) => ({ recordId: r.id, ref: r.digest, ...signatureOf(r.id) }));
+    const from = fake.log.length;
+    const got = await store.listSignatureCheckpoints('receivables', 'receivable', [
+      ...ask,
+      { recordId: a.id, ref: a.digest, keyId: signatureOf(a.id).keyId, signatureHex: 'c'.repeat(128) }, // not the stored signature
+      { recordId: a.id, ref: 'e'.repeat(64), ...signatureOf(a.id) },                                    // not the stored digest
+      { recordId: 'no-such-record', ref: a.digest, ...signatureOf(a.id) },
+    ]);
+    expect(got).toHaveLength(6);
+    expect(got[0]).toBeNull();
+    for (const [i, r] of [[1, a], [2, b]] as const) {
+      expect(got[i]).toEqual(await store.getSignatureCheckpoint({ source: 'receivables', kind: 'receivable', recordId: r.id, ref: r.digest }, signatureOf(r.id)));
+      expect(rules.checkSignatureCheckpoint(got[i], signatureOf(r.id).keyId, signatureOf(r.id).signatureHex)).toBe('ok');
+    }
+    expect(got.slice(3)).toEqual([null, null, null]);
+    // One read for the whole list, not one per record.
+    expect(fake.log.slice(from).filter((x) => /FROM signature_checkpoint_leaves/.test(x.sql) && /IN \(/.test(x.sql))).toHaveLength(1);
+  });
+
+  it('another product\'s tag or another kind finds nothing, and an empty list reads nothing', async () => {
+    const a = await created(1);
+    const { signatures } = await store.listUncheckpointed(reg.RECEIVABLES_SIGNATURES, 100);
+    await store.sealCheckpoint(signatures, stamp());
+    const one = [{ recordId: a.id, ref: a.digest, ...signatureOf(a.id) }];
+    expect(await store.listSignatureCheckpoints('another-product', 'receivable', one)).toEqual([null]);
+    expect(await store.listSignatureCheckpoints('receivables', 'claim', one)).toEqual([null]);
+    const from = fake.log.length;
+    expect(await store.listSignatureCheckpoints('receivables', 'receivable', [])).toEqual([]);
+    expect(fake.log.slice(from)).toEqual([]);
+  });
+});
+
 describe('a product source tag', () => {
   it('each product has its own, and the shared module names none of them', async () => {
     const { RECEIVABLES_SIGNATURE_SOURCE } = await import('../../src/lib/receivables/signatureSpec');

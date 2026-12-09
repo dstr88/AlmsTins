@@ -23,6 +23,7 @@ import { basisRuleStatement } from '@/lib/tax/basisMethod';
 import { walletDisplayOf } from '@/lib/tax/eventWallet';
 import { getActivePlan } from '@/lib/subscriptions';
 import { buildRecordProof, type ProofBundle } from '@/lib/recordProof/buildProof';
+import { PDF_SIGNATURE_DATE_LINE } from '@/lib/recordProof/signatureDateText';
 import { persistRecordProof, getLatestRoot } from '@/lib/recordProof/store';
 import { getCostBasisMethod } from '@/lib/costBasisMethodSetting';
 
@@ -450,6 +451,11 @@ function buildPdf(
     doc.fontSize(8.5).font('Helvetica-Bold').fillColor(SALMON).text('How anyone can verify this record', MARGIN, doc.y);
     doc.moveDown(0.2).fontSize(8).font('Helvetica').fillColor('#333333')
       .text(`Download the proof bundle (almstins-${year}-proof.json) and upload it at ${m.verify_url}, or run the standalone offline verifier — no account, no trust in Almstins required.`, MARGIN, doc.y, { width: CONTENT_W });
+    if (proof.signature) {
+      // The PDF is made at the moment of signing, so it can only say where the signature's date will be.
+      doc.moveDown(0.3).fontSize(8).font('Helvetica').fillColor('#333333')
+        .text(PDF_SIGNATURE_DATE_LINE, MARGIN, doc.y, { width: CONTENT_W });
+    }
     doc.moveDown(0.6);
     doc.fontSize(7.5).font('Helvetica-Oblique').fillColor(MID_GRAY)
       .text(m.disclaimer, MARGIN, doc.y, { width: CONTENT_W });

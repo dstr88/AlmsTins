@@ -10,7 +10,9 @@ import type { VerifyOutcome } from '../../src/lib/recordProof/verify';
  * the way the server renders it. A Year Summary must read exactly as it always has: the GOLDEN
  * strings below are that page's markup for four Year Summary results, captured from the component
  * before the Agent Vault report got its version line, and the component must still produce them
- * byte for byte. An Agent Vault report additionally says which version of its day it is and whether
+ * byte for byte. One row was added to them on purpose on Dec 8, 2026: a signed Year Summary now
+ * says where the Bitcoin timestamp of its signature stands ("Signature timestamp"), and a bundle
+ * without one says so. An Agent Vault report additionally says which version of its day it is and whether
  * it was made before the day ended, so a signature that checks out does not read as the last word.
  * Every value is invented.
  */
@@ -21,10 +23,10 @@ beforeAll(async () => {
 });
 
 const GOLDEN: Record<string, string> = {
-  "yearVerified": "<div class=\"vr__out\"><div class=\"vr__result vr__result--ok\"><span class=\"vr__result-icon\" aria-hidden=\"true\">✅</span><div><div class=\"vr__result-title\">Genuine, unaltered Almstins record</div><div class=\"vr__result-detail\">The Merkle root matches these entries and the signature is valid against the published Almstins key.</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>",
-  "yearPrior": "<div class=\"vr__out\"><div class=\"vr__result vr__result--warn\"><span class=\"vr__result-icon\" aria-hidden=\"true\">⚠️</span><div><div class=\"vr__result-title\">Intact, but origin not confirmed</div><div class=\"vr__result-detail\">Signed, but with a key id not in the published key list (provide the key, or it may be rotated/forged).</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div><div><dt>Prior record</dt><dd class=\"vr__mono\">eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>",
+  "yearVerified": "<div class=\"vr__out\"><div class=\"vr__result vr__result--ok\"><span class=\"vr__result-icon\" aria-hidden=\"true\">✅</span><div><div class=\"vr__result-title\">Genuine, unaltered Almstins record</div><div class=\"vr__result-detail\">The Merkle root matches these entries and the signature is valid against the published Almstins key.</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div><div><dt>Signature timestamp</dt><dd>None in this file, so nothing in it dates the signature. A bundle downloaded about an hour after the record was made carries one.</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>",
+  "yearPrior": "<div class=\"vr__out\"><div class=\"vr__result vr__result--warn\"><span class=\"vr__result-icon\" aria-hidden=\"true\">⚠️</span><div><div class=\"vr__result-title\">Intact, but origin not confirmed</div><div class=\"vr__result-detail\">Signed, but with a key id not in the published key list (provide the key, or it may be rotated/forged).</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div><div><dt>Signature timestamp</dt><dd>None in this file, so nothing in it dates the signature. A bundle downloaded about an hour after the record was made carries one.</dd></div><div><dt>Prior record</dt><dd class=\"vr__mono\">eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>",
   "yearUnsigned": "<div class=\"vr__out\"><div class=\"vr__result vr__result--warn\"><span class=\"vr__result-icon\" aria-hidden=\"true\">⚠️</span><div><div class=\"vr__result-title\">Intact, but origin not confirmed</div><div class=\"vr__result-detail\">No signature present — integrity holds, but origin cannot be attested.</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Unsigned</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>",
-  "yearTampered": "<div class=\"vr__out\"><div class=\"vr__result vr__result--err\"><span class=\"vr__result-icon\" aria-hidden=\"true\">❌</span><div><div class=\"vr__result-title\">Does not verify — altered or corrupt</div><div class=\"vr__result-detail\">The entries do not hash to the recorded Merkle root — at least one line was changed.</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>"
+  "yearTampered": "<div class=\"vr__out\"><div class=\"vr__result vr__result--err\"><span class=\"vr__result-icon\" aria-hidden=\"true\">❌</span><div><div class=\"vr__result-title\">Does not verify — altered or corrupt</div><div class=\"vr__result-detail\">The entries do not hash to the recorded Merkle root — at least one line was changed.</div></div></div><dl class=\"vr__facts\"><div><dt>Period</dt><dd>2025 Year Summary</dd></div><div><dt>Generated</dt><dd>2026-02-01T10:00:00.000Z</dd></div><div><dt>Entries committed</dt><dd>14 (short 3 · long 4 · income 5 · held 1 · review 1)</dd></div><div><dt>Merkle root</dt><dd class=\"vr__mono\">aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</dd></div><div><dt>Signed by</dt><dd>Almstins key almstins-key-1</dd></div><div><dt>Checked against</dt><dd>published key (almstins.com/.well-known)</dd></div><div><dt>Signature timestamp</dt><dd>None in this file, so nothing in it dates the signature. A bundle downloaded about an hour after the record was made carries one.</dd></div></dl><button class=\"vr__toggle\">Show the 2 entry commitments (hashes only)</button><p class=\"vr__disclaimer\">This proof attests INTEGRITY.</p></div>"
 };
 
 const yearManifest = {
@@ -62,6 +64,48 @@ describe('a Year Summary reads exactly as it did', () => {
     const html = render(bundleOf({ ...yearManifest, version: 7, partial: true }, true), { verdict: 'verified', code: 'ok' });
     expect(html).toBe(GOLDEN.yearVerified);
     expect(text(html)).not.toMatch(/Version|partial|snapshot/i);
+  });
+});
+
+describe('a Year Summary says where the Bitcoin timestamp of its signature stands', () => {
+  const checkpoint = (bitcoin_time: string | null) => ({
+    format: 'almstins-signature-checkpoint/v1', leaf: '1'.repeat(64), siblings: [], root: '1'.repeat(64), ots_base64: 'b3Rz', bitcoin_time,
+  });
+  const withCheckpoint = (bitcoin_time: string | null) => ({ ...bundleOf(yearManifest, true), signature_checkpoint: checkpoint(bitcoin_time) });
+  const OFFLINE = 'https://github.com/dstr88/AlmsTins/blob/production/docs/verify-without-almstins.md';
+
+  it('a bundle with none says so, and says how to get one', () => {
+    const t = text(render(bundleOf(yearManifest, true), { verdict: 'verified', code: 'ok' }));
+    expect(t).toContain('Signature timestamp None in this file, so nothing in it dates the signature. A bundle downloaded about an hour after the record was made carries one.');
+    expect(t).not.toContain('Not checked here');
+  });
+
+  it('a confirmed one gives the time as the file\'s own word, to be checked with ots verify, and links the offline steps', () => {
+    const html = render(withCheckpoint('2026-02-01T12:10:00.000Z'), { verdict: 'verified', code: 'ok' });
+    expect(text(html)).toContain('Signature timestamp Present. The file says Bitcoin confirmed the signature at 2026-02-01T12:10:00.000Z; check that yourself with ots verify.');
+    expect(text(html)).toContain('Not checked here: the Bitcoin proof of the signature timestamp, and whether the signing key was ever revoked. Both are in the offline steps.');
+    expect(html).toContain(`href="${OFFLINE}"`);
+  });
+
+  it('one Bitcoin has not confirmed says that, with no time', () => {
+    const t = text(render(withCheckpoint(null), { verdict: 'verified', code: 'ok' }));
+    expect(t).toContain('Signature timestamp Present, not yet confirmed in Bitcoin when this file was made');
+    expect(t).not.toMatch(/confirmed the signature at/);
+  });
+
+  it('one that is not for this signature reads as altered, and the row does not repeat its date', () => {
+    const t = text(render(withCheckpoint('2026-02-01T12:10:00.000Z'), { verdict: 'tampered', code: 'checkpoint_mismatch' })).replace(/&#x27;/g, "'");
+    expect(t).toContain('Does not verify');
+    expect(t).toContain('The signature timestamp in the file is not for this record\'s signature.');
+    expect(t).toContain('Signature timestamp In the file, but it is not for this record\'s signature.');
+    expect(t).not.toContain('2026-02-01T12:10:00.000Z');
+  });
+
+  it('an unsigned Year Summary, an Agent Vault report and a ledger export get no such row', () => {
+    expect(text(render(bundleOf({ ...yearManifest, signing_key_id: null }, false), { verdict: 'unverifiable', code: 'unsigned' }))).not.toContain('Signature timestamp');
+    for (const record_type of ['agent_report', 'agent_ledger']) {
+      expect(text(render(bundleOf({ ...yearManifest, record_type }, true), { verdict: 'verified', code: 'ok' })), record_type).not.toContain('Signature timestamp');
+    }
   });
 });
 
