@@ -13,7 +13,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const reg = vi.hoisted(() => ({
 	status: vi.fn<(id: string) => Promise<any>>(),
 	own: vi.fn<(id: string, tenant: string | null | undefined) => Promise<string | null>>(),
-	owns: vi.fn<(id: string, tenant: string | null | undefined) => Promise<{ receivable: boolean; claimIds: string[] }>>(),
+	owns: vi.fn<(id: string, tenant: string | null | undefined) => Promise<{ receivable: boolean; claimIds: string[]; answerIds?: string[] }>>(),
 	session: null as null | { tenantId: string; isDemo?: boolean },
 }));
 vi.mock('@/lib/receivablesRegistry', () => ({
@@ -61,10 +61,10 @@ describe('lookup: owner marks (who may release a claim or mark the receivable se
 		claims: [{ id: 'claim-a', financier: 'First Lender', status: 'active' }, { id: 'claim-b', financier: 'Second Lender', status: 'active' }],
 	};
 
-	it('a signed-out caller gets the status unchanged: no mark, and ownership is never read', async () => {
+	it('a signed-out caller gets the public view: no mark, and ownership is never read', async () => {
 		reg.status.mockResolvedValue(STATUS);
 		const { body } = await call(ID);
-		expect(body).toEqual({ ok: true, found: true, receivable: STATUS });
+		expect(body).toEqual({ ok: true, found: true, receivable: { ...STATUS, limited: true } });
 		expect(JSON.stringify(body)).not.toContain('yours');
 		expect(reg.owns).not.toHaveBeenCalled();
 	});
@@ -74,7 +74,7 @@ describe('lookup: owner marks (who may release a claim or mark the receivable se
 		reg.status.mockResolvedValue(STATUS);
 		const { body } = await call(ID);
 		expect(reg.owns).toHaveBeenCalledWith(ID, 'tenant-stranger');
-		expect(body).toEqual({ ok: true, found: true, receivable: STATUS });
+		expect(body).toEqual({ ok: true, found: true, receivable: { ...STATUS, limited: true } });
 	});
 
 	it('the account that recorded the receivable gets yours on the receivable, and on no claim', async () => {
@@ -95,13 +95,13 @@ describe('lookup: owner marks (who may release a claim or mark the receivable se
 		expect(body.receivable.claims).toEqual([{ ...STATUS.claims[0], yours: true }, STATUS.claims[1]]);
 	});
 
-	it('a demo session is read-only on every write route, so it is never marked', async () => {
+	it('a demo session is read-only on every write route, so it is never marked; it still reads its own records whole', async () => {
 		reg.session = { tenantId: 'demo-tenant', isDemo: true };
 		reg.owns.mockResolvedValue({ receivable: true, claimIds: ['claim-a', 'claim-b'] });
 		reg.status.mockResolvedValue(STATUS);
 		const { body } = await call(ID);
-		expect(reg.owns).not.toHaveBeenCalled();
-		expect(JSON.stringify(body)).not.toContain('yours');
+		expect(reg.owns).toHaveBeenCalledWith(ID, 'demo-tenant');
+		expect(body).toEqual({ ok: true, found: true, receivable: STATUS });
 	});
 
 	it('the tenant ID is compared on the server and never sent back', async () => {
@@ -120,6 +120,84 @@ describe('lookup: owner marks (who may release a claim or mark the receivable se
 		const { body } = await call(ID);
 		expect(body.receivable.yours).toBe(true);
 		expect(body.receivable.transportDocNumber).toBe('MAEU 0123-456');
+	});
+});
+
+describe('lookup: the public view (how much of the record a caller gets)', () => {
+	const FULL = {
+		id: ID, supplier: 'Acme Supplies Ltd', buyer: 'Bigco Plc', invoiceNo: 'INV-7001', terms: 'Net 30', settled: false,
+		details: { buyerRef: 'PO-7781', goods: '400 bags of cocoa', paymentInstructions: 'Pay to account 12345678', invoiceDate: '2026-01-01', extra: [{ label: 'Incoterm', value: 'FOB' }] },
+		claims: [{ id: 'claim-a', financier: 'First Lender', status: 'active', affirmed: true, affirmedBy: 'Chris Example' }],
+		attestations: [{ id: 'a1', role: 'buyer', label: 'Bigco Plc', class: 'consent', statement: 'Confirms invoice INV-7001 for USD 1,000.00. Their reference: PO-7781. Affirms: amount correct. Answered by Pat Example (Accounts payable) via a single-use link.' }],
+	};
+	const SECRETS = /12345678|cocoa|Net 30|Incoterm|Chris Example|Pat Example|Accounts payable/;
+
+	const expectPublic = (body: any) => {
+		expect(body.receivable.limited).toBe(true);
+		expect(JSON.stringify(body)).not.toMatch(SECRETS);
+		expect(body.receivable.details).toEqual({ buyerRef: 'PO-7781' });
+		expect(body.receivable.terms).toBeNull();
+		expect(body.receivable.claims[0]).toEqual({ ...FULL.claims[0], affirmedBy: null });
+		expect(body.receivable.attestations[0].statement).toBe('Confirms invoice INV-7001 for USD 1,000.00. Their reference: PO-7781. Affirms: amount correct. Answered through a single-use link.');
+		expect(body.receivable.attestations[0].answererWithheld).toBe(true);
+		// What a lender needs to recognize the invoice stays.
+		expect(body.receivable).toMatchObject({ supplier: 'Acme Supplies Ltd', buyer: 'Bigco Plc', invoiceNo: 'INV-7001' });
+	};
+
+	it('signed out: the public view', async () => {
+		reg.status.mockResolvedValue(FULL);
+		expectPublic((await call(ID)).body);
+	});
+
+	it('signed in, but neither the recorder nor a lender with a claim: the public view', async () => {
+		reg.session = { tenantId: 'tenant-stranger' };
+		reg.status.mockResolvedValue(FULL);
+		expectPublic((await call(ID)).body);
+	});
+
+	it('a signed-in caller whose ownership read failed is treated as a stranger', async () => {
+		reg.session = { tenantId: 'tenant-client' };
+		reg.owns.mockResolvedValue({ receivable: false, claimIds: [] }); // what viewerOwnership answers on a database error
+		reg.status.mockResolvedValue(FULL);
+		expectPublic((await call(ID)).body);
+	});
+
+	it('a lender who asked for an answer, and has no claim yet, reads who gave that answer and the public view of the rest', async () => {
+		reg.session = { tenantId: 'tenant-asking-lender' };
+		reg.owns.mockResolvedValue({ receivable: false, claimIds: [], answerIds: ['a1'] });
+		reg.status.mockResolvedValue(FULL);
+		const { body } = await call(ID);
+		expect(body.receivable.attestations[0]).toEqual(FULL.attestations[0]);
+		expect(body.receivable.limited).toBe(true);
+		expect(body.receivable.details).toEqual({ buyerRef: 'PO-7781' });
+		expect(JSON.stringify(body)).not.toMatch(/12345678|cocoa|Net 30|Incoterm|Chris Example/);
+	});
+
+	it('the account that recorded it gets the whole record', async () => {
+		reg.session = { tenantId: 'tenant-client' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: [] });
+		reg.status.mockResolvedValue(FULL);
+		const { body } = await call(ID);
+		expect(body.receivable).toEqual({ ...FULL, yours: true });
+		expect(body.receivable).not.toHaveProperty('limited');
+	});
+
+	it('a lender with a claim on it gets the whole record', async () => {
+		reg.session = { tenantId: 'tenant-first-lender' };
+		reg.owns.mockResolvedValue({ receivable: false, claimIds: ['claim-a'] });
+		reg.status.mockResolvedValue(FULL);
+		const { body } = await call(ID);
+		expect(body.receivable).toEqual({ ...FULL, claims: [{ ...FULL.claims[0], yours: true }] });
+		expect(body.receivable).not.toHaveProperty('limited');
+	});
+
+	it('nobody but the recorder gets the transport document number, whichever view they get', async () => {
+		const withDoc = { ...FULL, details: { ...FULL.details, transportDoc: { answer: 'number', type: 'bill_of_lading', commitment: { kid: 'tdc1-abcdefabcdef', mac: 'c'.repeat(64) } } } };
+		reg.status.mockResolvedValue(withDoc);
+		const { body } = await call(ID);
+		expect(body.receivable).not.toHaveProperty('transportDocNumber');
+		expect(body.receivable.details.transportDoc).toEqual(withDoc.details.transportDoc);
+		expect(body.receivable.limited).toBe(true);
 	});
 });
 
@@ -215,22 +293,34 @@ describe('lookup: answers', () => {
 		expect(reg.status).toHaveBeenCalledWith(ID);
 	});
 
-	it('found: true carries the registry status unchanged', async () => {
+	// A caller with no session gets the public view: the registry's status with `limited: true`
+	// added and the left-out fields trimmed (the public-view suite above). A status that carries
+	// none of those fields comes back otherwise unchanged.
+	it('found: true carries the registry status, marked as the public view', async () => {
 		const receivable = { id: ID, supplier: 'Acme', claims: [], attestations: [] };
 		reg.status.mockResolvedValue(receivable);
 		const { res, body } = await call(ID);
 		expect(res.status).toBe(200);
-		expect(body).toEqual({ ok: true, found: true, receivable });
+		expect(body).toEqual({ ok: true, found: true, receivable: { ...receivable, limited: true } });
 	});
 
-	// S2: the withdrawn keys are the registry's; the route passes them through as they come and
-	// adds no key of its own. The end-to-end shape is pinned in lookupWithdrawn.test.ts.
-	it('found: true passes a withdrawn record through unchanged, additive keys included', async () => {
+	it('found: true carries it whole for the account that recorded it', async () => {
+		const receivable = { id: ID, supplier: 'Acme', claims: [], attestations: [] };
+		reg.session = { tenantId: 'owner-tenant' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: [] });
+		reg.status.mockResolvedValue(receivable);
+		const { body } = await call(ID);
+		expect(body).toEqual({ ok: true, found: true, receivable: { ...receivable, yours: true } });
+	});
+
+	// S2: the withdrawn keys are the registry's; the route passes them through as they come.
+	// The end-to-end shape is pinned in lookupWithdrawn.test.ts.
+	it('found: true passes a withdrawn record through, additive keys included', async () => {
 		const receivable = { id: ID, supplier: 'Acme', claims: [{ id: 'c1' }], attestations: [], lifecycle: 'financed', withdrawn: true, withdrawnAt: '2026-10-12 09:30:00' };
 		reg.status.mockResolvedValue(receivable);
 		const { res, body } = await call(ID);
 		expect(res.status).toBe(200);
-		expect(body).toEqual({ ok: true, found: true, receivable });
+		expect(body).toEqual({ ok: true, found: true, receivable: { ...receivable, limited: true } });
 	});
 });
 

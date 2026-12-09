@@ -881,6 +881,8 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     import { bindCopyButtons, delegateCopyButtons } from '@/lib/receivables/client/copyText';
     import { COPY_FAILED_LABEL } from '@/lib/receivables/copy/clipboard';
     import { statusPillHtml } from '@/components/receivables/StatusPill/statusPill';
+    import { limitedNoteHtml } from '@/components/receivables/PublicView/publicView';
+    import { NOT_IN_PUBLIC_VIEW } from '@/lib/receivables/copy/publicView';
     import { mountClaimAging } from '@/components/receivables/ClaimAging/claimAging.client';
     import { NOT_PROVEN_DUPLICATE_TITLE, NOT_PROVEN_DUPLICATE_DETAIL } from '@/lib/receivables/copy/duplicate';
     import { renderUpdatesBanner as drawUpdatesBanner } from '@/components/receivables/UpdatesBanner/updatesBanner.client';
@@ -981,11 +983,11 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
         ((t) => f(t.label, t.value))(transportDocFact(det, r.transportDocNumber)) +
         (det.invoiceDate ? f('Invoiced', det.invoiceDate) : '') +
         (det.deliveryDate ? f('Delivered', det.deliveryDate) : '') +
-        f('Terms', r.terms || 'not stated') + f('Due', r.dueDate || 'not stated') +
+        f('Terms', r.terms || (r.limited ? NOT_IN_PUBLIC_VIEW : 'not stated')) + f('Due', r.dueDate || 'not stated') +
         f('Recorded', String(r.createdAt || '').slice(0, 10)) +
         (det.goods ? f('Goods or services', det.goods) : '') +
         (det.paymentInstructions ? f('Payment instructions', det.paymentInstructions) : '') +
-        (Array.isArray(det.extra) ? det.extra.map((e: any) => f(e.label, e.value)).join('') : '');
+        (Array.isArray(det.extra) ? det.extra.map((e: any) => f(e.label, e.value)).join('') : '') + limitedNoteHtml(r);
 
       // ── Evidence: the debtor's acknowledgment is the keystone ──
       const buyerAck = (r.attestations || []).find((a: any) => a.role === 'buyer') || null;

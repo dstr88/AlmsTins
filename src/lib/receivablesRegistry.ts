@@ -1886,7 +1886,7 @@ export async function ownTransportDocNumber(receivableId: string, tenantId: stri
 export async function viewerOwnership(receivableId: string, tenantId: string | null | undefined): Promise<ViewerOwnership> {
   if (!tenantId) return NO_OWNERSHIP;
   try {
-    const [rcv, claims] = await Promise.all([
+    const [rcv, claims, answers] = await Promise.all([
       db.execute({
         sql: `SELECT id FROM receivables WHERE id = ? AND tenant_id = ? LIMIT 1`,
         args: [String(receivableId), String(tenantId)],
@@ -1895,8 +1895,16 @@ export async function viewerOwnership(receivableId: string, tenantId: string | n
         sql: `SELECT id FROM receivable_claims WHERE receivable_id = ? AND tenant_id = ?`,
         args: [String(receivableId), String(tenantId)],
       }),
+      db.execute({
+        sql: `SELECT id FROM receivable_attestations WHERE receivable_id = ? AND tenant_id = ?`,
+        args: [String(receivableId), String(tenantId)],
+      }),
     ]);
-    return { receivable: rcv.rows.length > 0, claimIds: (claims.rows as any[]).map((r) => String(r.id)) };
+    return {
+      receivable: rcv.rows.length > 0,
+      claimIds: (claims.rows as any[]).map((r) => String(r.id)),
+      answerIds: (answers.rows as any[]).map((r) => String(r.id)),
+    };
   } catch {
     return NO_OWNERSHIP;
   }
