@@ -371,7 +371,7 @@ describe('the public status and Verify now', () => {
 			if (!r.ok) throw new Error('not found');
 			return r.checks.find((c) => c.key === 'duplicate')!;
 		};
-		const ANY = { key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins matches this invoice. Check with the debtor before you advance.' };
+		const ANY = { key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance.' };
 		const first = await create(OWNER, { ...INVOICE, invoiceNo: 'INV-2' });
 		const match = await create(RIVAL, { ...INVOICE, invoiceNo: 'INV 2' });
 		expect(await plain(match.id)).toEqual(ANY);
@@ -396,7 +396,7 @@ describe('the public status and Verify now', () => {
 		expect(stored.verdict).toBe(answered.verdict);
 		expect(stored.checks.map((c) => [c.key, c.state])).toEqual(answered.checks.map((c) => [c.key, c.state]));
 		expect(stored.checks.find((c) => c.key === 'duplicate')).toEqual({
-			key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins matches this invoice. Check with the debtor before you advance.',
+			key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance.',
 		});
 		expect(JSON.stringify(stored)).not.toMatch(/recorded as financed|not recorded as financed/);
 	});
@@ -521,7 +521,7 @@ describe('the claim warning and the earlier financier\'s book', () => {
 		const unfinanced = await answers();
 		expect(unfinanced.warned).toEqual({
 			ok: false, error: 'possible_duplicate', warnings: ['possible_duplicate'], duplicateCheck: { state: 'possible_duplicate' },
-			message: 'Another record at Almstins matches this invoice. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.',
+			message: 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.',
 		});
 		expect(unfinanced.legacy).toMatchObject({ ok: true, notices: ['possible_duplicate'] });
 

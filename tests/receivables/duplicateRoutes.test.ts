@@ -283,7 +283,7 @@ describe('POST /claim: the duplicate warning', () => {
 		expect(unfinanced.status).toBe(409);
 		expect(unfinanced.body).toEqual({
 			ok: false, error: 'possible_duplicate',
-			message: 'Another record at Almstins matches this invoice. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.',
+			message: 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance. To record your claim anyway, send it again acknowledging possible_duplicate.',
 			warnings: ['possible_duplicate'],
 			duplicateCheck: { state: 'possible_duplicate' },
 		});
@@ -428,7 +428,7 @@ describe('Verify now and the public lookup', () => {
 		const plain = await call('reverify', 'POST', { body: { receivableId: second.id } });
 		expect(plain.status).toBe(200);
 		expect(plain.body.checks.find((c: any) => c.key === 'duplicate')).toEqual({
-			key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins matches this invoice. Check with the debtor before you advance.',
+			key: 'duplicate', label: 'Duplicate check', state: 'warn', detail: 'Another record at Almstins shares details with this one. It may be the same invoice, or another invoice for the same order or shipment. Check with the debtor before you advance.',
 		});
 		expect(plain.body.verdict).toBe('attention');
 		expect(JSON.stringify(plain.body)).not.toMatch(/recorded as financed|installment/);
