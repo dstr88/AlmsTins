@@ -1,0 +1,7 @@
+/* OwnerButton — presentation only.
+   Markup comes from ownerButton.ts (ownerButtonHtml, ownerNoteHtml). Nothing here encodes logic:
+   whether a button is live or gray is decided by the helper from the lookup's owner mark. The
+   gray look is the disabled state; this file adds only the note under the record. */
+
+.rcv-owner-btn--off { cursor: not-allowed; }
+.rcv-owner-note { font-size: .72rem; color: var(--text-muted); margin-top: .45rem; }

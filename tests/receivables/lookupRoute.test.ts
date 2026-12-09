@@ -13,11 +13,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const reg = vi.hoisted(() => ({
 	status: vi.fn<(id: string) => Promise<any>>(),
 	own: vi.fn<(id: string, tenant: string | null | undefined) => Promise<string | null>>(),
-	session: null as null | { tenantId: string },
+	owns: vi.fn<(id: string, tenant: string | null | undefined) => Promise<{ receivable: boolean; claimIds: string[] }>>(),
+	session: null as null | { tenantId: string; isDemo?: boolean },
 }));
 vi.mock('@/lib/receivablesRegistry', () => ({
 	getReceivableStatus: (id: string) => reg.status(id),
 	ownTransportDocNumber: (id: string, tenant: string | null | undefined) => reg.own(id, tenant),
+	viewerOwnership: (id: string, tenant: string | null | undefined) => reg.owns(id, tenant),
 }));
 // The owner's own copy of a transport document number (session read, never required).
 vi.mock('@/lib/requireTenantSession', () => ({ requireTenantSession: async () => reg.session }));
@@ -49,7 +51,76 @@ const call = async (id: string | null, ip = nextIp()) => {
 beforeEach(() => {
 	reg.status.mockReset().mockResolvedValue(null);
 	reg.own.mockReset().mockResolvedValue(null);
+	reg.owns.mockReset().mockResolvedValue({ receivable: false, claimIds: [] });
 	reg.session = null;
+});
+
+describe('lookup: owner marks (who may release a claim or mark the receivable settled)', () => {
+	const STATUS = {
+		id: ID, supplier: 'Acme Supplies Ltd', settled: false, details: null,
+		claims: [{ id: 'claim-a', financier: 'First Lender', status: 'active' }, { id: 'claim-b', financier: 'Second Lender', status: 'active' }],
+	};
+
+	it('a signed-out caller gets the status unchanged: no mark, and ownership is never read', async () => {
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(body).toEqual({ ok: true, found: true, receivable: STATUS });
+		expect(JSON.stringify(body)).not.toContain('yours');
+		expect(reg.owns).not.toHaveBeenCalled();
+	});
+
+	it('a signed-in stranger is asked about under their own tenant and gets no mark', async () => {
+		reg.session = { tenantId: 'tenant-stranger' };
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(reg.owns).toHaveBeenCalledWith(ID, 'tenant-stranger');
+		expect(body).toEqual({ ok: true, found: true, receivable: STATUS });
+	});
+
+	it('the account that recorded the receivable gets yours on the receivable, and on no claim', async () => {
+		reg.session = { tenantId: 'tenant-client' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: [] });
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(body.receivable.yours).toBe(true);
+		expect(body.receivable.claims).toEqual(STATUS.claims);
+	});
+
+	it('a lender gets yours on its own claim only: never on the receivable or on another lender\'s claim', async () => {
+		reg.session = { tenantId: 'tenant-first-lender' };
+		reg.owns.mockResolvedValue({ receivable: false, claimIds: ['claim-a'] });
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(body.receivable).not.toHaveProperty('yours');
+		expect(body.receivable.claims).toEqual([{ ...STATUS.claims[0], yours: true }, STATUS.claims[1]]);
+	});
+
+	it('a demo session is read-only on every write route, so it is never marked', async () => {
+		reg.session = { tenantId: 'demo-tenant', isDemo: true };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: ['claim-a', 'claim-b'] });
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(reg.owns).not.toHaveBeenCalled();
+		expect(JSON.stringify(body)).not.toContain('yours');
+	});
+
+	it('the tenant ID is compared on the server and never sent back', async () => {
+		reg.session = { tenantId: 'tenant-first-lender' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: ['claim-a'] });
+		reg.status.mockResolvedValue(STATUS);
+		const { body } = await call(ID);
+		expect(JSON.stringify(body)).not.toMatch(/tenant/i);
+	});
+
+	it('the owner of a record with a transport document number gets both the mark and their own copy', async () => {
+		reg.session = { tenantId: 'tenant-client' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: [] });
+		reg.own.mockResolvedValue('MAEU 0123-456');
+		reg.status.mockResolvedValue({ ...STATUS, details: { transportDoc: { answer: 'number', type: 'bill_of_lading', commitment: { kid: 'tdc1-abcdefabcdef', mac: 'c'.repeat(64) } } } });
+		const { body } = await call(ID);
+		expect(body.receivable.yours).toBe(true);
+		expect(body.receivable.transportDocNumber).toBe('MAEU 0123-456');
+	});
 });
 
 describe('lookup: the transport document number', () => {

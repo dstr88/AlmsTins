@@ -15,6 +15,7 @@ import * as noticesCopy from '../../src/lib/receivables/copy/notices';
 import * as planCopy from '../../src/lib/receivables/copy/plan';
 import * as confirmRetiredCopy from '../../src/lib/receivables/copy/confirmRetired';
 import * as transportDocCopy from '../../src/lib/receivables/copy/transportDoc';
+import * as ownerActionsCopy from '../../src/lib/receivables/copy/ownerActions';
 import { BRIGHT_LINE_RULES, brightLineViolations } from '../helpers/brightLineWording';
 import { TERMS } from '../../src/lib/verifyTerms';
 
@@ -37,6 +38,7 @@ const COPY_MODULES: Record<string, Record<string, unknown>> = {
 	notices: noticesCopy,
 	plan: planCopy,
 	confirmRetired: confirmRetiredCopy,
+	ownerActions: ownerActionsCopy,
 };
 
 /** Every string in a copy value, with its path. null (a "show nothing" slot) is skipped. */
