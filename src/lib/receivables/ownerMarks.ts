@@ -22,6 +22,9 @@ export interface ViewerOwnership {
 	receivable: boolean;
 	/** The claims on it that the caller's account registered. */
 	claimIds: readonly string[];
+	/** The answers and statements on it stored under the caller's account: the ones it asked for
+	 *  through a request link, and the ones it typed. Read by the public view, never marked. */
+	answerIds?: readonly string[];
 }
 
 /** No session, a demo session, or a failed read: the caller is treated as a stranger. */

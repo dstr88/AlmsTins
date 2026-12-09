@@ -1,0 +1,7 @@
+/* PublicView — presentation only.
+   Markup comes from publicView.ts (answerTextHtml, limitedNoteHtml). Nothing here encodes logic:
+   whether a record is the public view is decided by the lookup. The note spans the whole row
+   when it sits inside a facts grid. */
+
+.rcv-withheld { color: var(--text-muted); white-space: nowrap; }
+.rcv-limited-note { grid-column: 1 / -1; font-size: .72rem; color: var(--text-muted); margin-top: .45rem; }

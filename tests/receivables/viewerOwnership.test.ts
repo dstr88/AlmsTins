@@ -63,16 +63,32 @@ afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('viewerOwnership', () => {
 	it('the account that recorded the receivable holds the receivable and no claim', async () => {
-		expect(await reg.viewerOwnership(RID, CLIENT)).toEqual({ receivable: true, claimIds: [] });
+		expect(await reg.viewerOwnership(RID, CLIENT)).toEqual({ receivable: true, claimIds: [], answerIds: [] });
 	});
 
 	it('each lender holds its own claim only, and not the receivable', async () => {
-		expect(await reg.viewerOwnership(RID, FIRST)).toEqual({ receivable: false, claimIds: ['claim-a'] });
-		expect(await reg.viewerOwnership(RID, SECOND)).toEqual({ receivable: false, claimIds: ['claim-b'] });
+		expect(await reg.viewerOwnership(RID, FIRST)).toEqual({ receivable: false, claimIds: ['claim-a'], answerIds: [] });
+		expect(await reg.viewerOwnership(RID, SECOND)).toEqual({ receivable: false, claimIds: ['claim-b'], answerIds: [] });
 	});
 
 	it('a signed-in stranger holds nothing', async () => {
-		expect(await reg.viewerOwnership(RID, STRANGER)).toEqual({ receivable: false, claimIds: [] });
+		expect(await reg.viewerOwnership(RID, STRANGER)).toEqual({ receivable: false, claimIds: [], answerIds: [] });
+	});
+
+	it('the answers stored under an account are its own: the ones it asked for, on this record only', async () => {
+		const answer = (id: string, tenant: string, over: Record<string, unknown> = {}) => fake.seed('receivable_attestations', {
+			id, receivable_id: RID, tenant_id: tenant, role: 'buyer', label: 'Bigco Plc',
+			statement: 'Confirms invoice INV-7001. Answered by Pat Example via a single-use link.', attested_at: '2026-01-02',
+			manifest_json: '{}', signature_json: null, digest: 'f'.repeat(64), anchor_json: null, source: 'debtor_confirmation',
+			created_at: '2026-01-02 10:00:00',
+			...over,
+		});
+		answer('ans-stranger', STRANGER);                       // a lender who asked the debtor and has no claim yet
+		answer('ans-first', FIRST);
+		answer('ans-elsewhere', STRANGER, { receivable_id: OTHER_RID });
+		expect(await reg.viewerOwnership(RID, STRANGER)).toEqual({ receivable: false, claimIds: [], answerIds: ['ans-stranger'] });
+		expect(await reg.viewerOwnership(RID, FIRST)).toEqual({ receivable: false, claimIds: ['claim-a'], answerIds: ['ans-first'] });
+		expect(await reg.viewerOwnership(RID, SECOND)).toEqual({ receivable: false, claimIds: ['claim-b'], answerIds: [] });
 	});
 
 	it('no tenant: nothing, and the database is never asked', async () => {
@@ -81,11 +97,11 @@ describe('viewerOwnership', () => {
 		expect(fake.log.length).toBe(before);
 	});
 
-	it('both reads carry the tenant as a bound argument', async () => {
+	it('every read carries the tenant as a bound argument', async () => {
 		const before = fake.log.length;
 		await reg.viewerOwnership(RID, FIRST);
 		const ran = fake.log.slice(before);
-		expect(ran).toHaveLength(2);
+		expect(ran).toHaveLength(3);
 		for (const s of ran) {
 			expect(s.sql).toMatch(/tenant_id = \?/);
 			expect(s.args).toContain(FIRST);

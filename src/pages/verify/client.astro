@@ -269,6 +269,8 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     import { anchorAfterWrite } from '@/lib/receivables/client/anchorAfterWrite';
     import { copyText } from '@/lib/receivables/client/copyText';
     import { statusPillHtml } from '@/components/receivables/StatusPill/statusPill';
+    import { limitedNoteHtml } from '@/components/receivables/PublicView/publicView';
+    import { NOT_IN_PUBLIC_VIEW } from '@/lib/receivables/copy/publicView';
     const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
     const val = (id: string) => ($(id)?.value ?? '').trim();
     function esc(s: unknown) {
@@ -343,8 +345,8 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
       const f = (k: string, v: string) => `<div><div class="fact__k">${esc(k)}</div><div class="fact__v">${esc(v)}</div></div>`;
       document.getElementById('t-facts')!.innerHTML =
         f('Debtor', r.buyer) + f('Invoice', r.invoiceNo) + f('Face value', money(face, ccy)) +
-        f('Terms', r.terms || 'not stated') + f('Due', r.dueDate || 'not stated') +
-        f('Status', String(r.lifecycle || '').replace(/_/g, ' ') || 'created');
+        f('Terms', r.terms || (r.limited ? NOT_IN_PUBLIC_VIEW : 'not stated')) + f('Due', r.dueDate || 'not stated') +
+        f('Status', String(r.lifecycle || '').replace(/_/g, ' ') || 'created') + limitedNoteHtml(r);
 
       const pct = face > 0 ? Math.min(100, Math.max(0, (claimed / face) * 100)) : 0;
       (document.getElementById('t-bar') as HTMLElement).style.width = pct + '%';
