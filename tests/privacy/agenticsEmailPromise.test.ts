@@ -49,8 +49,8 @@ describe('the Agentics email line in the privacy policy', () => {
     expect(agentics.letter.why).toContain('only email we will send until your vault opens');
   });
 
-  it('is in version 1.18 (1.3 added Agentics, 1.4 the unmatched-payment email, 1.5 keeps step with the Agreement, 1.6 says what else is kept about an account, 1.7 describes the Verify welcome emails, 1.8 an address checked on the Verify page, 1.9 the pre-send check counted per day, 1.10 the answered-link window and the approved contracts sent to GoPlus, 1.11 update requests, the client emails on a lender action and the email statement, 1.12 keeps step with the Agreement on B.10, 1.13 and 1.14 with its B.10.12(c), online billing, 1.15 the delegate contract sent to GoPlus, 1.16 the European Central Bank rate file, 1.17 the purpose of that file reworded from a trade to a record; the date is held by agenticsPolicyV13.test.ts)', () => {
-    for (const [lang, body] of Object.entries(bodies)) expect(body, lang).toMatch(/<strong>Vers(?:ion|ión) ?:?<\/strong> 1\.18/);
+  it('is in version 1.19 (1.3 added Agentics, 1.4 the unmatched-payment email, 1.5 keeps step with the Agreement, 1.6 says what else is kept about an account, 1.7 describes the Verify welcome emails, 1.8 an address checked on the Verify page, 1.9 the pre-send check counted per day, 1.10 the answered-link window and the approved contracts sent to GoPlus, 1.11 update requests, the client emails on a lender action and the email statement, 1.12 keeps step with the Agreement on B.10, 1.13 and 1.14 with its B.10.12(c), online billing, 1.15 the delegate contract sent to GoPlus, 1.16 the European Central Bank rate file, 1.17 the purpose of that file reworded from a trade to a record; the date is held by agenticsPolicyV13.test.ts)', () => {
+    for (const [lang, body] of Object.entries(bodies)) expect(body, lang).toMatch(/<strong>Vers(?:ion|ión) ?:?<\/strong> 1\.19/);
   });
 });
 
