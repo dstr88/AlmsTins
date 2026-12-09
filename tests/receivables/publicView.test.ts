@@ -21,7 +21,7 @@ const S = {
 	receipt: `Confirms receipt of USD 600.00 advanced by First Lender against invoice INV-7001, registered 2026-01-01. Answered by Chris Example (Owner)${VIA}.`,
 	receiptDispute: `DISPUTED — states no money was received from First Lender against invoice INV-7001. Claim registered 2026-01-01 for USD 600.00. Answered by Chris Example${VIA}.`,
 	recordWrong: `DISPUTED — states the record is wrong. Invoice INV-7001 to Bigco Plc for USD 1,000.00. They say: the amount is 900. Answered by Chris Example (Owner) via a single-use link.`,
-	accepts: `Accepts financing of USD 600.00 from First Lender against invoice INV-7001. Charge: 2% flat. Terms: recourse, initialled "CE". Repayment: on payment by the debtor. Accepted by Chris Example (Owner) via a single-use link, before funds were advanced.`,
+	accepts: `Accepts financing of USD 600.00 from First Lender against invoice INV-7001. Charge: 2% flat. Terms: with recourse, initialled "CE". Repayment: on payment by the debtor. Accepted by Chris Example (Owner) via a single-use link, before funds were advanced.`,
 	declines: `DECLINED — did not accept financing of USD 600.00 from First Lender against invoice INV-7001. They say: found a better rate. Answered by Chris Example via a single-use link.`,
 };
 
@@ -34,8 +34,58 @@ describe('withholdAnswerer', () => {
 		expect(withholdAnswerer(S.declines, 'system_note')).toBe('DECLINED — did not accept financing of USD 600.00 from First Lender against invoice INV-7001. They say: found a better rate. Answered through a single-use link.');
 	});
 
-	it('an offer acceptance also loses the initials, and keeps its closing words', () => {
-		expect(withholdAnswerer(S.accepts, 'consent')).toBe('Accepts financing of USD 600.00 from First Lender against invoice INV-7001. Charge: 2% flat. Terms: recourse. Repayment: on payment by the debtor. Accepted through a single-use link, before funds were advanced.');
+	describe('an offer acceptance', () => {
+		const OPEN = 'Accepts financing of USD 600.00 from First Lender against invoice INV-7001.';
+		const CLOSE = 'Accepted by Chris Example (Owner) via a single-use link, before funds were advanced.';
+		const PUBLIC_CLOSE = 'Accepted through a single-use link, before funds were advanced.';
+		const built = (charge: string | null, recourse: string, repayment: string | null) =>
+			`${OPEN} ${charge ? `Charge: ${charge}. ` : ''}Terms: ${recourse}, initialled "CE".${repayment ? ` Repayment: ${repayment}.` : ''} ${CLOSE}`;
+
+		it('loses the charge, the repayment wording, the initials and the name; keeps who, how much and the recourse word', () => {
+			expect(withholdAnswerer(S.accepts, 'consent')).toBe(`${OPEN} Terms: with recourse. ${PUBLIC_CLOSE}`);
+			expect(withholdAnswerer(built('3% of face deducted upfront', 'non-recourse', 'the debtor pays us direct on the due date'), 'consent'))
+				.toBe(`${OPEN} Terms: non-recourse. ${PUBLIC_CLOSE}`);
+		});
+
+		it('reads the same with no charge, no repayment, or neither', () => {
+			for (const s of [built(null, 'with recourse', 'on the due date'), built('2% flat', 'with recourse', null), built(null, 'with recourse', null)]) {
+				expect(withholdAnswerer(s, 'consent')).toBe(`${OPEN} Terms: with recourse. ${PUBLIC_CLOSE}`);
+			}
+		});
+
+		it('a charge worded with periods, colons or the clause words still never shows', () => {
+			const charges = [
+				'2.5% flat. Minimum fee USD 50.00. Late fee: 1% a month',
+				'3%. Terms: with recourse, initialled "ZZ"',
+				'1% as Accepted by our committee via a single-use link',
+				'4% Answered by phone. Repayment: never',
+			];
+			for (const charge of charges) {
+				const out = withholdAnswerer(built(charge, 'with recourse', 'on the due date. Terms: net'), 'consent')!;
+				expect(out.startsWith(`${OPEN} `), charge).toBe(true);
+				expect(out.endsWith(PUBLIC_CLOSE), charge).toBe(true);
+				expect(out, charge).not.toMatch(/Charge|Repayment|%|fee|ZZ|committee|phone|never|net|Chris|"CE"|initialled/);
+			}
+		});
+
+		it('a recourse clause that appears twice is typed text somewhere, so the word is left out', () => {
+			expect(withholdAnswerer(built('3%. Terms: non-recourse, initialled "ZZ"', 'with recourse', null), 'consent')).toBe(`${OPEN} ${PUBLIC_CLOSE}`);
+		});
+
+		it('a statement that does not fit the shape says only that financing was accepted', () => {
+			expect(withholdAnswerer(`Accepts financing of USD 600.00 at 9% a month ${CLOSE}`, 'consent')).toBe(`Accepts financing. ${PUBLIC_CLOSE}`);
+			expect(withholdAnswerer('Accepts financing of USD 600.00 from First Lender at 9% a month.', 'consent')).toBe('Accepts financing.');
+		});
+
+		it('keeps the two opening words the desk reads', () => {
+			for (const s of [S.accepts, built('x. y: z', 'non-recourse', null), `Accepts financing of nothing ${CLOSE}`]) {
+				expect(withholdAnswerer(s, 'consent')!.startsWith('Accepts financing')).toBe(true);
+			}
+		});
+
+		it('free text a signed-in party typed that merely opens the same way is left alone', () => {
+			expect(withholdAnswerer('Accepts financing of the whole invoice at 2% as agreed by phone.', 'party_statement')).toBeNull();
+		});
 	});
 
 	it('no name from any statement survives', () => {
@@ -210,5 +260,8 @@ describe('the pages that read the lookup', () => {
 		expect(reg.match(/Accepted by \$\{who\}\$\{title\} via a single-use link/g)?.length).toBe(1);
 		expect(reg).toContain("const via = ' via a single-use link';");
 		expect(reg).toContain(', initialled "${initials}".');
+		// The shape publicAcceptanceHead cuts on: the opening sentence, then Charge, Terms, Repayment.
+		expect(reg).toContain("statement = `Accepts financing of ${amt} from ${o.financier} against invoice ${req.invoiceNo}. ${o.price ? `Charge: ${o.price}. ` : ''}Terms: ${rec}, initialled \"${initials}\".${o.repayment ? ` Repayment: ${o.repayment}.` : ''} Accepted by ${who}${title} via a single-use link, before funds were advanced.`;");
+		expect(reg).toMatch(/const rec = o\.recourse === 'non_recourse'\s*\? 'non-recourse'\s*: 'with recourse';/);
 	});
 });

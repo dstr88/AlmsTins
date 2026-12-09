@@ -173,6 +173,41 @@ describe('lookup: the public view (how much of the record a caller gets)', () =>
 		expect(JSON.stringify(body)).not.toMatch(/12345678|cocoa|Net 30|Incoterm|Chris Example/);
 	});
 
+	describe('an accepted offer', () => {
+		const ACCEPTED = 'Accepts financing of USD 600.00 from First Lender against invoice INV-7001. Charge: 3% of face deducted upfront. Terms: with recourse, initialled "CE". Repayment: the debtor pays us direct on the due date. Accepted by Chris Example (Owner) via a single-use link, before funds were advanced.';
+		const WITH_OFFER = { ...FULL, attestations: [{ id: 'acc1', role: 'supplier', label: 'Acme Supplies Ltd', class: 'consent', statement: ACCEPTED }] };
+		const PUBLIC = 'Accepts financing of USD 600.00 from First Lender against invoice INV-7001. Terms: with recourse. Accepted through a single-use link, before funds were advanced.';
+
+		it('signed out, and signed in as a stranger: no charge, no repayment wording, no initials, no name', async () => {
+			for (const session of [null, { tenantId: 'tenant-stranger' }]) {
+				reg.session = session;
+				reg.status.mockResolvedValue(WITH_OFFER);
+				const { body } = await call(ID);
+				expect(body.receivable.attestations[0].statement).toBe(PUBLIC);
+				expect(JSON.stringify(body)).not.toMatch(/3% of face|pays us direct|Charge|Repayment|"CE"|Chris Example/);
+			}
+		});
+
+		it('the lender who made the offer reads it whole, before any claim', async () => {
+			reg.session = { tenantId: 'tenant-offering-lender' };
+			reg.owns.mockResolvedValue({ receivable: false, claimIds: [], answerIds: ['acc1'] });
+			reg.status.mockResolvedValue(WITH_OFFER);
+			const { body } = await call(ID);
+			expect(body.receivable.attestations[0].statement).toBe(ACCEPTED);
+			expect(body.receivable.limited).toBe(true);
+		});
+
+		it('the account that recorded the receivable, and a lender with a claim, read it whole', async () => {
+			for (const own of [{ receivable: true, claimIds: [] }, { receivable: false, claimIds: ['claim-a'] }]) {
+				reg.session = { tenantId: 'tenant-insider' };
+				reg.owns.mockResolvedValue(own);
+				reg.status.mockResolvedValue(WITH_OFFER);
+				const { body } = await call(ID);
+				expect(body.receivable.attestations[0].statement).toBe(ACCEPTED);
+			}
+		});
+	});
+
 	it('the account that recorded it gets the whole record', async () => {
 		reg.session = { tenantId: 'tenant-client' };
 		reg.owns.mockResolvedValue({ receivable: true, claimIds: [] });

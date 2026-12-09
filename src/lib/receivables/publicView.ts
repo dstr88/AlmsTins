@@ -11,9 +11,10 @@
  *             the debtor's reference, the transport document answer (never its number), what
  *             each answer said and which party gave it, the verification history, the counts;
  *   left out  payment instructions, goods, invoice and delivery dates, terms, added contract
- *             fields, the name of the person who confirmed receipt, and the name, role and
- *             initials of whoever answered a request link (except on an answer the caller's
- *             own account asked for).
+ *             fields, the name of the person who confirmed receipt, the charge and repayment
+ *             wording of an offer the client accepted, and the name, role and initials of
+ *             whoever answered a request link (all three kept on an answer the caller's own
+ *             account asked for).
  *
  * Nothing stored changes. The signed records keep every word, so a proof file an insider
  * downloads still verifies. A trimmed answer carries `limited: true`, and a statement with its
@@ -39,8 +40,36 @@ const VIA = ' via a single-use link';
 /** An offer acceptance also quotes the client's initials (at most 8 characters). */
 const INITIALS = /, initialled "[\s\S]{1,8}"(?=\.)/;
 
+/** How respondToOffer opens an acceptance. The desk reads the first two words, so they stay. */
+const ACCEPTANCE = 'Accepts financing of ';
+/** The recourse clause, which the client initials. Exactly one in a genuine acceptance. */
+const RECOURSE = /Terms: (non-recourse|with recourse), initialled "/g;
+
 /**
- * The statement with its answerer left out, or null when it names none.
+ * The part of an offer acceptance an outsider reads, up to (not including) the "Accepted ..."
+ * clause: financing was accepted, for how much, from which lender, against which invoice, and
+ * whether with recourse. The charge and the repayment wording are the lender's own free text and
+ * are left out.
+ *
+ * respondToOffer writes: "Accepts financing of <amount> from <lender> against invoice <no>.
+ * [Charge: <text>. ]Terms: <recourse>, initialled "<x>".[ Repayment: <text>.] Accepted by ...".
+ * The opening sentence is kept up to the FIRST of ". Charge: ", " Terms: " or " Repayment: ", so
+ * it always stops before the charge however the charge is worded. The recourse word is kept only
+ * when the clause appears exactly once; a second one can only come from typed text. A statement
+ * that does not fit says "Accepts financing." and no more. Only first positions and the two fixed
+ * recourse words are read from the statement, so the whole of it can be passed in.
+ */
+function publicAcceptanceHead(statement: string): string {
+	const cuts = [statement.indexOf('. Charge: ') + 1, statement.indexOf(' Terms: '), statement.indexOf(' Repayment: ')].filter((i) => i > 0);
+	const opening = cuts.length ? statement.slice(0, Math.min(...cuts)).trimEnd() : '';
+	const head = opening.endsWith('.') ? opening : 'Accepts financing.';
+	const recourse = [...statement.matchAll(RECOURSE)];
+	return recourse.length === 1 && head !== 'Accepts financing.' ? `${head} Terms: ${recourse[0][1]}.` : head;
+}
+
+/**
+ * The statement with its answerer left out, or null when it names none. An offer acceptance also
+ * loses its charge and repayment wording (publicAcceptanceHead).
  *
  * The cut starts at the FIRST "Answered by" / "Accepted by" and runs to the LAST "via a
  * single-use link" after it, so a name can never survive it; an answer whose own free text
@@ -50,14 +79,17 @@ const INITIALS = /, initialled "[\s\S]{1,8}"(?=\.)/;
  */
 export function withholdAnswerer(statement: string, cls?: string): string | null {
 	const s = String(statement ?? '');
+	const typed = cls === 'party_statement' || cls === 'diligence';
+	const acceptance = s.startsWith(ACCEPTANCE);
 	const m = NAMED.exec(s);
-	if (!m) return null;
+	// A system acceptance always names who accepted. One that somehow does not still loses its charge.
+	if (!m) return acceptance && !typed ? publicAcceptanceHead(s) : null;
 	const rest = s.slice(m.index + m[0].length);
 	const k = rest.lastIndexOf(VIA);
-	if ((cls === 'party_statement' || cls === 'diligence') && k < 0) return null;
-	const head = s.slice(0, m.index).replace(INITIALS, '');
+	if (typed && k < 0) return null;
 	const tail = k >= 0 ? rest.slice(k + VIA.length) : '.';
-	return `${head}${m[1]} ${THROUGH_A_LINK}${tail}`;
+	if (acceptance) return `${publicAcceptanceHead(s)} Accepted ${THROUGH_A_LINK}${tail}`;
+	return `${s.slice(0, m.index).replace(INITIALS, '')}${m[1]} ${THROUGH_A_LINK}${tail}`;
 }
 
 type Rec = Record<string, unknown>;

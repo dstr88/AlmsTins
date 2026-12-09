@@ -7,6 +7,8 @@ import * as terms from '../../src/i18n/termsOfService';
 /**
  * Privacy Policy v1.18 (Dec 9, 2026), Section 3.1 and its cross-references in Sections 2, 3.3
  * and 4: someone who only holds a receivable's ID sees a public view, not the whole record.
+ * v1.19 (the same day) adds an accepted offer's charge and repayment wording to what the public
+ * view leaves out, and the User Agreement's B.10.11 describes the public view.
  * The rule itself is src/lib/receivables/publicView.ts (tests/receivables/publicView.test.ts);
  * this file holds the policy to it in English, Spanish and French.
  */
@@ -14,7 +16,7 @@ import * as terms from '../../src/i18n/termsOfService';
 const bodies = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body } as const;
 const source = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
 
-describe('Privacy Policy v1.18: the public view of a receivables record', () => {
+describe('Privacy Policy v1.18 and v1.19: the public view of a receivables record', () => {
 	it('no language still says the whole record, or the payment instructions, go to anyone holding the ID', () => {
 		expect(bodies.en).not.toContain('can view that record without an account, including names, amounts, payment instructions');
 		expect(bodies.en).not.toContain('shown to anyone holding its ID');
@@ -27,11 +29,13 @@ describe('Privacy Policy v1.18: the public view of a receivables record', () => 
 
 	it('Section 3.1 says what the public view holds, what it leaves out, and who sees the rest', () => {
 		expect(bodies.en).toContain("Anyone who has a receivable's ID can see a public view of that record without an account:");
-		expect(bodies.en).toContain('The public view leaves out the payment instructions, the description of goods or services, the invoice and delivery dates, the payment terms, any fields you added, the attached files, and the name, role and initials of a person who answered a request link.');
+		expect(bodies.en).toContain('The public view leaves out the payment instructions, the description of goods or services, the invoice and delivery dates, the payment terms, any fields you added, the charge and repayment wording of a financing offer the client accepted, the attached files, and the name, role and initials of a person who answered a request link.');
 		expect(bodies.en).toContain('The account that recorded the receivable, and an account with a claim on it, also see those details and names.');
-		expect(bodies.en).toContain('An account that sent a request link also sees the name, role and initials on the answer to it.');
-		expect(bodies.es).toContain('Una cuenta que envió un enlace de solicitud también ve el nombre, el cargo y las iniciales en la respuesta a ese enlace.');
-		expect(bodies.fr).toContain('Un compte qui a envoyé un lien de demande voit aussi le nom, la fonction et les initiales figurant dans la réponse à ce lien.');
+		expect(bodies.en).toContain('An account that sent a request link also sees the whole answer to it, including the name, role and initials.');
+		expect(bodies.es).toContain('Una cuenta que envió un enlace de solicitud también ve completa la respuesta a ese enlace, incluidos el nombre, el cargo y las iniciales.');
+		expect(bodies.es).toContain('el cargo cobrado y la forma de reembolso de una oferta de financiación que el cliente aceptó,');
+		expect(bodies.fr).toContain('Un compte qui a envoyé un lien de demande voit aussi la réponse entière à ce lien, y compris le nom, la fonction et les initiales.');
+		expect(bodies.fr).toContain("les frais et les modalités de remboursement d'une offre de financement que le client a acceptée,");
 		expect(bodies.en).toContain('appear in the public view as typed.');
 		expect(bodies.es).toContain('una vista pública de ese registro:');
 		expect(bodies.es).toContain('La vista pública no incluye las instrucciones de pago,');
@@ -56,11 +60,11 @@ describe('Privacy Policy v1.18: the public view of a receivables record', () => 
 		expect(bodies.fr).toContain("montrer la vue publique d'une fiche de créance");
 	});
 
-	it('both documents are version 1.18, in effect December 9, 2026', () => {
+	it('both documents are version 1.19, in effect December 9, 2026', () => {
 		for (const doc of [policy, terms]) {
-			expect(doc.en.body).toMatch(/December 9, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.18/);
-			expect(doc.es.body).toMatch(/9 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.18/);
-			expect(doc.fr.body).toMatch(/9 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.18/);
+			expect(doc.en.body).toMatch(/December 9, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.19/);
+			expect(doc.es.body).toMatch(/9 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.19/);
+			expect(doc.fr.body).toMatch(/9 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.19/);
 		}
 	});
 
@@ -69,6 +73,32 @@ describe('Privacy Policy v1.18: the public view of a receivables record', () => 
 		expect(entry).toContain('section 3.1');
 		expect(entry).toContain('a public view');
 		expect(entry).toContain("The User Agreement's wording is unchanged.");
+	});
+
+	it('User Agreement B.10.11 (v1.19) describes the public view and no longer says "nothing about who you or your client are"', () => {
+		const t = { en: terms.en.body, es: terms.es.body, fr: terms.fr.body };
+		expect(t.en).not.toContain('nothing about who you or your client are');
+		expect(t.es).not.toContain('nada sobre quién es usted ni su cliente');
+		expect(t.fr).not.toContain('rien sur qui vous êtes ni sur votre client');
+		expect(t.en).toContain('Another financier who checks sees the public view of the record: the names on it as they were typed, what is claimed against the receivable and its remaining headroom. Almstins does not verify those names and never says who anyone is. The public view leaves out the payment instructions, other contract details, the charge of an accepted offer and the names of the people who answered; the Privacy Policy (Section 3.1) says what it holds and who sees the rest.');
+		expect(t.es).toContain('Otro financiador que consulta ve la vista pública del registro: los nombres que figuran en él tal como se escribieron, lo reclamado contra la cuenta por cobrar y su margen restante. Almstins no verifica esos nombres y nunca dice quién es nadie. La vista pública no incluye las instrucciones de pago, otros datos del contrato, el cargo de una oferta aceptada ni los nombres de las personas que respondieron; la Política de Privacidad (Sección 3.1) indica qué contiene y quién ve el resto.');
+		expect(t.fr).toContain("Un autre financeur qui consulte voit la vue publique du registre : les noms qui y figurent tels qu'ils ont été saisis, ce qui est revendiqué sur la créance et sa marge restante. Almstins ne vérifie pas ces noms et ne dit jamais qui est qui. La vue publique ne comprend pas les instructions de paiement, les autres détails du contrat, les frais d'une offre acceptée ni les noms des personnes qui ont répondu ; la Politique de Confidentialité (Section 3.1) indique ce qu'elle contient et qui voit le reste.");
+		// The rest of B.10.11 is as it was.
+		expect(t.en).toContain('<strong>B.10.11 Who can see a Record.</strong> A Receivable ID cannot be guessed, and holding it is the permission to look: anyone you give it to can check the receivable, without an account and without asking you. Another financier who checks sees the public view');
+		expect(t.en).toContain('says what it holds and who sees the rest. Giving out a Receivable ID is your choice (P.4(c)). Any signed-in account that holds an ID can look the receivable up; there is no list of authorized financiers.');
+	});
+
+	it('the site changelog says what v1.19 changed in each document', () => {
+		const entry = source('src/pages/changelog.astro').split('Privacy Policy version 1.19 and User Agreement version 1.19 are in effect')[1]?.split('</article>')[0] ?? '';
+		expect(entry).toContain('section B.10.11');
+		expect(entry).toContain('nothing about who you or your client are');
+		expect(entry).toContain('section 3.1');
+		expect(entry).toContain('charge and repayment wording');
+	});
+
+	it('the rule drops an accepted offer\'s charge and repayment wording, as the policy says', () => {
+		const rule = source('src/lib/receivables/publicView.ts');
+		expect(rule).toContain("statement.indexOf('. Charge: ') + 1, statement.indexOf(' Terms: '), statement.indexOf(' Repayment: ')");
 	});
 
 	it('the policy lists nothing the rule does not do: every left-out field is one the rule drops', () => {
