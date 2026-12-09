@@ -23,8 +23,8 @@ const CARDS = [
     note: 'Optional. Nobody needs an account for the confirmations below.',
   },
   {
-    h: 'New deal',
-    p: 'Where a deal starts. Client, debtor, invoice number and face value are required; everything else is whatever the contract in front of you says. "+ Add a field" takes anything we did not anticipate.',
+    h: 'New client',
+    p: 'Where a deal starts. Client, debtor, invoice number, face value and an answer to the transport document question are required; everything else is whatever the contract in front of you says. "+ Add a field" takes anything we did not anticipate.',
     note: 'On save the record is signed, given an ID, timestamped to Bitcoin, and loaded below.',
   },
   {
@@ -233,7 +233,7 @@ const LIMITS = [
       <h2>The flow, start to finish</h2>
       <p class="sub">Your client is across the desk with his paperwork. Everything below happens on one page.</p>
       <ol class="flow">
-        <li><div class="fn">1</div><div><b>Record the deal</b><span>New deal. Four required fields, then whatever else the contract says.</span></div></li>
+        <li><div class="fn">1</div><div><b>Record the deal</b><span>New client. Four required fields and the transport document question, then whatever else the contract says.</span></div></li>
         <li><div class="fn">2</div><div><b>Attach the papers</b><span>The promissory note or contract. Fingerprinted on upload.</span></div></li>
         <li><div class="fn">3</div><div><b>Ask the debtor to confirm</b><span>Creates a link. Send it. They read the papers and answer. No account.</span></div></li>
         <li><div class="fn">4</div><div><b>Decide</b><span>Headroom, the debtor's answer, and the paperwork are all on screen together.</span></div></li>

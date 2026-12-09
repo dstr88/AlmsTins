@@ -14,6 +14,7 @@ import * as agingCopy from '../../src/lib/receivables/copy/aging';
 import * as noticesCopy from '../../src/lib/receivables/copy/notices';
 import * as planCopy from '../../src/lib/receivables/copy/plan';
 import * as confirmRetiredCopy from '../../src/lib/receivables/copy/confirmRetired';
+import * as transportDocCopy from '../../src/lib/receivables/copy/transportDoc';
 import { BRIGHT_LINE_RULES, brightLineViolations } from '../helpers/brightLineWording';
 import { TERMS } from '../../src/lib/verifyTerms';
 
@@ -556,5 +557,33 @@ describe('the S4 changelog day', () => {
 		expect(day).not.toContain('—');
 		expect(brightLineViolations(day)).toEqual([]);
 		expect(day).not.toMatch(/\b(fraud\w*|blocked|accus\w*)\b/i);
+	});
+});
+
+// The transport document question became required with PR #135 (Nov 27, 2026), but the desk and the
+// guide went on saying only four fields were. A line that counts what is required names it too.
+describe('the desk and the guide name everything the intake requires', () => {
+	const read = (p: string) => readFileSync(fileURLToPath(new URL(`../../${p}`, import.meta.url)), 'utf8').replace(/\s+/g, ' ');
+	const desk = read('src/pages/verify/desk.astro');
+	const guide = read('src/pages/verify/guide.astro');
+
+	it('the desk card names the transport document question beside its four marked fields', () => {
+		expect(desk).toContain('Only the four marked fields and the transport document question are required');
+		expect(desk.match(/<span class="req">required<\/span>/g)).toHaveLength(4);
+		expect(transportDocCopy.TRANSPORT_DOC_HINT).toMatch(/^Required\./);
+	});
+
+	it('the guide names it in the New client section and in the numbered flow', () => {
+		expect(guide).toContain('face value and an answer to the transport document question are required');
+		expect(guide).toContain('Four required fields and the transport document question');
+	});
+
+	it('neither page still calls the New client card "New deal"', () => {
+		for (const page of [desk, guide]) expect(page).not.toContain('New deal');
+		expect(desk).toContain('<h2>New client</h2>');
+	});
+
+	it('the number placeholder points at the transport document, not the invoice', () => {
+		expect(transportDocCopy.TRANSPORT_DOC_NUMBER_PLACEHOLDER).toBe('The number printed on the document');
 	});
 });

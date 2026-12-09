@@ -537,7 +537,8 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       <h2>New client</h2>
       <p class="hint">
         He is across the desk with his paperwork. Three steps, all on this card. Only the four
-        marked fields are required; fill in whatever the contract in front of you says.
+        marked fields and the transport document question are required; fill in whatever else the
+        contract in front of you says.
       </p>
 
       <div class="modes" id="modes">
@@ -1943,7 +1944,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
         const j = await r.json();
         const rows = j.receivables ?? [];
         if (!j.ok || !rows.length) {
-          box.innerHTML = '<p class="muted" style="margin-top:.6rem">Nothing recorded yet. Start with New deal above.</p>';
+          box.innerHTML = '<p class="muted" style="margin-top:.6rem">Nothing recorded yet. Start with New client above.</p>';
           return;
         }
         book = rows;
@@ -1962,7 +1963,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       renderUpdatesBanner();
 
       if (!rows.length) {
-        const why = updatedOnly ? 'No unseen updates.' : q ? 'Nothing matches that.' : 'Nothing recorded yet. Start with New deal above.';
+        const why = updatedOnly ? 'No unseen updates.' : q ? 'Nothing matches that.' : 'Nothing recorded yet. Start with New client above.';
         box.innerHTML = `<p class="muted" style="margin-top:.6rem">${why}</p>`;
         return;
       }
