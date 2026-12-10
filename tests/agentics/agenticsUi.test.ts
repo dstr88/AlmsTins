@@ -488,6 +488,7 @@ describe('the files under src/components/agentics and src/pages/dashboard/agenti
       'src/components/agentics/FeedPage.tsx',
       'src/components/agentics/LedgerPanel.tsx',
       'src/components/agentics/MoneySources.tsx',
+      'src/components/agentics/PlanBilling.tsx',
       'src/components/agentics/PlanMeter.tsx',
       'src/components/agentics/RegistryPanel.tsx',
       'src/components/agentics/RemoveAgent.tsx',

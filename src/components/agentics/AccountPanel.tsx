@@ -13,15 +13,27 @@ import { send } from './client';
 import { copy } from './copy';
 import { AFTER_DELETE_PATH } from './paths';
 import { ConfirmRemove, Status } from './ui';
+import PlanBilling, { type PlanBillingProps } from './PlanBilling';
+import type { PlanName } from '@/lib/agentVault/entitlements';
+import { AGENTICS_PAID_SIZES } from '@/lib/agentVault/plans';
 
 export interface AccountPanelProps {
   /** The address the person signed in with, or null when the sign-in has none. */
   email: string | null;
   /** The plan the account is on. */
-  plan?: 'free' | 'unlimited';
+  plan?: PlanName;
+  /** What the Plan card offers. Absent: the card says how to ask. */
+  billing?: PlanBillingProps;
 }
 
-export default function AccountPanel({ email, plan = 'free' }: AccountPanelProps) {
+/** The account's plan in one line. */
+function planLine(plan: PlanName): string {
+  if (plan === 'unlimited') return copy.account.planUnlimited;
+  if (plan === 'free') return copy.account.plan;
+  return copy.account.planPaid(AGENTICS_PAID_SIZES[plan].wallets);
+}
+
+export default function AccountPanel({ email, plan = 'free', billing }: AccountPanelProps) {
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -54,10 +66,21 @@ export default function AccountPanel({ email, plan = 'free' }: AccountPanelProps
         </div>
         <p className="ag-hint">{email ?? copy.account.noEmail}</p>
         <p className="ag-hint">
-          {copy.account.planLabel}: {plan === 'unlimited' ? copy.account.planUnlimited : copy.account.plan}
+          {copy.account.planLabel}: {planLine(plan)}
         </p>
         <p className="ag-hint">{copy.account.products}</p>
       </section>
+
+      {plan === 'unlimited' ? null : (
+        <section className="ag-card" id="plan" aria-labelledby="ag-plan-h">
+          <div className="ag-card__head">
+            <h2 className="ag-card__title" id="ag-plan-h">
+              {copy.billing.title}
+            </h2>
+          </div>
+          <PlanBilling action={billing?.action ?? null} intervals={billing?.intervals ?? []} />
+        </section>
+      )}
 
       <section className="ag-card" aria-labelledby="ag-delete-h">
         <div className="ag-card__head">

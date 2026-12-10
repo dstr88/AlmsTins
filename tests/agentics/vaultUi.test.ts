@@ -546,7 +546,7 @@ describe('the wallets', () => {
     const five = [1, 2, 3, 4, 5].map((n) => wallet(n));
     const full = panel(five, { ...FREE, use: { ...FREE.use, wallets: 5 } });
     expect(textOf(full)).toContain('5 of 5 wallets used on this account');
-    expect(textOf(full)).toContain('Your agents are at the most wallets the free plan covers. Remove one to add another, or write to hello@almstins.com for more.');
+    expect(textOf(full)).toContain('Your agents are at the most wallets your plan covers. Remove one to add another, or see Plan on your Account page for more.');
     expect(full).toMatch(/<input[^>]*\sreadonly=""[^>]*aria-disabled="true"|<input[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(input|select)[^>]*\sdisabled=""/);
@@ -807,7 +807,7 @@ describe('a transfer\'s USD value, as a row and the Live card say it', () => {
 
 describe('the files', () => {
   const files = [
-    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'ExportCard.tsx', 'ui.tsx',
+    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'PlanBilling.tsx', 'ExportCard.tsx', 'ui.tsx',
   ].map((f) => `src/components/agentics/${f}`);
 
   it('build no HTML from data, run no code from a string, and never make an element out of a div or a span that is clicked', () => {
@@ -832,7 +832,8 @@ describe('the files', () => {
   it('send nothing to any address but the Vault\'s own API', () => {
     for (const f of [...files, 'src/components/agentics/client.ts', 'src/components/agentics/paste.ts']) {
       for (const m of read(f).matchAll(/'(\/api\/[^'`]*)'|`(\/api\/[^`]*)`/g)) {
-        expect(m[1] ?? m[2], f).toMatch(/^\/api\/agentics\//);
+        // The Plan card alone calls the shared billing routes for Agentics (src/lib/billing/).
+        expect(m[1] ?? m[2], f).toMatch(f.endsWith('/PlanBilling.tsx') ? /^\/api\/billing\/agentics\// : /^\/api\/agentics\//);
       }
       expect(read(f), f).not.toMatch(/https?:\/\/(?!etherscan\.io|polygonscan\.com|snowtrace\.io|almstins\.com)/);
     }

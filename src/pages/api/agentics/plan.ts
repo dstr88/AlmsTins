@@ -3,16 +3,15 @@
  * not public. The account comes from the session, never from the request.
  *
  * GET  -> { plan, label, limits: { bots, addresses, wallets }, use: { bots, addresses, wallets } }
- *          `plan` is `free` or `unlimited`; a limit of null is no limit. `use` is what the account
- *          holds now: live agents, and live registered addresses over all of them. Own wallets are
- *          limited for each agent, so they are not in `use`; an agent's own list says how many it has.
+ *          `plan` is `free`, a paid size (`wallets20`, `wallets100`) or `unlimited`; a limit of null is
+ *          no limit. `use` is what the account holds now: live agents, and live registered addresses
+ *          and own wallets over all of them.
  *
  * The limits are enforced where the rows are written, not here: a create that would pass one is
  * refused with 409 `plan_limit`, which names the cap (`bots`, `addresses` or `wallets`), its
  * `limit` and what the account `used`. A removed agent, wallet or address frees its slot.
  *
- * There is nothing to buy through this endpoint: it reads, and it is the whole of the plan story
- * until paid plans exist.
+ * There is nothing to buy through this endpoint: it reads.
  */
 import { json, vaultRoute } from '@/lib/agentVault/api';
 import { getPlanSummary } from '@/lib/agentVault/entitlements';

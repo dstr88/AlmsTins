@@ -31,23 +31,8 @@ export const CHECKOUT_MAX_BLOCKS = 99;
 type Metadata = Record<string, unknown> | null | undefined;
 
 /** The tenant ids named in a comma-separated setting. */
-export function parseTesters(raw: string | undefined | null): Set<string> {
-  return new Set(String(raw ?? '').split(',').map((s) => s.trim()).filter(Boolean));
-}
-
-export interface BuyerContext {
-  tenantId: string;
-  isOwner: boolean;
-  isDemo: boolean;
-  open: boolean;
-  testers: Set<string>;
-}
-
-/** Whether this account may buy or manage Standard blocks online. */
-export function billingAvailable(c: BuyerContext): boolean {
-  if (c.isOwner || c.isDemo) return false;
-  return c.open || c.testers.has(c.tenantId);
-}
+// The testers switch is shared by every product (src/lib/billing/products.ts).
+export { billingAvailable, parseTesters, type BuyerContext } from '@/lib/billing/products';
 
 /**
  * Whether a Stripe subscription (or checkout session) is Receivables'. A tag decides: "receivables"

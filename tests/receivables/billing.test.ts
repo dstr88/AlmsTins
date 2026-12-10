@@ -69,6 +69,7 @@ vi.mock('@/lib/db', () => ({
       if (sql.startsWith('SELECT plan, status, stripe_customer_id, stripe_subscription_id FROM receivables_subscriptions')) {
         return { rows: st.row ? [st.row] : [], rowsAffected: 0 };
       }
+      if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: st.trackerCustomer ? [{ stripe_customer_id: st.trackerCustomer }] : [], rowsAffected: 0 };
       }

@@ -73,7 +73,7 @@ describe('codeOf and failureText', () => {
   it('says which cap a plan limit ran into and what the plan covers, in calm words', () => {
     expect(failureText(r(409, { error: 'plan_limit', cap: 'bots', limit: 3, used: 3 }))).toBe('Your free plan covers 3 agents. For more, write to hello@almstins.com.');
     expect(failureText(r(409, { error: 'plan_limit', cap: 'addresses', limit: 15, used: 15 }))).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 }))).toBe('Your free plan covers 5 wallets across your agents. For more, write to hello@almstins.com.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 }))).toBe('Your plan covers 5 wallets across your agents. For more, see Plan on your Account page.');
   });
 
   it('falls back to a general line for a plan limit it cannot word: an unknown cap, no limit, a limit that is not a number', () => {

@@ -67,7 +67,7 @@ export function planFactsOf(body: Record<string, unknown> | null): PlanSummary |
   if (bots === undefined || addresses === undefined || wallets === undefined) return null;
   if (typeof use.bots !== 'number' || typeof use.addresses !== 'number' || typeof use.wallets !== 'number') return null;
   return {
-    plan: body.plan === 'unlimited' ? 'unlimited' : 'free',
+    plan: body.plan === 'unlimited' || body.plan === 'wallets20' || body.plan === 'wallets100' ? body.plan : 'free',
     label: body.label,
     limits: { bots, addresses, wallets },
     use: { bots: use.bots, addresses: use.addresses, wallets: use.wallets },

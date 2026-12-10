@@ -1,6 +1,7 @@
 ---
 /**
- * /agentics/account: who is signed in to Agentics, the plan, and deleting the account.
+ * /agentics/account: who is signed in to Agentics, the plan (and buying a paid size, where billing is
+ * open to the account), and deleting the account.
  *
  * For every account with a real session, with or without the Vault: the door's signups (while the Vault is
  * private) and every account (once it is open) can leave from here. It is not a Vault page, so it is not
@@ -16,6 +17,7 @@
 import AgenticsShell from '../../components/agentics/AgenticsShell.astro';
 import AccountPanel from '../../components/agentics/AccountPanel';
 import { getEntitlements } from '@/lib/agentVault/entitlements';
+import { agenticsBillingAction, agenticsIntervalsOnSale } from '@/lib/billing/server/agentics';
 import { accountEntry } from '@/lib/agenticsAccountEntry';
 import { canAccessAgenticsVault } from '@/lib/agenticsAccess';
 import { getAuthSession } from '@/lib/authSession';
@@ -31,9 +33,12 @@ if (entry.kind === 'redirect') return Astro.redirect(entry.to, 303);
 const email = auth?.user?.email ?? null;
 // The plan this account is on (Free for every account but the deployment owner's), by the one function that decides it.
 const plan = await getEntitlements(entry.session.tenantId).then((e) => e.plan, () => 'free' as const);
+// The Plan card: checkout, Stripe's billing page, or how to ask (src/lib/billing/server/agentics.ts).
+const action = await agenticsBillingAction(entry.session.tenantId, !!entry.session.isDemo).catch(() => null);
+const billing = { action, intervals: agenticsIntervalsOnSale() };
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 
 <AgenticsShell title="Account" active="account" vault={canAccessAgenticsVault(entry.session)}>
-  <AccountPanel client:load email={email} plan={plan} />
+  <AccountPanel client:load email={email} plan={plan} billing={billing} />
 </AgenticsShell>
