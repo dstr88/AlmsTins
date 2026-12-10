@@ -11,17 +11,16 @@
 
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
-import { AGENTICS_PAID_SIZES, FREE_LIMITS as A_FREE_LIMITS } from '@/lib/agentVault/plans';
+import { FREE_LIMITS as A_FREE_LIMITS } from '@/lib/agentVault/plans';
 
 // Verify's plan sizes and prices come from the one file that sets them.
 const V_FREE = VERIFY_PLANS.free.limits;
 const V_BUSINESS = VERIFY_PLANS.business;
 const V_PRO = VERIFY_PLANS.pro;
 
-// Agentics' free plan and paid sizes come from the one file that sets them.
+// Agentics' free plan comes from the one file that sets it. The paid sizes' prices are on /prices,
+// not on this page (Donnie, Dec 9, 2026: not until he has set them up).
 const A_FREE = A_FREE_LIMITS;
-const A_S = AGENTICS_PAID_SIZES.wallets20;
-const A_L = AGENTICS_PAID_SIZES.wallets100;
 
 export interface LearnLink {
   readonly label: string;
@@ -254,7 +253,6 @@ export const en: LearnCopy = {
           'Emails never show an address, a label or an amount',
           'A daily report as a signed PDF, and a History page of where your agents’ money came from',
           `Free plan: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day`,
-          `Larger plans by email: ${A_S.wallets} wallets for $${A_S.monthlyUsd} a month, or ${A_L.wallets} for $${A_L.monthlyUsd}`,
         ],
         limit: 'Agentics verifies, warns and flags; you decide. It never holds keys and is never in the payment path. Larger plans are sold by email, not online.',
         open: { label: 'Open Agentics', href: '/agentics' },
@@ -287,7 +285,7 @@ export const en: LearnCopy = {
       { plan: 'Wallet & Site Checker', price: '$0', body: 'Free checks, no login.' },
       { plan: 'Wallet Watcher', price: '$0 to $39/mo', body: 'Free up to 3 wallets. Starter $7, Pro $20, Unlimited $39 a month, or pay yearly.' },
       { plan: 'Verify', price: `$0 to $${V_PRO.monthlyUsd}/mo`, body: `Free, always: ${V_FREE.address} wallets and ${V_FREE.qr} link or QR. Business $${V_BUSINESS.monthlyUsd} a month for ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} for ${V_PRO.limits.total}, or pay yearly; ask by email. Exchanges: let’s talk.` },
-      { plan: 'Agentics', price: `$0 to $${A_L.monthlyUsd}/mo`, body: `Free: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day. ${A_S.wallets} wallets for $${A_S.monthlyUsd} a month, or ${A_L.wallets} for $${A_L.monthlyUsd}; ask by email.` },
+      { plan: 'Agentics', price: '$0', body: `Free: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day. Larger plans: ask by email.` },
       { plan: 'Receivables and milestone desks', price: '$0 or $95/mo', body: 'Free: one open contract at a time. Standard: $95 a month for ten, plus two free with every ten, in as many blocks as you need. Buy Standard online from the Financing Desk.' },
     ],
     link: { label: 'See the full pricing table', href: '/prices' },
@@ -511,7 +509,6 @@ export const es: LearnCopy = {
           'Los correos nunca muestran una dirección, una etiqueta ni un importe',
           'Un informe diario como PDF firmado, y una página de Historial de dónde vino el dinero de tus agentes',
           `Plan gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día`,
-          `Planes más grandes por correo: ${A_S.wallets} billeteras por $${A_S.monthlyUsd} al mes, o ${A_L.wallets} por $${A_L.monthlyUsd}`,
         ],
         limit: 'Agentics verifica, avisa y señala; tú decides. Nunca guarda claves y nunca está en la ruta del pago. Los planes más grandes se venden por correo, no en línea.',
         open: { label: 'Abrir Agentics (en inglés)', href: '/agentics' },
@@ -544,7 +541,7 @@ export const es: LearnCopy = {
       { plan: 'Comprobador de billeteras y sitios', price: '$0', body: 'Comprobaciones gratis, sin cuenta.' },
       { plan: 'Wallet Watcher', price: '$0 a $39/mes', body: 'Gratis hasta 3 billeteras. Starter $7, Pro $20, Unlimited $39 al mes, o paga por año.' },
       { plan: 'Verify', price: `$0 a $${V_PRO.monthlyUsd}/mes`, body: `Gratis, siempre: ${V_FREE.address} billeteras y ${V_FREE.qr} enlace o QR. Business $${V_BUSINESS.monthlyUsd} al mes por ${V_BUSINESS.limits.total} destinos, Pro $${V_PRO.monthlyUsd} por ${V_PRO.limits.total}, o paga por año; pídelo por correo. Exchanges: hablemos.` },
-      { plan: 'Agentics', price: `$0 a $${A_L.monthlyUsd}/mes`, body: `Gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día. ${A_S.wallets} billeteras por $${A_S.monthlyUsd} al mes, o ${A_L.wallets} por $${A_L.monthlyUsd}; pídelos por correo.` },
+      { plan: 'Agentics', price: '$0', body: `Gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día. Planes más grandes: pídelos por correo.` },
       { plan: 'Mesas de cuentas por cobrar y de hitos', price: '$0 o $95/mes', body: 'Gratis: un contrato abierto a la vez. Standard: $95 al mes por diez, más dos gratis con cada diez, en tantos paquetes como necesites. Standard se compra en línea desde la Mesa de Financiación.' },
     ],
     link: { label: 'Ver la tabla de precios completa', href: '/prices/es' },
@@ -761,7 +758,6 @@ export const fr: LearnCopy = {
           'Les e-mails ne montrent jamais d’adresse, d’étiquette ni de montant',
           'Un rapport quotidien en PDF signé, et une page Historique de la provenance de l’argent de vos agents',
           `Forfait gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour`,
-          `Forfaits plus grands par e-mail : ${A_S.wallets} portefeuilles pour $${A_S.monthlyUsd} par mois, ou ${A_L.wallets} pour $${A_L.monthlyUsd}`,
         ],
         limit: 'Agentics vérifie, avertit et signale ; vous décidez. Il ne détient jamais de clés et n’est jamais sur le chemin du paiement. Les forfaits plus grands se vendent par e-mail, pas en ligne.',
         open: { label: 'Ouvrir Agentics (en anglais)', href: '/agentics' },
@@ -794,7 +790,7 @@ export const fr: LearnCopy = {
       { plan: 'Vérificateur de portefeuilles et de sites', price: '$0', body: 'Vérifications gratuites, sans compte.' },
       { plan: 'Wallet Watcher', price: '$0 à $39/mois', body: 'Gratuit jusqu’à 3 portefeuilles. Starter $7, Pro $20, Unlimited $39 par mois, ou à l’année.' },
       { plan: 'Verify', price: `$0 à $${V_PRO.monthlyUsd}/mois`, body: `Gratuit, toujours : ${V_FREE.address} portefeuilles et ${V_FREE.qr} lien ou QR. Business $${V_BUSINESS.monthlyUsd} par mois pour ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} pour ${V_PRO.limits.total}, ou à l’année ; demandez par e-mail. Bourses d’échange : parlons-en.` },
-      { plan: 'Agentics', price: `$0 à $${A_L.monthlyUsd}/mois`, body: `Gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour. ${A_S.wallets} portefeuilles pour $${A_S.monthlyUsd} par mois, ou ${A_L.wallets} pour $${A_L.monthlyUsd} ; demandez par e-mail.` },
+      { plan: 'Agentics', price: '$0', body: `Gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour. Forfaits plus grands : demandez par e-mail.` },
       { plan: 'Bureaux des créances et des jalons', price: '$0 ou $95/mois', body: 'Gratuit : un contrat ouvert à la fois. Standard : $95 par mois pour dix, plus deux offerts par tranche de dix, en autant de blocs que nécessaire. Standard s’achète en ligne depuis le Bureau de Financement.' },
     ],
     link: { label: 'Voir le tableau complet des tarifs', href: '/prices/fr' },
