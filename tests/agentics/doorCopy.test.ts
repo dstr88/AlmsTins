@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brightLineViolations } from '../helpers/brightLineWording';
-import { agenticsCopy, en, enOpen, FREE_ADDRESSES, FREE_BOTS, FREE_CHECKS_PER_DAY, opening } from '../../src/i18n/agentics';
+import { agenticsCopy, en, enOpen, FREE_ADDRESSES, FREE_BOTS, FREE_CHECKS_PER_DAY, opening, PAID_SIZES, FREE_WALLETS } from '../../src/i18n/agentics';
 import { renderAgenticsOpening, renderAgenticsWelcome, renderAgenticsWelcomeFor } from '../../src/i18n/emails/agenticsWelcome';
 
 /**
@@ -56,18 +56,19 @@ describe('the words keep the product wording', () => {
 });
 
 describe('it says only what is true today', () => {
-  it('names no price: nobody can buy a paid plan yet', () => {
-    for (const [where, text] of ALL) expect(text, where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
+  it('names a price only in the one phrase that states the paid sizes, read from plans.ts', () => {
+    expect(PAID_SIZES).toBe('20 wallets for $99 a month, or 100 for $299');
+    for (const [where, text] of ALL) expect(text.split(PAID_SIZES).join(''), where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
   });
 
-  it('paid plans are coming later, with nothing to buy', () => {
-    const paid = en.landing.plans.find((p) => p.name === 'Paid plans');
-    expect(paid).toEqual({ name: 'Paid plans', status: 'Coming later', body: 'Nothing to buy today.' });
+  it('the larger plans are sold by email, with their sizes and prices', () => {
+    const paid = en.landing.plans.find((p) => p.name === 'Larger plans');
+    expect(paid).toEqual({ name: 'Larger plans', status: 'By email', body: `${PAID_SIZES}.` });
   });
 
   it('the free plan is described as what it will cover when the vault opens', () => {
-    expect(en.landing.plans[0]).toEqual({ name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots and ${FREE_ADDRESSES} addresses when the vault opens.` });
-    expect([FREE_BOTS, FREE_ADDRESSES]).toEqual([3, 15]);
+    expect(en.landing.plans[0]).toEqual({ name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets when the vault opens.` });
+    expect([FREE_BOTS, FREE_ADDRESSES, FREE_WALLETS]).toEqual([3, 15, 5]);
   });
 
   it('only the pre-send check is marked live; the vault steps are marked opening soon', () => {
@@ -183,9 +184,9 @@ describe('the open vault keeps the same wording rules', () => {
     }
   });
 
-  it('names no price, and says paid plans are coming later with nothing to buy', () => {
-    for (const [where, text] of ALL_OPEN) expect(text, where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
-    expect(enOpen.landing.plans.find((x) => x.name === 'Paid plans')).toEqual({ name: 'Paid plans', status: 'Coming later', body: 'Nothing to buy today.' });
+  it('names a price only in the paid sizes phrase, and says the larger plans are sold by email', () => {
+    for (const [where, text] of ALL_OPEN) expect(text.split(PAID_SIZES).join(''), where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
+    expect(enOpen.landing.plans.find((x) => x.name === 'Larger plans')).toEqual({ name: 'Larger plans', status: 'By email', body: `${PAID_SIZES}.` });
   });
 
   it('still states the bright lines: read-only, no keys, never in the transaction, the agent that skips the check is outside', () => {
@@ -199,10 +200,10 @@ describe('the open vault keeps the same wording rules', () => {
   });
 
   it('says the free plan is open now, with its numbers, and that every step is live', () => {
-    expect(enOpen.landing.plans[0]).toEqual({ name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots and ${FREE_ADDRESSES} addresses.` });
+    expect(enOpen.landing.plans[0]).toEqual({ name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets.` });
     expect(enOpen.landing.steps.map((x) => [x.live, x.tag])).toEqual([[true, 'Live'], [true, 'Live'], [true, 'Live']]);
     expect(enOpen.landing.status.liveText).toMatch(/your vault/);
-    expect(enOpen.landing.status.soonLabel).toBe('Coming later');
+    expect(enOpen.landing.status.soonLabel).toBe('By email');
   });
 
   it('names the chains the record is read from and says when: once a day, and about once a minute while the Live page is open, so nothing promises more than is built', () => {

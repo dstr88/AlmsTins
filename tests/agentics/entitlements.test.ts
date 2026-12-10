@@ -48,20 +48,20 @@ const live = (table: string, tenant: string) => rows(table).filter((r) => r.tena
 const lines = (from: number, n: number) => Array.from({ length: n }, (_, i) => addr(from + i)).join('\n');
 
 describe('the plan an account is on', () => {
-  it('is Free for every account but the owner: 3 agents, 15 addresses over all of them, 5 own wallets for each agent', async () => {
+  it('is Free for every account but the owner: 3 agents, and 15 addresses and 5 own wallets over all of them', async () => {
     for (const tenant of [A, B, '00000000-0000-4000-8000-000000000002', 'x']) {
       expect(await entitlements.getEntitlements(tenant), tenant).toEqual({
         plan: 'free',
         label: 'Free',
-        limits: { bots: 3, addresses: 15, walletsPerBot: 5 },
+        limits: { bots: 3, addresses: 15, wallets: 5 },
       });
     }
-    expect(entitlements.FREE_LIMITS).toEqual({ bots: 3, addresses: 15, walletsPerBot: 5 });
+    expect(entitlements.FREE_LIMITS).toEqual({ bots: 3, addresses: 15, wallets: 5 });
   });
 
   it('the words the door and the screens use for the Free plan are the numbers it enforces', async () => {
     const copy = await import('../../src/i18n/agentics');
-    expect([copy.FREE_BOTS, copy.FREE_ADDRESSES, copy.FREE_CHECKS_PER_DAY]).toEqual([entitlements.FREE_LIMITS.bots, entitlements.FREE_LIMITS.addresses, entitlements.FREE_LOGGED_CHECKS_PER_DAY]);
+    expect([copy.FREE_BOTS, copy.FREE_ADDRESSES, copy.FREE_WALLETS, copy.FREE_CHECKS_PER_DAY]).toEqual([entitlements.FREE_LIMITS.bots, entitlements.FREE_LIMITS.addresses, entitlements.FREE_LIMITS.wallets, entitlements.FREE_LOGGED_CHECKS_PER_DAY]);
     expect([entitlements.FREE_LOGGED_CHECKS_PER_DAY, entitlements.FLAGGED_LOGGED_PAST_LIMIT]).toEqual([5000, 500]);
     // The room for flagged checks past the limit is small next to the limit: it is a reserve, not a second allowance.
     expect(entitlements.FLAGGED_LOGGED_PAST_LIMIT).toBeLessThan(entitlements.FREE_LOGGED_CHECKS_PER_DAY / 5);
@@ -74,7 +74,7 @@ describe('the plan an account is on', () => {
       expect(await entitlements.getEntitlements(id)).toEqual({
         plan: 'unlimited',
         label: 'Unlimited',
-        limits: { bots: null, addresses: null, walletsPerBot: null },
+        limits: { bots: null, addresses: null, wallets: null },
       });
     }
   });
@@ -87,7 +87,7 @@ describe('the plan an account is on', () => {
     expect(await entitlements.getEntitlements(A)).toMatchObject({ plan: 'free' });
   });
 
-  it('says what an account uses: live agents and live registered addresses, never removed ones, never another account\'s', async () => {
+  it('says what an account uses: live agents, live registered addresses and live own wallets, never removed ones, never another account\'s', async () => {
     const t1 = await newTin(A, 'One');
     const t2 = await newTin(A, 'Two');
     const other = await newTin(B, 'Theirs');
@@ -96,11 +96,16 @@ describe('the plan an account is on', () => {
     expectOk(await add(B, other.id, lines(20, 5)));
     const gone = expectOk(await add(A, t1.id, addr(99))).destinations[0];
     expectOk(await vault.removeDestination(A, gone.id));
+    expectOk(await vault.addWallet(A, { tinId: t1.id, chain: 'ethereum', address: addr(50) }));
+    expectOk(await vault.addWallet(A, { tinId: t2.id, chain: 'ethereum', address: addr(51) }));
+    const oldWallet = expectOk(await vault.addWallet(A, { tinId: t2.id, chain: 'ethereum', address: addr(52) })).wallet;
+    expectOk(await vault.removeWallet(A, oldWallet.id));
+    expectOk(await vault.addWallet(B, { tinId: other.id, chain: 'ethereum', address: addr(53) }));
     expect(await entitlements.getPlanSummary(A)).toEqual({
-      plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 7 },
+      plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 7, wallets: 2 },
     });
-    expect((await entitlements.getPlanSummary(B)).use).toEqual({ bots: 1, addresses: 5 });
-    expect((await entitlements.getPlanSummary('nobody')).use).toEqual({ bots: 0, addresses: 0 });
+    expect((await entitlements.getPlanSummary(B)).use).toEqual({ bots: 1, addresses: 5, wallets: 1 });
+    expect((await entitlements.getPlanSummary('nobody')).use).toEqual({ bots: 0, addresses: 0, wallets: 0 });
   });
 
   it('slotsLeft: null with no limit, otherwise what is left, never below zero', () => {
@@ -167,7 +172,7 @@ describe('agents: 3 on the Free plan', () => {
   });
 });
 
-describe('own wallets: 5 for each agent on the Free plan', () => {
+describe('own wallets: 5 for the account on the Free plan, over all its agents', () => {
   const wallet = (tenant: string, tinId: string, n: number, chain = 'ethereum') => vault.addWallet(tenant, { tinId, chain, address: addr(n) });
 
   it('allows the fifth and refuses the sixth, with the cap, the limit and the use', async () => {
@@ -177,13 +182,27 @@ describe('own wallets: 5 for each agent on the Free plan', () => {
     expect(live('agent_wallets', A)).toHaveLength(5);
   });
 
-  it('is a limit for each agent, not for the account: another agent has its own five', async () => {
+  it('is a limit for the account, shared by its agents: a second agent cannot add a sixth', async () => {
+    const one = await newTin(A, 'One');
+    const two = await newTin(A, 'Two');
+    for (let n = 1; n <= 3; n += 1) expectOk(await wallet(A, one.id, n));
+    for (let n = 4; n <= 5; n += 1) expectOk(await wallet(A, two.id, n));
+    expect(await wallet(A, two.id, 6)).toEqual({ ok: false, error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 });
+    expect(await wallet(A, one.id, 7)).toEqual({ ok: false, error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 });
+    expect(live('agent_wallets', A)).toHaveLength(5);
+    // Another account's wallets are its own: it has its five.
+    const theirs = await newTin(B, 'Theirs');
+    for (let n = 1; n <= 5; n += 1) expectOk(await wallet(B, theirs.id, n));
+  });
+
+  it('the wallets of a removed agent free their places', async () => {
     const one = await newTin(A, 'One');
     const two = await newTin(A, 'Two');
     for (let n = 1; n <= 5; n += 1) expectOk(await wallet(A, one.id, n));
-    expect((await wallet(A, one.id, 6)).ok).toBe(false);
-    for (let n = 1; n <= 5; n += 1) expectOk(await wallet(A, two.id, n));
-    expect(live('agent_wallets', A)).toHaveLength(10);
+    expect((await wallet(A, two.id, 6)).ok).toBe(false);
+    expectOk(await vault.removeTin(A, one.id));
+    for (let n = 6; n <= 10; n += 1) expectOk(await wallet(A, two.id, n));
+    expect((await wallet(A, two.id, 11)).ok).toBe(false);
   });
 
   it('a wallet the agent already lists is not added again and is not refused at the limit', async () => {
@@ -389,7 +408,7 @@ describe('how the limits are enforced', () => {
       // A wallet or an address is added only under a live agent of the account (the guard); an agent has none.
       const underAgent = /^INSERT INTO agent_(wallets|destinations) /.test(batch[1].sql);
       expect(batch[1].sql).toMatch(
-        /^INSERT INTO agent_(tins|wallets|destinations) \(id, tenant_id, .*\) SELECT \?(, \?)+ WHERE (EXISTS \(SELECT 1 FROM agent_tins WHERE id = \? AND tenant_id = \? AND deleted_at IS NULL\) AND )?\(SELECT COUNT\(\*\) FROM agent_(tins|wallets|destinations)( d)? WHERE (d\.)?tenant_id = \? .*AND (d\.)?deleted_at IS NULL.*\) < \?$/,
+        /^INSERT INTO agent_(tins|wallets|destinations) \(id, tenant_id, .*\) SELECT \?(, \?)+ WHERE (EXISTS \(SELECT 1 FROM agent_tins WHERE id = \? AND tenant_id = \? AND deleted_at IS NULL\) AND )?\(SELECT COUNT\(\*\) FROM agent_(tins|wallets|destinations)( [dw])? WHERE ([dw]\.)?tenant_id = \? .*AND ([dw]\.)?deleted_at IS NULL.*\) < \?$/,
       );
       expect(/WHERE EXISTS \(SELECT 1 FROM agent_tins WHERE id = \? AND tenant_id = \? AND deleted_at IS NULL\) AND /.test(batch[1].sql)).toBe(underAgent);
       // The tenant is named in the row, in the guard (an agent has none) and in the count, and the last argument is the limit.
@@ -479,7 +498,7 @@ describe('an agent that is removed while a request for it is running', () => {
     expect(await add(A, tin.id, addr(2))).toEqual({ ok: false, error: 'tin_not_found' });
     expect(rows('agent_destinations').filter((r) => r.address === addr(2))).toHaveLength(0);
     expect(live('agent_destinations', A)).toHaveLength(0);
-    expect((await entitlements.getPlanSummary(A)).use).toEqual({ bots: 0, addresses: 0 });
+    expect((await entitlements.getPlanSummary(A)).use).toEqual({ bots: 0, addresses: 0, wallets: 0 });
   });
 
   it('writes no own wallet under it either', async () => {
@@ -507,7 +526,7 @@ describe('an agent that is removed while a request for it is running', () => {
     expectOk(await add(A, gone.id, lines(1, 5)));
     expectOk(await vault.removeTin(A, gone.id));
     for (const r of rows('agent_destinations')) r.deleted_at = null; // what a leaked row would look like
-    expect((await entitlements.getPlanSummary(A)).use).toEqual({ bots: 1, addresses: 0 });
+    expect((await entitlements.getPlanSummary(A)).use).toEqual({ bots: 1, addresses: 0, wallets: 0 });
     // The account still has all fifteen places, and the stray row does not hold one (a paste takes ten at most).
     expect(expectOk(await add(A, keep.id, lines(20, 10))).summary).toMatchObject({ added: 10, skipped: 0 });
     expect(expectOk(await add(A, keep.id, lines(30, 5))).summary).toMatchObject({ added: 5, skipped: 0 });
@@ -588,7 +607,7 @@ describe('the daily limit on recorded checks', () => {
   });
 
   it('is not part of the plan limits an account lists and sees: the plan answer is unchanged', async () => {
-    expect((await entitlements.getEntitlements(A)).limits).toEqual({ bots: 3, addresses: 15, walletsPerBot: 5 });
+    expect((await entitlements.getEntitlements(A)).limits).toEqual({ bots: 3, addresses: 15, wallets: 5 });
   });
 });
 

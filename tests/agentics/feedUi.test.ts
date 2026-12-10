@@ -44,7 +44,7 @@ const ev = (over: Record<string, unknown> = {}): any => ({
   agent: 'Treasury agent', label: null, ...over,
 });
 const tx = (over: Record<string, unknown> = {}) => ({ hash: `0x${'ab'.repeat(32)}`, direction: 'out', wallet: addr(9), amount: '1.5', asset: 'ETH', assetContract: null, usd: 4200, blockNumber: 7, ...over });
-const FREE = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 4 } } as never;
+const FREE = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 4, wallets: 1 } } as never;
 const data = (over: Partial<FeedPageData> = {}): FeedPageData => ({
   plan: FREE,
   agents: [{ id: 'tin-1', label: 'Treasury agent' }, { id: 'tin-2', label: 'Payroll agent' }],

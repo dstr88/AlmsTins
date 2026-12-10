@@ -72,5 +72,5 @@ export function renderAgenticsOpening(appUrl: string): RenderedAgenticsWelcome {
 }
 
 /** The versions the two letters are recorded under (account_messages); each moves with its wording (src/i18n/agentics.ts included), pinned in tests/messages/emailTemplateVersions.test.ts. */
-export const AGENTICS_WELCOME_TEMPLATE_VERSION = 'agentics-welcome/1';
-export const AGENTICS_OPENING_TEMPLATE_VERSION = 'agentics-opening/1';
+export const AGENTICS_WELCOME_TEMPLATE_VERSION = 'agentics-welcome/2';
+export const AGENTICS_OPENING_TEMPLATE_VERSION = 'agentics-opening/2';

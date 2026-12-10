@@ -57,10 +57,9 @@ describe('the changelog entry for Privacy Policy and User Agreement 1.3', () => 
     expect((before.match(/&& \(<>/g) ?? []).length).toBe((before.match(/<\/>\)\}/g) ?? []).length);
   });
 
-  it('states the Free plan as entitlements.ts enforces it, and the date the documents carry', () => {
-    const entitlements = readFileSync(path.join(ROOT, 'src/lib/agentVault/entitlements.ts'), 'utf8');
-    expect(entitlements).toContain('export const FREE_LIMITS: PlanLimits = { bots: 3, addresses: 15, walletsPerBot: 5 };');
-    expect(entitlements).toContain('export const FREE_LOGGED_CHECKS_PER_DAY = 5_000;');
+  it('states the Free plan as it was then, and the date the documents carry', () => {
+    // A dated entry is a record of that day: it keeps the plan of v1.3. The plan today (5 wallets
+    // shared across the agents, since v1.20) is in src/lib/agentVault/plans.ts and the v1.20 entry.
     expect(article).toContain('3 agents, 15 addresses shared across them, 5 wallets per agent, and 5,000 recorded checks per agent per day');
     expect(article.replace(/<[^>]+>/g, ' ')).not.toContain('—');
   });

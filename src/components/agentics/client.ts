@@ -63,14 +63,14 @@ export function planFactsOf(body: Record<string, unknown> | null): PlanSummary |
   const use = body.use as Record<string, unknown> | undefined;
   const limit = (v: unknown): number | null | undefined => (v === null ? null : typeof v === 'number' && Number.isFinite(v) ? v : undefined);
   if (!limits || !use || typeof body.plan !== 'string' || typeof body.label !== 'string') return null;
-  const [bots, addresses, walletsPerBot] = [limit(limits.bots), limit(limits.addresses), limit(limits.walletsPerBot)];
-  if (bots === undefined || addresses === undefined || walletsPerBot === undefined) return null;
-  if (typeof use.bots !== 'number' || typeof use.addresses !== 'number') return null;
+  const [bots, addresses, wallets] = [limit(limits.bots), limit(limits.addresses), limit(limits.wallets)];
+  if (bots === undefined || addresses === undefined || wallets === undefined) return null;
+  if (typeof use.bots !== 'number' || typeof use.addresses !== 'number' || typeof use.wallets !== 'number') return null;
   return {
     plan: body.plan === 'unlimited' ? 'unlimited' : 'free',
     label: body.label,
-    limits: { bots, addresses, walletsPerBot },
-    use: { bots: use.bots, addresses: use.addresses },
+    limits: { bots, addresses, wallets },
+    use: { bots: use.bots, addresses: use.addresses, wallets: use.wallets },
   };
 }
 

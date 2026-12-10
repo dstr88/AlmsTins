@@ -6,7 +6,10 @@
  * anything and never call an address safe. They stay with what was asked, what was answered and
  * the raw value that moved.
  */
-import { FREE_ADDRESSES, FREE_BOTS } from '@/i18n/agentics';
+import { FREE_ADDRESSES, FREE_BOTS, FREE_WALLETS } from '@/i18n/agentics';
+
+/** Where a larger plan is asked for. The vault's own screens name no price; the prices are on /prices. */
+const ASK = 'hello@almstins.com';
 import { NO_TRANSFERS, NOT_REGISTERED_NOTE, NOTHING_NEEDS_A_PERSON } from '@/lib/agentVault/reportText';
 
 export const copy = {
@@ -20,8 +23,8 @@ export const copy = {
     emailLabel: 'Signed in as',
     noEmail: 'This sign-in has no email address on it.',
     planLabel: 'Plan',
-    plan: `Free: ${FREE_BOTS} bots and ${FREE_ADDRESSES} addresses. Paid plans come later; there is nothing to buy today.`,
-    planUnlimited: 'Unlimited: this account has no limit on bots or addresses.',
+    plan: `Free: ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. For more wallets, write to ${ASK}.`,
+    planUnlimited: 'Unlimited: this account has no limit on bots, addresses or wallets.',
     products: 'The same sign-in also opens the Almstins wallet tracker, which has a Vault dashboard of its own. The Agent Vault here is a separate record.',
     deleteTitle: 'Delete your account',
     deleteLede: [
@@ -139,21 +142,21 @@ export const copy = {
 
   plan: {
     label: 'Plan and use',
-    free: (bots: number, botLimit: number, addresses: number, addressLimit: number) =>
-      `Free plan: ${bots} of ${botLimit} agents, ${addresses} of ${addressLimit} addresses`,
-    unlimited: (bots: number, addresses: number) =>
-      `No limits on this account: ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}`,
-    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and that paid plans come later. */
+    free: (bots: number, botLimit: number, addresses: number, addressLimit: number, wallets: number, walletLimit: number) =>
+      `Free plan: ${bots} of ${botLimit} agents, ${addresses} of ${addressLimit} addresses, ${wallets} of ${walletLimit} wallets`,
+    unlimited: (bots: number, addresses: number, wallets: number) =>
+      `No limits on this account: ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}, ${wallets} ${wallets === 1 ? 'wallet' : 'wallets'}`,
+    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and where a larger one is asked for. */
     limit: {
-      bots: (limit: number) => `Your free plan covers ${limit} agents. Paid plans are coming later.`,
-      addresses: (limit: number) => `Your free plan covers ${limit} addresses. Paid plans are coming later.`,
-      wallets: (limit: number) => `Your free plan covers ${limit} wallets for each agent. Paid plans are coming later.`,
+      bots: (limit: number) => `Your free plan covers ${limit} agents. For more, write to ${ASK}.`,
+      addresses: (limit: number) => `Your free plan covers ${limit} addresses. For more, write to ${ASK}.`,
+      wallets: (limit: number) => `Your free plan covers ${limit} wallets across your agents. For more, write to ${ASK}.`,
     },
     /** What a screen says before the limit is reached, beside the control it would block. */
     full: {
       bots: 'You are at the most agents the free plan covers. Remove one to add another.',
       addresses: 'You are at the most addresses the free plan covers. Remove one to add another.',
-      wallets: 'This agent is at the most wallets the free plan covers. Remove one to add another.',
+      wallets: `Your agents are at the most wallets the free plan covers. Remove one to add another, or write to ${ASK} for more.`,
     },
     left: (n: number, what: string) => `${n} ${what} left on the free plan.`,
   },
@@ -353,7 +356,7 @@ export const copy = {
     empty: 'No wallets yet. Add the address this agent sends from.',
     openWindows: 'See what each wallet received and sent',
     count: (n: number) => `${n} ${n === 1 ? 'wallet' : 'wallets'}`,
-    countOf: (n: number, limit: number) => `${n} of ${limit} wallets`,
+    countOf: (used: number, limit: number) => `${used} of ${limit} wallets used on this account`,
     chainLabel: 'Chain',
     addressLabel: 'Wallet address',
     addressPlaceholder: '0x...',
@@ -611,7 +614,7 @@ export const copy = {
     invalid_id: 'That agent was not found.',
     expected_json: 'Something went wrong. Try again in a moment.',
     server_error: 'Something went wrong. Try again in a moment.',
-    plan_limit: 'You are at a limit of the free plan. Paid plans are coming later.',
+    plan_limit: 'You are at a limit of the free plan.',
     invalid_label: 'Give the agent a name of up to 80 characters.',
     invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base.',
     invalid_address: 'That does not read as an address on that chain. Check it for a typo.',

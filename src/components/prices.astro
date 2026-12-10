@@ -11,12 +11,15 @@
  * Verify: Free (2 wallet addresses + 1 payment QR or link, always free), Business and Pro
  * (sold by email, not online) and Exchanges (let's talk); placements are unlimited. Verify's
  * names, prices and limits are read from src/lib/verifyPlans.ts.
+ * Agentics: Free and two paid sizes counted in wallets (sold by email, not online), read from
+ * src/lib/agentVault/plans.ts.
  * Receivables: Free (one open contract) and Standard ($95 a month a block of twelve, bought
  * online from the Financing Desk), as on /receivables and in User Agreement section B.10, which the section links.
  */
 import LoginLayout from '@/layouts/LoginLayout.astro';
 import type { PricesCopy } from '@/i18n/prices';
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
+import { AGENTICS_PAID_ORDER, AGENTICS_PAID_SIZES, FREE_LIMITS as AGENTICS_FREE, FREE_LOGGED_CHECKS_PER_DAY } from '@/lib/agentVault/plans';
 import { verifyBusinessHref } from '@/lib/verifyBusinessHref';
 import { legalHref } from '@/lib/legalLinks';
 
@@ -31,6 +34,7 @@ const langs = [
 
 const CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20—%20more%20Verify%20destinations';
 const EXCHANGE = 'mailto:hello@almstins.com?subject=Verify%20for%20Exchanges';
+const AGENTICS_CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20Agentics%20%E2%80%94%20more%20wallets';
 // Standard is bought on the desk (signed out, the desk sends the visitor to sign in first).
 const RECEIVABLES_STANDARD = '/receivables/desk';
 
@@ -46,6 +50,22 @@ const verifyPaid = (['business', 'pro'] as const).map((id) => {
     price: money(plan.monthlyUsd),
     yearly: t.verify.paid.yearly.replace('{price}', money(plan.yearlyUsd)),
     items: t.verify.paid.items.map((it) => it.replace('{n}', String(plan.limits.total))),
+  };
+});
+
+// Agentics' Free card and paid cards, with the numbers from agentVault/plans.ts placed in the copy.
+const agenticsFreeItems = t.agentics.free.items.map((it) => it
+  .replace('{bots}', String(AGENTICS_FREE.bots))
+  .replace('{addresses}', String(AGENTICS_FREE.addresses))
+  .replace('{wallets}', String(AGENTICS_FREE.wallets))
+  .replace('{checks}', FREE_LOGGED_CHECKS_PER_DAY.toLocaleString(t.lang)));
+const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
+  const size = AGENTICS_PAID_SIZES[id];
+  const n = String(size.wallets);
+  return {
+    name: t.agentics.paid.name.replace('{n}', n),
+    price: t.agentics.paid.money.replace('{n}', size.monthlyUsd.toLocaleString(t.lang)),
+    items: t.agentics.paid.items.map((it) => it.replace('{n}', n)),
   };
 });
 ---
@@ -142,6 +162,31 @@ const verifyPaid = (['business', 'pro'] as const).map((id) => {
       </article>
     </div>
     <p class="pricing__more"><a href={verifyBusinessHref(t.lang)}>{t.verify.businessLink} <span aria-hidden="true">→</span></a></p>
+
+    <!-- ─── AGENTICS: Free, two paid sizes ───────────────── -->
+    <h2 class="pricing__group">{t.agentics.heading} <span class="pricing__tag">{t.agentics.tag}</span></h2>
+    <p class="pricing__sub pricing__sub--lead">{t.agentics.lead}</p>
+    <div class="pricing__grid">
+      <article class="card">
+        <h3 class="card__name">{t.agentics.free.name}</h3>
+        <p class="card__price">{t.agentics.free.price} <span class="card__unit">{t.agentics.free.unit}</span></p>
+        <ul class="card__list">
+          {agenticsFreeItems.map((it) => <li>{it}</li>)}
+        </ul>
+        <a class="card__cta" href="/agentics">{t.agentics.free.cta}</a>
+      </article>
+      {agenticsPaid.map((plan) => (
+        <article class="card">
+          <h3 class="card__name">{plan.name}</h3>
+          <p class="card__price">{plan.price}<span class="card__unit">{t.agentics.paid.unit}</span></p>
+          <ul class="card__list">
+            {plan.items.map((it) => <li>{it}</li>)}
+          </ul>
+          <a class="card__cta" href={AGENTICS_CONTACT}>{t.agentics.paid.cta}</a>
+        </article>
+      ))}
+    </div>
+    <p class="pricing__more"><a href="/agentics/docs">{t.agentics.docsLink} <span aria-hidden="true">→</span></a></p>
 
     <!-- ─── RECEIVABLES: Free, Standard ───────────────────── -->
     <h2 class="pricing__group">{t.receivables.heading} <span class="pricing__tag">{t.receivables.tag}</span></h2>

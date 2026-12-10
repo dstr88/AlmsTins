@@ -255,6 +255,7 @@ describe('/agentics/docs: your vault', () => {
   const checkLog = read('src/lib/agentVault/checkLog.ts');
   const events = read('src/lib/agentVault/events.ts');
   const entitlements = read('src/lib/agentVault/entitlements.ts');
+  const plans = read('src/lib/agentVault/plans.ts');
 
   /** The keys of the block recordKeyedCheck adds to a keyed answer: the VaultBlock interface. */
   function vaultBlockKeys(): string[] {
@@ -310,9 +311,9 @@ describe('/agentics/docs: your vault', () => {
   });
 
   it('states the plan numbers and the daily limit the code enforces', () => {
-    expect(entitlements).toContain('export const FREE_LOGGED_CHECKS_PER_DAY = 5_000;');
-    expect(entitlements).toContain('export const FREE_LIMITS: PlanLimits = { bots: 3, addresses: 15, walletsPerBot: 5 };');
-    expect(vault()).toContain('3 agents and 15 addresses');
+    expect(plans).toContain('export const FREE_LOGGED_CHECKS_PER_DAY = 5_000;');
+    expect(plans).toContain('export const FREE_LIMITS: PlanLimits = { bots: 3, addresses: 15, wallets: 5 };');
+    expect(vault()).toContain('3 agents, 15 addresses and 5 wallets');
     expect(docs).toContain('The Free plan records 5,000 checks per agent per UTC day');
   });
 

@@ -11,11 +11,16 @@
 
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
+import { FREE_LIMITS as A_FREE_LIMITS } from '@/lib/agentVault/plans';
 
 // Verify's plan sizes and prices come from the one file that sets them.
 const V_FREE = VERIFY_PLANS.free.limits;
 const V_BUSINESS = VERIFY_PLANS.business;
 const V_PRO = VERIFY_PLANS.pro;
+
+// Agentics' free plan comes from the one file that sets it. The paid sizes' prices are on /prices,
+// not on this page (Donnie, Dec 9, 2026: not until he has set them up).
+const A_FREE = A_FREE_LIMITS;
 
 export interface LearnLink {
   readonly label: string;
@@ -235,7 +240,7 @@ export const en: LearnCopy = {
         id: 'agentics',
         name: 'Almstins Agentics',
         tagline: 'Your AI agents ask before they pay. The Agent Vault keeps every answer and every transfer on record, with a daily signed report.',
-        price: 'Free, 3 agents',
+        price: `Free for ${A_FREE.wallets} wallets`,
         audience: 'People who run AI agents that pay',
         what: 'Register each agent, the wallets it pays from and the addresses it may pay. The agent asks before it sends, and the Agent Vault keeps a dated record of every answer and every transfer, with a daily report you can download as a signed PDF.',
         points: [
@@ -247,9 +252,9 @@ export const en: LearnCopy = {
           'An address that looks like one on your agents’ lists, but is not on them, is answered flagged and emailed to you',
           'Emails never show an address, a label or an amount',
           'A daily report as a signed PDF, and a History page of where your agents’ money came from',
-          'Free plan: 3 agents, 15 addresses, 5 wallets per agent, 5,000 recorded checks per agent per day',
+          `Free plan: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day`,
         ],
-        limit: 'Agentics verifies, warns and flags; you decide. It never holds keys and is never in the payment path. Paid plans come later; nothing to buy today.',
+        limit: 'Agentics verifies, warns and flags; you decide. It never holds keys and is never in the payment path. Larger plans are sold by email, not online.',
         open: { label: 'Open Agentics', href: '/agentics' },
         learnMore: [
           { label: 'API docs: the pre-send check and the decision rule', href: '/agentics/docs' },
@@ -268,7 +273,7 @@ export const en: LearnCopy = {
       { title: 'Proof, not promises.', body: 'Year Summary exports, Agent Vault reports and receivables records are signed, so anyone can check them against our published key, and receivables records are also time-stamped on Bitcoin. We call it verifiable trust.' },
       { title: 'Private by design.', body: 'We never ask for your name to sign up. A check sends only the address or link being checked, never who you are. No ads, no selling data, and Almstins does not file scam or fraud reports about anyone.' },
       { title: 'Honest about limits.', body: 'No star ratings or reputation scores: popularity is not trust, and scammers can buy volume. When a check cannot see enough, it says so instead of showing a clean result.' },
-      { title: 'Safety stays free.', body: 'The wallet and site checker costs nothing and needs no account, and every other tool starts free. You pay only when you want to track more, watch more or hold more open contracts.' },
+      { title: 'Safety stays free.', body: 'The wallet and site checker costs nothing and needs no account, and every other tool starts free. You pay only when you want to track more, watch more, hold more open contracts or run more agent wallets.' },
     ],
     quote: 'Almstins sits above the payment rails. It does not move money; it helps people check where money is about to go, and keeps a record they can prove later.',
   },
@@ -280,11 +285,11 @@ export const en: LearnCopy = {
       { plan: 'Wallet & Site Checker', price: '$0', body: 'Free checks, no login.' },
       { plan: 'Wallet Watcher', price: '$0 to $39/mo', body: 'Free up to 3 wallets. Starter $7, Pro $20, Unlimited $39 a month, or pay yearly.' },
       { plan: 'Verify', price: `$0 to $${V_PRO.monthlyUsd}/mo`, body: `Free, always: ${V_FREE.address} wallets and ${V_FREE.qr} link or QR. Business $${V_BUSINESS.monthlyUsd} a month for ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} for ${V_PRO.limits.total}, or pay yearly; ask by email. Exchanges: let’s talk.` },
-      { plan: 'Agentics', price: '$0', body: '3 agents, 15 addresses, 5 wallets per agent, 5,000 recorded checks per agent per day. Paid plans come later.' },
+      { plan: 'Agentics', price: '$0', body: `Free: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day. Larger plans: ask by email.` },
       { plan: 'Receivables and milestone desks', price: '$0 or $95/mo', body: 'Free: one open contract at a time. Standard: $95 a month for ten, plus two free with every ten, in as many blocks as you need. Buy Standard online from the Financing Desk.' },
     ],
     link: { label: 'See the full pricing table', href: '/prices' },
-    note: 'Prices in US dollars, as of November 2026. Verify Business and Pro: ask by email.',
+    note: 'Prices in US dollars. Verify Business and Pro, and the larger Agentics plans: ask by email.',
   },
 
   not: {
@@ -491,7 +496,7 @@ export const es: LearnCopy = {
         id: 'agentics',
         name: 'Almstins Agentics',
         tagline: 'Tus agentes de IA preguntan antes de pagar. El Agent Vault registra cada respuesta y cada transferencia, con un informe diario firmado.',
-        price: 'Gratis, 3 agentes',
+        price: `Gratis para ${A_FREE.wallets} billeteras`,
         audience: 'Quienes operan agentes de IA que pagan',
         what: 'Registra cada agente, las billeteras desde las que paga y las direcciones a las que puede pagar. El agente pregunta antes de enviar, y el Agent Vault guarda un registro fechado de cada respuesta y cada transferencia, con un informe diario que puedes descargar como PDF firmado.',
         points: [
@@ -503,9 +508,9 @@ export const es: LearnCopy = {
           'Una dirección que se parece a una de las listas de tus agentes, sin estar en ellas, recibe la respuesta flagged y se te envía por correo',
           'Los correos nunca muestran una dirección, una etiqueta ni un importe',
           'Un informe diario como PDF firmado, y una página de Historial de dónde vino el dinero de tus agentes',
-          'Plan gratis: 3 agentes, 15 direcciones, 5 billeteras por agente, 5,000 comprobaciones registradas por agente al día',
+          `Plan gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día`,
         ],
-        limit: 'Agentics verifica, avisa y señala; tú decides. Nunca guarda claves y nunca está en la ruta del pago. Los planes de pago llegarán más adelante; hoy no hay nada que comprar.',
+        limit: 'Agentics verifica, avisa y señala; tú decides. Nunca guarda claves y nunca está en la ruta del pago. Los planes más grandes se venden por correo, no en línea.',
         open: { label: 'Abrir Agentics (en inglés)', href: '/agentics' },
         learnMore: [
           { label: 'Documentación de la API: la comprobación antes de enviar y la regla de decisión', href: '/agentics/docs' },
@@ -524,7 +529,7 @@ export const es: LearnCopy = {
       { title: 'Pruebas, no promesas.', body: 'Los resúmenes anuales, los informes del Agent Vault y los registros de cuentas por cobrar están firmados, así que cualquiera puede comprobarlos contra nuestra clave publicada, y los registros de cuentas por cobrar también llevan sello de tiempo en Bitcoin. Lo llamamos confianza verificable.' },
       { title: 'Privado por diseño.', body: 'Nunca pedimos tu nombre para registrarte. Una comprobación envía solo la dirección o el enlace comprobado, nunca quién eres. Sin anuncios, sin venta de datos, y Almstins no presenta denuncias de estafa o fraude sobre nadie.' },
       { title: 'Honestos sobre los límites.', body: 'Sin estrellas ni puntuaciones de reputación: la popularidad no es confianza, y los estafadores pueden comprar volumen. Cuando una comprobación no puede ver lo suficiente, lo dice en lugar de mostrar un resultado limpio.' },
-      { title: 'La seguridad sigue siendo gratis.', body: 'El comprobador de billeteras y sitios no cuesta nada y no necesita cuenta, y todas las demás herramientas empiezan gratis. Pagas solo cuando quieres seguir más, vigilar más o mantener más contratos abiertos.' },
+      { title: 'La seguridad sigue siendo gratis.', body: 'El comprobador de billeteras y sitios no cuesta nada y no necesita cuenta, y todas las demás herramientas empiezan gratis. Pagas solo cuando quieres seguir más, vigilar más, mantener más contratos abiertos o usar más billeteras de agentes.' },
     ],
     quote: 'Almstins está por encima de los rieles de pago. No mueve dinero; ayuda a las personas a comprobar a dónde está a punto de ir el dinero y guarda un registro que pueden probar después.',
   },
@@ -536,11 +541,11 @@ export const es: LearnCopy = {
       { plan: 'Comprobador de billeteras y sitios', price: '$0', body: 'Comprobaciones gratis, sin cuenta.' },
       { plan: 'Wallet Watcher', price: '$0 a $39/mes', body: 'Gratis hasta 3 billeteras. Starter $7, Pro $20, Unlimited $39 al mes, o paga por año.' },
       { plan: 'Verify', price: `$0 a $${V_PRO.monthlyUsd}/mes`, body: `Gratis, siempre: ${V_FREE.address} billeteras y ${V_FREE.qr} enlace o QR. Business $${V_BUSINESS.monthlyUsd} al mes por ${V_BUSINESS.limits.total} destinos, Pro $${V_PRO.monthlyUsd} por ${V_PRO.limits.total}, o paga por año; pídelo por correo. Exchanges: hablemos.` },
-      { plan: 'Agentics', price: '$0', body: '3 agentes, 15 direcciones, 5 billeteras por agente, 5,000 comprobaciones registradas por agente al día. Los planes de pago llegarán más adelante.' },
+      { plan: 'Agentics', price: '$0', body: `Gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día. Planes más grandes: pídelos por correo.` },
       { plan: 'Mesas de cuentas por cobrar y de hitos', price: '$0 o $95/mes', body: 'Gratis: un contrato abierto a la vez. Standard: $95 al mes por diez, más dos gratis con cada diez, en tantos paquetes como necesites. Standard se compra en línea desde la Mesa de Financiación.' },
     ],
     link: { label: 'Ver la tabla de precios completa', href: '/prices/es' },
-    note: 'Precios en dólares estadounidenses, a noviembre de 2026. Verify Business y Pro: pídelos por correo.',
+    note: 'Precios en dólares estadounidenses. Verify Business y Pro, y los planes más grandes de Agentics: pídelos por correo.',
   },
 
   not: {
@@ -740,7 +745,7 @@ export const fr: LearnCopy = {
         id: 'agentics',
         name: 'Almstins Agentics',
         tagline: 'Vos agents IA demandent avant de payer. L’Agent Vault consigne chaque réponse et chaque transfert, avec un rapport quotidien signé.',
-        price: 'Gratuit, 3 agents',
+        price: `Gratuit pour ${A_FREE.wallets} portefeuilles`,
         audience: 'Ceux qui exploitent des agents IA qui paient',
         what: 'Enregistrez chaque agent, les portefeuilles depuis lesquels il paie et les adresses qu’il peut payer. L’agent demande avant d’envoyer, et l’Agent Vault garde une trace datée de chaque réponse et de chaque transfert, avec un rapport quotidien téléchargeable en PDF signé.',
         points: [
@@ -752,9 +757,9 @@ export const fr: LearnCopy = {
           'Une adresse qui ressemble à une adresse des listes de vos agents, sans y figurer, reçoit la réponse flagged et vous est envoyée par e-mail',
           'Les e-mails ne montrent jamais d’adresse, d’étiquette ni de montant',
           'Un rapport quotidien en PDF signé, et une page Historique de la provenance de l’argent de vos agents',
-          'Forfait gratuit : 3 agents, 15 adresses, 5 portefeuilles par agent, 5 000 vérifications consignées par agent et par jour',
+          `Forfait gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour`,
         ],
-        limit: 'Agentics vérifie, avertit et signale ; vous décidez. Il ne détient jamais de clés et n’est jamais sur le chemin du paiement. Les forfaits payants viendront plus tard ; rien à acheter aujourd’hui.',
+        limit: 'Agentics vérifie, avertit et signale ; vous décidez. Il ne détient jamais de clés et n’est jamais sur le chemin du paiement. Les forfaits plus grands se vendent par e-mail, pas en ligne.',
         open: { label: 'Ouvrir Agentics (en anglais)', href: '/agentics' },
         learnMore: [
           { label: 'Documentation de l’API : la vérification avant envoi et la règle de décision', href: '/agentics/docs' },
@@ -773,7 +778,7 @@ export const fr: LearnCopy = {
       { title: 'Des preuves, pas des promesses.', body: 'Les synthèses annuelles, les rapports de l’Agent Vault et les registres de créances sont signés, donc n’importe qui peut les vérifier avec notre clé publiée, et les registres de créances sont aussi horodatés sur Bitcoin. Nous appelons cela la confiance vérifiable.' },
       { title: 'Privé par conception.', body: 'Nous ne demandons jamais votre nom pour vous inscrire. Une vérification n’envoie que l’adresse ou le lien vérifié, jamais qui vous êtes. Pas de publicité, pas de vente de données, et Almstins ne dépose aucun signalement d’arnaque ou de fraude contre qui que ce soit.' },
       { title: 'Honnêtes sur les limites.', body: 'Pas d’étoiles ni de scores de réputation : la popularité n’est pas la confiance, et les escrocs peuvent acheter du volume. Quand une vérification ne peut pas voir assez, elle le dit au lieu d’afficher un résultat net.' },
-      { title: 'La sécurité reste gratuite.', body: 'Le vérificateur de portefeuilles et de sites ne coûte rien et ne demande aucun compte, et chaque autre outil commence gratuitement. Vous ne payez que pour suivre plus, surveiller plus ou tenir plus de contrats ouverts.' },
+      { title: 'La sécurité reste gratuite.', body: 'Le vérificateur de portefeuilles et de sites ne coûte rien et ne demande aucun compte, et chaque autre outil commence gratuitement. Vous ne payez que pour suivre plus, surveiller plus, tenir plus de contrats ouverts ou utiliser plus de portefeuilles d’agents.' },
     ],
     quote: 'Almstins se tient au-dessus des rails de paiement. Il ne déplace pas d’argent ; il aide les gens à vérifier où l’argent est sur le point d’aller, et garde une trace qu’ils pourront prouver plus tard.',
   },
@@ -785,11 +790,11 @@ export const fr: LearnCopy = {
       { plan: 'Vérificateur de portefeuilles et de sites', price: '$0', body: 'Vérifications gratuites, sans compte.' },
       { plan: 'Wallet Watcher', price: '$0 à $39/mois', body: 'Gratuit jusqu’à 3 portefeuilles. Starter $7, Pro $20, Unlimited $39 par mois, ou à l’année.' },
       { plan: 'Verify', price: `$0 à $${V_PRO.monthlyUsd}/mois`, body: `Gratuit, toujours : ${V_FREE.address} portefeuilles et ${V_FREE.qr} lien ou QR. Business $${V_BUSINESS.monthlyUsd} par mois pour ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} pour ${V_PRO.limits.total}, ou à l’année ; demandez par e-mail. Bourses d’échange : parlons-en.` },
-      { plan: 'Agentics', price: '$0', body: '3 agents, 15 adresses, 5 portefeuilles par agent, 5 000 vérifications consignées par agent et par jour. Les forfaits payants viendront plus tard.' },
+      { plan: 'Agentics', price: '$0', body: `Gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour. Forfaits plus grands : demandez par e-mail.` },
       { plan: 'Bureaux des créances et des jalons', price: '$0 ou $95/mois', body: 'Gratuit : un contrat ouvert à la fois. Standard : $95 par mois pour dix, plus deux offerts par tranche de dix, en autant de blocs que nécessaire. Standard s’achète en ligne depuis le Bureau de Financement.' },
     ],
     link: { label: 'Voir le tableau complet des tarifs', href: '/prices/fr' },
-    note: 'Prix en dollars américains, au mois de novembre 2026. Verify Business et Pro : demandez par e-mail.',
+    note: 'Prix en dollars américains. Verify Business et Pro, et les forfaits Agentics plus grands : demandez par e-mail.',
   },
 
   not: {

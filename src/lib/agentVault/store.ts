@@ -197,12 +197,15 @@ export async function countLiveDestinations(tenantId: string): Promise<number> {
   return count(await db.execute({ sql: `SELECT COUNT(*) AS n ${COUNTED_DESTINATIONS}`, args: [tenantId] }));
 }
 
-/** How many live own wallets one agent has. */
-export async function countLiveWallets(tenantId: string, tinId: string): Promise<number> {
+/** The live own wallets the plan counts: every live wallet of the account under a live agent (one `?`, the account). */
+const COUNTED_WALLETS = `FROM agent_wallets w
+  WHERE w.tenant_id = ? AND w.deleted_at IS NULL
+    AND EXISTS (SELECT 1 FROM agent_tins t WHERE t.id = w.tin_id AND t.tenant_id = w.tenant_id AND t.deleted_at IS NULL)`;
+
+/** How many live own wallets the account has, over all its live agents. */
+export async function countLiveWallets(tenantId: string): Promise<number> {
   await ensureAgentVaultTables();
-  return count(
-    await db.execute({ sql: `SELECT COUNT(*) AS n FROM agent_wallets WHERE tenant_id = ? AND tin_id = ? AND deleted_at IS NULL`, args: [tenantId, tinId] }),
-  );
+  return count(await db.execute({ sql: `SELECT COUNT(*) AS n ${COUNTED_WALLETS}`, args: [tenantId] }));
 }
 
 // ── Tins ─────────────────────────────────────────────────────────────────────
@@ -350,8 +353,8 @@ export async function insertWallet(
 
 /**
  * Adds a wallet unless the tin already has this one live, and only while the tin is a live agent of
- * the account and, when there is a `cap`, has fewer than that many live wallets (counted and
- * inserted in one transaction, behind the account's lock). A `cap` of null is a plan with no limit:
+ * the account and, when there is a `cap`, the account has fewer than that many live wallets over all
+ * its live agents (counted and inserted in one transaction, behind the account's lock). A `cap` of null is a plan with no limit:
  * nothing is counted, but the agent is still checked and the lock still taken, so a removal and an
  * add for one account take turns whoever the account is. A wallet the tin already holds is a
  * duplicate whatever the cap says: it takes no new slot. Nothing is written when the agent has been
@@ -373,15 +376,15 @@ export async function insertWalletWithinCap(
           sql: `INSERT INTO agent_wallets (id, tenant_id, tin_id, chain, address, created_at)
                 SELECT ?, ?, ?, ?, ?, ?
                 WHERE ${LIVE_TIN}${cap === null ? '' : `
-                  AND (SELECT COUNT(*) FROM agent_wallets WHERE tenant_id = ? AND tin_id = ? AND deleted_at IS NULL) < ?`}`,
-          args: [id, tenantId, input.tinId, input.chain, input.address, input.at, input.tinId, tenantId, ...(cap === null ? [] : [tenantId, input.tinId, cap])],
+                  AND (SELECT COUNT(*) ${COUNTED_WALLETS}) < ?`}`,
+          args: [id, tenantId, input.tinId, input.chain, input.address, input.at, input.tinId, tenantId, ...(cap === null ? [] : [tenantId, cap])],
         },
       ],
       'write',
     );
     if ((results[1]?.rowsAffected ?? 0) === 0) {
       // Nothing was written. Why: the same wallet was added a moment ago by another request (it is
-      // registered, so say that, not "full"); the agent is gone; or the agent is at its limit.
+      // registered, so say that, not "full"); the agent is gone; or the account is at its limit.
       const raced = await findLiveWallet(tenantId, input.tinId, input.chain, input.address);
       if (raced) return { kind: 'duplicate', wallet: raced };
       return (await getTin(tenantId, input.tinId)) ? { kind: 'over_limit' } : { kind: 'no_tin' };
