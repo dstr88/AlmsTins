@@ -1,5 +1,7 @@
 import type Stripe from 'stripe';
 import { db } from '@/lib/db';
+import { BILLING_TABLES } from '@/lib/billing/products';
+import { isMissingTable } from '@/lib/billing/server/customer';
 
 /** Statuses after which Stripe never charges the subscription again. */
 const ENDED = new Set<Stripe.Subscription.Status>(['canceled', 'incomplete_expired']);
@@ -14,7 +16,7 @@ const searchLiteral = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, 
  * leaving a subscription that keeps billing an account that no longer exists.
  *
  * Where the subscriptions are found, all at once, because the stored ids alone can miss one:
- *   - the subscriptions row and the receivables_subscriptions row: each stripe_subscription_id,
+ *   - each product's row (the tables in src/lib/billing/products.ts): each stripe_subscription_id,
  *     and every subscription on each stripe_customer_id (switching plans starts a new checkout on the same customer, so the
  *     customer can hold an older subscription the row no longer names);
  *   - Stripe's search on the tenant_id metadata checkout puts on every subscription, for one
@@ -31,28 +33,25 @@ const searchLiteral = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, 
  * ids is refused, one without goes ahead (local development has no billing).
  */
 export async function cancelTenantStripeSubscriptions(tenantId: string): Promise<{ canceled: string[] }> {
-  const res = await db.execute({
-    sql: `SELECT stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE tenant_id = ?`,
-    args: [tenantId],
-  });
   const customerIds = new Set<string>();
   const subscriptionIds = new Set<string>();
-  // Receivables Standard keeps its own row. The table is created on first use, so an account that
-  // never opened the desk may not have it yet: that is no subscription, not a failure.
-  let rcvRows: Array<Record<string, unknown>> = [];
-  try {
-    const rcv = await db.execute({
-      sql: `SELECT stripe_customer_id, stripe_subscription_id FROM receivables_subscriptions WHERE tenant_id = ?`,
-      args: [tenantId],
-    });
-    rcvRows = rcv.rows as Array<Record<string, unknown>>;
-  } catch (e) {
-    const err = e as { code?: unknown; message?: unknown } | null;
-    if (!(err?.code === '42P01' || /relation .* does not exist/i.test(String(err?.message ?? '')))) throw e;
-  }
-  for (const row of [...(res.rows as Array<Record<string, unknown>>), ...rcvRows]) {
-    if (row.stripe_customer_id) customerIds.add(String(row.stripe_customer_id));
-    if (row.stripe_subscription_id) subscriptionIds.add(String(row.stripe_subscription_id));
+  for (const { table } of BILLING_TABLES) {
+    // Some products' tables are created on first use, so an account that never used the product
+    // may not have one yet: that is no subscription, not a failure.
+    let rows: Array<Record<string, unknown>> = [];
+    try {
+      const r = await db.execute({
+        sql: `SELECT stripe_customer_id, stripe_subscription_id FROM ${table} WHERE tenant_id = ?`,
+        args: [tenantId],
+      });
+      rows = r.rows as Array<Record<string, unknown>>;
+    } catch (e) {
+      if (!isMissingTable(e)) throw e;
+    }
+    for (const row of rows) {
+      if (row.stripe_customer_id) customerIds.add(String(row.stripe_customer_id));
+      if (row.stripe_subscription_id) subscriptionIds.add(String(row.stripe_subscription_id));
+    }
   }
 
   if (!process.env.STRIPE_SECRET_KEY) {

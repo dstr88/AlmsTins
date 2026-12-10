@@ -17,6 +17,7 @@
  * Text is set with textContent only. Any failure leaves the line as it was, hidden on first load:
  * the desk works without it.
  */
+import { goToStripe } from '@/lib/billing/goToStripe';
 import { onRecordLoaded } from '@/lib/receivables/client/hostBridge';
 import { fillCopy } from '@/lib/receivables/fillCopy';
 import {
@@ -125,17 +126,8 @@ export function mountPlanLine(root: HTMLElement): void {
 		const label = button.textContent;
 		button.disabled = true;
 		button.textContent = PLAN_BILLING_BUSY;
-		try {
-			const r = await fetch(BILLING_URL[action], { method: 'POST' });
-			const j = (await r.json().catch(() => null)) as { ok?: unknown; url?: unknown } | null;
-			if (j?.ok === true && typeof j.url === 'string' && j.url.startsWith('https://')) {
-				location.assign(j.url);
-				return;
-			}
-			say(PLAN_BILLING_FAILED);
-		} catch {
-			say(PLAN_BILLING_FAILED);
-		}
+		if (await goToStripe(BILLING_URL[action])) return;
+		say(PLAN_BILLING_FAILED);
 		button.disabled = false;
 		button.textContent = label;
 	});
