@@ -126,11 +126,11 @@ describe('the words', () => {
   });
 
   it('name the plan the account is on: the Free numbers, or Unlimited for the account that has no limit', () => {
-    expect(copy.account.planUnlimited).toBe('Unlimited: this account has no limit on bots or addresses.');
+    expect(copy.account.planUnlimited).toBe('Unlimited: this account has no limit on bots, addresses or wallets.');
   });
 
-  it('name the free plan with the numbers the door promises, and no price', () => {
-    expect(copy.account.plan).toBe('Free: 3 bots and 15 addresses. Paid plans come later; there is nothing to buy today.');
+  it('name the free plan with the numbers the door promises, where to ask for more, and no price (prices are on /prices)', () => {
+    expect(copy.account.plan).toBe('Free: 3 bots, 15 addresses and 5 wallets. For more wallets, write to hello@almstins.com.');
     expect(copy.account.plan).not.toMatch(/\$\s?\d/);
   });
 

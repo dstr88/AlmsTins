@@ -26,9 +26,9 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.19, Dec 9, 2026: the policy adds an accepted offer's charge to what the public view leaves out, and the Agreement rewrites one sentence of B.10.11; before it v1.18, Dec 9, 2026: Section 3.1 of the policy, the public view of a receivables record, no change to the Agreement; before it v1.17, Dec 8, 2026: Section 10 of the policy, the purpose of the European Central Bank's file reads "a record" where it read "a trade paid", no change to the Agreement's text; v1.16, Dec 8, 2026: Section 10 of the policy, the European Central Bank's exchange-rate file, no change to the Agreement's text; v1.15, Dec 8, 2026: Section 10 of the policy, the contract an address has delegated to is sent to GoPlus, no change to the Agreement's text; v1.14, Dec 6, 2026: a removed Receivables block stays to the end of the paid period, B.10.12(c), no change to the policy's text; v1.13, Dec 6, 2026: the Agreement's B.10.12(c), Receivables Standard bought online, with no change to the policy's text; v1.12, Dec 5, 2026: the User Agreement's B.10, Receivables, with no change to the policy's text; v1.11, Nov 28, 2026: update requests, client emails on a lender's action and the email statement; v1.10, Nov 28, 2026: the answered-link reading window and GoPlus receiving approved contracts' addresses; v1.9, Nov 24, 2026: the pre-send check counted per day; v1.8, Nov 20, 2026: an address checked on the Verify page, kept in the browser; v1.7, Nov 19, 2026: the Verify welcome emails and personal notes; v1.6, Nov 19, 2026: what else is kept about an account and what the admin tools show; v1.5, Nov 17, 2026: Verify's Free plan and paid plans in B.5; v1.4, Nov 6, 2026: the unmatched-payment email). */
-const VERSION = '1.19';
-const EFFECTIVE: Record<Lang, string> = { en: 'December 9, 2026', es: '9 de diciembre de 2026', fr: '9 décembre 2026' };
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.20, Dec 10, 2026: the Agreement's B.9.11 shares the Free plan's 5 wallets across the account's Agents and names the two paid plans, no change to the policy's text; before it v1.19, Dec 9, 2026: the policy adds an accepted offer's charge to what the public view leaves out, and the Agreement rewrites one sentence of B.10.11; before it v1.18, Dec 9, 2026: Section 3.1 of the policy, the public view of a receivables record, no change to the Agreement; before it v1.17, Dec 8, 2026: Section 10 of the policy, the purpose of the European Central Bank's file reads "a record" where it read "a trade paid", no change to the Agreement's text; v1.16, Dec 8, 2026: Section 10 of the policy, the European Central Bank's exchange-rate file, no change to the Agreement's text; v1.15, Dec 8, 2026: Section 10 of the policy, the contract an address has delegated to is sent to GoPlus, no change to the Agreement's text; v1.14, Dec 6, 2026: a removed Receivables block stays to the end of the paid period, B.10.12(c), no change to the policy's text; v1.13, Dec 6, 2026: the Agreement's B.10.12(c), Receivables Standard bought online, with no change to the policy's text; v1.12, Dec 5, 2026: the User Agreement's B.10, Receivables, with no change to the policy's text; v1.11, Nov 28, 2026: update requests, client emails on a lender's action and the email statement; v1.10, Nov 28, 2026: the answered-link reading window and GoPlus receiving approved contracts' addresses; v1.9, Nov 24, 2026: the pre-send check counted per day; v1.8, Nov 20, 2026: an address checked on the Verify page, kept in the browser; v1.7, Nov 19, 2026: the Verify welcome emails and personal notes; v1.6, Nov 19, 2026: what else is kept about an account and what the admin tools show; v1.5, Nov 17, 2026: Verify's Free plan and paid plans in B.5; v1.4, Nov 6, 2026: the unmatched-payment email). */
+const VERSION = '1.20';
+const EFFECTIVE: Record<Lang, string> = { en: 'December 10, 2026', es: '10 de diciembre de 2026', fr: '10 décembre 2026' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };
 const termsBodies: Record<Lang, string> = { en: terms.en.body, es: terms.es.body, fr: terms.fr.body };
@@ -58,31 +58,42 @@ function clause(b9: string, n: number): string {
   return b9.slice(start, next === -1 ? undefined : next);
 }
 
-/** The Free plan, read from the file that enforces it. */
-const entitlements = source('src/lib/agentVault/entitlements.ts');
-const limits = /FREE_LIMITS: PlanLimits = \{ bots: (\d+), addresses: (\d+), walletsPerBot: (\d+) \}/.exec(entitlements);
-const perDayMatch = /FREE_LOGGED_CHECKS_PER_DAY = ([\d_]+);/.exec(entitlements);
+/** The Free plan, read from the file that sets it (src/lib/agentVault/plans.ts, which entitlements.ts enforces). */
+const plans = source('src/lib/agentVault/plans.ts');
+const limits = /FREE_LIMITS: PlanLimits = \{ bots: (\d+), addresses: (\d+), wallets: (\d+) \}/.exec(plans);
+const perDayMatch = /FREE_LOGGED_CHECKS_PER_DAY = ([\d_]+);/.exec(plans);
 const FREE = {
   bots: Number(limits?.[1]),
   addresses: Number(limits?.[2]),
-  walletsPerBot: Number(limits?.[3]),
+  wallets: Number(limits?.[3]),
   checksPerDay: Number((perDayMatch?.[1] ?? '').replace(/_/g, '')),
 };
 
 describe('the Free plan numbers in the Terms are the ones the code enforces', () => {
-  it('reads the plan out of entitlements.ts', () => {
-    expect(FREE).toEqual({ bots: 3, addresses: 15, walletsPerBot: 5, checksPerDay: 5000 });
+  it('reads the plan out of plans.ts', () => {
+    expect(FREE).toEqual({ bots: 3, addresses: 15, wallets: 5, checksPerDay: 5000 });
     expect(FREE_BOTS).toBe(FREE.bots);
     expect(FREE_ADDRESSES).toBe(FREE.addresses);
   });
 
   const b911: Record<Lang, RegExp> = {
-    en: new RegExp(`up to ${FREE.bots} Agents, ${FREE.addresses} Registered Addresses shared across them, and ${FREE.walletsPerBot} wallets per Agent, and records up to 5,000 checks per Agent per UTC day`),
-    es: new RegExp(`hasta ${FREE.bots} Agentes, ${FREE.addresses} Direcciones Registradas compartidas entre ellos y ${FREE.walletsPerBot} wallets por Agente, y registra hasta 5000 verificaciones por Agente por día UTC`),
-    fr: new RegExp(`jusqu'à ${FREE.bots} Agents, ${FREE.addresses} Adresses Enregistrées partagées entre eux et ${FREE.walletsPerBot} wallets par Agent, et enregistre jusqu'à 5&nbsp;000 vérifications par Agent et par jour UTC`),
+    en: new RegExp(`up to ${FREE.bots} Agents, ${FREE.addresses} Registered Addresses shared across them, and ${FREE.wallets} wallets shared across them, and records up to 5,000 checks per Agent per UTC day`),
+    es: new RegExp(`hasta ${FREE.bots} Agentes, ${FREE.addresses} Direcciones Registradas compartidas entre ellos y ${FREE.wallets} wallets compartidas entre ellos, y registra hasta 5000 verificaciones por Agente por día UTC`),
+    fr: new RegExp(`jusqu'à ${FREE.bots} Agents, ${FREE.addresses} Adresses Enregistrées partagées entre eux et ${FREE.wallets} wallets partagés entre eux, et enregistre jusqu'à 5&nbsp;000 vérifications par Agent et par jour UTC`),
   };
   it.each(LANGS)('%s: B.9.11 states the plan exactly', (lang) => {
     expect(clause(partB9(termsBodies[lang]), 11)).toMatch(b911[lang]);
+  });
+
+  const paid: Record<Lang, string> = {
+    en: 'Two paid plans raise the number of wallets: 20 wallets for US$99 a month, or 100 wallets for US$299 a month. They are sold by email, not online.',
+    es: 'Dos planes de pago amplían el número de wallets: 20 wallets por US$99 al mes, o 100 wallets por US$299 al mes. Se venden por correo electrónico, no en línea.',
+    fr: 'Deux plans payants augmentent le nombre de wallets : 20 wallets pour 99 $ US par mois, ou 100 wallets pour 299 $ US par mois. Ils sont vendus par e-mail, pas en ligne.',
+  };
+  it.each(LANGS)('%s: B.9.11 (v1.20) names the two paid plans at the prices plans.ts sets', async (lang) => {
+    const { AGENTICS_PAID_SIZES } = await import('../../src/lib/agentVault/plans');
+    expect([AGENTICS_PAID_SIZES.wallets20.wallets, AGENTICS_PAID_SIZES.wallets20.monthlyUsd, AGENTICS_PAID_SIZES.wallets100.wallets, AGENTICS_PAID_SIZES.wallets100.monthlyUsd]).toEqual([20, 99, 100, 299]);
+    expect(clause(partB9(termsBodies[lang]), 11)).toContain(paid[lang]);
   });
 });
 

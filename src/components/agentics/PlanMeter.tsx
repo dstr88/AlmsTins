@@ -15,8 +15,8 @@ import { copy } from './copy';
 /** The meter's sentence. A plan with no limits says how much is used and that nothing limits it. */
 export function planMeterText(plan: Pick<PlanSummary, 'limits' | 'use'>): string {
   const { limits, use } = plan;
-  if (limits.bots === null || limits.addresses === null) return copy.plan.unlimited(use.bots, use.addresses);
-  return copy.plan.free(use.bots, limits.bots, use.addresses, limits.addresses);
+  if (limits.bots === null || limits.addresses === null || limits.wallets === null) return copy.plan.unlimited(use.bots, use.addresses, use.wallets);
+  return copy.plan.free(use.bots, limits.bots, use.addresses, limits.addresses, use.wallets, limits.wallets);
 }
 
 export default function PlanMeter({ plan }: { plan: PlanSummary }) {

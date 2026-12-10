@@ -279,7 +279,7 @@ describe('the account\'s copy of the opening email (account_messages)', () => {
     expect(rows).toHaveLength(2);
     expect(rows.map((r) => r.sent_to).sort()).toEqual(['a@example.test', 'b@example.test']);
     for (const r of rows) {
-      expect(r).toMatchObject({ kind: 'agentics_opening', ref: null, lang: 'en', template_version: 'agentics-opening/1', status: 'sent', message_id: '<o1@mail.example.test>', error: null });
+      expect(r).toMatchObject({ kind: 'agentics_opening', ref: null, lang: 'en', template_version: 'agentics-opening/2', status: 'sent', message_id: '<o1@mail.example.test>', error: null });
       expect(r.subject).toBe('Your Agentics vault is open');
       expect(String(r.tenant_id)).toBeTruthy();
       expect(String(r.user_id)).toBeTruthy();

@@ -136,9 +136,9 @@ describe('the home page', () => {
     await register(A, tin.id, 1, 'trusted');
     await register(A, tin.id, 2, 'pending');
     const home = await pages.loadHomePage(A);
-    expect(home.plan).toEqual({ plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 1, addresses: 2 } });
+    expect(home.plan).toEqual({ plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 1, addresses: 2, wallets: 0 } });
     const owner = await pages.loadHomePage(OWNER_TENANT_ID);
-    expect(owner.plan.limits).toEqual({ bots: null, addresses: null, walletsPerBot: null });
+    expect(owner.plan.limits).toEqual({ bots: null, addresses: null, wallets: null });
   });
 
   it('is empty for an account with no agents, and reads another account\'s nothing', async () => {
@@ -218,7 +218,7 @@ describe('one agent', () => {
     expect(page.totals.transactions).toBe(2);
     expect(page.totals.bought.usd).toBe(100.25);
     expect(page.totals.sold.usd).toBe(40);
-    expect(page.plan.use).toEqual({ bots: 1, addresses: 1 });
+    expect(page.plan.use).toEqual({ bots: 1, addresses: 1, wallets: 1 });
   });
 
   it('pages the ledger: the first page is 50 rows and carries the cursor for the next', async () => {

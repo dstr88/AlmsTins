@@ -60,11 +60,11 @@ describe('Privacy Policy v1.18 and v1.19: the public view of a receivables recor
 		expect(bodies.fr).toContain("montrer la vue publique d'une fiche de créance");
 	});
 
-	it('both documents are version 1.19, in effect December 9, 2026', () => {
+	it('both documents are at the version in effect, 1.20 from December 10, 2026 (v1.20 changes nothing here)', () => {
 		for (const doc of [policy, terms]) {
-			expect(doc.en.body).toMatch(/December 9, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.19/);
-			expect(doc.es.body).toMatch(/9 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.19/);
-			expect(doc.fr.body).toMatch(/9 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.19/);
+			expect(doc.en.body).toMatch(/December 10, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.20/);
+			expect(doc.es.body).toMatch(/10 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.20/);
+			expect(doc.fr.body).toMatch(/10 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.20/);
 		}
 	});
 

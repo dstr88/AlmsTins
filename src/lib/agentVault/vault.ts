@@ -203,9 +203,9 @@ export async function addWallet(
   // Every account adds through the guarded insert (a plan with no limit has a cap of null): the agent
   // is checked live and the account's lock taken, so a removal racing an add leaves no live row under
   // a removed agent for the owner either.
-  const r = await insertWalletWithinCap(tenantId, { tinId, chain, address, at: nowUtc() }, limits.walletsPerBot);
+  const r = await insertWalletWithinCap(tenantId, { tinId, chain, address, at: nowUtc() }, limits.wallets);
   // Only a plan with a limit can be over it.
-  if (r.kind === 'over_limit') return failLimit('wallets', limits.walletsPerBot ?? 0, await countLiveWallets(tenantId, tinId));
+  if (r.kind === 'over_limit') return failLimit('wallets', limits.wallets ?? 0, await countLiveWallets(tenantId));
   // The agent was removed between the check above and the insert: nothing was written.
   if (r.kind === 'no_tin') return fail('tin_not_found');
   return { ok: true, added: r.kind === 'inserted', wallet: r.wallet };

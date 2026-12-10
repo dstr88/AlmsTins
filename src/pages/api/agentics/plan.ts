@@ -2,7 +2,7 @@
  * The plan an account is on and how much of it is used. Owner only (a plain 404 for anyone else);
  * not public. The account comes from the session, never from the request.
  *
- * GET  -> { plan, label, limits: { bots, addresses, walletsPerBot }, use: { bots, addresses } }
+ * GET  -> { plan, label, limits: { bots, addresses, wallets }, use: { bots, addresses, wallets } }
  *          `plan` is `free` or `unlimited`; a limit of null is no limit. `use` is what the account
  *          holds now: live agents, and live registered addresses over all of them. Own wallets are
  *          limited for each agent, so they are not in `use`; an agent's own list says how many it has.

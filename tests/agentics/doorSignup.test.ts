@@ -688,7 +688,7 @@ describe('the account\'s copy of the letter (account_messages)', () => {
     expect(await signup.welcomeOnFirstVisit({ tenantId: A, email: EMAIL }, deps({ record }))).toBe('sent');
     expect(record).toHaveBeenCalledTimes(1);
     const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
-    expect(row).toMatchObject({ tenantId: A, kind: 'agentics_welcome', ref: null, lang: 'en', templateVersion: 'agentics-welcome/1', to: EMAIL });
+    expect(row).toMatchObject({ tenantId: A, kind: 'agentics_welcome', ref: null, lang: 'en', templateVersion: 'agentics-welcome/2', to: EMAIL });
     expect(row.subject).toBe(sendMail.mock.calls[0][0].subject);
     expect(row.text).toBe(sendMail.mock.calls[0][0].text);
     expect(outcome).toEqual({ status: 'sent', messageId: null, error: null });

@@ -71,8 +71,8 @@ const attributeNames = (html: string): string[] => {
 };
 const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(2)> & \'quoted\'';
 
-const FREE: PlanSummary = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 9 } };
-const UNLIMITED: PlanSummary = { plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, walletsPerBot: null }, use: { bots: 4, addresses: 17 } };
+const FREE: PlanSummary = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 1 } };
+const UNLIMITED: PlanSummary = { plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, wallets: null }, use: { bots: 4, addresses: 17, wallets: 6 } };
 const readout = (over: Partial<TrustReadout> = {}): TrustReadout => ({
   v: 1, checkedAt: '2026-10-17T09:30:00.000Z', result: 'pass', hits: [], limits: [], sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, communityReports: null, ...over,
 });
@@ -177,14 +177,14 @@ describe('the home page', () => {
   });
 
   it('at the agent limit the form is off and says why, calmly; an account with no limit is never held back', () => {
-    const full = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 3, addresses: 9 } } }) }));
+    const full = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 3, addresses: 9, wallets: 1 } } }) }));
     expect(textOf(full)).toContain('You are at the most agents the free plan covers. Remove one to add another.');
     // Read-only and aria-disabled, never `disabled`: a field that goes disabled while it holds focus drops that focus to the page.
     expect(full).toMatch(/<input[^>]*\sreadonly=""[^>]*aria-disabled="true"|<input[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(input|select)[^>]*\sdisabled=""/);
     expect(full).toMatch(/<button[^>]*aria-disabled="true"[^>]*type="submit"|<button[^>]*type="submit"[^>]*aria-disabled="true"/);
-    const roomy = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 2, addresses: 9 } } }) }));
+    const roomy = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 2, addresses: 9, wallets: 1 } } }) }));
     expect(textOf(roomy)).not.toContain('You are at the most agents');
     const unlimited = render(React.createElement(AgentsHome, { data: home({ plan: UNLIMITED }) }));
     expect(textOf(unlimited)).not.toContain('You are at the most agents');
@@ -269,7 +269,7 @@ describe('one agent', () => {
 
   it('says the limits of what it sees where the ledger is read, and the plan\'s places in the registry', () => {
     expect(t).toContain('9 of 15 addresses used on this account');
-    expect(t).toContain('1 of 5 wallets');
+    expect(t).toContain('1 of 5 wallets used on this account');
   });
 
   it('gives every control a label, every class to Agentics, and every link a real destination', () => {
@@ -448,13 +448,13 @@ describe('the registry', () => {
   });
 
   it('at the limit the paste box and its button are off and the plan says why, calmly, with no price', () => {
-    const full = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 15 } });
+    const full = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 15, wallets: 1 } });
     expect(textOf(full)).toContain('You are at the most addresses the free plan covers. Remove one to add another.');
     expect(full).toMatch(/<textarea[^>]*\sreadonly=""[^>]*aria-disabled="true"|<textarea[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(textarea|select)[^>]*\sdisabled=""/);
     expect(full).toMatch(/<button[^>]*aria-disabled="true"[^>]*type="submit"|<button[^>]*type="submit"[^>]*aria-disabled="true"/);
-    const roomy = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 14 } });
+    const roomy = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 14, wallets: 1 } });
     expect(textOf(roomy)).not.toContain('You are at the most addresses');
     expect(roomy).not.toMatch(/<textarea[^>]*\sreadonly=""/i);
     expect(roomy).not.toMatch(/<(textarea|select)[^>]*aria-disabled/);
@@ -525,13 +525,13 @@ describe('the wallets', () => {
     expect(decodeQrFromImageData({ data: new Uint8ClampedArray(png.data), width: png.width, height: png.height })).toBe(addr(903));
   });
 
-  it('lists each wallet in full with its chain and a copy button, and counts them against the plan\'s limit for an agent', () => {
-    const html = panel([wallet(1), wallet(2, { chain: 'avalanche' })]);
+  it('lists each wallet in full with its chain and a copy button, and counts the account\'s wallets against the plan\'s limit', () => {
+    const html = panel([wallet(1), wallet(2, { chain: 'avalanche' })], { ...FREE, use: { ...FREE.use, wallets: 3 } });
     const t = textOf(html);
     expect(t).toContain(addr(901));
     expect(t).toContain(addr(902));
     expect(t).toContain('Avalanche');
-    expect(t).toContain('2 of 5 wallets');
+    expect(t).toContain('3 of 5 wallets used on this account');
     expect((html.match(/>Remove<\/button>/g) ?? []).length).toBe(2);
     expect(unlabelled(html)).toEqual([]);
   });
@@ -544,9 +544,9 @@ describe('the wallets', () => {
 
   it('at the limit the form is off and the plan says why', () => {
     const five = [1, 2, 3, 4, 5].map((n) => wallet(n));
-    const full = panel(five);
-    expect(textOf(full)).toContain('5 of 5 wallets');
-    expect(textOf(full)).toContain('This agent is at the most wallets the free plan covers. Remove one to add another.');
+    const full = panel(five, { ...FREE, use: { ...FREE.use, wallets: 5 } });
+    expect(textOf(full)).toContain('5 of 5 wallets used on this account');
+    expect(textOf(full)).toContain('Your agents are at the most wallets the free plan covers. Remove one to add another, or write to hello@almstins.com for more.');
     expect(full).toMatch(/<input[^>]*\sreadonly=""[^>]*aria-disabled="true"|<input[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(input|select)[^>]*\sdisabled=""/);

@@ -71,9 +71,9 @@ describe('codeOf and failureText', () => {
   });
 
   it('says which cap a plan limit ran into and what the plan covers, in calm words', () => {
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'bots', limit: 3, used: 3 }))).toBe('Your free plan covers 3 agents. Paid plans are coming later.');
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'addresses', limit: 15, used: 15 }))).toBe('Your free plan covers 15 addresses. Paid plans are coming later.');
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 }))).toBe('Your free plan covers 5 wallets for each agent. Paid plans are coming later.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'bots', limit: 3, used: 3 }))).toBe('Your free plan covers 3 agents. For more, write to hello@almstins.com.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'addresses', limit: 15, used: 15 }))).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 }))).toBe('Your free plan covers 5 wallets across your agents. For more, write to hello@almstins.com.');
   });
 
   it('falls back to a general line for a plan limit it cannot word: an unknown cap, no limit, a limit that is not a number', () => {
@@ -87,26 +87,26 @@ describe('codeOf and failureText', () => {
     const words = [
       copy.plan.limit.bots(3), copy.plan.limit.addresses(15), copy.plan.limit.wallets(5), copy.errors.plan_limit,
       copy.plan.full.bots, copy.plan.full.addresses, copy.plan.full.wallets,
-      copy.plan.free(2, 3, 9, 15), copy.plan.unlimited(2, 9),
+      copy.plan.free(2, 3, 9, 15, 4, 5), copy.plan.unlimited(2, 9, 4),
     ];
     for (const w of words) {
       expect(w, w).not.toMatch(/upgrade|price|pric|billing|subscri|checkout|invoice|\$|premium|!/i);
       expect(brightLineViolations(w), w).toEqual([]);
     }
-    expect(copy.plan.limit.bots(3)).toMatch(/Paid plans are coming later\.$/);
+    expect(copy.plan.limit.bots(3)).toMatch(/For more, write to hello@almstins\.com\.$/);
   });
 });
 
 describe('the plan summary', () => {
-  const body = (over: Record<string, unknown> = {}) => ({ ok: true, plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 9 }, ...over });
+  const body = (over: Record<string, unknown> = {}) => ({ ok: true, plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 4 }, ...over });
 
   it('is read out of an answer, and null limits (no limit) are allowed', () => {
-    expect(planFactsOf(body())).toEqual({ plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 9 } });
-    expect(planFactsOf(body({ plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, walletsPerBot: null } }))?.limits).toEqual({ bots: null, addresses: null, walletsPerBot: null });
+    expect(planFactsOf(body())).toEqual({ plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 4 } });
+    expect(planFactsOf(body({ plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, wallets: null } }))?.limits).toEqual({ bots: null, addresses: null, wallets: null });
   });
 
   it('is null for anything that is not a plan summary: nothing is made up', () => {
-    for (const bad of [null, {}, body({ limits: null }), body({ use: null }), body({ plan: 7 }), body({ label: null }), body({ limits: { bots: 'x', addresses: 15, walletsPerBot: 5 } }), body({ limits: { bots: 3, addresses: 15 } }), body({ use: { bots: 1 } })]) {
+    for (const bad of [null, {}, body({ limits: null }), body({ use: null }), body({ plan: 7 }), body({ label: null }), body({ limits: { bots: 'x', addresses: 15, wallets: 5 } }), body({ limits: { bots: 3, addresses: 15 } }), body({ use: { bots: 1 } }), body({ use: { bots: 1, addresses: 2 } })]) {
       expect(planFactsOf(bad as never), JSON.stringify(bad)).toBeNull();
     }
   });
@@ -119,11 +119,11 @@ describe('the plan summary', () => {
     const dispatched: Array<{ type: string; detail: unknown }> = [];
     vi.stubGlobal('window', { dispatchEvent: (e: { type: string; detail: unknown }) => { dispatched.push({ type: e.type, detail: e.detail }); return true; } });
     const plan = await announcePlan(async () => ({ status: 200, ok: true, body: body() }));
-    expect(plan?.use).toEqual({ bots: 2, addresses: 9 });
+    expect(plan?.use).toEqual({ bots: 2, addresses: 9, wallets: 4 });
     expect(dispatched).toHaveLength(1);
     expect(dispatched[0].type).toBe(PLAN_EVENT);
     expect(PLAN_EVENT).toBe('agentics:plan');
-    expect((dispatched[0].detail as { use: unknown }).use).toEqual({ bots: 2, addresses: 9 });
+    expect((dispatched[0].detail as { use: unknown }).use).toEqual({ bots: 2, addresses: 9, wallets: 4 });
   });
 
   it('announces nothing when the plan could not be read, and says so by answering null', async () => {
@@ -137,11 +137,11 @@ describe('the plan summary', () => {
 
 describe('the meter', () => {
   it('says what the account uses and what the free plan covers', () => {
-    expect(planMeterText({ limits: { bots: 3, addresses: 15, walletsPerBot: 5 }, use: { bots: 2, addresses: 9 } })).toBe('Free plan: 2 of 3 agents, 9 of 15 addresses');
+    expect(planMeterText({ limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 4 } })).toBe('Free plan: 2 of 3 agents, 9 of 15 addresses, 4 of 5 wallets');
   });
 
   it('says what an account with no limits uses and that nothing limits it', () => {
-    expect(planMeterText({ limits: { bots: null, addresses: null, walletsPerBot: null }, use: { bots: 1, addresses: 1 } })).toBe('No limits on this account: 1 agent, 1 address');
-    expect(planMeterText({ limits: { bots: null, addresses: null, walletsPerBot: null }, use: { bots: 4, addresses: 17 } })).toBe('No limits on this account: 4 agents, 17 addresses');
+    expect(planMeterText({ limits: { bots: null, addresses: null, wallets: null }, use: { bots: 1, addresses: 1, wallets: 1 } })).toBe('No limits on this account: 1 agent, 1 address, 1 wallet');
+    expect(planMeterText({ limits: { bots: null, addresses: null, wallets: null }, use: { bots: 4, addresses: 17, wallets: 30 } })).toBe('No limits on this account: 4 agents, 17 addresses, 30 wallets');
   });
 });

@@ -195,10 +195,13 @@ describe('the words keep to the product\'s rules', () => {
 			const pricing = c.pricing.rows.map((r) => `${r.price} ${r.body}`).join(' ');
 			for (const n of ['$7', '$20', '$39', '$95']) expect(pricing, c.lang).toContain(n);
 		}
-		// Nothing on the page sells what cannot be bought yet. Receivables Standard is sold online
-		// since Dec 6, 2026; Agentics paid plans are not.
+		// Nothing on the page sells what cannot be bought online. Receivables Standard is sold online
+		// since Dec 6, 2026; the Agentics paid sizes (Dec 9, 2026) are sold by email, at the prices in plans.ts.
 		expect(en.pricing.rows.map((r) => r.body).join(' ')).toMatch(/Buy Standard online from the Financing Desk/);
-		expect(en.pricing.rows.map((r) => r.body).join(' ')).toMatch(/Paid plans come later/);
+		expect(en.pricing.rows.map((r) => r.body).join(' ')).toMatch(/20 wallets for \$99 a month, or 100 for \$299; ask by email/);
+		expect(es.pricing.rows.map((r) => r.body).join(' ')).toMatch(/20 billeteras por \$99 al mes, o 100 por \$299; pídelos por correo/);
+		expect(fr.pricing.rows.map((r) => r.body).join(' ')).toMatch(/20 portefeuilles pour \$99 par mois, ou 100 pour \$299 ; demandez par e-mail/);
+		for (const c of [en, es, fr]) expect(c.pricing.rows.map((r) => r.body).join(' ')).not.toMatch(/Paid plans come later|planes de pago llegarán|forfaits payants viendront/);
 		expect(es.pricing.rows.map((r) => r.body).join(' ')).toMatch(/se compra en línea/);
 		expect(fr.pricing.rows.map((r) => r.body).join(' ')).toMatch(/s’achète en ligne/);
 		for (const c of [en, es, fr]) expect(c.pricing.rows.map((r) => r.body).join(' ')).not.toMatch(/opens soon|abre pronto|ouvre bientôt/);

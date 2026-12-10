@@ -603,6 +603,7 @@ describe('the Vault keeps to the bright lines', () => {
       'src/lib/agentVault/mailer.ts',
       'src/lib/agentVault/money.ts',
       'src/lib/agentVault/moneySources.ts',
+      'src/lib/agentVault/plans.ts',
       'src/lib/agentVault/pricePending.ts',
       'src/lib/agentVault/pricing.ts',
       'src/lib/agentVault/report.ts',
@@ -723,7 +724,7 @@ describe('the Vault keeps to the bright lines', () => {
     // insertWalletWithinCap / insertDestinationWithinCap, with a cap of null for a plan with no limit.
     const users = VAULT_FILES.filter((f) => f !== 'src/lib/agentVault/store.ts' && /\binsert(Wallet|Destination)\b(?!WithinCap)/.test(read(f)));
     expect(users).toEqual([]);
-    expect(read('src/lib/agentVault/vault.ts')).toMatch(/insertWalletWithinCap\(tenantId, \{ tinId, chain, address, at: nowUtc\(\) \}, limits\.walletsPerBot\)/);
+    expect(read('src/lib/agentVault/vault.ts')).toMatch(/insertWalletWithinCap\(tenantId, \{ tinId, chain, address, at: nowUtc\(\) \}, limits\.wallets\)/);
     expect(read('src/lib/agentVault/vault.ts')).toMatch(/insertDestinationWithinCap\(tenantId, row, limits\.addresses\)/);
   });
 

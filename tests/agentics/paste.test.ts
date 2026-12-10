@@ -149,7 +149,7 @@ describe('runPaste: sending the requests and adding up the answers', () => {
     expect(out.added).toBe(10);
     expect(out.overLimit).toBe(10); // the refused request
     expect(out.notTried).toBe(15); // the two requests behind it were never sent
-    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. Paid plans are coming later.');
+    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
   });
 
   it('any other failure ends the paste there: that request and the rest are not tried, and the reason is in plain words', async () => {
@@ -260,7 +260,7 @@ describe('runPaste: a request the plan refuses as a whole still says what became
     const out = await runPaste(planPaste(text), { tinId: 't', chain: 'ethereum', call: async () => reply });
     expect(out).toMatchObject({ added: 0, already: 6, repeated: 0, overLimit: 3, unreadable: 1, notTried: 3 });
     expect(out.added + out.already + out.repeated + out.overLimit + out.unreadable + out.notTried).toBe(13);
-    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. Paid plans are coming later.');
+    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
     // Every line that was not added is listed, in paste order, with its reason.
     expect(out.lines.map((l) => [l.line, l.reason])).toEqual([
       [1, 'already_registered'], [2, 'already_registered'], [3, 'already_registered'], [4, 'already_registered'], [5, 'already_registered'], [6, 'already_registered'],
@@ -271,7 +271,7 @@ describe('runPaste: a request the plan refuses as a whole still says what became
       '9 skipped: 6 already registered, 3 over the free plan\'s limit, not added',
       '1 line not read as an address',
       '3 lines not tried, because the paste ended early',
-      'The paste ended early: Your free plan covers 15 addresses. Paid plans are coming later.',
+      'The paste ended early: Your free plan covers 15 addresses. For more, write to hello@almstins.com.',
     ]);
   });
 
@@ -302,7 +302,7 @@ describe('runPaste: a request the plan refuses as a whole still says what became
     const refused = planLimit(lines(1, 10).map((address, i) => ({ line: i + 1, chain: 'ethereum', address, reason: 'over_limit' })));
     const out = await runPaste(planPaste(lines(1, 12).join('\n')), { tinId: 't', chain: 'ethereum', call: async () => refused });
     expect(out.notTried).toBe(2);
-    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. Paid plans are coming later.');
+    expect(out.endedBecause).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
     expect(describePaste(out).join(' ')).toMatch(/The paste ended early/);
   });
 

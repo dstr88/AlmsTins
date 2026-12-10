@@ -18,6 +18,11 @@ interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: s
 // Receivables: Free and Standard (sold in blocks, online from the Financing Desk since Dec 6, 2026). Prices as on the /receivables landing
 // (src/lib/receivables/copy/plan.ts) and in the User Agreement, section B.10.12.
 interface ReceivablesCard { name: string; price: string; unit: string; items: string[]; cta: string }
+// Agentics: Free and two paid sizes counted in wallets (sold by email since Dec 9, 2026). The numbers
+// come from src/lib/agentVault/plans.ts. Free items may place {bots}, {addresses}, {wallets} and
+// {checks}; a paid card places its wallets ({n}) in `name` and `items`, and its price in `money`.
+interface AgenticsFreeCard { name: string; price: string; unit: string; items: string[]; cta: string }
+interface AgenticsPaidCopy { name: string; money: string; unit: string; items: string[]; cta: string }
 
 export interface PricesCopy {
   lang: Lang;
@@ -29,6 +34,8 @@ export interface PricesCopy {
   // storeFree items may place the Free plan's limits: {address} wallet addresses, {qr} payment QRs.
   /** businessLink: under the Verify cards, the label of the link to the business page (href from src/lib/verifyBusinessHref.ts). */
   verify: { heading: string; tag: string; lead: string; storeFree: StoreFreeCard; paid: VerifyPaidCopy; exchanges: TalkCard; businessLink: string };
+  /** docsLink: under the Agentics cards, the label of the link to the API docs. */
+  agentics: { heading: string; tag: string; lead: string; free: AgenticsFreeCard; paid: AgenticsPaidCopy; docsLink: string };
   /** termsLink: under the Receivables cards, the label of the link to the User Agreement. */
   receivables: { heading: string; tag: string; lead: string; free: ReceivablesCard; standard: ReceivablesCard; termsLink: string };
   foot: string;
@@ -66,6 +73,14 @@ export const en: PricesCopy = {
     paid: { money: '${n}', unit: '/mo', yearly: 'or {price}/year', items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Unlimited placements', 'Not sold online: ask by email'], cta: 'Ask by email →' },
     exchanges: { name: 'Exchanges', price: "Let's talk", desc: 'Connect your API so your users can verify your official deposit addresses before they send — your defense against deposit-address phishing. Annual license + setup.', cta: 'Book a call →' },
     businessLink: 'Who Business and Pro are for',
+  },
+  agentics: {
+    heading: 'Agentics: a record of what your AI agents check and pay',
+    tag: 'paid plans by email',
+    lead: 'Register your agents, the wallets they pay from and the addresses they may pay. The agent asks before it sends, and the Agent Vault keeps a dated record of every answer and every transfer. Plans are counted in wallets, shared across all your agents.',
+    free: { name: 'Agentics · Free', price: '$0', unit: '· no card', items: ['{bots} agents, {addresses} registered addresses and {wallets} wallets, shared across your agents', '{checks} recorded checks per agent per day', 'A daily report as a signed PDF'], cta: 'Start free →' },
+    paid: { name: 'Agentics · {n} wallets', money: '${n}', unit: '/mo', items: ['{n} wallets your agents pay from, shared across your agents', 'The same Vault and daily signed report as Free', 'Not sold online: ask by email'], cta: 'Ask by email →' },
+    docsLink: 'The pre-send check and its decision rule',
   },
   receivables: {
     heading: 'Receivables: signed records for invoice and milestone financing',
@@ -111,6 +126,14 @@ export const es: PricesCopy = {
     exchanges: { name: 'Exchanges', price: 'Hablemos', desc: 'Conecta tu API para que tus usuarios verifiquen tus direcciones de depósito oficiales antes de enviar — tu defensa contra el phishing de direcciones de depósito. Licencia anual + configuración.', cta: 'Agenda una llamada →' },
     businessLink: 'Para quién son Business y Pro',
   },
+  agentics: {
+    heading: 'Agentics: un registro de lo que tus agentes de IA comprueban y pagan',
+    tag: 'planes de pago por correo',
+    lead: 'Registra tus agentes, las billeteras desde las que pagan y las direcciones a las que pueden pagar. El agente pregunta antes de enviar, y el Agent Vault guarda un registro fechado de cada respuesta y cada transferencia. Los planes se cuentan en billeteras, compartidas entre todos tus agentes.',
+    free: { name: 'Agentics · Gratis', price: '$0', unit: '· sin tarjeta', items: ['{bots} agentes, {addresses} direcciones registradas y {wallets} billeteras, compartidas entre tus agentes', '{checks} comprobaciones registradas por agente al día', 'Un informe diario en PDF firmado'], cta: 'Empieza gratis →' },
+    paid: { name: 'Agentics · {n} billeteras', money: '${n}', unit: '/mes', items: ['{n} billeteras desde las que pagan tus agentes, compartidas entre ellos', 'El mismo Vault e informe diario firmado que el plan gratis', 'No se vende en línea: pídelo por correo'], cta: 'Pedir por correo →' },
+    docsLink: 'La comprobación previa al envío y su regla de decisión',
+  },
   receivables: {
     heading: 'Receivables: registros firmados para financiar facturas e hitos',
     tag: 'Standard en línea',
@@ -154,6 +177,14 @@ export const fr: PricesCopy = {
     paid: { money: '{n} $', unit: '/mois', yearly: 'ou {price}/an', items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Emplacements illimités', 'Pas de vente en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
     exchanges: { name: 'Exchanges', price: 'Discutons-en', desc: "Connectez votre API pour que vos utilisateurs vérifient vos adresses de dépôt officielles avant d'envoyer — votre défense contre l'hameçonnage d'adresses de dépôt. Licence annuelle + installation.", cta: 'Réserver un appel →' },
     businessLink: 'À qui s’adressent Business et Pro',
+  },
+  agentics: {
+    heading: 'Agentics : un registre de ce que vos agents IA vérifient et paient',
+    tag: 'forfaits payants par e-mail',
+    lead: "Enregistrez vos agents, les portefeuilles depuis lesquels ils paient et les adresses qu'ils peuvent payer. L'agent demande avant d'envoyer, et l'Agent Vault garde un registre daté de chaque réponse et de chaque transfert. Les forfaits se comptent en portefeuilles, partagés entre tous vos agents.",
+    free: { name: 'Agentics · Gratuit', price: '0 $', unit: '· sans carte', items: ['{bots} agents, {addresses} adresses enregistrées et {wallets} portefeuilles, partagés entre vos agents', '{checks} vérifications consignées par agent et par jour', 'Un rapport quotidien en PDF signé'], cta: 'Commencer gratuitement →' },
+    paid: { name: 'Agentics · {n} portefeuilles', money: '{n} $', unit: '/mois', items: ['{n} portefeuilles depuis lesquels vos agents paient, partagés entre eux', "Le même Vault et le même rapport quotidien signé qu'en gratuit", 'Pas de vente en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
+    docsLink: 'La vérification avant envoi et sa règle de décision',
   },
   receivables: {
     heading: 'Receivables : des registres signés pour financer factures et jalons',

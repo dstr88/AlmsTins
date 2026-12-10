@@ -85,8 +85,8 @@ describe('GET /api/agentics/plan', () => {
       ok: true,
       plan: 'free',
       label: 'Free',
-      limits: { bots: 3, addresses: 15, walletsPerBot: 5 },
-      use: { bots: 1, addresses: 4 },
+      limits: { bots: 3, addresses: 15, wallets: 5 },
+      use: { bots: 1, addresses: 4, wallets: 0 },
     });
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
@@ -94,7 +94,7 @@ describe('GET /api/agentics/plan', () => {
   it('tells the owner it has no limits (a limit of null is no limit)', async () => {
     mem.session = OWNER;
     const { json } = await call(plan.GET, '/api/agentics/plan', 'GET');
-    expect(json).toEqual({ ok: true, plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, walletsPerBot: null }, use: { bots: 0, addresses: 0 } });
+    expect(json).toEqual({ ok: true, plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, wallets: null }, use: { bots: 0, addresses: 0, wallets: 0 } });
   });
 
   it('reads the account of the session and nothing from the request', async () => {
@@ -102,7 +102,7 @@ describe('GET /api/agentics/plan', () => {
     await call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId: mine, text: lines(1, 3) });
     mem.session = B;
     const { json } = await call(plan.GET, '/api/agentics/plan?tenantId=' + A.tenantId, 'GET');
-    expect(json.use).toEqual({ bots: 0, addresses: 0 });
+    expect(json.use).toEqual({ bots: 0, addresses: 0, wallets: 0 });
   });
 
   it('only reads: it exports a GET and nothing else, and nothing to buy', () => {
@@ -167,7 +167,7 @@ describe('an ordinary account at its limits', () => {
     expect(res.status).toBe(201);
     expect(json.summary).toMatchObject({ added: 5, skipped: 3 });
     expect(json.skipped.map((s: { reason: string }) => s.reason)).toEqual(['over_limit', 'over_limit', 'over_limit']);
-    expect((await call(plan.GET, '/api/agentics/plan', 'GET')).json.use).toEqual({ bots: 1, addresses: 15 });
+    expect((await call(plan.GET, '/api/agentics/plan', 'GET')).json.use).toEqual({ bots: 1, addresses: 15, wallets: 0 });
   });
 
   it('removing something frees its slot, over HTTP', async () => {
@@ -208,6 +208,6 @@ describe('the owner is not limited', () => {
     const more = await call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId: ids[1], text: lines(11, 7) });
     expect(more.res.status).toBe(201);
     expect(more.json.summary).toMatchObject({ added: 7, skipped: 0 });
-    expect((await call(plan.GET, '/api/agentics/plan', 'GET')).json.use).toEqual({ bots: 4, addresses: 17 });
+    expect((await call(plan.GET, '/api/agentics/plan', 'GET')).json.use).toEqual({ bots: 4, addresses: 17, wallets: 6 });
   });
 });
