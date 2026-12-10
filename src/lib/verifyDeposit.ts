@@ -22,6 +22,14 @@
  *     counts. Confirmed pages are read newest first back to the window start.
  *   - Solana: a system `transfer` with source == destination == address and lamports ==
  *     amount, in a successful transaction read with jsonParsed at commitment 'confirmed'.
+ *   - Tron (TronGrid): a plain TRX transfer (TransferContract, SUCCESS) from the address to
+ *     the RECEIVER the owner named before the amount was drawn, of exactly the amount in sun.
+ *     Tron's node refuses a TRX transfer to the sender's own address ("Cannot transfer TRX to
+ *     yourself."), so on Tron the test goes to a second address of the owner's instead. Naming
+ *     it first keeps the test bound to amount AND recipient, as the self-send is: someone who
+ *     opens a test on an address they don't control can't be credited with the owner's
+ *     routine send, because they can't choose where the owner sends. Almstins never suggests
+ *     the receiver; the owner types an address of their own.
  *
  * Time window: [issued_at, expires_at], widened by per-chain slack. A confirmed BTC/LTC
  * block time gets 2h, because block timestamps can drift from real time. EVM and Solana
@@ -52,6 +60,8 @@
 import { buildEtherscanV2Url, requestEtherscan, CHAIN_IDS } from '@/lib/etherscan';
 import { BECH32_PREFIX } from '@/lib/addressFormats';
 import { VERIFY_EVM_RAILS } from '@/lib/chains';
+import { tronGet } from '@/lib/tron/client';
+import { tronAddressFromHex } from '@/lib/tron/address';
 
 /** What a BTC/LTC address already showed on chain when its amount was issued. */
 export interface SelfSendBaseline {
@@ -72,6 +82,8 @@ export interface SelfSendChallenge {
   expiresAt: number;
   /** BTC/LTC: required (see captureSelfSendBaseline). Ignored on account chains. */
   baseline?: SelfSendBaseline | null;
+  /** Tron: required, the second address the owner named (VERIFY_RECEIVER_RAILS). Ignored elsewhere. */
+  receiver?: string | null;
 }
 
 export type SelfSendHint = 'wrong_amount' | 'wrong_recipient' | 'sent_to_not_from';
@@ -113,6 +125,8 @@ export const ESPLORA_MAX_PAGES = 8;
 export const SOL_SIG_PAGE = 50;
 export const SOL_MAX_PAGES = 4;
 export const SOL_MAX_TX_READS = 60;
+export const TRON_PAGE_SIZE = 200;
+export const TRON_MAX_PAGES = 5;
 
 const unavailable: SelfSendOutcome = { found: false, reason: 'unavailable' };
 
@@ -161,6 +175,7 @@ export async function detectBoundSelfSend(
     const esplora = esploraBase(c.rail);
     if (esplora) return await detectEsplora(esplora, c, nowSec);
     if (c.rail === 'solana') return await detectSolana(c, nowSec);
+    if (c.rail === 'tron') return await detectTron(c);
     return { found: false, reason: 'unsupported_rail' };
   } catch (err) {
     logUnavailable(c.rail, 'threw', err);
@@ -524,6 +539,68 @@ async function solRpc<T>(method: string, params: unknown[]): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+// ── Tron (TronGrid) ──────────────────────────────────────────────────────────
+
+const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * One transaction of TronGrid's /v1/accounts/{address}/transactions list against the challenge.
+ * Only a plain TRX transfer that succeeded, sent FROM the address, says anything:
+ *   - to the receiver, exact amount: pass;
+ *   - to the receiver, another amount: wrong_amount;
+ *   - exact amount to any other address: wrong_recipient.
+ * Any other send from a busy address (a payout, a USDT transfer) is not the test and gives no hint.
+ */
+export function tronTxVerdict(tx: unknown, address: string, receiver: string, expected: bigint, window: TimeWindow): TxVerdict {
+  if (!isObj(tx)) return null;
+  const ret = Array.isArray(tx.ret) ? tx.ret[0] : null;
+  if (!isObj(ret) || ret.contractRet !== 'SUCCESS') return null; // a failed transaction never counts
+  if (!within(Math.floor(Number(tx.block_timestamp) / 1000), window)) return null;
+  const contracts = isObj(tx.raw_data) && Array.isArray(tx.raw_data.contract) ? tx.raw_data.contract : [];
+  const c = contracts[0];
+  if (contracts.length !== 1 || !isObj(c) || c.type !== 'TransferContract') return null;
+  const value = isObj(c.parameter) && isObj(c.parameter.value) ? c.parameter.value : null;
+  if (!value) return null;
+  const from = tronAddressFromHex(value.owner_address);
+  const to = tronAddressFromHex(value.to_address);
+  const amount = toBig(value.amount);
+  if (from !== address || !to || amount === null) return null;
+  const exact = amount === expected;
+  if (to === receiver) return exact ? 'pass' : 'wrong_amount';
+  return exact ? 'wrong_recipient' : null;
+}
+
+async function detectTron(ch: SelfSendChallenge): Promise<SelfSendOutcome> {
+  // Fail closed: a Tron test without its named receiver can't be bound to anything.
+  const receiver = String(ch.receiver ?? '').trim();
+  if (!receiver || receiver === ch.address) return unavailable;
+  const window: TimeWindow = { start: ch.issuedAt - SLACK_ACCOUNT_S, end: ch.expiresAt + SLACK_ACCOUNT_S };
+  const params = new URLSearchParams({
+    only_from: 'true', only_confirmed: 'true', order_by: 'block_timestamp,asc', limit: String(TRON_PAGE_SIZE),
+    min_timestamp: String(window.start * 1000), max_timestamp: String(window.end * 1000),
+  });
+  const base = `/v1/accounts/${encodeURIComponent(ch.address)}/transactions`;
+  let path: string | null = `${base}?${params}`;
+  let hint: SelfSendHint | null = null;
+  for (let page = 0; page < TRON_MAX_PAGES && path; page++) {
+    let json: Record<string, unknown>;
+    try { json = await tronGet(path); }
+    catch (e) { logUnavailable(ch.rail, 'transactions', e); return unavailable; }
+    const data = Array.isArray(json.data) ? json.data : [];
+    for (const tx of data) {
+      const v = tronTxVerdict(tx, ch.address, receiver, ch.expected, window);
+      if (v === 'pass') return { found: true, ref: String((tx as any)?.txID ?? '').toLowerCase() };
+      hint = stronger(hint, v);
+    }
+    const meta = isObj(json.meta) ? json.meta : null;
+    const fingerprint = meta && typeof meta.fingerprint === 'string' ? meta.fingerprint : '';
+    if (data.length < TRON_PAGE_SIZE || !fingerprint) break;
+    params.set('fingerprint', fingerprint);
+    path = `${base}?${params}`;
+  }
+  return missWith(hint);
 }
 
 /** Test hook: forget the per-process caches. */

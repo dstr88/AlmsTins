@@ -186,7 +186,7 @@ export const en: LearnCopy = {
         audience: 'Businesses, platforms and exchanges',
         what: 'A business registers the receiving addresses and payment links it publishes and proves they are really its own, so a customer can check a QR code or address before paying and spot one that was swapped or faked.',
         points: [
-          'Prove control with a tiny payment from the address to itself, a file or DNS record on your domain, or an encrypted address list',
+          'Prove control with a tiny payment from the address to itself (on Tron, to a second address of yours), a file or DNS record on your domain, or an encrypted address list',
           'Two public levels: Claimed, and Verified when backed by your own domain',
           '“Scan before you pay” page: customers check any sign or QR, no account needed',
           'On the Verify page, paste the address you ask people to pay and see what a payer sees today, no account needed',
@@ -442,7 +442,7 @@ export const es: LearnCopy = {
         audience: 'Negocios, plataformas y exchanges',
         what: 'Un negocio registra las direcciones de cobro y los enlaces de pago que publica y demuestra que son realmente suyos, para que un cliente pueda comprobar un código QR o una dirección antes de pagar y detectar uno sustituido o falsificado.',
         points: [
-          'Demuestra el control con un pago mínimo de la dirección a sí misma, un archivo o registro DNS en tu dominio, o una lista de direcciones cifrada',
+          'Demuestra el control con un pago mínimo de la dirección a sí misma (en Tron, a una segunda dirección tuya), un archivo o registro DNS en tu dominio, o una lista de direcciones cifrada',
           'Dos niveles públicos: Reclamado, y Verificado cuando lo respalda tu propio dominio',
           'Página “Escanea antes de pagar”: los clientes comprueban cualquier letrero o QR sin cuenta',
           'En la página de Verify, pega la dirección a la que pides que te paguen y mira lo que ve hoy quien paga, sin cuenta',
@@ -691,7 +691,7 @@ export const fr: LearnCopy = {
         audience: 'Entreprises, plateformes et bourses d’échange',
         what: 'Une entreprise enregistre les adresses de réception et les liens de paiement qu’elle publie et prouve qu’ils sont bien les siens, pour qu’un client puisse vérifier un code QR ou une adresse avant de payer et repérer celui qui a été remplacé ou falsifié.',
         points: [
-          'Prouvez le contrôle par un paiement minime de l’adresse vers elle-même, un fichier ou un enregistrement DNS sur votre domaine, ou une liste d’adresses chiffrée',
+          'Prouvez le contrôle par un paiement minime de l’adresse vers elle-même (sur Tron, vers une deuxième adresse à vous), un fichier ou un enregistrement DNS sur votre domaine, ou une liste d’adresses chiffrée',
           'Deux niveaux publics : Revendiqué, et Vérifié lorsque votre propre domaine le garantit',
           'Page « Scannez avant de payer » : les clients vérifient n’importe quel affichage ou QR, sans compte',
           'Sur la page Verify, collez l’adresse à laquelle vous demandez d’être payé et voyez ce qu’un payeur voit aujourd’hui, sans compte',

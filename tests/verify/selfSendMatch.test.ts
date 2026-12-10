@@ -20,6 +20,7 @@ import {
   evmRowVerdict,
   utxoTxVerdict,
   solanaTxVerdict,
+  tronTxVerdict,
   _resetSelfSendCaches,
   EVM_PAGE_SIZE,
   EVM_MAX_PAGES,
@@ -28,6 +29,7 @@ import {
   type SelfSendChallenge,
   type SelfSendBaseline,
 } from '../../src/lib/verifyDeposit';
+import { tronAddressFromHex } from '../../src/lib/tron/address';
 
 /**
  * Detection rule bound_v1: a transaction FROM the registered address TO that same
@@ -658,8 +660,78 @@ describe('bound_v1 Solana matcher', () => {
 
 describe('bound_v1 guards', () => {
   it('an unsupported rail or empty address is unsupported_rail, never a pass', async () => {
-    expect(await detectBoundSelfSend({ ...evmCh(), rail: 'tron' }, NOW)).toEqual({ found: false, reason: 'unsupported_rail' });
+    expect(await detectBoundSelfSend({ ...evmCh(), rail: 'sui' }, NOW)).toEqual({ found: false, reason: 'unsupported_rail' });
     expect(await detectBoundSelfSend({ ...evmCh(), address: '  ' }, NOW)).toEqual({ found: false, reason: 'unsupported_rail' });
     expect(await detectBoundSelfSend({ ...evmCh(), expected: 0n }, NOW)).toEqual({ found: false, reason: 'unsupported_rail' });
+  });
+});
+
+// ── Tron (TronGrid): exact amount FROM the address TO the receiver the owner named ──
+
+describe('Tron: a TRX send of the exact amount to the named receiver', () => {
+  const ADDR_HEX = `41${'ab'.repeat(20)}`;
+  const RECV_HEX = `41${'cd'.repeat(20)}`;
+  const OTHER_HEX = `41${'ef'.repeat(20)}`;
+  const ADDR = tronAddressFromHex(ADDR_HEX)!;
+  const RECV = tronAddressFromHex(RECV_HEX)!;
+  const window = { start: ISSUED - SLACK_ACCOUNT_S, end: EXPIRES + SLACK_ACCOUNT_S };
+  const tx = (o: { from?: string; to?: string; amount?: number; at?: number; ret?: string; type?: string; id?: string } = {}) => ({
+    txID: o.id ?? 'a'.repeat(64),
+    block_timestamp: (o.at ?? ISSUED + 300) * 1000,
+    ret: [{ contractRet: o.ret ?? 'SUCCESS', fee: 0 }],
+    raw_data: { contract: [{
+      type: o.type ?? 'TransferContract',
+      parameter: { value: { owner_address: o.from ?? ADDR_HEX, to_address: o.to ?? RECV_HEX, amount: o.amount ?? 1234 } },
+    }] },
+  });
+  const tronCh = (o: Partial<SelfSendChallenge> = {}): SelfSendChallenge => ({
+    rail: 'tron', address: ADDR, expected: 1234n, issuedAt: ISSUED, expiresAt: EXPIRES, receiver: RECV, ...o,
+  });
+
+  it('verdicts: only the exact amount to the named receiver passes', () => {
+    expect(tronTxVerdict(tx(), ADDR, RECV, 1234n, window)).toBe('pass');
+    expect(tronTxVerdict(tx({ amount: 1235 }), ADDR, RECV, 1234n, window)).toBe('wrong_amount');
+    expect(tronTxVerdict(tx({ to: OTHER_HEX }), ADDR, RECV, 1234n, window)).toBe('wrong_recipient');
+    // A routine send of another amount elsewhere says nothing about the test.
+    expect(tronTxVerdict(tx({ to: OTHER_HEX, amount: 5_000_000 }), ADDR, RECV, 1234n, window)).toBeNull();
+    // From someone else, failed, out of window, or not a plain TRX transfer: never.
+    expect(tronTxVerdict(tx({ from: OTHER_HEX }), ADDR, RECV, 1234n, window)).toBeNull();
+    expect(tronTxVerdict(tx({ ret: 'REVERT' }), ADDR, RECV, 1234n, window)).toBeNull();
+    expect(tronTxVerdict(tx({ at: ISSUED - 600 }), ADDR, RECV, 1234n, window)).toBeNull();
+    expect(tronTxVerdict(tx({ type: 'TriggerSmartContract' }), ADDR, RECV, 1234n, window)).toBeNull();
+  });
+
+  it('reads only sends FROM the address, inside the window, and finds the test', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      success: true, data: [tx({ to: OTHER_HEX, amount: 9_000_000, id: 'b'.repeat(64) }), tx({ id: 'c'.repeat(64) })], meta: {},
+    }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await detectBoundSelfSend(tronCh(), NOW)).toEqual({ found: true, ref: 'c'.repeat(64) });
+    const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]));
+    expect(url.origin).toBe('https://api.trongrid.io');
+    expect(url.pathname).toBe(`/v1/accounts/${ADDR}/transactions`);
+    expect(url.searchParams.get('only_from')).toBe('true');
+    expect(url.searchParams.get('min_timestamp')).toBe(String((ISSUED - SLACK_ACCOUNT_S) * 1000));
+    expect(url.searchParams.get('max_timestamp')).toBe(String((EXPIRES + SLACK_ACCOUNT_S) * 1000));
+  });
+
+  it('a miss keeps the strongest hint; nothing at all is not_yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data: [tx({ to: OTHER_HEX })], meta: {} }), { status: 200 })));
+    expect(await detectBoundSelfSend(tronCh(), NOW)).toEqual({ found: false, reason: 'wrong_recipient' });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ success: true, data: [], meta: {} }), { status: 200 })));
+    expect(await detectBoundSelfSend(tronCh(), NOW)).toEqual({ found: false, reason: 'not_yet' });
+  });
+
+  it('fails closed: no receiver, or the address itself, is unavailable and reads nothing', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await detectBoundSelfSend(tronCh({ receiver: null }), NOW)).toEqual({ found: false, reason: 'unavailable' });
+    expect(await detectBoundSelfSend(tronCh({ receiver: ADDR }), NOW)).toEqual({ found: false, reason: 'unavailable' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('TronGrid failing is unavailable, never not_yet', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('bad', { status: 400 })));
+    expect(await detectBoundSelfSend(tronCh(), NOW)).toEqual({ found: false, reason: 'unavailable' });
   });
 });

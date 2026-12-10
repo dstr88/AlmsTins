@@ -94,7 +94,7 @@ const FIELDS = [
   ['level', 'verified when a proof is current: for a crypto address, a listing on a proven domain re-confirmed within the last 24 hours; for a platform\'s list, a list refreshed within the last 24 hours; for a payment link, an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored). claimed when control was proven by a self-send, or a payment link was registered, but no domain currently vouches for the destination. null when status is unknown.'],
   ['domain', "The domain that actually vouches for this destination right now — what your expect was matched against — or null when status is unanchored or unknown. Never the payee's business name on its own if it isn't also what anchors this destination, and never a payment link's own host (stripe.com, buy.stripe.com — that names the processor, not the payee)."],
   ['label', "A business name, shown only alongside a proven or mismatch answer, and only when it derives from domain — never the payee's raw freeform text, which we never treat as an identity. null otherwise, including whenever status is unanchored or unknown. Display it if you like, but never decide on it."],
-  ['chain', 'The rail the destination is on: usually ethereum, polygon, avalanche, bitcoin, solana or litecoin, though a platform\'s published list may use its own chain names. url for any payment link or payment QR (EMV and UPI payloads included), or null.'],
+  ['chain', 'The rail the destination is on: usually ethereum, polygon, avalanche, bitcoin, solana, litecoin or tron, though a platform\'s published list may use its own chain names. url for any payment link or payment QR (EMV and UPI payloads included), or null.'],
   ['since', 'The date of the proof behind level (YYYY-MM-DD). For a verified crypto address, the date its listing on a proven domain was first confirmed, never an older self-send date; for a claimed one, the date control was proven. For a payment link, the date it was registered; for a platform\'s list, the date the platform proved its domain. Or null. It follows level: when an address drops from verified to claimed, since moves to the date control was proven, which can be earlier.'],
   ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and a lapsed listing reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
   ['checkedAt', 'When this answer was computed (ISO 8601, UTC).'],
@@ -349,7 +349,7 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
     <div class="spec-wrap">
       <table class="spec">
         <caption>Supported value types</caption>
-        <tr><th>Crypto addresses</th><td>Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin (plus whatever chain names a platform's own published list uses)</td></tr>
+        <tr><th>Crypto addresses</th><td>Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin, Tron (plus whatever chain names a platform's own published list uses)</td></tr>
         <tr><th>Payment links</th><td>Stripe, PayPal</td></tr>
         <tr><th>QR payloads</th><td>EMV and UPI</td></tr>
       </table>

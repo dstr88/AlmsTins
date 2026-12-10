@@ -31,7 +31,8 @@ import { publishingTenantIds } from './verifyEntityAccess';
 import { detectChain } from './walletChecker';
 import { encryptRosterPayload, decryptRosterDocument, getDecryptablePublicJwk } from './verifyEncryption';
 import { BECH32_ADDRESS, EVM_ADDRESS_LOWER, findEvmAddress } from './addressFormats';
-import { VERIFY_ADDRESS_RAILS } from './chains';
+import { VERIFY_ADDRESS_RAILS, VERIFY_RECEIVER_RAILS } from './chains';
+import { normalizeTronAddress } from './tron/address';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -223,6 +224,8 @@ const ENSURE_DEPOSIT_COLS = [
   `ALTER TABLE verify_deposit_challenges ADD COLUMN IF NOT EXISTS attempts INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE verify_deposit_challenges ADD COLUMN IF NOT EXISTS last_outcome TEXT`,
   `ALTER TABLE verify_deposit_challenges ADD COLUMN IF NOT EXISTS baseline TEXT`,
+  // Tron: the second address the owner named before the amount was drawn (VERIFY_RECEIVER_RAILS).
+  `ALTER TABLE verify_deposit_challenges ADD COLUMN IF NOT EXISTS receiver TEXT`,
 ];
 // Two accounts testing the same address never hold the same pending amount, so one
 // self-send can satisfy at most one challenge. Global on purpose (like claim-once): the
@@ -252,6 +255,7 @@ const ENSURE_DEPOSIT_LOG_SQL = `
 const ENSURE_DEPOSIT_LOG_COLS = [
   `ALTER TABLE verify_deposit_amount_log ADD COLUMN IF NOT EXISTS expires_at TEXT`,
   `ALTER TABLE verify_deposit_amount_log ADD COLUMN IF NOT EXISTS baseline TEXT`,
+  `ALTER TABLE verify_deposit_amount_log ADD COLUMN IF NOT EXISTS receiver TEXT`,
 ];
 const ENSURE_DEPOSIT_LOG_IDX = `CREATE INDEX IF NOT EXISTS verify_deposit_amount_log_addr
   ON verify_deposit_amount_log (canonical_address, issued_at)`;
@@ -848,6 +852,11 @@ export async function createDestination(
     rail = rail.trim().toLowerCase();
     if (!(ADDRESS_RAILS as readonly string[]).includes(rail)) {
       return { ok: false, error: 'invalid', message: 'Choose a supported network for this address.' };
+    }
+    // A Tron address must be the T… form with a correct checksum: a typo would otherwise be
+    // registered, and the hex form (41…) would never match what a payer pastes.
+    if (rail === 'tron' && !normalizeTronAddress(rawValue)) {
+      return { ok: false, error: 'invalid', message: 'Enter the Tron address that starts with T, exactly as your wallet shows it.' };
     }
   }
   // QR/payment-link destinations are stored canonicalized so the claim-once index and
@@ -1779,10 +1788,16 @@ export interface DepositChallengeView {
   amount: string;
   /** The same amount in base units (sats, litoshis, wei, lamports). */
   baseAmount: string;
-  /** Native coin: BTC, LTC, ETH, POL, AVAX or SOL. */
+  /** Native coin: BTC, LTC, ETH, POL, AVAX, SOL or TRX. */
   unit: string;
   /** 'sats' / 'litoshis' on UTXO chains, else null. */
   baseUnit: string | null;
+  /**
+   * Tron only: the second address the owner named to send the test to, echoed back as they
+   * typed it. Never an address Almstins chose. Null on every other chain (the test goes back
+   * to the address itself).
+   */
+  receiver: string | null;
   /** ISO 8601, UTC. */
   issuedAt: string;
   expiresAt: string;
@@ -1797,6 +1812,8 @@ export interface DepositChallengeView {
 export type DepositChallengeResult =
   | { ok: true; challenge: DepositChallengeView }
   | { ok: false; error: 'not_found' | 'not_address' | 'already_proven' | 'unsupported_rail' | 'unavailable' | 'busy' }
+  /** Tron: no receiver given, or not a valid Tron address, or the registered address itself. */
+  | { ok: false; error: 'receiver_required' | 'invalid_receiver' | 'receiver_is_self' }
   | { ok: false; error: 'rate_limited'; retryAt: string };
 
 export type DepositChallengeLookup =
@@ -1813,12 +1830,13 @@ interface DepositChallengeRow {
   lastOutcome: string | null;
   lastCheckedAt: string | null;
   baseline: string | null;
+  receiver: string | null;
 }
 type BoundChallengeRow = DepositChallengeRow & { expiresAt: string; expectedAmount: string };
 
 async function readDepositChallenge(tenantId: string, destinationId: string): Promise<DepositChallengeRow | null> {
   const res = await db.execute({
-    sql: `SELECT status, issued_at, expires_at, expected_amount, unit, rule, last_outcome, last_checked_at, baseline
+    sql: `SELECT status, issued_at, expires_at, expected_amount, unit, rule, last_outcome, last_checked_at, baseline, receiver
           FROM verify_deposit_challenges WHERE destination_id = ? AND tenant_id = ? LIMIT 1`,
     args: [destinationId, tenantId],
   });
@@ -1834,25 +1852,45 @@ async function readDepositChallenge(tenantId: string, destinationId: string): Pr
     lastOutcome: r.last_outcome ? String(r.last_outcome) : null,
     lastCheckedAt: r.last_checked_at ? String(r.last_checked_at) : null,
     baseline: r.baseline ? String(r.baseline) : null,
+    receiver: r.receiver ? String(r.receiver) : null,
   };
 }
 
 /**
- * A bound challenge (amount + expiry, and on BTC/LTC the issuance baseline). Pre-binding
- * rows can't prove anything, and neither can a BTC/LTC row with no baseline: nothing would
- * tell the test apart from a transaction that was already on chain.
+ * A bound challenge (amount + expiry, and on BTC/LTC the issuance baseline, on Tron the named
+ * receiver). Pre-binding rows can't prove anything, and neither can a BTC/LTC row with no
+ * baseline (nothing would tell the test apart from a transaction already on chain) or a Tron
+ * row with no receiver (nothing would bind the send to this test but its amount).
  */
 function isBound(row: DepositChallengeRow | null, rail: string): row is BoundChallengeRow {
   return !!row && row.rule === 'bound_v1'
     && !!row.expectedAmount && /^\d+$/.test(row.expectedAmount)
     && Number.isFinite(stampMs(row.expiresAt)) && Number.isFinite(stampMs(row.issuedAt))
-    && (!railNeedsBaseline(rail) || parseSelfSendBaseline(row.baseline) !== null);
+    && (!railNeedsBaseline(rail) || parseSelfSendBaseline(row.baseline) !== null)
+    && (!VERIFY_RECEIVER_RAILS.has(rail) || !!row.receiver);
+}
+
+/**
+ * The receiver a Tron test is sent to: a valid Tron address (checksum) that isn't the registered
+ * address itself. Returns the address as typed (trimmed), or the refusal.
+ */
+export function checkReceiver(
+  rail: string,
+  address: string,
+  raw: unknown,
+): { ok: true; receiver: string } | { ok: false; error: 'receiver_required' | 'invalid_receiver' | 'receiver_is_self' } {
+  const typed = typeof raw === 'string' ? raw.trim() : '';
+  if (!typed) return { ok: false, error: 'receiver_required' };
+  const receiver = rail === 'tron' ? normalizeTronAddress(typed) : null;
+  if (!receiver) return { ok: false, error: 'invalid_receiver' };
+  if (receiver === String(address ?? '').trim()) return { ok: false, error: 'receiver_is_self' };
+  return { ok: true, receiver };
 }
 
 /** The merchant's view of a test (a bound row, or one just written). */
 function challengeView(
   rail: string,
-  w: { status: string; expectedAmount: string; unit: string | null; issuedAt: string; expiresAt: string },
+  w: { status: string; expectedAmount: string; unit: string | null; issuedAt: string; expiresAt: string; receiver?: string | null },
   nowMs: number,
 ): DepositChallengeView | null {
   const spec = testAmountSpec(rail);
@@ -1866,6 +1904,7 @@ function challengeView(
     baseAmount: base.toString(),
     unit: w.unit ?? spec.unit,
     baseUnit: spec.baseUnit,
+    receiver: VERIFY_RECEIVER_RAILS.has(rail) ? (w.receiver ?? null) : null,
     issuedAt: stampIso(w.issuedAt),
     expiresAt: stampIso(w.expiresAt),
     checkUntil: stampIso(toStamp(checkUntilMs)),
@@ -1923,40 +1962,43 @@ async function writeChallenge(
   destinationId: string,
   w: {
     amount: string; unit: string; canonical: string; issuedAt: string; expiresAt: string;
-    baseline: string | null; now: string; replaceMissingBaseline: boolean; logDraw: boolean;
+    baseline: string | null; receiver: string | null; now: string; replaceMissingBaseline: boolean;
+    replaceMissingReceiver: boolean; logDraw: boolean;
   },
 ): Promise<WriteResult> {
   const upsert = {
     sql: `INSERT INTO verify_deposit_challenges
             (id, destination_id, tenant_id, status, issued_at, expected_amount, unit, canonical_address,
-             expires_at, rule, attempts, last_outcome, last_checked_at, proven_at, proof_ref, baseline, updated_at)
-          VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, 'bound_v1', 0, NULL, NULL, NULL, NULL, ?, ?)
+             expires_at, rule, attempts, last_outcome, last_checked_at, proven_at, proof_ref, baseline, receiver, updated_at)
+          VALUES (?, ?, ?, 'pending', ?, ?, ?, ?, ?, 'bound_v1', 0, NULL, NULL, NULL, NULL, ?, ?, ?)
           ON CONFLICT (destination_id) DO UPDATE SET
             status = 'pending', issued_at = EXCLUDED.issued_at, expected_amount = EXCLUDED.expected_amount,
             unit = EXCLUDED.unit, canonical_address = EXCLUDED.canonical_address,
             expires_at = EXCLUDED.expires_at, rule = 'bound_v1', attempts = 0, last_outcome = NULL,
             last_checked_at = NULL, proven_at = NULL, proof_ref = NULL, baseline = EXCLUDED.baseline,
-            updated_at = EXCLUDED.updated_at
+            receiver = EXCLUDED.receiver, updated_at = EXCLUDED.updated_at
           WHERE verify_deposit_challenges.tenant_id = EXCLUDED.tenant_id
             AND (verify_deposit_challenges.rule IS DISTINCT FROM 'bound_v1'
                  OR verify_deposit_challenges.status <> 'pending'
                  OR verify_deposit_challenges.expires_at IS NULL
                  OR verify_deposit_challenges.expires_at < ?${w.replaceMissingBaseline
                    ? `
-                 OR verify_deposit_challenges.baseline IS NULL` : ''})`,
+                 OR verify_deposit_challenges.baseline IS NULL` : ''}${w.replaceMissingReceiver
+                   ? `
+                 OR verify_deposit_challenges.receiver IS NULL` : ''})`,
     args: [randomUUID(), destinationId, tenantId, w.issuedAt, w.amount, w.unit, w.canonical,
-      w.expiresAt, w.baseline, w.now, w.now],
+      w.expiresAt, w.baseline, w.receiver, w.now, w.now],
   };
   const log = {
     sql: `INSERT INTO verify_deposit_amount_log
-            (id, tenant_id, canonical_address, expected_amount, issued_at, expires_at, baseline)
-          SELECT ?, ?, ?, ?, ?, ?, ?
+            (id, tenant_id, canonical_address, expected_amount, issued_at, expires_at, baseline, receiver)
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?
           WHERE EXISTS (
             SELECT 1 FROM verify_deposit_challenges
             WHERE destination_id = ? AND tenant_id = ? AND status = 'pending'
               AND expected_amount = ? AND issued_at = ?
           )`,
-    args: [randomUUID(), tenantId, w.canonical, w.amount, w.issuedAt, w.expiresAt, w.baseline,
+    args: [randomUUID(), tenantId, w.canonical, w.amount, w.issuedAt, w.expiresAt, w.baseline, w.receiver,
       destinationId, tenantId, w.amount, w.issuedAt],
   };
   try {
@@ -1985,8 +2027,17 @@ async function writeChallenge(
  * last 7 days and a few recent ones per other tenant (so no one can use up the pool). On
  * BTC/LTC the address's baseline is captured BEFORE the amount is drawn, and no amount is
  * issued without it ('unavailable').
+ *
+ * On Tron (VERIFY_RECEIVER_RAILS) the test goes to a second address the owner names here
+ * (`opts.receiver`), and the receiver is fixed with the amount: an unexpired test, or an
+ * unexpired amount the tenant drew before, comes back with the receiver it was drawn with,
+ * whatever is passed now. A NEW draw needs a valid receiver that isn't the address itself.
  */
-export async function issueDepositChallenge(tenantId: string, destinationId: string): Promise<DepositChallengeResult> {
+export async function issueDepositChallenge(
+  tenantId: string,
+  destinationId: string,
+  opts: { receiver?: unknown } = {},
+): Promise<DepositChallengeResult> {
   await ensureVerifyTables();
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { ok: false, error: 'not_found' };
@@ -2004,13 +2055,14 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
 
   const canonical = canonicalAddress(dest.rail, dest.value);
   const needsBaseline = railNeedsBaseline(dest.rail);
+  const needsReceiver = VERIFY_RECEIVER_RAILS.has(dest.rail);
   const now = toStamp(nowMs);
   const reuseCutoff = toStamp(nowMs - DEPOSIT_REUSE_MS);
 
   // This tenant's issuance history: its draws for this address (7 days), and its draws for
   // any address in the last 24h (the per-tenant cap).
   const ownRes = await db.execute({
-    sql: `SELECT expected_amount, issued_at, expires_at, baseline FROM verify_deposit_amount_log
+    sql: `SELECT expected_amount, issued_at, expires_at, baseline, receiver FROM verify_deposit_amount_log
           WHERE tenant_id = ? AND canonical_address = ? AND issued_at >= ?
           ORDER BY issued_at DESC`,
     args: [tenantId, canonical, reuseCutoff],
@@ -2028,18 +2080,22 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
   });
 
   const baselines = new Map<OwnDraw, string | null>();
+  const receivers = new Map<OwnDraw, string | null>();
   const own: OwnDraw[] = (ownRes.rows as any[]).map((r) => {
     const issuedAtMs = stampMs(r.issued_at);
     const expiresAtMs = r.expires_at ? stampMs(r.expires_at) : issuedAtMs + DEPOSIT_TTL_MS;
     const baseline = r.baseline ? String(r.baseline) : null;
+    const receiver = r.receiver ? String(r.receiver) : null;
     const draw: OwnDraw = {
       amount: String(r.expected_amount),
       issuedAtMs,
       expiresAtMs,
       reusable: Number.isFinite(issuedAtMs) && Number.isFinite(expiresAtMs)
-        && (!needsBaseline || parseSelfSendBaseline(baseline) !== null),
+        && (!needsBaseline || parseSelfSendBaseline(baseline) !== null)
+        && (!needsReceiver || !!receiver),
     };
     baselines.set(draw, baseline);
+    receivers.set(draw, receiver);
     return draw;
   });
   const held = new Set((heldRes.rows as any[]).map((r) => String(r.expected_amount)));
@@ -2061,11 +2117,12 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
     const w = {
       amount: plan.reuse.amount, unit: spec.unit, canonical,
       issuedAt: toStamp(plan.reuse.issuedAtMs), expiresAt: toStamp(plan.reuse.expiresAtMs),
-      baseline: baselines.get(plan.reuse) ?? null, now, replaceMissingBaseline: needsBaseline, logDraw: false,
+      baseline: baselines.get(plan.reuse) ?? null, receiver: receivers.get(plan.reuse) ?? null, now,
+      replaceMissingBaseline: needsBaseline, replaceMissingReceiver: needsReceiver, logDraw: false,
     };
     const res = await writeChallenge(tenantId, destinationId, w);
     if (res === 'written') {
-      const view = challengeView(dest.rail, { status: 'pending', expectedAmount: w.amount, unit: w.unit, issuedAt: w.issuedAt, expiresAt: w.expiresAt }, nowMs);
+      const view = challengeView(dest.rail, { status: 'pending', expectedAmount: w.amount, unit: w.unit, issuedAt: w.issuedAt, expiresAt: w.expiresAt, receiver: w.receiver }, nowMs);
       if (view) return { ok: true, challenge: view };
     }
     if (res === 'lost_race') return readBack();
@@ -2073,6 +2130,14 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
   }
   if (!plan.canDraw) {
     return { ok: false, error: 'rate_limited', retryAt: stampIso(toStamp(plan.retryAtMs ?? nowMs + DAY_MS)) };
+  }
+
+  // Tron: a new amount is drawn only with the receiver it will be sent to.
+  let receiver: string | null = null;
+  if (needsReceiver) {
+    const checked = checkReceiver(dest.rail, dest.value, opts.receiver);
+    if (!checked.ok) return { ok: false, error: checked.error };
+    receiver = checked.receiver;
   }
 
   // Before the amount exists: what the address already shows (BTC/LTC). Fail closed.
@@ -2097,8 +2162,8 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
   let lostRace = false;
   const tryClaim = async (amount: { base: string; unit: string }): Promise<boolean> => {
     const res = await writeChallenge(tenantId, destinationId, {
-      amount: amount.base, unit: amount.unit, canonical, issuedAt, expiresAt, baseline: baselineJson,
-      now, replaceMissingBaseline: needsBaseline, logDraw: true,
+      amount: amount.base, unit: amount.unit, canonical, issuedAt, expiresAt, baseline: baselineJson, receiver,
+      now, replaceMissingBaseline: needsBaseline, replaceMissingReceiver: needsReceiver, logDraw: true,
     });
     if (res === 'taken') return false; // amount just taken by another challenge: draw again
     if (res === 'lost_race') lostRace = true; // a concurrent tap issued an active test first
@@ -2122,7 +2187,7 @@ export async function issueDepositChallenge(tenantId: string, destinationId: str
     console.error('[verify] deposit amount log not purged:', e);
   }
 
-  const view = challengeView(dest.rail, { status: 'pending', expectedAmount: claimed.base, unit: claimed.unit, issuedAt, expiresAt }, nowMs);
+  const view = challengeView(dest.rail, { status: 'pending', expectedAmount: claimed.base, unit: claimed.unit, issuedAt, expiresAt, receiver }, nowMs);
   return view ? { ok: true, challenge: view } : { ok: false, error: 'unavailable' };
 }
 
@@ -2214,6 +2279,7 @@ export async function verifyMicroDeposit(
     issuedAt: Math.floor(stampMs(ch.issuedAt) / 1000),
     expiresAt: Math.floor(expiresMs / 1000),
     baseline: parseSelfSendBaseline(ch.baseline),
+    receiver: ch.receiver,
   }, Math.floor(nowMs / 1000));
 
   if (!detected.found) {

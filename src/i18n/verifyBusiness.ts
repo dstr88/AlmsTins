@@ -166,7 +166,7 @@ const en: VerifyBusinessCopy = {
     steps: [
       {
         title: 'Claim the address with the satoshi test (a self-send)',
-        body: 'Add the address in your Verify dashboard. Almstins gives you a tiny, exact amount. From your own wallet app, you send that amount from the address back to itself. The coins stay in your wallet. There is no wallet connection and no signature.',
+        body: 'Add the address in your Verify dashboard. Almstins gives you a tiny, exact amount. From your own wallet app, you send that amount from the address back to itself. The coins stay in your wallet. There is no wallet connection and no signature. Tron doesn’t let an address pay itself, so on Tron you send the amount to a second Tron address of your own, which you name first.',
         cost: 'The normal network fee for one small transaction. Almstins charges nothing.',
         earns: 'The address reads Claimed: an Almstins account has shown that it controls this address. No business name is shown yet.',
       },
@@ -351,7 +351,7 @@ const es: VerifyBusinessCopy = {
     steps: [
       {
         title: 'Reclama la dirección con la prueba del satoshi (un autoenvío)',
-        body: 'Agrega la dirección en tu panel de Verify. Almstins te da una cantidad pequeña y exacta. Desde tu propia app de billetera, envías esa cantidad desde la dirección a sí misma. Las monedas se quedan en tu billetera. No se conecta la billetera y no se firma nada.',
+        body: 'Agrega la dirección en tu panel de Verify. Almstins te da una cantidad pequeña y exacta. Desde tu propia app de billetera, envías esa cantidad desde la dirección a sí misma. Las monedas se quedan en tu billetera. No se conecta la billetera y no se firma nada. Tron no deja que una dirección se pague a sí misma, así que en Tron envías la cantidad a una segunda dirección de Tron que sea tuya, que indicas primero.',
         cost: 'La comisión normal de la red por una transacción pequeña. Almstins no cobra nada.',
         earns: 'La dirección aparece como «Control confirmado» (Claimed): una cuenta de Almstins ha mostrado que controla esta dirección. Todavía no se muestra ningún nombre de empresa.',
       },
@@ -536,7 +536,7 @@ const fr: VerifyBusinessCopy = {
     steps: [
       {
         title: 'Revendiquez l’adresse avec le test du satoshi (un auto-envoi)',
-        body: 'Ajoutez l’adresse dans votre tableau de bord Verify. Almstins vous donne un petit montant exact. Depuis votre propre application de portefeuille, vous envoyez ce montant de l’adresse vers elle-même. Les fonds restent dans votre portefeuille. Il n’y a ni connexion de portefeuille ni signature.',
+        body: 'Ajoutez l’adresse dans votre tableau de bord Verify. Almstins vous donne un petit montant exact. Depuis votre propre application de portefeuille, vous envoyez ce montant de l’adresse vers elle-même. Les fonds restent dans votre portefeuille. Il n’y a ni connexion de portefeuille ni signature. Tron ne permet pas à une adresse de se payer elle-même : sur Tron, vous envoyez donc le montant vers une deuxième adresse Tron qui vous appartient, que vous indiquez d’abord.',
         cost: 'Les frais de réseau habituels pour une petite transaction. Almstins ne facture rien.',
         earns: 'L’adresse apparaît comme « Contrôle confirmé » (Claimed) : un compte Almstins a montré qu’il contrôle cette adresse. Aucun nom d’entreprise n’est encore affiché.',
       },
