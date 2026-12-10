@@ -62,7 +62,7 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
   if (/^SELECT status, issued_at, .* FROM verify_deposit_challenges WHERE destination_id = \? AND tenant_id = \? LIMIT 1$/.test(sql)) {
     return { rows: mem.challenges.filter((c) => c.destination_id === args[0] && c.tenant_id === args[1]), rowsAffected: 0 };
   }
-  if (sql === 'SELECT expected_amount, issued_at, expires_at, baseline FROM verify_deposit_amount_log WHERE tenant_id = ? AND canonical_address = ? AND issued_at >= ? ORDER BY issued_at DESC') {
+  if (sql === 'SELECT expected_amount, issued_at, expires_at, baseline, receiver FROM verify_deposit_amount_log WHERE tenant_id = ? AND canonical_address = ? AND issued_at >= ? ORDER BY issued_at DESC') {
     const [tenant, canon, since] = args;
     const rows = mem.log.filter((l) => l.tenant_id === tenant && l.canonical_address === canon && l.issued_at >= since);
     return { rows: rows.sort((a, b) => (a.issued_at < b.issued_at ? 1 : -1)), rowsAffected: 0 };
@@ -78,11 +78,11 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     return { rows: mem.log.filter((l) => l.canonical_address === canon && l.issued_at >= since && l.tenant_id !== tenant), rowsAffected: 0 };
   }
   if (/^INSERT INTO verify_deposit_challenges /.test(sql)) {
-    const [id, destId, tenant, issuedAt, amount, unit, canon, expiresAt, baseline, updatedAt, now] = args;
+    const [id, destId, tenant, issuedAt, amount, unit, canon, expiresAt, baseline, receiver, updatedAt, now] = args;
     const next = {
       id, destination_id: destId, tenant_id: tenant, status: 'pending', issued_at: issuedAt, expected_amount: amount,
       unit, canonical_address: canon, expires_at: expiresAt, rule: 'bound_v1', attempts: 0, last_outcome: null,
-      last_checked_at: null, proven_at: null, proof_ref: null, baseline, updated_at: updatedAt,
+      last_checked_at: null, proven_at: null, proof_ref: null, baseline, receiver, updated_at: updatedAt,
     };
     // The pending-amount unique index: (canonical_address, expected_amount) WHERE pending.
     if (mem.challenges.some((c) => c.destination_id !== destId && c.status === 'pending'
@@ -91,17 +91,18 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     if (!existing) { mem.challenges.push(next); return { rows: [], rowsAffected: 1 }; }
     const replaceable = existing.tenant_id === tenant && (existing.rule !== 'bound_v1' || existing.status !== 'pending'
       || existing.expires_at == null || existing.expires_at < now
-      || (sql.includes('OR verify_deposit_challenges.baseline IS NULL') && existing.baseline == null));
+      || (sql.includes('OR verify_deposit_challenges.baseline IS NULL') && existing.baseline == null)
+      || (sql.includes('OR verify_deposit_challenges.receiver IS NULL') && existing.receiver == null));
     if (!replaceable) return none;
     Object.assign(existing, { ...next, id: existing.id });
     return { rows: [], rowsAffected: 1 };
   }
   if (/^INSERT INTO verify_deposit_amount_log .* WHERE EXISTS/.test(sql)) {
-    const [id, tenant, canon, amount, issuedAt, expiresAt, baseline, destId, tenant2, amount2, issuedAt2] = args;
+    const [id, tenant, canon, amount, issuedAt, expiresAt, baseline, receiver, destId, tenant2, amount2, issuedAt2] = args;
     const written = mem.challenges.some((c) => c.destination_id === destId && c.tenant_id === tenant2
       && c.status === 'pending' && c.expected_amount === amount2 && c.issued_at === issuedAt2);
     if (!written) return none;
-    mem.log.push({ id, tenant_id: tenant, canonical_address: canon, expected_amount: amount, issued_at: issuedAt, expires_at: expiresAt, baseline });
+    mem.log.push({ id, tenant_id: tenant, canonical_address: canon, expected_amount: amount, issued_at: issuedAt, expires_at: expiresAt, baseline, receiver });
     return { rows: [], rowsAffected: 1 };
   }
   if (sql === 'DELETE FROM verify_deposit_amount_log WHERE canonical_address = ? AND issued_at < ?') {
@@ -195,6 +196,7 @@ import {
   deleteDestination,
 } from '../../src/lib/verifyRegistry';
 import { canonicalAddress, DIGITS_MIN, DIGITS_MAX, OTHER_TENANT_HOLD_MAX } from '../../src/lib/verifyTestAmount';
+import { tronAddressFromHex } from '../../src/lib/tron/address';
 
 const H = 60 * 60 * 1000;
 const T0 = Date.UTC(2026, 8, 23, 12, 0, 0);
@@ -533,5 +535,82 @@ describe('a claim made under the old, unbound rule takes the test again in place
     expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: '0xbound' });
     expect(await issueDepositChallenge('owner', d)).toEqual({ ok: false, error: 'already_proven' });
     expect(await getDepositChallenge('owner', d)).toEqual({ ok: true, challenge: null });
+  });
+});
+
+// ── Tron: the test goes to a second address the owner names (Tron refuses a send to yourself) ──
+
+describe('satoshi test on Tron: the receiver is named first and fixed with the amount', () => {
+  // Made-up account ids, right shape and checksum, no real wallet.
+  const TRON = tronAddressFromHex(`41${'ab'.repeat(20)}`)!;
+  const TRON_2 = tronAddressFromHex(`41${'cd'.repeat(20)}`)!;
+  const TRON_3 = tronAddressFromHex(`41${'ef'.repeat(20)}`)!;
+
+  it('refuses a new amount without a receiver, with a bad one, or with the address itself', async () => {
+    const d = addDest('owner', 'tron', TRON);
+    expect(await issueDepositChallenge('owner', d)).toEqual({ ok: false, error: 'receiver_required' });
+    expect(await issueDepositChallenge('owner', d, { receiver: 'T-not-an-address' })).toEqual({ ok: false, error: 'invalid_receiver' });
+    // A typo: one letter changed fails the checksum.
+    const typo = TRON_2.slice(0, -1) + (TRON_2.endsWith('A') ? 'B' : 'A');
+    expect(await issueDepositChallenge('owner', d, { receiver: typo })).toEqual({ ok: false, error: 'invalid_receiver' });
+    expect(await issueDepositChallenge('owner', d, { receiver: ` ${TRON} ` })).toEqual({ ok: false, error: 'receiver_is_self' });
+    expect(mem.challenges).toHaveLength(0);
+    expect(mem.log).toHaveLength(0);
+  });
+
+  it('stores the receiver with the test and the log, shows it back, and hands it to the check', async () => {
+    const d = addDest('owner', 'tron', TRON);
+    const res = await issueDepositChallenge('owner', d, { receiver: TRON_2 });
+    if (!res.ok) throw new Error(res.error);
+    expect(res.challenge).toMatchObject({ unit: 'TRX', receiver: TRON_2 });
+    expect(res.challenge.amount).toMatch(/^0\.00\d{4}$/);
+    expect(mem.challenges[0].receiver).toBe(TRON_2);
+    expect(mem.log[0].receiver).toBe(TRON_2);
+
+    chain.detect.mockResolvedValue({ found: false, reason: 'not_yet' });
+    vi.setSystemTime(T0 + 60_000);
+    expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'not_yet' });
+    expect(chain.detect.mock.calls[0][0]).toMatchObject({ rail: 'tron', address: TRON, receiver: TRON_2 });
+  });
+
+  it('a second tap with another receiver gets the same test back, receiver unchanged', async () => {
+    const d = addDest('owner', 'tron', TRON);
+    const first = await issueDepositChallenge('owner', d, { receiver: TRON_2 });
+    const again = await issueDepositChallenge('owner', d, { receiver: TRON_3 });
+    if (!first.ok || !again.ok) throw new Error('issue failed');
+    expect(again.challenge.baseAmount).toBe(first.challenge.baseAmount);
+    expect(again.challenge.receiver).toBe(TRON_2);
+  });
+
+  it('delete + re-add within 24h gives back the same amount AND the same receiver', async () => {
+    const d1 = addDest('squatter', 'tron', TRON);
+    const first = await issueDepositChallenge('squatter', d1, { receiver: TRON_2 });
+    await deleteDestination('squatter', d1);
+    const d2 = addDest('squatter', 'tron', TRON);
+    const again = await issueDepositChallenge('squatter', d2, { receiver: TRON_3 });
+    if (!first.ok || !again.ok) throw new Error('issue failed');
+    expect(again.challenge.baseAmount).toBe(first.challenge.baseAmount);
+    expect(again.challenge.receiver).toBe(TRON_2);
+    expect(mem.log).toHaveLength(1);
+  });
+
+  it('a Tron test with no receiver can never prove', async () => {
+    const d = addDest('owner', 'tron', TRON);
+    mem.challenges.push({
+      id: 'c1', destination_id: d, tenant_id: 'owner', status: 'pending', issued_at: stamp(T0),
+      expected_amount: '1234', unit: 'TRX', canonical_address: TRON, expires_at: stamp(T0 + 24 * H),
+      rule: 'bound_v1', attempts: 0, last_outcome: null, last_checked_at: null, baseline: null, receiver: null,
+    });
+    chain.detect.mockResolvedValue({ found: true, ref: 'f'.repeat(64) });
+    expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'no_challenge' });
+    expect(chain.detect).not.toHaveBeenCalled();
+    expect(mem.dests[0].proof_status).toBe('unproven');
+  });
+
+  it('other chains carry no receiver', async () => {
+    const d = addDest('owner', 'ethereum', EVM);
+    const c = await issueOk('owner', d);
+    expect(c.receiver).toBeNull();
+    expect(mem.challenges[0].receiver).toBeNull();
   });
 });

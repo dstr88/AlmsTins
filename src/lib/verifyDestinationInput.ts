@@ -17,7 +17,7 @@
  *
  * Pure: no database, no network, safe in a React island.
  */
-import { BASE58_CHAR, bech32Pattern, findEvmAddress } from './addressFormats';
+import { BASE58_CHAR, TRON_ADDRESS, bech32Pattern, findEvmAddress } from './addressFormats';
 import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS, VERIFY_P2SH_RAILS } from './chains';
 import { paymentFormat } from './paymentQr';
 import type { RegisterInput } from './verifyRegister';
@@ -71,6 +71,8 @@ function railsOf(address: string): VerifyRail[] {
 	if (BTC_P2PKH.test(address)) return ['bitcoin'];
 	if (P2SH.test(address)) return [...VERIFY_P2SH_RAILS];
 	if (LTC_LEGACY.test(address)) return ['litecoin'];
+	// A Tron address (T and 33 more) is never a Solana key (see TRON_ADDRESS), so its order here is free.
+	if (TRON_ADDRESS.test(address)) return ['tron'];
 	if (SOLANA_USUAL.test(address)) return ['solana'];
 	return [];
 }

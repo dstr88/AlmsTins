@@ -60,7 +60,7 @@ vi.mock('@/lib/db', () => {
       return { rows: store.provenDomainTenants.has(String(args[0])) ? [{}] : [] };
     }
     // A pending bound test (rule bound_v1) that has not expired.
-    if (sql.startsWith('SELECT status, issued_at, expires_at, expected_amount, unit, rule, last_outcome, last_checked_at, baseline FROM verify_deposit_challenges')) {
+    if (sql.startsWith('SELECT status, issued_at, expires_at, expected_amount, unit, rule, last_outcome, last_checked_at, baseline, receiver FROM verify_deposit_challenges')) {
       return { rows: [{
         status: 'pending', issued_at: '2026-09-01 00:00:00', expires_at: '2099-01-01 00:00:00',
         expected_amount: '12345', unit: null, rule: 'bound_v1', last_outcome: null, last_checked_at: null, baseline: null,
@@ -273,6 +273,7 @@ import {
 } from '../../src/lib/verifyRegistry';
 import { merchantAddressAssurance } from '../../src/lib/verifyAnchor';
 import { lookupVerifiedAddress } from '../../src/lib/verifyEntities';
+import { tronAddressFromHex } from '../../src/lib/tron/address';
 
 const CHECKSUM = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const LOWER = CHECKSUM.toLowerCase();
@@ -1176,5 +1177,52 @@ describe('the watchman (Pass B) never keeps a listing that leans on a legacy cla
     await expect(recheckDomainListing('merchant', 'merchant.example', proven, [BTC])).rejects.toThrow();
     expect(writes()).toHaveLength(0);
     expect(store.rows.find((r) => r.id === 'copy')).toMatchObject({ proof_status: 'proven', last_confirmed_at: T0 });
+  });
+});
+
+describe('Tron (added December 2026): registered, proven by the domain file, answered by the lookup', () => {
+  // A made-up account id, right shape and checksum, no real wallet.
+  const TRON = tronAddressFromHex(`41${'ab'.repeat(20)}`)!;
+  const NOW = new Date().toISOString().replace('T', ' ').slice(0, 19);
+  /** A fresh domain anchor: what reads Verified. */
+  const anchored = (domain: string) => ({
+    proof_domain: domain, domain_anchored_at: NOW, last_confirmed_at: NOW,
+  });
+
+  it('registers a Tron address exactly as typed, and refuses a mistyped one', async () => {
+    const res = await createDestination('merchant', { kind: 'address', rail: 'tron', value: ` ${TRON} ` });
+    expect(res.ok).toBe(true);
+    expect(store.rows[0]).toMatchObject({ rail: 'tron', value: TRON, proof_status: 'unproven' });
+    const typo = TRON.slice(0, -1) + (TRON.endsWith('A') ? 'B' : 'A');
+    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: typo })).toMatchObject({ ok: false, error: 'invalid' });
+    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: `41${'ab'.repeat(20)}` })).toMatchObject({ ok: false, error: 'invalid' });
+    expect(store.rows).toHaveLength(1);
+  });
+
+  it('the domain file proves a Tron address it lists; a different letter case is a different address', async () => {
+    store.rows = [row({ id: 'trx', tenant_id: 'merchant', rail: 'tron', value: TRON })];
+    expect(await recordProofResult('merchant', 'merchant.example', [TRON.toLowerCase()])).toEqual(proof({}));
+    expect(store.rows[0].proof_status).toBe('unproven');
+    const res = await recordProofResult('merchant', 'merchant.example', [TRON]);
+    expect(res).toEqual(proof({ flipped: ['trx'] }));
+    expect(store.rows[0]).toMatchObject({ proof_status: 'proven', proof_domain: 'merchant.example' });
+  });
+
+  it('the claim guard holds a Tron address another account proved', async () => {
+    store.rows = [
+      row({ id: 'real', tenant_id: 'merchant', rail: 'tron', value: TRON, proof_status: 'proven', proof_method: 'well_known' }),
+      row({ id: 'twin', tenant_id: 'attacker', rail: 'tron', value: TRON }),
+    ];
+    const res = await recordProofResult('attacker', 'attacker.example', [TRON]);
+    expect(res).toEqual(proof({ claimedElsewhere: ['twin'] }));
+    expect(store.rows.find((r) => r.id === 'twin')!.proof_status).toBe('unproven');
+  });
+
+  it('the public lookup answers for a proven Tron address, exact case only', async () => {
+    store.rows = [row({
+      id: 'real', tenant_id: 'merchant', rail: 'tron', value: TRON, proof_status: 'proven',
+      proof_method: 'well_known', proven_at: NOW, ...anchored('merchant.example'),
+    })];
+    expect(await lookupVerifiedAddress(TRON)).toMatchObject({ source: 'merchant', level: 'verified', domain: 'merchant.example' });
   });
 });

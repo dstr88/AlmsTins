@@ -82,11 +82,18 @@ describe('satoshi test amount: ranges per chain', () => {
     expect(pickTestAmount('litecoin', none, seq(1234))!.baseUnit).toBe('litoshis');
     expect(pickTestAmount('ethereum', none, seq(1234))!.baseUnit).toBeNull();
     expect(pickTestAmount('solana', none, seq(1234))!.baseUnit).toBeNull();
+    expect(pickTestAmount('tron', none, seq(1234))!.baseUnit).toBeNull();
+  });
+
+  it('Tron: four digits in sun, 0.00abcd TRX', () => {
+    expect(pickTestAmount('tron', none, seq(1234))).toMatchObject({ base: '1234', display: '0.001234', unit: 'TRX' });
+    expect(pickTestAmount('tron', none, seq(9990))!.display).toBe('0.009990');
+    expect(pickTestAmount('tron', none, seq(1000))!.display).toBe('0.001000');
   });
 
   it('an unsupported rail gets no amount', () => {
-    expect(testAmountSpec('tron')).toBeNull();
-    expect(pickTestAmount('tron', none)).toBeNull();
+    expect(testAmountSpec('sui')).toBeNull();
+    expect(pickTestAmount('sui', none)).toBeNull();
     expect(pickTestAmount('url', none)).toBeNull();
   });
 });

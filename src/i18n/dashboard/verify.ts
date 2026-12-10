@@ -167,6 +167,17 @@ export interface VerifyDashboardLocale {
   ssClaimedElsewhere: string;
   ssUnsupported: string;
   ssUnavailable: string; // "… {chain} …"
+  // Tron: the node refuses a send to yourself, so the test goes to a second address the owner names.
+  ssTronIntro: string;
+  ssTronReceiverLabel: string;
+  ssTronReceiverHint: string;
+  ssTronAddressStep: string; // "… {last} … {rFirst} … {rLast} …"
+  ssTronFeeNote: string;
+  ssTronWrongAmount: string; // "… {amount} …"
+  ssTronWrongRecipient: string; // "… {rLast} …"
+  ssTronReceiverRequired: string;
+  ssTronInvalidReceiver: string;
+  ssTronReceiverIsSelf: string;
   // Shareable verified-address QR badge.
   qrBadgeBtn: string;
   paymentQrBtn: string;
@@ -436,6 +447,16 @@ export const en: VerifyDashboardLocale = {
   ssClaimedElsewhere: 'Another account already claimed this address. If it’s yours, don’t send again. Contact us and we’ll review it.',
   ssUnsupported: 'The satoshi test isn’t available for this network yet.',
   ssUnavailable: 'We couldn’t reach {chain} just now. Your test is still valid, so don’t send again. Check again in a moment.',
+  ssTronIntro: 'Claim this address with the satoshi test. Tron doesn’t let an address send to itself, so on Tron you send a tiny, exact amount from this address to a second Tron address of your own. Tell us that second address first. When you tap below, we give you the exact amount. It is valid for 24 hours.',
+  ssTronReceiverLabel: 'Your second Tron address',
+  ssTronReceiverHint: 'An address in your own wallet, not this one. Copy it from your wallet’s Receive screen. Use one that has received TRX before: Tron charges 1 TRX to activate an address that never has.',
+  ssTronAddressStep: 'In your wallet app, open the account that ends in {last}, tap Send, and paste your second address. It starts with {rFirst} and ends with {rLast}.',
+  ssTronFeeNote: 'The TRX goes to your second address, so it stays yours. A Tron account gets free bandwidth each day, which usually covers this send; without it the network burns a little TRX as the fee. Send it in TRX, not USDT or another token.',
+  ssTronWrongAmount: 'We found a TRX send from this address to your second address, but it wasn’t the exact test. Send exactly {amount} TRX, in TRX, not USDT or another token.',
+  ssTronWrongRecipient: 'We saw the exact amount leave this address, but it went to an address other than the second one you named. The test only counts when you send to the address ending in {rLast}.',
+  ssTronReceiverRequired: 'Paste your second Tron address first.',
+  ssTronInvalidReceiver: 'That isn’t a Tron address. Copy it from your wallet’s Receive screen; it starts with T.',
+  ssTronReceiverIsSelf: 'That’s the address you’re proving. Tron won’t send to itself, so use a different address of yours.',
   qrBadgeBtn: '📱 QR badge',
   paymentQrBtn: '📥 Download QR',
   paymentQrHint: 'A printable QR of this receiving destination — put it on your counter, invoice, or checkout. Customers scan it to pay, and can check it against Almstins before they send. (Prove the destination so the check shows “verified.”)',
@@ -548,7 +569,7 @@ export const en: VerifyDashboardLocale = {
   howToHeading: 'How to register your own',
   howToWalletTitle: 'Add a wallet address',
   howToWalletSteps: [
-    'Pick the chain — Bitcoin, Ethereum, Polygon, Avalanche, Solana, or Litecoin.',
+    'Pick the chain — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, or Tron.',
     'Paste the receiving address your customers actually pay — the same one on your sign, invoice, or checkout — give it a label, and Register.',
     'Prove you control it: send the tiny amount we show you, from that wallet. We watch the public chain for it — we never ask you to connect a wallet or sign anything.',
     'Once we see it, the address shows as Claimed and is locked to your account: claimed once, so no one else can list it as theirs.',
@@ -706,6 +727,16 @@ export const es: VerifyDashboardLocale = {
   ssClaimedElsewhere: 'Otra cuenta ya reclamó esta dirección. Si es tuya, no vuelvas a enviar. Contáctanos y la revisaremos.',
   ssUnsupported: 'La prueba del satoshi aún no está disponible para esta red.',
   ssUnavailable: 'No pudimos acceder a {chain} en este momento. Tu prueba sigue siendo válida, así que no vuelvas a enviar. Comprueba de nuevo en un momento.',
+  ssTronIntro: 'Reclama esta dirección con la prueba del satoshi. Tron no deja que una dirección se envíe a sí misma, así que en Tron envías una cantidad pequeña y exacta desde esta dirección a una segunda dirección de Tron que sea tuya. Primero dinos esa segunda dirección. Cuando toques abajo, te daremos la cantidad exacta. Es válida por 24 horas.',
+  ssTronReceiverLabel: 'Tu segunda dirección de Tron',
+  ssTronReceiverHint: 'Una dirección de tu propia billetera, no esta. Cópiala de la pantalla Recibir de tu billetera. Usa una que ya haya recibido TRX: Tron cobra 1 TRX por activar una dirección que nunca lo ha hecho.',
+  ssTronAddressStep: 'En tu app de billetera, abre la cuenta que termina en {last}, toca Enviar y pega tu segunda dirección. Empieza con {rFirst} y termina con {rLast}.',
+  ssTronFeeNote: 'Los TRX van a tu segunda dirección, así que siguen siendo tuyos. Una cuenta de Tron recibe ancho de banda gratis cada día, que suele cubrir este envío; sin él, la red quema un poco de TRX como comisión. Envíala en TRX, no en USDT ni en otro token.',
+  ssTronWrongAmount: 'Encontramos un envío de TRX desde esta dirección a tu segunda dirección, pero no era la prueba exacta. Envía exactamente {amount} TRX, en TRX, no en USDT ni en otro token.',
+  ssTronWrongRecipient: 'Vimos salir la cantidad exacta de esta dirección, pero fue a una dirección distinta de la segunda que nos diste. La prueba solo cuenta cuando envías a la dirección que termina en {rLast}.',
+  ssTronReceiverRequired: 'Primero pega tu segunda dirección de Tron.',
+  ssTronInvalidReceiver: 'Esa no es una dirección de Tron. Cópiala de la pantalla Recibir de tu billetera; empieza con T.',
+  ssTronReceiverIsSelf: 'Esa es la dirección que estás probando. Tron no envía a la misma dirección, así que usa otra dirección tuya.',
   qrBadgeBtn: '📱 Código QR',
   paymentQrBtn: '📥 Descargar QR',
   paymentQrHint: 'Un QR imprimible de este destino de cobro — ponlo en tu mostrador, factura o pantalla de pago. Los clientes lo escanean para pagar, y pueden comprobarlo contra Almstins antes de enviar. (Demuestra el destino para que la comprobación muestre «verificado».)',
@@ -818,7 +849,7 @@ export const es: VerifyDashboardLocale = {
   howToHeading: 'Cómo registrar los tuyos',
   howToWalletTitle: 'Agregar una dirección de billetera',
   howToWalletSteps: [
-    'Elige la cadena — Bitcoin, Ethereum, Polygon, Avalanche, Solana o Litecoin.',
+    'Elige la cadena — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin o Tron.',
     'Pega la dirección de cobro que tus clientes realmente pagan — la misma de tu letrero, factura o checkout — ponle una etiqueta y Regístrala.',
     'Demuestra que la controlas: envía el pequeño monto que te mostramos, desde esa billetera. Observamos la cadena pública — nunca te pedimos conectar una billetera ni firmar nada.',
     'En cuanto lo vemos, la dirección aparece como «Control confirmado» y queda bloqueada a tu cuenta: reclamada una sola vez, así nadie más puede listarla como suya.',
@@ -976,6 +1007,16 @@ export const fr: VerifyDashboardLocale = {
   ssClaimedElsewhere: 'Un autre compte a déjà revendiqué cette adresse. Si elle est à vous, n’envoyez rien de plus. Contactez-nous et nous l’examinerons.',
   ssUnsupported: 'Le test du satoshi n’est pas encore disponible pour ce réseau.',
   ssUnavailable: 'Impossible d’accéder à {chain} pour le moment. Votre test reste valable, donc ne renvoyez rien. Vérifiez à nouveau dans un instant.',
+  ssTronIntro: 'Revendiquez cette adresse avec le test du satoshi. Tron ne permet pas à une adresse de s’envoyer des fonds à elle-même : sur Tron, vous envoyez donc un petit montant exact de cette adresse vers une deuxième adresse Tron qui vous appartient. Indiquez-nous d’abord cette deuxième adresse. Quand vous appuyez ci-dessous, nous vous donnons le montant exact. Il est valable 24 heures.',
+  ssTronReceiverLabel: 'Votre deuxième adresse Tron',
+  ssTronReceiverHint: 'Une adresse de votre propre portefeuille, pas celle-ci. Copiez-la depuis l’écran Recevoir de votre portefeuille. Choisissez-en une qui a déjà reçu des TRX : Tron facture 1 TRX pour activer une adresse qui n’en a jamais reçu.',
+  ssTronAddressStep: 'Dans votre application de portefeuille, ouvrez le compte qui se termine par {last}, appuyez sur Envoyer et collez votre deuxième adresse. Elle commence par {rFirst} et se termine par {rLast}.',
+  ssTronFeeNote: 'Les TRX vont vers votre deuxième adresse, ils restent donc à vous. Un compte Tron reçoit chaque jour de la bande passante gratuite, qui couvre en général cet envoi ; sans elle, le réseau brûle un peu de TRX comme frais. Envoyez-le en TRX, pas en USDT ni dans un autre jeton.',
+  ssTronWrongAmount: 'Nous avons trouvé un envoi de TRX de cette adresse vers votre deuxième adresse, mais ce n’était pas le test exact. Envoyez exactement {amount} TRX, en TRX, pas en USDT ni dans un autre jeton.',
+  ssTronWrongRecipient: 'Nous avons vu le montant exact quitter cette adresse, mais il est allé vers une autre adresse que la deuxième que vous nous avez indiquée. Le test ne compte que si vous envoyez vers l’adresse qui se termine par {rLast}.',
+  ssTronReceiverRequired: 'Collez d’abord votre deuxième adresse Tron.',
+  ssTronInvalidReceiver: 'Ce n’est pas une adresse Tron. Copiez-la depuis l’écran Recevoir de votre portefeuille ; elle commence par T.',
+  ssTronReceiverIsSelf: 'C’est l’adresse que vous prouvez. Tron n’envoie pas vers la même adresse : utilisez une autre de vos adresses.',
   qrBadgeBtn: '📱 Badge QR',
   paymentQrBtn: '📥 Télécharger le QR',
   paymentQrHint: 'Un QR imprimable de cette destination de réception — mettez-le sur votre comptoir, facture ou page de paiement. Les clients le scannent pour payer, et peuvent le vérifier auprès d’Almstins avant d’envoyer. (Prouvez la destination pour que la vérification affiche « vérifié ».)',
@@ -1088,7 +1129,7 @@ export const fr: VerifyDashboardLocale = {
   howToHeading: 'Comment enregistrer les vôtres',
   howToWalletTitle: 'Ajouter une adresse de portefeuille',
   howToWalletSteps: [
-    'Choisissez la chaîne — Bitcoin, Ethereum, Polygon, Avalanche, Solana ou Litecoin.',
+    'Choisissez la chaîne — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin ou Tron.',
     'Collez l’adresse de réception que vos clients paient réellement — la même que sur votre panneau, facture ou page de paiement — donnez-lui un libellé, puis Enregistrez-la.',
     'Prouvez que vous la contrôlez : envoyez le petit montant que nous indiquons, depuis ce portefeuille. Nous observons la chaîne publique — nous ne vous demandons jamais de connecter un portefeuille ni de signer quoi que ce soit.',
     'Dès que nous le voyons, l’adresse apparaît comme « Contrôle confirmé » et est verrouillée à votre compte : revendiquée une seule fois, donc personne d’autre ne peut la lister comme sienne.',

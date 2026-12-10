@@ -271,7 +271,14 @@ export type ApprovalChain = (typeof APPROVAL_CHAINS)[number];
 export const VAULT_CHAINS = ['ethereum', 'polygon', 'avalanche', 'base'] as const satisfies readonly ChainId[];
 
 /** The rails Verify offers for a receiving address. */
-export const VERIFY_ADDRESS_RAILS = ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin'] as const satisfies readonly ChainId[];
+export const VERIFY_ADDRESS_RAILS = ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin', 'tron'] as const satisfies readonly ChainId[];
+
+/**
+ * The Verify rails whose satoshi test goes to a second address the owner names first, not back to
+ * the address itself: Tron's node refuses a TRX transfer to the sender's own address ("Cannot
+ * transfer TRX to yourself."). See src/lib/verifyDeposit.ts.
+ */
+export const VERIFY_RECEIVER_RAILS: ReadonlySet<string> = new Set<string>(['tron']);
 
 /** The Verify address rails on EVM: one 0x address, the same key on each. */
 export const VERIFY_EVM_RAILS: ReadonlySet<string> = new Set(VERIFY_ADDRESS_RAILS.filter((c) => CHAINS[c].family === 'evm'));

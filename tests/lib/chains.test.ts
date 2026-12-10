@@ -51,7 +51,7 @@ describe('chains: each feature list keeps the members it had', () => {
 		['WALLET_TX_CHAINS (wallets/[id]/transactions)', WALLET_TX_CHAINS, ['ethereum', 'avalanche', 'polygon']],
 		['WALLET_CARD_EVM_CHAINS (WalletChainPicker)', WALLET_CARD_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum']],
 		['VAULT_CHAINS (agentVault; Base added November 2026)', VAULT_CHAINS, ['ethereum', 'polygon', 'avalanche', 'base']],
-		['VERIFY_ADDRESS_RAILS (verifyRegistry, VerifyDashboard)', VERIFY_ADDRESS_RAILS, ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin']],
+		['VERIFY_ADDRESS_RAILS (verifyRegistry, VerifyDashboard; Tron added December 2026)', VERIFY_ADDRESS_RAILS, ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin', 'tron']],
 		['NETWORTH_CHAINS (networth)', NETWORTH_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum', 'solana', 'sui', 'rootstock', 'bitcoin', 'litecoin', 'xpr', 'tron']],
 		['TIN_BADGE_EVM_CHAINS (vault.astro)', TIN_BADGE_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'arbitrum']],
 		['EXPLORER_EVM_CHAINS (explorerLinks)', EXPLORER_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche', 'bsc']],

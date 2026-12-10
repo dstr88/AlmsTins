@@ -1,8 +1,9 @@
 /**
  * Almstins Verify: the satoshi test's exact amount (rule `bound_v1`).
  *
- * Every self-send challenge carries a random EXACT amount. That amount is what binds a
- * transaction to one challenge: a routine send from the address can't satisfy it, and
+ * Every self-send challenge carries a random EXACT amount (on Tron the send goes to a second
+ * address the owner names, since Tron refuses a payment to yourself; see verifyDeposit.ts).
+ * That amount is what binds a transaction to one challenge: a routine send from the address can't satisfy it, and
  * two accounts testing the same address never hold the same pending amount (the partial
  * unique index on (canonical_address, expected_amount) WHERE status = 'pending' enforces
  * that in the DB; see verifyRegistry.ts).
@@ -14,6 +15,7 @@
  *   litecoin                         100,000-999,900 litoshis         0.00abcd LTC
  *   ethereum / polygon / avalanche   abcd x 10^10 wei                 0.0000abcd ETH / POL / AVAX
  *   solana                           abcd x 10 lamports               0.0000abcd SOL
+ *   tron                             abcd sun                         0.00abcd TRX
  *
  * The amount must not be selectable: nobody may draw again and again until it matches a
  * transaction the owner already made. planIssue() below holds that policy (no reroll
@@ -52,6 +54,8 @@ const SPECS: Record<string, TestAmountSpec> = {
   polygon: { ...coin('polygon'), step: EVM_STEP, displayDecimals: 8, baseUnit: null },
   avalanche: { ...coin('avalanche'), step: EVM_STEP, displayDecimals: 8, baseUnit: null },
   solana: { ...coin('solana'), step: 10n, displayDecimals: 8, baseUnit: null },
+  // Sent to a second address the owner names, not to itself (Tron refuses that): VERIFY_RECEIVER_RAILS.
+  tron: { ...coin('tron'), step: 1n, displayDecimals: 6, baseUnit: null },
 };
 
 const EVM_RAILS = VERIFY_EVM_RAILS;
@@ -70,7 +74,7 @@ const DIGITS_SPAN = DIGITS_MAX - DIGITS_MIN + 1;
  *     conservative figure Litecoin has used. The LTC floor is raised on purpose so the
  *     minimum amount (0.001000 LTC) sits exactly on it. Confirm against a live node in the
  *     PR-0 mainnet run.
- * Account chains (EVM, Solana) have no dust rule for a native transfer.
+ * Account chains (EVM, Solana, Tron) have no dust rule for a native transfer.
  */
 export const BTC_DUST_FLOOR_SATS = 546n;
 export const LTC_DUST_FLOOR_LITOSHIS = 100_000n;
@@ -292,7 +296,7 @@ export function isCaselessAddress(rail: string, value: string): boolean {
  *     address on each, so a pending amount is reserved across the family).
  *   - bech32 / bech32m (bc1, tb1, bcrt1, ltc1, tltc1): lowercase (the encoding is
  *     case-insensitive).
- *   - base58 (legacy BTC/LTC, Solana): exactly as entered (case-sensitive).
+ *   - base58 (legacy BTC/LTC, Solana, Tron): exactly as entered (case-sensitive).
  * Same rule the plan gives PR-2 for the destination's canonical value.
  */
 export function canonicalAddress(rail: string, value: string): string {

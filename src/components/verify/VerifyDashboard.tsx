@@ -7,7 +7,7 @@ import { goplusRanForAddress, goplusRanForSite } from '../../lib/goplusCredit';
 import PoweredByGoPlus from '../PoweredByGoPlus';
 import './VerifyDashboard.css';
 import { findEvmAddress } from '@/lib/addressFormats';
-import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS } from '@/lib/chains';
+import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
@@ -56,7 +56,7 @@ type PlanLimits = { address: number | null; qr: number | null; total: number | n
 // Chain names are proper nouns (kept across languages); only the URL rail is localized.
 const CHAIN_LABEL: Record<string, string> = {
   ethereum: 'Ethereum', polygon: 'Polygon', avalanche: 'Avalanche',
-  bitcoin: 'Bitcoin', solana: 'Solana', litecoin: 'Litecoin',
+  bitcoin: 'Bitcoin', solana: 'Solana', litecoin: 'Litecoin', tron: 'Tron',
   pix: 'PIX', emv: 'EMV QR', upi: 'UPI',
 };
 function railLabel(rail: string, t: VerifyDashboardLocale): string {
@@ -863,6 +863,8 @@ interface SelfSendChallenge {
   baseAmount: string;
   unit: string;
   baseUnit: string | null;
+  /** Tron: the second address the owner named (Tron refuses a send to yourself). Null elsewhere. */
+  receiver: string | null;
   issuedAt: string;
   expiresAt: string;
   /** End of the 2h after expiry in which a send made in time can still be found. */
@@ -883,6 +885,7 @@ const SS_FINAL = new Set(['proven', 'already_proven', 'expired', 'no_challenge',
 const SS_ISSUE_ERRORS: Record<string, string> = {
   unsupported_rail: 'unsupported_rail', already_proven: 'already_proven',
   rate_limited: 'rate_limited', unavailable: 'issue_unavailable', busy: 'busy',
+  receiver_required: 'receiver_required', invalid_receiver: 'invalid_receiver', receiver_is_self: 'receiver_is_self',
 };
 
 /** Replace {tokens} in a copy string. */
@@ -913,6 +916,9 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
   const [lastChecked, setLastChecked] = useState<Date | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
   const [retryAt, setRetryAt] = useState<string | null>(null); // when a new amount can be drawn
+  // Tron: the second address the test goes to, typed by the owner before the amount is drawn.
+  const toReceiver = VERIFY_RECEIVER_RAILS.has(d.rail);
+  const [receiverInput, setReceiverInput] = useState('');
   const inFlight = useRef(false);
   const done = useRef(false);
   const pollUntil = useRef(0);
@@ -932,7 +938,8 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
     setIssuing(true); setOutcome(null); setStopped(false);
     try {
       const res = await fetch(`${base}/deposit-challenge`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ready: true }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(toReceiver ? { ready: true, receiver: receiverInput.trim() } : { ready: true }),
       });
       const data = await res.json().catch(() => null);
       if (data?.ok && data.challenge) {
@@ -992,6 +999,7 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
 
   const chain = railLabel(d.rail, t);
   const last = d.value.slice(-4);
+  const rLast = challenge?.receiver ? challenge.receiver.slice(-4) : '';
   const ok = outcome === 'proven' || outcome === 'already_proven';
   const message = ((): string | null => {
     switch (outcome) {
@@ -1000,8 +1008,10 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
       case 'not_yet': return fill(t.ssNotYet, { chain, last });
       case 'expired': return t.ssExpired;
       case 'wrong_amount':
-        return challenge ? fill(t.ssWrongAmount, { amount: challenge.amount, unit: challenge.unit }) : t.proveError;
-      case 'wrong_recipient': return t.ssWrongRecipient;
+        if (!challenge) return t.proveError;
+        return toReceiver ? fill(t.ssTronWrongAmount, { amount: challenge.amount })
+          : fill(t.ssWrongAmount, { amount: challenge.amount, unit: challenge.unit });
+      case 'wrong_recipient': return toReceiver ? fill(t.ssTronWrongRecipient, { rLast }) : t.ssWrongRecipient;
       case 'sent_to_not_from': return t.ssSentToNotFrom;
       case 'claimed_elsewhere': return t.ssClaimedElsewhere;
       case 'unsupported_rail': return t.ssUnsupported;
@@ -1010,6 +1020,9 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
       case 'rate_limited': return retryAt ? fill(t.ssRateLimited, { time: localTime(retryAt, t.lang) }) : t.proveError;
       case 'issue_unavailable': return fill(t.ssIssueUnavailable, { chain });
       case 'busy': return t.ssBusy;
+      case 'receiver_required': return t.ssTronReceiverRequired;
+      case 'invalid_receiver': return t.ssTronInvalidReceiver;
+      case 'receiver_is_self': return t.ssTronReceiverIsSelf;
       default: return t.proveError;
     }
   })();
@@ -1021,10 +1034,18 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
   if (!challenge) {
     return (
       <>
-        <p className="vd-prove__hint">{t.ssIntro}</p>
+        <p className="vd-prove__hint">{toReceiver ? t.ssTronIntro : t.ssIntro}</p>
+        {toReceiver && (
+          <label className="vd-ss__receiver">
+            <span className="vd-ss__amount-label">{t.ssTronReceiverLabel}</span>
+            <input className="vd-prove__input" value={receiverInput} onChange={(e) => setReceiverInput(e.target.value)}
+              placeholder="T…" spellCheck={false} autoComplete="off" />
+            <span className="vd-ss__note">{t.ssTronReceiverHint}</span>
+          </label>
+        )}
         <p className="vd-ss__note">{t.ssNeverNote}</p>
         <div className="vd-prove__row">
-          <button className="vd-prove__verify" onClick={ready} disabled={issuing}>
+          <button className="vd-prove__verify" onClick={ready} disabled={issuing || (toReceiver && !receiverInput.trim())}>
             {issuing ? t.ssIssuingBtn : t.ssReadyBtn}
           </button>
         </div>
@@ -1079,7 +1100,11 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
   return (
     <>
       <p className="vd-ss__heading">{t.ssHeading}</p>
-      <p className="vd-prove__hint">{fillBold(t.ssAddressStep, { first: d.value.slice(0, 6), last })}</p>
+      <p className="vd-prove__hint">
+        {toReceiver && challenge.receiver
+          ? fillBold(t.ssTronAddressStep, { last, rFirst: challenge.receiver.slice(0, 6), rLast })
+          : fillBold(t.ssAddressStep, { first: d.value.slice(0, 6), last })}
+      </p>
       <div className="vd-ss__amount">
         <span className="vd-ss__amount-label">{t.ssAmountLabel}</span>
         <span className="vd-ss__amount-value">{challenge.amount} {challenge.unit}</span>
@@ -1091,7 +1116,7 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
         </p>
       )}
       <p className="vd-ss__note">{t.ssCommaNote}</p>
-      <p className="vd-prove__hint">{fill(t.ssFeeNote, { coin: challenge.unit })}</p>
+      <p className="vd-prove__hint">{toReceiver ? t.ssTronFeeNote : fill(t.ssFeeNote, { coin: challenge.unit })}</p>
       {EVM_RAILS.has(d.rail) && <p className="vd-prove__hint">{fill(t.ssEvmNote, { chain })}</p>}
       <p className="vd-ss__note">{t.ssNeverNote}</p>
       <p className="vd-prove__hint">{fillBold(t.ssValidUntil, { time: validUntil })}</p>

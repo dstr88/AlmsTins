@@ -205,6 +205,10 @@
 }
 .vd-ss__note { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; margin: 0 0 0.5rem; }
 .vd-ss__note--status { color: var(--text-secondary); margin-top: 0.6rem; }
+/* Tron: the second address the test goes to (Tron refuses a send to yourself). */
+.vd-ss__receiver { display: flex; flex-direction: column; gap: 0.35rem; margin: 0 0 0.6rem; }
+.vd-ss__receiver .vd-prove__input { flex: none; width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, monospace; }
+.vd-ss__receiver .vd-ss__note { margin: 0; }
 
 /* ── Verified entities (exchanges / large platforms) ─────────────────────────── */
 .ve { border-top: 1px solid var(--border-subtle); padding-top: 1.75rem; }

@@ -23,6 +23,7 @@ const BTC_LEGACY = `1${BODY}`;
 const P2SH = `3${BODY}`;
 const LTC_LEGACY = `L${BODY}`;
 const SOLANA = `MadeUpSo${'x9Yz'.repeat(9)}`; // 44 base58 characters
+const TRON = `T${'ronLikeMadeUpAddressForVitest2345'}`; // T and 33 base58 characters
 const LINK = 'https://buy.example.com/test_made_up_123';
 const PIX = '00020126360014br.gov.bcb.pix0114+5500000000005204000053039865802BR5909Loja Demo6009Sao Paulo6304ABCD';
 const UPI = 'upi://pay?pa=loja@examplebank&pn=Loja%20Demo';
@@ -39,6 +40,7 @@ describe('readDestinationInput: a wallet address, and the network its shape sett
     [LTC_LEGACY, 'litecoin'],
     [`M${BODY}`, 'litecoin'],
     [SOLANA, 'solana'],
+    [TRON, 'tron'],
   ])('%s is one network: %s', (value, rail) => {
     const input = readDestinationInput(value);
     expect(input).toEqual({ kind: 'address', value, rails: [rail] });
@@ -104,7 +106,7 @@ describe('readDestinationInput: nothing typed, or something this file does not k
   });
 
   it.each([
-    ['an address on a network Verify does not take', `T${'ronLikeMadeUpAddressForVitest2345'}`],
+    ['an address on a network Verify does not take', `r${'MadeUpXrpLikeAddressForVitest'}`],
     ['a name-service handle', 'madeupshop.eth'],
     ['plain words', 'pay me here'],
   ])('%s is unknown: the owner chooses a network or "payment link or QR"', (_what, value) => {
