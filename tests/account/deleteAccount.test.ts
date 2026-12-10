@@ -127,6 +127,9 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   if (sql === 'SELECT stripe_customer_id, stripe_subscription_id FROM receivables_subscriptions WHERE tenant_id = ?') {
     return { rows: (mem.tables.receivables_subscriptions ?? []).filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
   }
+  if (sql === 'SELECT stripe_customer_id, stripe_subscription_id FROM agentics_subscriptions WHERE tenant_id = ?') {
+    return { rows: (mem.tables.agentics_subscriptions ?? []).filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
+  }
 
   // DELETE FROM <table> WHERE tenant_id = ? [RETURNING id]
   let m = sql.match(/^DELETE FROM (\w+) WHERE tenant_id = \?( RETURNING id)?$/);
@@ -447,7 +450,7 @@ describe('POST /api/account/delete: Verify data', () => {
 
     for (const c of mem.calls) {
       const sql = c.sql;
-      if (/^SELECT stripe_customer_id, stripe_subscription_id FROM (receivables_)?subscriptions WHERE tenant_id = \?$/.test(sql)) {
+      if (/^SELECT stripe_customer_id, stripe_subscription_id FROM (receivables_|agentics_)?subscriptions WHERE tenant_id = \?$/.test(sql)) {
         expect(c.args, sql).toEqual([A]);
         continue;
       }

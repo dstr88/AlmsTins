@@ -112,6 +112,10 @@
 .ag-btn--primary { background: var(--accent); color: var(--surface-bg); border-color: var(--accent); }
 .ag-btn--primary:hover { background: var(--accent); color: var(--surface-bg); box-shadow: 0 0 0 3px var(--accent-glow); }
 .ag-btn:disabled, .ag-btn[aria-disabled='true'] { opacity: 0.55; cursor: default; box-shadow: none; }
+
+/* The Plan card on the account page: the monthly/yearly choice above the buy buttons */
+.ag-billing__interval { display: flex; gap: 0.4rem; margin: 0 0 0.8rem; }
+.ag-billing__interval .ag-btn[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 /* A button that cannot be pressed right now stays in the focus order (aria-disabled) and does not react to the pointer. */
 .ag-btn[aria-disabled='true']:hover { background: transparent; color: var(--text-secondary); }
 .ag-btn--primary[aria-disabled='true']:hover { background: var(--accent); color: var(--surface-bg); box-shadow: none; }

@@ -5,8 +5,10 @@
  *
  * Free: 3 agents, 15 registered addresses and 5 of the agents' own wallets, each pooled over all of
  * the account's agents. The paid sizes are counted in wallets, the wallets the agents pay from,
- * because chain reads run once per wallet: 20 wallets for $99 a month, 100 for $299 (owner decision,
- * Dec 9, 2026). They are sold by email; nothing here bills anyone.
+ * because chain reads run once per wallet: 20 wallets for $99 a month or $990 a year, 100 for $299
+ * a month or $2,990 a year (owner decisions, Dec 9, 2026). A paid size limits only wallets: no limit
+ * on agents or registered addresses, and the daily recorded checks stay as on Free. Billing:
+ * ./billing.ts and src/lib/billing/server/agentics.ts.
  *
  * Pure and import-free, so a browser component or a page's copy can read it.
  */
@@ -44,13 +46,15 @@ export interface AgenticsPaidSize {
   id: AgenticsPaidSizeId;
   /** Own wallets, pooled over all the account's agents. */
   wallets: number;
-  /** US dollars a month. */
+  /** US dollars a month, billed monthly. */
   monthlyUsd: number;
+  /** US dollars a year, billed yearly. */
+  yearlyUsd: number;
 }
 
 export const AGENTICS_PAID_SIZES: Record<AgenticsPaidSizeId, AgenticsPaidSize> = {
-  wallets20: { id: 'wallets20', wallets: 20, monthlyUsd: 99 },
-  wallets100: { id: 'wallets100', wallets: 100, monthlyUsd: 299 },
+  wallets20: { id: 'wallets20', wallets: 20, monthlyUsd: 99, yearlyUsd: 990 },
+  wallets100: { id: 'wallets100', wallets: 100, monthlyUsd: 299, yearlyUsd: 2990 },
 };
 
 /** Smallest first: the order a price table lists them. */

@@ -62,6 +62,7 @@ vi.mock('@/lib/db', () => ({
       if (sql === 'SELECT status, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: st.row ? [st.row] : [], rowsAffected: 0 };
       }
+      if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') {
         if (st.rcvTableMissing) throw Object.assign(new Error('relation "receivables_subscriptions" does not exist'), { code: '42P01' });
         return { rows: st.rcvCustomer ? [{ stripe_customer_id: st.rcvCustomer }] : [], rowsAffected: 0 };
@@ -111,7 +112,7 @@ afterAll(() => error.mockRestore());
 
 describe('the shared rules', () => {
   it('lists every product table, the tracker\'s first', () => {
-    expect(BILLING_TABLES.map((t) => t.table)).toEqual(['subscriptions', 'receivables_subscriptions']);
+    expect(BILLING_TABLES.map((t) => t.table)).toEqual(['subscriptions', 'receivables_subscriptions', 'agentics_subscriptions']);
   });
 
   it('an open subscription is a named one Stripe may still bill; a free row or a canceled one is not', () => {

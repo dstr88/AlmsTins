@@ -13,6 +13,7 @@
 export const BILLING_TABLES = [
   { tag: 'almstins', table: 'subscriptions' },
   { tag: 'receivables', table: 'receivables_subscriptions' },
+  { tag: 'agentics', table: 'agentics_subscriptions' },
 ] as const;
 
 export type BillingTag = (typeof BILLING_TABLES)[number]['tag'];
@@ -36,6 +37,31 @@ export const str = (v: unknown): string | null => (typeof v === 'string' && v !=
  */
 export function hasOpenSubscription(row: BillingRow | null | undefined): boolean {
   return !!row && !!str(row.stripe_subscription_id) && OPEN_STATUSES.has(String(row.status ?? ''));
+}
+
+/** The account ids named in a product's testers setting (comma separated). */
+export function parseTesters(raw: string | undefined | null): Set<string> {
+  return new Set(String(raw ?? '').split(',').map((s) => s.trim()).filter(Boolean));
+}
+
+export interface BuyerContext {
+  tenantId: string;
+  isOwner: boolean;
+  isDemo: boolean;
+  /** The product's switch: open to every account. */
+  open: boolean;
+  /** Accounts that may buy while the switch is off. */
+  testers: Set<string>;
+}
+
+/**
+ * Whether this account may buy or manage a product online: the named testers while the product's
+ * switch is off, every account once it is on. Never the owner's account (no limit, never buys) or
+ * the demo.
+ */
+export function billingAvailable(c: BuyerContext): boolean {
+  if (c.isOwner || c.isDemo) return false;
+  return c.open || c.testers.has(c.tenantId);
 }
 
 export type BillingError = 'already_subscribed' | 'no_subscription' | 'price_unset' | 'unknown_price';

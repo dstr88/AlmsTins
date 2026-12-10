@@ -29,6 +29,8 @@ const st = vi.hoisted(() => ({
   readFails: null as Error | null,
   /** receivables_subscriptions rows; null: the table does not exist yet */
   rcvRows: [] as Array<Record<string, unknown>> | null,
+  /** agentics_subscriptions rows; null: the table does not exist yet */
+  agRows: [] as Array<Record<string, unknown>> | null,
   sql: [] as Array<{ sql: string; args: unknown[] }>,
   /** One timeline of SQL, Stripe cancels and the Verify delete, to check the order. */
   order: [] as string[],
@@ -76,6 +78,7 @@ vi.mock('@/lib/stripe', () => ({
 const oneLine = (sql: string) => sql.replace(/\s+/g, ' ').trim();
 const SUBS_READ = 'SELECT stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE tenant_id = ?';
 const RCV_READ = 'SELECT stripe_customer_id, stripe_subscription_id FROM receivables_subscriptions WHERE tenant_id = ?';
+const AG_READ = 'SELECT stripe_customer_id, stripe_subscription_id FROM agentics_subscriptions WHERE tenant_id = ?';
 
 vi.mock('@/lib/db', () => {
   const run = (stmt: { sql: string; args?: unknown[] }) => {
@@ -90,6 +93,10 @@ vi.mock('@/lib/db', () => {
     if (sql === RCV_READ) {
       if (st.rcvRows === null) throw Object.assign(new Error('relation "receivables_subscriptions" does not exist'), { code: '42P01' });
       return { rows: st.rcvRows.filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
+    }
+    if (sql === AG_READ) {
+      if (st.agRows === null) throw Object.assign(new Error('relation "agentics_subscriptions" does not exist'), { code: '42P01' });
+      return { rows: st.agRows.filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
     }
     if (sql.startsWith('SELECT tenant_id FROM tenant_memberships WHERE user_id = ?')) {
       return { rows: args[0] === USER_A ? [{ tenant_id: A }] : [], rowsAffected: 0 };
@@ -148,6 +155,7 @@ beforeEach(() => {
   vi.stubEnv('STRIPE_SECRET_KEY', 'configured-for-tests');
   st.rows = [];
   st.rcvRows = [];
+  st.agRows = [];
   st.readFails = null;
   st.sql = [];
   st.order = [];
@@ -199,6 +207,24 @@ describe('POST /api/account/delete: Stripe billing', () => {
     expect((await callPost()).status).toBe(200);
     expect(canceledIds()).toEqual(['sub_r']);
     expect(fake.list).toHaveBeenCalledWith(expect.objectContaining({ customer: 'cus_r' }));
+  });
+
+  it('cancels an Agentics subscription too, found through its own row', async () => {
+    st.agRows = [{ tenant_id: A, stripe_customer_id: 'cus_ag', stripe_subscription_id: 'sub_ag' }];
+    addSub('sub_ag', 'cus_ag', 'active', 'someone-else-in-metadata-search-misses-it');
+    fake.subs.sub_ag.metadata = {};
+
+    expect((await callPost()).status).toBe(200);
+    expect(canceledIds()).toEqual(['sub_ag']);
+    expect(fake.list).toHaveBeenCalledWith(expect.objectContaining({ customer: 'cus_ag' }));
+  });
+
+  it('a database without the Agentics table yet is no subscription, not a failure', async () => {
+    st.agRows = null;
+    st.rows = [{ tenant_id: A, stripe_customer_id: 'cus_a', stripe_subscription_id: 'sub_a' }];
+    addSub('sub_a', 'cus_a', 'active', A);
+    expect((await callPost()).status).toBe(200);
+    expect(canceledIds()).toEqual(['sub_a']);
   });
 
   it('a database without the Receivables table yet is no subscription, not a failure', async () => {
