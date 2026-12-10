@@ -89,6 +89,19 @@ d('the Agent Vault plan limits, under concurrency, on a real Postgres', () => {
     expect(await count('agent_wallets', t)).toBe(5);
   });
 
+  it('the wallet limit is the account\'s: twenty requests at once over two agents for the last slot add exactly one wallet', async () => {
+    const t = fresh('walletsShared');
+    const one = await newTin(t, 'One');
+    const two = await newTin(t, 'Two');
+    for (let n = 1; n <= 2; n += 1) await vault.addWallet(t, { tinId: one.id, chain: 'ethereum', address: addr(n) });
+    for (let n = 3; n <= 4; n += 1) await vault.addWallet(t, { tinId: two.id, chain: 'ethereum', address: addr(n) });
+    const results = await Promise.all(Array.from({ length: 20 }, (_, i) =>
+      vault.addWallet(t, { tinId: i % 2 === 0 ? one.id : two.id, chain: 'ethereum', address: addr(200 + i) })));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.error === 'plan_limit')).toHaveLength(19);
+    expect(await count('agent_wallets', t)).toBe(5);
+  });
+
   it('thirty requests at once for the last address slot add exactly one address', async () => {
     const t = fresh('one-slot');
     const tin = await newTin(t);
@@ -152,7 +165,7 @@ d('the Agent Vault plan limits, under concurrency, on a real Postgres', () => {
     expect(await underGone('agent_destinations')).toBe(0);
     expect(await underGone('agent_wallets')).toBe(0);
     // Only the other agent's three addresses use the plan.
-    expect((await (await import('../src/lib/agentVault/entitlements')).getPlanSummary(t)).use).toEqual({ bots: 1, addresses: 3 });
+    expect((await (await import('../src/lib/agentVault/entitlements')).getPlanSummary(t)).use).toEqual({ bots: 1, addresses: 3, wallets: 0 });
     expect(await store.countLiveDestinations(t)).toBe(3);
     expect(await count('agent_destinations', t)).toBe(3);
   });
