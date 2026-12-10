@@ -8,15 +8,17 @@ import { almstinsPlanForSubscription } from '@/lib/billingProducts';
 import { getTenantLang } from '@/lib/i18n/userLang';
 import { getSubscriptionWelcome, SUBSCRIPTION_WELCOME_TEMPLATE_VERSION } from '@/i18n/emails/subscriptionWelcome';
 import { MESSAGE_KINDS, outcomeFromError, outcomeFromSendResult, recordAccountMessage } from '@/lib/accountMessages';
-import { handleReceivablesEvent, isReceivablesEvent } from '@/lib/receivables/server/billing';
+import { PLANS, type PlanId } from '@/lib/subscriptions';
+import { OTHER_PRODUCT_EVENTS } from '@/lib/billing/server/webhookRoutes';
+import { firstPriceId, periodEndIso, tenantExists } from '@/lib/billing/server/stripeFacts';
 
 // ── Email helpers ──────────────────────────────────────────────────────────────
 
-const PLAN_LABELS: Record<string, string> = {
-	starter: 'Starter ($9/mo)',
-	pro: 'Pro ($20/mo)',
-	unlimited: 'Premium ($39/mo)',
-};
+/**
+ * The plan's name for the emails, from the plan list itself. No price: a plan is sold monthly or
+ * yearly, and the owner's note gives the amount actually paid.
+ */
+const planLabel = (planId: string): string => (Object.hasOwn(PLANS, planId) ? PLANS[planId as PlanId].label : planId);
 
 function getMailTransport() {
 	const server = process.env.EMAIL_SERVER;
@@ -34,17 +36,17 @@ async function sendOwnerNotification(opts: {
 	const mailer = getMailTransport();
 	if (!mailer) return;
 
-	const planLabel = PLAN_LABELS[opts.planId] ?? opts.planId;
+	const label = planLabel(opts.planId);
 	const amount = (opts.amountPaid / 100).toFixed(2);
 
 	await mailer.transport.sendMail({
 		to: process.env.OWNER_ALERT_EMAIL || 'donnie@almstins.com',
 		from: mailer.from,
-		subject: `🎉 New almsTins subscriber — ${planLabel}`,
+		subject: `🎉 New almsTins subscriber — ${label}`,
 		text: [
 			'New subscriber on almsTins!',
 			'',
-			`Plan:       ${planLabel}`,
+			`Plan:       ${label}`,
 			`Customer:   ${opts.customerEmail}`,
 			`Amount:     $${amount}`,
 			`Tenant ID:  ${opts.tenantId}`,
@@ -55,7 +57,7 @@ async function sendOwnerNotification(opts: {
 			<div style="font-family:sans-serif;max-width:520px;margin:0 auto;background:#1a1a1a;color:#f0f0f0;border-radius:10px;padding:32px;">
 				<h2 style="color:#FA8072;margin-top:0;">🎉 New almsTins Subscriber!</h2>
 				<table style="width:100%;border-collapse:collapse;">
-					<tr><td style="padding:8px 0;color:#aaa;">Plan</td><td style="padding:8px 0;font-weight:bold;">${planLabel}</td></tr>
+					<tr><td style="padding:8px 0;color:#aaa;">Plan</td><td style="padding:8px 0;font-weight:bold;">${label}</td></tr>
 					<tr><td style="padding:8px 0;color:#aaa;">Customer</td><td style="padding:8px 0;">${opts.customerEmail}</td></tr>
 					<tr><td style="padding:8px 0;color:#aaa;">Amount</td><td style="padding:8px 0;">$${amount}</td></tr>
 					<tr><td style="padding:8px 0;color:#aaa;">Tenant ID</td><td style="padding:8px 0;font-size:12px;color:#888;">${opts.tenantId}</td></tr>
@@ -103,9 +105,8 @@ async function sendWelcomeEmail(opts: {
 	lang?: import('@/lib/i18n/locale').Lang;
 }) {
 	const lang = opts.lang ?? 'en';
-	const planLabel = PLAN_LABELS[opts.planId] ?? opts.planId;
 	const { subject, text, html } = getSubscriptionWelcome(lang).render({
-		planLabel,
+		planLabel: planLabel(opts.planId),
 		dashboardUrl: 'https://almstins.com/dashboard',
 		appUrl: 'https://almstins.com',
 	});
@@ -158,11 +159,12 @@ export const POST: APIRoute = async ({ request }) => {
 	}
 
 	try {
-		// Receivables Standard is sold from the same Stripe account and lands here too. Its events are
+		// Every other product sold from the same Stripe account lands here too. Each one's events are
 		// told apart from the event alone (product tag, or its own price) and go to its own handler,
-		// which writes only receivables_subscriptions; the tracker's handlers below never see them.
-		if (isReceivablesEvent(event)) {
-			await handleReceivablesEvent(stripe, event);
+		// which writes only its own table; the tracker's handlers below never see them.
+		const other = OTHER_PRODUCT_EVENTS.find((p) => p.owns(event));
+		if (other) {
+			await other.handle(stripe, event);
 			return new Response(JSON.stringify({ received: true }), {
 				status: 200,
 				headers: { 'Content-Type': 'application/json' },
@@ -200,30 +202,6 @@ export const POST: APIRoute = async ({ request }) => {
 };
 
 // ── Handlers ──────────────────────────────────────────────────────────────────
-
-/**
- * The period end as ISO, or null. From API version 2025-03-31 on, which includes the one
- * src/lib/stripe.ts pins, a subscription no longer carries current_period_end; its items do.
- */
-function periodEndIso(subscription: Stripe.Subscription): string | null {
-	const legacy = (subscription as { current_period_end?: unknown }).current_period_end;
-	const secs = typeof legacy === 'number' ? legacy : subscription.items?.data?.[0]?.current_period_end;
-	return typeof secs === 'number' && Number.isFinite(secs) ? new Date(secs * 1000).toISOString() : null;
-}
-
-/** Whether the tenant still has members. Account deletion removes them (src/pages/api/account/delete.ts). */
-async function tenantExists(tenantId: string): Promise<boolean> {
-	const res = await db.execute({
-		sql: `SELECT 1 AS ok FROM tenant_memberships WHERE tenant_id = ? LIMIT 1`,
-		args: [tenantId],
-	});
-	return res.rows.length > 0;
-}
-
-/** The price on a subscription's first item. */
-function firstPriceId(subscription: Stripe.Subscription): string | undefined {
-	return subscription.items?.data?.[0]?.price?.id;
-}
 
 /**
  * The Almstins plan a subscription is for. Every paid product is sold from this one Stripe

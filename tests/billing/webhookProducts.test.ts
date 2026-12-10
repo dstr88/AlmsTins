@@ -78,12 +78,16 @@ vi.mock('@/lib/db', () => ({
       if (sql === 'SELECT 1 AS ok FROM tenant_memberships WHERE tenant_id = ? LIMIT 1') {
         return { rows: wh.liveTenants.has(String(args[0])) ? [{ ok: 1 }] : [], rowsAffected: 0 };
       }
-      // Checkout: the owner's email, and the Stripe customer the tenant already has.
-      if (sql.startsWith('SELECT au.email, au.id as user_id FROM tenant_memberships tm')) {
-        return { rows: [{ email: BUYER, user_id: 'user-a' }], rowsAffected: 0 };
+      // Checkout: the owner's email, the tenant's tracker row (and the Stripe customer it names),
+      // and the other products' rows, where an account may already have a customer.
+      if (sql.startsWith('SELECT au.email FROM tenant_memberships tm')) {
+        return { rows: [{ email: BUYER }], rowsAffected: 0 };
       }
-      if (sql === 'SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
-        return { rows: wh.customer ? [{ stripe_customer_id: wh.customer }] : [], rowsAffected: 0 };
+      if (sql === 'SELECT status, stripe_customer_id, stripe_subscription_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
+        return { rows: wh.customer ? [{ status: 'active', stripe_customer_id: wh.customer, stripe_subscription_id: null }] : [], rowsAffected: 0 };
+      }
+      if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') {
+        return { rows: [], rowsAffected: 0 };
       }
       // The welcome email's record (account_messages): the tenant's owner member, and the lazy table.
       if (sql === 'SELECT tenant_id, user_id, role FROM tenant_memberships WHERE tenant_id = ?') {
@@ -100,6 +104,8 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/requireTenantSession', () => ({
   requireTenantSession: async () => (wh.signedIn ? { tenantId: wh.signedIn } : null),
 }));
+vi.mock('@/lib/authSession', () => ({ getAuthSession: async () => ({ user: { id: 'user-a' } }) }));
+vi.mock('@/lib/sessionGate', () => ({ isVerifiedUser: async () => true }));
 vi.mock('@/lib/i18n/userLang', () => ({ getTenantLang: async () => 'en' }));
 vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail: mail.sendMail }) } }));
 
@@ -358,6 +364,16 @@ describe('checkout.session.completed', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
+  it('names the plan as the plan list does, without the old prices or the name Premium', async () => {
+    await checkoutCompleted(subscription({ price: 'price_test_starter' }));
+    await vi.waitFor(() => expect(mail.sendMail).toHaveBeenCalledTimes(2));
+    for (const [m] of mail.sendMail.mock.calls) {
+      const sent = m as { subject: string; text?: string };
+      expect(sent.subject).toContain('Starter');
+      expect(`${sent.subject} ${sent.text ?? ''}`).not.toMatch(/\$9\/mo|Premium/);
+    }
+  });
+
   it('sends no email for another product\'s checkout, though it has a buyer address', async () => {
     const res = await checkoutCompleted(subscription({ price: 'price_test_other' }));
     expect(res.status).toBe(200);
@@ -418,7 +434,7 @@ describe('POST /api/billing/checkout', () => {
   ])('refuses %s with 400, before any call to Stripe', async (_what, priceId) => {
     const res = await startCheckout({ priceId });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: true, message: expect.any(String) });
+    expect(await res.json()).toEqual({ ok: false, error: 'unknown_price' });
     expect(stripeMock.createSession).not.toHaveBeenCalled();
   });
 
@@ -439,7 +455,7 @@ describe('POST /api/billing/checkout', () => {
   ])('creates a session for the known price %s, tagging the session and the subscription as Almstins', async (price) => {
     const res = await startCheckout({ priceId: price });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ url: 'https://checkout.test/session' });
+    expect(await res.json()).toEqual({ ok: true, url: 'https://checkout.test/session' });
 
     expect(stripeMock.createSession).toHaveBeenCalledTimes(1);
     const params = stripeMock.createSession.mock.calls[0][0];

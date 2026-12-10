@@ -22,6 +22,8 @@ vi.mock('../../src/lib/db', () => ({
 vi.mock('../../src/lib/requireTenantSession', () => ({
 	requireTenantSession: async () => ({ tenantId: 'tenant_test' }),
 }));
+vi.mock('../../src/lib/authSession', () => ({ getAuthSession: async () => ({ user: { id: 'user_test' } }) }));
+vi.mock('../../src/lib/sessionGate', () => ({ isVerifiedUser: async () => true }));
 
 import { POST } from '../../src/pages/api/billing/checkout';
 

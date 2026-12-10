@@ -7,6 +7,7 @@ import { db } from '@/lib/db';
 import { getLang } from '@/lib/i18n/locale';
 import { getBilling } from '@/i18n/dashboard/billing';
 import { formatDate, toLang } from '@/lib/format';
+import { hasOpenSubscription } from '@/lib/billing/products';
 
 const lang = getLang(Astro.request);
 const t = getBilling(lang);
@@ -17,13 +18,16 @@ const currentPlan = await getActivePlan(tenantId);
 
 // Load full subscription row for renewal date / cancel status
 const subResult = await db.execute({
-  sql: `SELECT current_period_end, cancel_at_period_end, stripe_subscription_id FROM subscriptions WHERE tenant_id = ? LIMIT 1`,
+  sql: `SELECT current_period_end, cancel_at_period_end, stripe_subscription_id, status FROM subscriptions WHERE tenant_id = ? LIMIT 1`,
   args: [tenantId],
 });
 const sub = subResult.rows[0] as Record<string, unknown> | undefined;
 const periodEnd = sub?.current_period_end as string | null;
 const cancelAtEnd = sub?.cancel_at_period_end === 1;
 const hasStripeSubscription = !!(sub?.stripe_subscription_id);
+// With a subscription Stripe still bills, a plan button changes that subscription on Stripe's
+// billing page; a second checkout would start a second subscription and bill both.
+const planAction = hasOpenSubscription(sub) ? 'portal' : 'checkout';
 
 const successParam = Astro.url.searchParams.get('success');
 const cancelledParam = Astro.url.searchParams.get('cancelled');
@@ -84,6 +88,7 @@ const priceIds = {
           </button>
         )}
       </div>
+      <p class="billing-note" id="billing-note" role="status" hidden></p>
     </section>
 
     <!-- Billing interval toggle -->
@@ -118,6 +123,7 @@ const priceIds = {
         ) : (
           <button
             class="billing-plan__btn"
+            data-action={planAction}
             data-monthly={priceIds.starter.monthly}
             data-yearly={priceIds.starter.yearly}
           >
@@ -145,6 +151,7 @@ const priceIds = {
         ) : (
           <button
             class="billing-plan__btn billing-plan__btn--featured"
+            data-action={planAction}
             data-monthly={priceIds.pro.monthly}
             data-yearly={priceIds.pro.yearly}
           >
@@ -171,6 +178,7 @@ const priceIds = {
         ) : (
           <button
             class="billing-plan__btn"
+            data-action={planAction}
             data-monthly={priceIds.unlimited.monthly}
             data-yearly={priceIds.unlimited.yearly}
           >
@@ -194,13 +202,14 @@ const priceIds = {
   hidden
   data-redirecting={t.redirecting}
   data-checkout-error={t.checkoutError}
-  data-network-error={t.networkError}
   data-opening-portal={t.openingPortal}
   data-portal-error={t.portalError}
   data-manage-subscription={t.manageSubscription}
 ></div>
 
 <script>
+  import { goToStripe } from '@/lib/billing/goToStripe';
+
   const toggle = document.getElementById('interval-toggle') as HTMLButtonElement;
   let yearly = false;
 
@@ -209,7 +218,6 @@ const priceIds = {
   const T = {
     redirecting: i18n.redirecting ?? 'Redirecting…',
     checkoutError: i18n.checkoutError ?? 'Unable to start checkout. Please try again.',
-    networkError: i18n.networkError ?? 'Network error. Please try again.',
     openingPortal: i18n.openingPortal ?? 'Opening portal…',
     portalError: i18n.portalError ?? 'Unable to open billing portal.',
     manageSubscription: i18n.manageSubscription ?? 'Manage subscription →',
@@ -233,54 +241,43 @@ const priceIds = {
     syncInterval();
   });
 
-  // Plan upgrade buttons → create Stripe checkout session
+  // A failure is said on the page, never in a browser alert.
+  const note = document.getElementById('billing-note');
+  const say = (msg: string) => {
+    if (!note) return;
+    note.textContent = msg;
+    note.hidden = false;
+  };
+
+  // Plan buttons: checkout on Free; with a subscription, Stripe's billing page changes it.
   document.querySelectorAll<HTMLButtonElement>('.billing-plan__btn').forEach(btn => {
     btn.addEventListener('click', async () => {
-      const priceId = yearly ? btn.dataset.yearly : btn.dataset.monthly;
-      if (!priceId) return;
+      const label = btn.textContent;
       btn.disabled = true;
       btn.textContent = T.redirecting;
-
-      try {
-        const res = await fetch('/api/billing/checkout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ priceId }),
-        });
-        const data = await res.json();
-        if (data.url) {
-          window.location.href = data.url;
-        } else {
-          alert(data.message ?? T.checkoutError);
-          btn.disabled = false;
-        }
-      } catch {
-        alert(T.networkError);
-        btn.disabled = false;
+      let went: boolean;
+      if (btn.dataset.action === 'portal') {
+        went = await goToStripe('/api/billing/portal');
+      } else {
+        const priceId = yearly ? btn.dataset.yearly : btn.dataset.monthly;
+        went = !!priceId && await goToStripe('/api/billing/checkout', { priceId });
       }
+      if (went) return;
+      say(T.checkoutError);
+      btn.disabled = false;
+      btn.textContent = label;
     });
   });
 
-  // Manage subscription → Stripe Customer Portal
+  // Manage subscription → Stripe's billing page
   document.getElementById('portal-btn')?.addEventListener('click', async () => {
     const btn = document.getElementById('portal-btn') as HTMLButtonElement;
     btn.disabled = true;
     btn.textContent = T.openingPortal;
-    try {
-      const res = await fetch('/api/billing/portal', { method: 'POST' });
-      const data = await res.json();
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.message ?? T.portalError);
-        btn.disabled = false;
-        btn.textContent = T.manageSubscription;
-      }
-    } catch {
-      alert(T.networkError);
-      btn.disabled = false;
-      btn.textContent = T.manageSubscription;
-    }
+    if (await goToStripe('/api/billing/portal')) return;
+    say(T.portalError);
+    btn.disabled = false;
+    btn.textContent = T.manageSubscription;
   });
 </script>
 

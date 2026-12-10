@@ -1,0 +1,58 @@
+/**
+ * Stripe checkout for any product. The product says what is sold (one price, with or without a
+ * buyer-chosen quantity), whether the promotion code box shows, and where the buyer lands after.
+ * The core adds what every product shares: one subscription per product per account, one Stripe
+ * customer per account, Managed Payments, and the product tag the webhook routes by.
+ */
+import type Stripe from 'stripe';
+import { hasOpenSubscription, type BillingResult, type BillingRow, type BillingTag } from '../products';
+import { existingCustomer, ownerEmail } from './customer';
+
+export interface CheckoutSpec {
+  tag: BillingTag;
+  tenantId: string;
+  origin: string;
+  /** The product's own row for this account, already read. */
+  row: BillingRow | null;
+  price: string;
+  /** When set, the buyer picks the quantity on Stripe's page within these bounds. */
+  adjustableQuantity?: { minimum: number; maximum: number };
+  /** Show Stripe's "Add promotion code" box. Codes themselves are made in the Stripe dashboard. */
+  promotionCodes: boolean;
+  successPath: string;
+  cancelPath: string;
+}
+
+export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise<BillingResult> {
+  // One subscription per product per account: a change goes through Stripe's billing page.
+  if (hasOpenSubscription(spec.row)) return { ok: false, error: 'already_subscribed' };
+
+  const customer = await existingCustomer(spec.tenantId, spec.tag, spec.row);
+  const email = customer ? undefined : await ownerEmail(spec.tenantId);
+
+  // Managed Payments is off unless each session turns it on. Stripe is then the merchant of
+  // record and handles sales tax, VAT and GST, and it picks the payment methods itself: a session
+  // that also sends payment_method_types is rejected outright. The installed Stripe types
+  // predate this field, so it is passed through a variable.
+  const managedPayments = { managed_payments: { enabled: true } };
+  // The product tag tells the webhook whose subscription this is.
+  const metadata = { tenant_id: spec.tenantId, product: spec.tag };
+  const session = await stripe.checkout.sessions.create({
+    ...managedPayments,
+    mode: 'subscription',
+    ...(spec.promotionCodes ? { allow_promotion_codes: true } : {}),
+    customer: customer ?? undefined,
+    customer_email: customer ? undefined : email,
+    line_items: [{
+      price: spec.price,
+      quantity: 1,
+      ...(spec.adjustableQuantity ? { adjustable_quantity: { enabled: true, ...spec.adjustableQuantity } } : {}),
+    }],
+    success_url: `${spec.origin}${spec.successPath}`,
+    cancel_url: `${spec.origin}${spec.cancelPath}`,
+    metadata,
+    subscription_data: { metadata },
+  } as Stripe.Checkout.SessionCreateParams);
+  if (!session.url) throw new Error('Stripe returned no checkout address');
+  return { ok: true, url: session.url };
+}

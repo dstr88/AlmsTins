@@ -52,6 +52,13 @@
 }
 .billing-portal-btn:hover { border-color: var(--accent-dim); color: var(--accent); }
 
+/* What went wrong with a billing button, said on the page */
+.billing-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.875rem;
+  color: var(--loss);
+}
+
 /* Interval toggle */
 .billing-toggle {
   display: flex;

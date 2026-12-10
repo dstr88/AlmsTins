@@ -12,12 +12,14 @@
  * tests hand in a stub.
  */
 import type Stripe from 'stripe';
-import nodemailer from 'nodemailer';
 import { db } from '@/lib/db';
 import { formatUsd } from '@/lib/format';
 import { isOwner } from '@/lib/owner';
-import { getCache, setCache } from '@/lib/tursoCache';
 import { cancelSubscriptionNow } from '@/lib/accountDeleteBilling';
+import type { BillingResult } from '@/lib/billing/products';
+import { startCheckout } from '@/lib/billing/server/checkout';
+import { openPortal, type PortalSpec } from '@/lib/billing/server/portal';
+import { firstPriceId, ownerMail, periodEndIso, tenantExists } from '@/lib/billing/server/stripeFacts';
 import { receivablesPath } from '../paths';
 import { ensureSubscriptionsTable } from './entitlements';
 import {
@@ -30,8 +32,6 @@ import {
 export const receivablesPriceId = (): string | undefined => process.env.STRIPE_PRICE_RECEIVABLES_STANDARD?.trim() || undefined;
 
 /** A subscription in one of these states still bills and can be managed; a second checkout is refused. */
-const OPEN_STATUSES = new Set(['active', 'trialing', 'past_due', 'unpaid', 'incomplete']);
-
 const now = () => new Date().toISOString().replace('T', ' ').slice(0, 19);
 
 export function billingAvailableFor(tenantId: string, isDemo: boolean): boolean {
@@ -62,8 +62,6 @@ async function readRow(tenantId: string): Promise<Row | null> {
   return (r.rows[0] as Row | undefined) ?? null;
 }
 
-const str = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
-
 /** What the desk's plan line offers this account: buy, manage, or nothing. */
 export async function getBillingState(tenantId: string, isDemo: boolean): Promise<BillingState> {
   if (!billingAvailableFor(tenantId, isDemo)) return { available: false, manage: false };
@@ -72,126 +70,50 @@ export async function getBillingState(tenantId: string, isDemo: boolean): Promis
 
 // ── Checkout ──────────────────────────────────────────────────────────────────────────────────────
 
-export type BillingResult =
-  | { ok: true; url: string }
-  | { ok: false; error: 'already_subscribed' | 'no_subscription' | 'price_unset' };
+export type { BillingResult };
 
 export async function startReceivablesCheckout(stripe: Stripe, tenantId: string, origin: string): Promise<BillingResult> {
   const price = receivablesPriceId();
   if (!price) return { ok: false, error: 'price_unset' };
-
-  // One subscription per account: more blocks are a quantity change on Stripe's billing page,
-  // never a second subscription.
-  const row = await readRow(tenantId);
-  if (row && str(row.stripe_subscription_id) && OPEN_STATUSES.has(String(row.status ?? ''))) {
-    return { ok: false, error: 'already_subscribed' };
-  }
-
-  // One Stripe customer per account: this product's own, else the tracker's, else a new one.
-  let customer = str(row?.stripe_customer_id);
-  if (!customer) {
-    const t = await db.execute({ sql: `SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1`, args: [tenantId] });
-    customer = str((t.rows[0] as Record<string, unknown> | undefined)?.stripe_customer_id);
-  }
-  let email: string | undefined;
-  if (!customer) {
-    const u = await db.execute({
-      sql: `SELECT au.email FROM tenant_memberships tm JOIN auth_users au ON au.id = tm.user_id
-             WHERE tm.tenant_id = ? AND tm.role = 'owner' LIMIT 1`,
-      args: [tenantId],
-    });
-    email = str((u.rows[0] as Record<string, unknown> | undefined)?.email) ?? undefined;
-  }
-
-  // Managed Payments, as the tracker's checkout: Stripe is the seller of record and handles sales
-  // tax; it also picks the payment methods. The installed Stripe types predate the field.
-  const managedPayments = { managed_payments: { enabled: true } };
-  const metadata = { tenant_id: tenantId, product: RECEIVABLES_PRODUCT };
-  const session = await stripe.checkout.sessions.create({
-    ...managedPayments,
-    mode: 'subscription',
-    customer: customer ?? undefined,
-    customer_email: customer ? undefined : email,
-    line_items: [{
-      price,
-      quantity: 1,
-      adjustable_quantity: { enabled: true, minimum: 1, maximum: CHECKOUT_MAX_BLOCKS },
-    }],
-    success_url: `${origin}${receivablesPath('desk', '?billing=done')}`,
-    cancel_url: `${origin}${receivablesPath('desk', '?billing=cancelled')}`,
-    metadata,
-    subscription_data: { metadata },
-  } as Stripe.Checkout.SessionCreateParams);
-  if (!session.url) throw new Error('Stripe returned no checkout address');
-  return { ok: true, url: session.url };
+  // More blocks on an open subscription are a quantity change on Stripe's billing page.
+  return startCheckout(stripe, {
+    tag: RECEIVABLES_PRODUCT,
+    tenantId,
+    origin,
+    row: await readRow(tenantId),
+    price,
+    adjustableQuantity: { minimum: 1, maximum: CHECKOUT_MAX_BLOCKS },
+    promotionCodes: false,
+    successPath: receivablesPath('desk', '?billing=done'),
+    cancelPath: receivablesPath('desk', '?billing=cancelled'),
+  });
 }
 
 // ── Stripe's billing page ─────────────────────────────────────────────────────────────────────────
 
-// v2 (Dec 6, 2026): a removed block waits for the end of the paid month. A new key makes Stripe build
-// the new setup once; the v1 setup (removal credited at once) is left unused.
-const PORTAL_KEY = (price: string) => `stripe:portal:receivables:v2:${price}`;
-const PORTAL_TTL_SECONDS = 365 * 24 * 60 * 60;
-
 /**
  * Receivables' own billing-page setup: the buyer may change the quantity of the one Receivables
- * price (an added block charged its prorated share at once; a removed block kept until the end of
- * the paid month, so no credit is ever left over: owner decision, Dec 6, 2026), update the card,
- * read invoices and cancel at the end of the period. Created once per price and remembered in the cache table.
+ * price. An added block is charged its prorated share at once; a removed block stays until the
+ * end of the paid month, so no credit is ever left over (owner decision, Dec 6, 2026).
+ * v2 (Dec 6, 2026): the v1 setup (removal credited at once) is left unused.
  */
-async function portalConfiguration(stripe: Stripe, price: string): Promise<string> {
-  const cached = await getCache<{ id?: unknown }>(PORTAL_KEY(price));
-  if (cached && typeof cached.id === 'string' && cached.id) return cached.id;
-  const p = await stripe.prices.retrieve(price);
-  const product = typeof p.product === 'string' ? p.product : p.product.id;
-  const cfg = await stripe.billingPortal.configurations.create({
-    business_profile: {
-      headline: 'Almstins Receivables: your Standard blocks',
-      privacy_policy_url: 'https://almstins.com/privacy',
-      terms_of_service_url: 'https://almstins.com/terms',
-    },
-    features: {
-      invoice_history: { enabled: true },
-      payment_method_update: { enabled: true },
-      subscription_cancel: { enabled: true, mode: 'at_period_end' },
-      subscription_update: {
-        enabled: true,
-        default_allowed_updates: ['quantity'],
-        products: [{ product, prices: [price] }],
-        proration_behavior: 'always_invoice',
-        // A decrease waits for the period's end: the block stays until the month paid for runs out.
-        schedule_at_period_end: { conditions: [{ type: 'decreasing_item_amount' }] },
-      },
-    },
-  });
-  await setCache(PORTAL_KEY(price), { id: cfg.id }, PORTAL_TTL_SECONDS);
-  return cfg.id;
-}
+const portalSpec = (price: string): PortalSpec => ({
+  key: 'stripe:portal:receivables:v2',
+  headline: 'Almstins Receivables: your Standard blocks',
+  prices: [price],
+  updates: ['quantity'],
+  scheduleAtPeriodEnd: ['decreasing_item_amount'],
+});
 
 export async function openReceivablesPortal(stripe: Stripe, tenantId: string, origin: string): Promise<BillingResult> {
   const price = receivablesPriceId();
   if (!price) return { ok: false, error: 'price_unset' };
-  const row = await readRow(tenantId);
-  const customer = str(row?.stripe_customer_id);
-  if (!customer || !str(row?.stripe_subscription_id)) return { ok: false, error: 'no_subscription' };
-  const configuration = await portalConfiguration(stripe, price);
-  const session = await stripe.billingPortal.sessions.create({
-    customer,
-    configuration,
-    return_url: `${origin}${receivablesPath('desk')}`,
-  });
-  return { ok: true, url: session.url };
+  return openPortal(stripe, portalSpec(price), await readRow(tenantId), `${origin}${receivablesPath('desk')}`);
 }
 
 // ── Webhook ───────────────────────────────────────────────────────────────────────────────────────
 
 const firstItem = (s: Stripe.Subscription) => s.items?.data?.[0];
-const firstPriceId = (s: Stripe.Subscription) => firstItem(s)?.price?.id;
-
-function periodEndIso(s: Stripe.Subscription): string | null {
-  const secs = (firstItem(s) as { current_period_end?: unknown } | undefined)?.current_period_end;
-  return typeof secs === 'number' && Number.isFinite(secs) ? new Date(secs * 1000).toISOString() : null;
-}
 
 /**
  * Whether a webhook event is Receivables'. Decided from the event alone, with no database read, so
@@ -216,11 +138,6 @@ function onReceivablesPrice(sub: Stripe.Subscription): boolean {
   if (price && firstPriceId(sub) === price) return true;
   console.warn(`[webhook] receivables ${sub.id}: price ${firstPriceId(sub) ?? 'none'} is not the Receivables price, ignored`);
   return false;
-}
-
-async function tenantExists(tenantId: string): Promise<boolean> {
-  const r = await db.execute({ sql: `SELECT 1 AS ok FROM tenant_memberships WHERE tenant_id = ? LIMIT 1`, args: [tenantId] });
-  return r.rows.length > 0;
 }
 
 /** Handles a Receivables event (isReceivablesEvent must be true). Throws on a failure Stripe should retry. */
@@ -320,20 +237,4 @@ async function onDeleted(sub: Stripe.Subscription): Promise<void> {
     args: [now(), sub.id, ...(tenantId ? [tenantId] : [])],
   });
   console.log(`[webhook] receivables subscription.deleted: ${sub.id}, account back to Free`);
-}
-
-async function ownerMail(subject: string, lines: string[]): Promise<void> {
-  try {
-    const server = process.env.EMAIL_SERVER;
-    const from = process.env.EMAIL_FROM;
-    if (!server || !from) return;
-    await nodemailer.createTransport(server).sendMail({
-      to: process.env.OWNER_ALERT_EMAIL || 'donnie@almstins.com',
-      from,
-      subject,
-      text: lines.join('\n'),
-    });
-  } catch (err) {
-    console.error('[webhook] receivables owner email failed:', err);
-  }
 }
