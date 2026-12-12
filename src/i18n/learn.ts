@@ -12,6 +12,7 @@
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
 import { FREE_LIMITS as A_FREE_LIMITS } from '@/lib/agentVault/plans';
+import type { Lang } from '@/lib/i18n/locale';
 
 // Verify's plan sizes and prices come from the one file that sets them.
 const V_FREE = VERIFY_PLANS.free.limits;
@@ -62,7 +63,7 @@ export interface LearnResource {
 }
 
 export interface LearnCopy {
-  readonly lang: string;
+  readonly lang: Lang;
   readonly canonical: string;
   readonly meta: { readonly title: string; readonly description: string };
   readonly nav: { readonly brand: string; readonly links: readonly LearnLink[] };

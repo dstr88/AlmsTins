@@ -7,6 +7,8 @@ import { VERIFY_SIGNIN_HREF } from '../lib/verifyCheckFirst';
 import { verifyBusinessHref } from '../lib/verifyBusinessHref';
 import { OG_VERIFY_CARD } from '../lib/ogCards';
 import VerifyCheckFirst from './verify/VerifyCheckFirst';
+import VisitorAccount from './account/VisitorAccount.astro';
+import { readVisitor } from '../lib/visitor';
 
 interface Props {
   lang: Lang;
@@ -24,6 +26,14 @@ const canonical = `https://almstins.com${here.href}`;
 // the tracker vault). Already signed in, it forwards straight to the dashboard.
 // The path is in src/lib/verifyCheckFirst.ts, shared with the "see what a payer sees" field.
 const LOGIN_HREF = VERIFY_SIGNIN_HREF;
+
+// A signed-in visitor (src/lib/visitor.ts) gets the Account menu at the top and buttons that open
+// the dashboard and the agent keys directly; everyone else gets the sign-in prompts.
+const visitor = await readVisitor(Astro);
+const DASHBOARD_HREF = '/dashboard/verify';
+const AGENT_KEYS_HREF = '/verify/agent-keys';
+const startHref = visitor.signedIn ? DASHBOARD_HREF : LOGIN_HREF;
+const startLabel = (signedOut: string) => (visitor.signedIn ? t.tools.signedIn.cta : signedOut);
 // The business page, in this page's language: for invoicing businesses, payments teams and agent builders.
 const BUSINESS_HREF = verifyBusinessHref(lang);
 
@@ -79,6 +89,7 @@ Authorization: Bearer <your-key>
              aria-current={l.code === lang ? 'true' : undefined}>{l.label}</a>
         ))}
       </div>
+      <VisitorAccount visitor={visitor} lang={lang} dashboardHref={DASHBOARD_HREF} planHref={null} />
       <a class="vnav__logo" href="/" aria-label={t.nav.brandAria}>
         <img src={AlmstinsLogo.src} alt="AlmsTins" width="960" height="1104" loading="eager" decoding="async" />
       </a>
@@ -135,7 +146,7 @@ Authorization: Bearer <your-key>
           <span class="vtool__price">{t.tools.levels[0].price}</span>
           <a class="vtool__cta vtool__cta--ghost" href="/agentics/docs">{t.tools.levels[0].cta} <span aria-hidden="true">→</span></a>
           <p class="vtool__key-hint">{t.tools.agentKeyLine}</p>
-          <a class="vtool__cta" href="/verify/login?next=/verify/agent-keys">{t.tools.agentSigninBtn}</a>
+          <a class="vtool__cta" href={visitor.signedIn ? AGENT_KEYS_HREF : `/verify/login?next=${AGENT_KEYS_HREF}`}>{visitor.signedIn ? t.tools.signedIn.agentKeys : t.tools.agentSigninBtn}</a>
           <div class="vdemo">
             <a class="vdemo__btn vdemo__btn--link" href="/agentics/docs">{t.tools.agentDemo.button}</a>
           </div>
@@ -147,7 +158,7 @@ Authorization: Bearer <your-key>
           <span class="vtool__title">{t.tools.levels[1].title}</span>
           <span class="vtool__body">{t.tools.levels[1].body}</span>
           <span class="vtool__price">{t.tools.levels[1].price}</span>
-          <a class="vtool__cta" href={LOGIN_HREF}>{t.tools.levels[1].cta} <span aria-hidden="true">→</span></a>
+          <a class="vtool__cta" href={startHref}>{startLabel(t.tools.levels[1].cta)} <span aria-hidden="true">→</span></a>
           <div class="vdemo">
             <div class="vdemo__row">
               <input class="vdemo__input" id="store-demo-addr" placeholder={t.tools.storeDemo.placeholder} spellcheck="false" autocomplete="off" />
@@ -164,7 +175,7 @@ Authorization: Bearer <your-key>
           <span class="vtool__title">{t.tools.levels[2].title}</span>
           <span class="vtool__body">{t.tools.levels[2].body}</span>
           <span class="vtool__price">{t.tools.levels[2].price}</span>
-          <a class="vtool__cta" href={LOGIN_HREF}>{t.tools.levels[2].cta} <span aria-hidden="true">→</span></a>
+          <a class="vtool__cta" href={startHref}>{startLabel(t.tools.levels[2].cta)} <span aria-hidden="true">→</span></a>
           <p class="vtool__key-hint vtool__business">{t.tools.businessLine.text} <a href={BUSINESS_HREF}>{t.tools.businessLine.link} <span aria-hidden="true">→</span></a></p>
           <div class="vdemo">
             <button class="vdemo__btn" id="dns-demo-btn" type="button">{t.tools.dnsDemo.watchLabel}</button>
@@ -184,10 +195,10 @@ Authorization: Bearer <your-key>
       </a>
       <div class="vtools__login">
         <div class="vtools__login-copy">
-          <h3 class="vtools__login-heading">{t.tools.login.heading}</h3>
-          <p class="vtools__login-body">{t.tools.login.body}</p>
+          <h3 class="vtools__login-heading">{visitor.signedIn ? t.tools.signedIn.heading : t.tools.login.heading}</h3>
+          <p class="vtools__login-body">{visitor.signedIn ? (visitor.facts.email ? t.tools.signedIn.body.replace('{email}', visitor.facts.email) : '') : t.tools.login.body}</p>
         </div>
-        <a class="vbtn" href={LOGIN_HREF}>{t.tools.login.button}</a>
+        <a class="vbtn" href={startHref}>{visitor.signedIn ? t.tools.signedIn.button : t.tools.login.button}</a>
       </div>
       </div>
     </section>
