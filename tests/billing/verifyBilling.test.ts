@@ -46,6 +46,7 @@ const stripeMock = vi.hoisted(() => ({
   portalSession: vi.fn(async (_p: Record<string, any>) => ({ url: 'https://billing.stripe.test/p' })),
   portalConfig: vi.fn(async (_p: Record<string, any>) => ({ id: 'bpc_verify' })),
   priceRetrieve: vi.fn(async (id: string) => ({ id, product: 'prod_verify' })),
+  customerRetrieve: vi.fn(async (id: string): Promise<Record<string, unknown>> => ({ id })),
 }));
 
 const planEnd = vi.hoisted(() => ({
@@ -57,6 +58,7 @@ vi.mock('@/lib/stripe', () => ({
   stripe: {
     webhooks: { constructEventAsync: stripeMock.constructEventAsync },
     subscriptions: { retrieve: stripeMock.retrieve, cancel: stripeMock.cancel },
+    customers: { retrieve: stripeMock.customerRetrieve },
     checkout: { sessions: { create: stripeMock.createSession } },
     billingPortal: { sessions: { create: stripeMock.portalSession }, configurations: { create: stripeMock.portalConfig } },
     prices: { retrieve: stripeMock.priceRetrieve },
@@ -215,6 +217,37 @@ describe('checkout and the billing page', () => {
     const res = await buy({ plan: 'pro', interval: 'monthly' });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ ok: false, error: 'already_subscribed' });
+    expect(stripeMock.createSession).not.toHaveBeenCalled();
+  });
+
+  it('reuses the stored Stripe customer while Stripe still has it', async () => {
+    st.row = { status: 'canceled', stripe_customer_id: 'cus_v', stripe_subscription_id: null };
+    await buy({ plan: 'business', interval: 'monthly' });
+    const p = stripeMock.createSession.mock.calls[0][0];
+    expect(p.customer).toBe('cus_v');
+    expect(p.customer_email).toBeUndefined();
+  });
+
+  it('a customer deleted in the Stripe dashboard is treated as none: checkout starts with the owner\'s email', async () => {
+    st.row = { status: 'canceled', stripe_customer_id: 'cus_gone', stripe_subscription_id: null };
+    stripeMock.customerRetrieve.mockResolvedValueOnce({ id: 'cus_gone', deleted: true });
+    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
+    let p = stripeMock.createSession.mock.calls[0][0];
+    expect(p.customer).toBeUndefined();
+    expect(p.customer_email).toBe('buyer@example.test');
+
+    stripeMock.customerRetrieve.mockRejectedValueOnce(Object.assign(new Error('No such customer'), { code: 'resource_missing' }));
+    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
+    p = stripeMock.createSession.mock.calls[1][0];
+    expect(p.customer).toBeUndefined();
+    expect(p.customer_email).toBe('buyer@example.test');
+  });
+
+  it('any other Stripe error on the customer still fails the checkout', async () => {
+    st.row = { status: 'canceled', stripe_customer_id: 'cus_v', stripe_subscription_id: null };
+    stripeMock.customerRetrieve.mockRejectedValueOnce(Object.assign(new Error('Stripe is down'), { code: 'api_error' }));
+    const res = await buy({ plan: 'business', interval: 'monthly' });
+    expect(res.status).toBe(502);
     expect(stripeMock.createSession).not.toHaveBeenCalled();
   });
 
