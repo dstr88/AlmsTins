@@ -31,17 +31,17 @@
 }
 .ag-shell__nav a:hover { color: var(--text-primary); }
 .ag-shell__nav a[aria-current='page'] { color: var(--text-primary); border-bottom-color: var(--accent); }
-.ag-shell a:focus-visible, .ag-shell__out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.ag-shell__out {
-  background: transparent; border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-secondary);
-  padding: 0.3rem 0.75rem; font-size: 0.8rem; font-weight: 600; cursor: pointer;
-}
-.ag-shell__out:hover { background: var(--surface-hover); color: var(--text-primary); }
+.ag-shell a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* The site's Account menu (src/components/account/AccountMenu.astro) closes the bar, top right.
+   The meter beside it may wrap its words inside its pill, so it never pushes the menu to a second row. */
+.ag-shell__bar-in > .account-menu { flex: 0 0 auto; }
+.ag-shell .ag-meter { flex: 0 1 auto; max-width: 20rem; }
 
-/* On a phone the bar is three short rows: the name and the way out, the two places, the meter. */
+/* On a phone the bar is three short rows: the name and the Account menu, the places, the meter. */
 @media (max-width: 600px) {
   .ag-shell__bar-in { row-gap: 0.45rem; }
-  .ag-shell__out { order: 2; margin-left: auto; }
+  .ag-shell__bar-in > .account-menu { order: 2; margin-left: auto; }
+  .ag-shell .ag-meter { max-width: none; }
   .ag-shell__nav { order: 3; flex-basis: 100%; margin-right: 0; }
   .ag-shell .ag-meter { order: 4; align-self: flex-start; }
 }
@@ -226,7 +226,7 @@
 /* ── The usage meter in the bar ──────────────────────────────────────────── */
 .ag-meter {
   margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
-  padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--border-bright); background: var(--surface-card-2);
+  padding: 0.2rem 0.65rem; border-radius: 0.9rem; border: 1px solid var(--border-bright); background: var(--surface-card-2);
 }
 
 /* ── More form controls ──────────────────────────────────────────────────── */

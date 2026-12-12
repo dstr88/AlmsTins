@@ -1,0 +1,151 @@
+---
+// The Account menu: the round avatar and "Account" at the top right, and the card it opens. One
+// component for every kind of page, so being signed in looks the same everywhere: the dashboard
+// layout (src/layouts/Layout.astro), the Agentics bar (src/components/agentics/AgenticsShell.astro)
+// and the Receivables desks.
+//
+// What the card holds is up to the page: the details rows it has facts for, its own links, and
+// whether Delete account is offered. The facts come from src/lib/accountMenu.ts; the words from
+// the dashboard's shared copy (src/i18n/dashboard/common.ts) in the page's language. Styles are in
+// AccountMenu.css, global by class name, so the shared logout button needs no scope marker.
+// Behavior (copying the id, editing the alert email, deleting the account, closing on an outside
+// click) is in accountMenu.client.ts.
+import './AccountMenu.css';
+import kingSolomon from '@/assets/KingSolomon.png';
+import minerva from '@/assets/Minerva.png';
+import LogoutButton from '@/components/LogoutButton.astro';
+import { getDashboardCommon } from '@/i18n/dashboard/common';
+import type { Lang } from '@/lib/i18n/locale';
+import { formatDate, formatDateTime, toDate } from '@/lib/format';
+import type { AccountMenuFacts, AccountMenuLink } from '@/lib/accountMenu';
+
+interface Props {
+  lang?: Lang;
+  /** The trigger's text. Defaults to "Account"; the Receivables desks show the address instead. */
+  label?: string;
+  /** The person's photo and name from the sign-in provider, when there is one. */
+  image?: string | null;
+  name?: string | null;
+  facts: Pick<AccountMenuFacts, 'email'> & Partial<AccountMenuFacts>;
+  /** The account (tenant) id, shown shortened with a copy button. */
+  tenantId?: string | null;
+  /** The id row's label. Defaults to the dashboard's ("Tenant ID"). */
+  idLabel?: string;
+  /** Show the alert email row and its editor. */
+  alertEmail?: boolean;
+  links?: AccountMenuLink[];
+  /** Offer Delete account. */
+  canDelete?: boolean;
+  /** Where Log out lands. */
+  logoutNext?: string;
+}
+const {
+  lang = 'en', label, image = null, name = null, facts, tenantId = null, idLabel,
+  alertEmail = false, links = [], canDelete = false, logoutNext,
+} = Astro.props;
+
+const t = getDashboardCommon(lang);
+const c = t.chrome;
+const avatars = [kingSolomon, minerva];
+const avatar = image ?? avatars[Math.floor(Math.random() * avatars.length)].src;
+const email = facts.email ?? null;
+const lastLogin = toDate(facts.lastLoginIso ?? null) ? formatDateTime(facts.lastLoginIso!, lang) : null;
+const memberSince = facts.memberSinceIso ? formatDate(facts.memberSinceIso, lang) : null;
+---
+<details class="account-menu">
+  <summary class="account-trigger">
+    <img class:list={['account-avatar', !image && 'account-avatar--default']} src={avatar} alt={name ?? c.account} referrerpolicy="no-referrer" />
+    <span class="account-label">{label ?? c.account}</span>
+    <span class="account-caret" aria-hidden="true">▾</span>
+  </summary>
+
+  <div class="account-dropdown">
+    <div class="account-identity">
+      <img class:list={['account-avatar', 'account-avatar--lg', !image && 'account-avatar--default']} src={avatar} alt="" referrerpolicy="no-referrer" />
+      <div class="account-info">
+        {name && <p class="account-name">{name}</p>}
+        <p class="account-email">{email ?? '—'}</p>
+      </div>
+    </div>
+
+    <hr class="account-divider" />
+
+    <div class="account-meta-block">
+      <div class="account-meta-row">
+        <span class="account-meta-label">{c.accountEmail}</span>
+        <span class="account-meta-value account-meta-email">{email ?? '—'}</span>
+      </div>
+      {alertEmail && (
+        <div class="account-meta-row">
+          <span class="account-meta-label">{c.alertEmail}</span>
+          <span id="alert-email-display" class="account-meta-value">
+            {facts.alertEmail
+              ? <span id="alert-email-text">{facts.alertEmail}</span>
+              : <em id="alert-email-text" class="account-meta-unset">{c.notSet}</em>}
+            <button type="button" id="alert-email-edit-btn" class="account-inline-edit" title={c.ariaEditAlertEmail} aria-label={c.ariaEditAlertEmail}>✏</button>
+          </span>
+          <form id="alert-email-form" class="alert-email-form" hidden data-not-set={c.notSet} data-save={t.ui.save}>
+            <input type="email" id="alert-email-input" name="alertEmail" placeholder={email ?? 'you@example.com'} value={facts.alertEmail ?? ''} autocomplete="email" />
+            <div class="alert-email-actions">
+              <button type="submit" class="alert-email-save">{t.ui.save}</button>
+              <button type="button" id="alert-email-cancel" class="alert-email-cancel">{t.ui.cancel}</button>
+            </div>
+          </form>
+        </div>
+      )}
+      {tenantId && (
+        <div class="account-meta-row">
+          <span class="account-meta-label">{idLabel ?? c.tenantId}</span>
+          <span class="account-meta-value">
+            <code>{tenantId.slice(0, 8)}&hellip;</code>
+            <button class="copy-btn" type="button" data-copy={tenantId} aria-label={c.ariaCopyTenantId} title={c.ariaCopyTenantId}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            </button>
+          </span>
+        </div>
+      )}
+      {lastLogin && (
+        <div class="account-meta-row">
+          <span class="account-meta-label">{c.lastLogin}</span>
+          <span class="account-meta-value">{lastLogin}{facts.lastLoginPlace ? ` · ${facts.lastLoginPlace}` : ''}</span>
+        </div>
+      )}
+      {memberSince && (
+        <div class="account-meta-row">
+          <span class="account-meta-label">{c.memberSince}</span>
+          <span class="account-meta-value">{memberSince}</span>
+        </div>
+      )}
+    </div>
+
+    {links.length > 0 && (
+      <>
+        <hr class="account-divider" />
+        {links.map((l) => (
+          <a href={l.href} class="account-billing-link">{l.label}{l.who && <span class="account-desk-who">{l.who}</span>}</a>
+        ))}
+      </>
+    )}
+
+    {canDelete && (
+      <>
+        <hr class="account-divider" />
+        <div class="account-delete-wrap">
+          <button
+            id="delete-account-btn" class="account-delete" type="button"
+            data-confirm1={c.deleteConfirm1} data-confirm2={c.deleteConfirm2}
+            data-failed={c.deleteFailed} data-billing-failed={c.deleteBillingFailed}
+          >{c.deleteAccount}</button>
+        </div>
+      </>
+    )}
+
+    <hr class="account-divider" />
+
+    <LogoutButton class="account-logout" next={logoutNext}>{c.logOut}</LogoutButton>
+  </div>
+</details>
+
+<script>
+  import './accountMenu.client';
+</script>

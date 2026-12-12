@@ -24,7 +24,9 @@
 import '@/styles/tokens.css';
 import './agentics.css';
 import Analytics from '@/components/Analytics.astro';
-import LogoutButton from '@/components/LogoutButton.astro';
+import AccountMenu from '@/components/account/AccountMenu.astro';
+import { loadAccountMenuFacts } from '@/lib/accountMenu';
+import { getDashboardCommon } from '@/i18n/dashboard/common';
 import { en as door } from '@/i18n/agentics';
 import { isInternalAgenticsViewer } from '@/lib/agenticsAccess';
 import { getAuthSession } from '@/lib/authSession';
@@ -48,6 +50,12 @@ const { title, active, plan, vault = true } = Astro.props;
 const session = await getAuthSession(Astro.request).catch(() => null);
 const internal = isInternalAgenticsViewer(session);
 const links = door.landing.footerLinks;
+
+// The site's one Account menu, as on the dashboard. Its plan link opens the Agentics account page,
+// where Agentics plans are bought and managed. Agentics is in English.
+const user = session?.user ?? null;
+const accountFacts = await loadAccountMenuFacts(user);
+const accountLinks = [{ href: ACCOUNT_PATH, label: getDashboardCommon('en').chrome.billingPlan }];
 ---
 <!doctype html>
 <html lang="en">
@@ -74,7 +82,7 @@ const links = door.landing.footerLinks;
           <a href={ACCOUNT_PATH} aria-current={active === 'account' ? 'page' : undefined}>{copy.nav.account}</a>
         </nav>
         {vault && plan && <PlanMeter client:load plan={plan} />}
-        <LogoutButton class="ag-shell__out" next="/agentics">{door.welcome.signOut}</LogoutButton>
+        <AccountMenu image={user?.image} name={user?.name} facts={accountFacts} tenantId={session?.tenantId ?? null} alertEmail links={accountLinks} canDelete logoutNext="/agentics" />
       </div>
     </header>
     <main class="ag-shell__main">
