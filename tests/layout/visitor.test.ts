@@ -81,6 +81,9 @@ describe('every public page with a way to sign in reads the visitor once and use
   it('the Verify page sends a signed-in visitor to the dashboard and the agent keys, in every language', async () => {
     const page = read('src/components/VerifyPage.astro');
     expect(page).toMatch(/const startHref = visitor\.signedIn \? DASHBOARD_HREF : LOGIN_HREF;/);
+    // The closing call to action too: signed in, it opens the dashboard, not the sign-in.
+    expect(page).toContain('<a class="vbtn vbtn--lg" href={startHref}>{startLabel(t.finalCta.button)}</a>');
+    expect(page).not.toMatch(/href=\{LOGIN_HREF\}>\{t\.finalCta/);
     expect(page).toContain("const DASHBOARD_HREF = '/dashboard/verify';");
     expect(page).toMatch(/visitor\.signedIn \? AGENT_KEYS_HREF : `\/verify\/login\?next=\$\{AGENT_KEYS_HREF\}`/);
     const { copy, LANGS } = await import('../../src/i18n/verify');
