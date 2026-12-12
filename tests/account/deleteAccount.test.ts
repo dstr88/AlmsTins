@@ -190,7 +190,7 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   // elsewhere don't break this suite.
   // The cross-account guard's two reads in the lookup (verifyEntities.ts): another account's proof
   // behind a platform row, and another platform's fresh row behind a merchant's proof.
-  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ? AND lower(value) = ?") {
+  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND tenant_id <> ? AND lower(value) = ?") {
     const rows = t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven'
       && r.tenant_id !== args[0] && String(r.value).toLowerCase() === args[1]).map((r) => ({ value: r.value }));
     return { rows, rowsAffected: 0 };

@@ -63,7 +63,8 @@ export type SetVerifyPlanResult =
       /** False when the account was already on Free and nothing was written. */
       changed: boolean;
       /** What the plan-end check did after the change (./verifyPlanEnd.ts). */
-      planEnd: ReconcileOutcome;
+      /** What the change did to the destinations; null when that check failed (the Verify cron runs it again). */
+      planEnd: ReconcileOutcome | null;
     }
   | { ok: false; error: VerifyPlanAdminError };
 
@@ -158,6 +159,17 @@ export interface SetVerifyPlanInput {
   setBy: string;
 }
 
+/** The plan-end check after a change. It never fails the change itself: the row is written, and
+ *  the Verify cron reconciles every six hours. */
+async function planEndAfterSet(tenantId: string): Promise<ReconcileOutcome | null> {
+  try {
+    return await reconcileVerifyPlan(tenantId);
+  } catch (err) {
+    console.error('[verify-plan] plan-end check failed:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
 /** Put an account on a plan by hand. */
 export async function setVerifyPlan(input: SetVerifyPlanInput): Promise<SetVerifyPlanResult> {
   const plan = String(input.plan ?? '').trim().toLowerCase();
@@ -189,13 +201,13 @@ export async function setVerifyPlan(input: SetVerifyPlanInput): Promise<SetVerif
   if (!isVerifyPaidPlan(plan)) {
     // Free is "no live row". An account with no row, or one already canceled, is there already.
     if (!previous || previous.status === 'canceled') {
-      return { ok: true, account, plan: 'free', status: previous?.status ?? 'none', paidThrough: null, previous, changed: false, planEnd: await reconcileVerifyPlan(account.tenantId) };
+      return { ok: true, account, plan: 'free', status: previous?.status ?? 'none', paidThrough: null, previous, changed: false, planEnd: await planEndAfterSet(account.tenantId) };
     }
     await db.execute({
       sql: `UPDATE verify_subscriptions SET status = ?, note = ?, set_by = ?, updated_at = ? WHERE tenant_id = ?`,
       args: ['canceled', note || null, input.setBy, now, account.tenantId],
     });
-    return { ok: true, account, plan: 'free', status: 'canceled', paidThrough: null, previous, changed: true, planEnd: await reconcileVerifyPlan(account.tenantId) };
+    return { ok: true, account, plan: 'free', status: 'canceled', paidThrough: null, previous, changed: true, planEnd: await planEndAfterSet(account.tenantId) };
   }
 
   // The Stripe ids are left as they are: a plan set by hand does not touch a subscription's link.
@@ -207,7 +219,7 @@ export async function setVerifyPlan(input: SetVerifyPlanInput): Promise<SetVerif
             updated_at = excluded.updated_at`,
     args: [account.tenantId, plan, 'active', paidThrough || null, note || null, input.setBy, now],
   });
-  return { ok: true, account, plan, status: 'active', paidThrough: paidThrough || null, previous, changed: true, planEnd: await reconcileVerifyPlan(account.tenantId) };
+  return { ok: true, account, plan, status: 'active', paidThrough: paidThrough || null, previous, changed: true, planEnd: await planEndAfterSet(account.tenantId) };
 }
 
 /** Every account with a plan row, newest change first, with what each row means today. */

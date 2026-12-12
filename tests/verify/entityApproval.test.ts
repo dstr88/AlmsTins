@@ -131,7 +131,7 @@ vi.mock('@/lib/db', () => {
       return { rows: [], rowsAffected: 1 };
     }
     // The cross-account guard (verifyMirrorGuard.ts): no merchant proofs and one list per address here.
-    if (sql.startsWith("SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ?")) return { rows: [] };
+    if (/^SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (paused_at IS NULL AND )?tenant_id <> \?/.test(sql)) return { rows: [] };
     if (sql.startsWith('SELECT m.address AS address FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith('SELECT 1 AS one FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith('DELETE FROM verified_entities WHERE id = ? AND tenant_id = ?')) {

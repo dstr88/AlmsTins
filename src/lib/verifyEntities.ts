@@ -561,7 +561,7 @@ async function provenByAnotherAccount(key: string, exceptTenant: string): Promis
   await ensureVerifyTables();
   const res = await db.execute({
     sql: `SELECT value FROM verify_destinations
-          WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ? AND lower(value) = ?`,
+          WHERE kind = 'address' AND proof_status = 'proven' AND ${NOT_PAUSED} AND tenant_id <> ? AND lower(value) = ?`,
     args: [exceptTenant, key.toLowerCase()],
   });
   return (res.rows as any[]).some((r) => addressKey(String(r.value)) === key);

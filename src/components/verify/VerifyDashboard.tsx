@@ -185,8 +185,9 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!data.ok) setError(t.keepError);
+      // Reload first: a successful load clears the error line, which would hide a refusal.
       await load();
+      if (!data.ok) setError(t.keepError);
     } catch {
       setError(t.keepError);
     } finally {

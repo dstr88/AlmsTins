@@ -29,6 +29,7 @@ import { resolveAlertRecipient } from '@/lib/verifyAlertRecipient';
 import { getVerifyPlanNotice as noticeEmail, VERIFY_PLAN_NOTICE_TEMPLATE_VERSION } from '@/i18n/emails/verifyPlanNotice';
 import { ensureVerifyTables } from './verifyRegistry';
 import { getVerifyEntitlements } from './verifyEntitlements';
+import { VERIFY_PLAN_ORDER, type VerifyPlanId } from './verifyPlans';
 import {
   VERIFY_NOTICE_DAYS, addDaysUtc, dueNoticeEmail, fitsLimits, formatSentDays, keptIds, parseSentDays,
   type PlanEndItem,
@@ -68,16 +69,24 @@ interface PlanRow {
   endedAt: string | null;
   pauseOn: string | null;
   sent: number[];
+  /** The plan the running notice was given for. */
+  noticePlan: string | null;
 }
+
+/** Smaller plans first; an unknown name ranks as the smallest, so it never skips a notice. */
+const rank = (plan: string | null): number => Math.max(0, VERIFY_PLAN_ORDER.indexOf(plan as VerifyPlanId));
 
 async function readPlanRow(tenantId: string): Promise<PlanRow | null> {
   const r = await db.execute({
-    sql: `SELECT ended_at, pause_on, notice_sent FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1`,
+    sql: `SELECT ended_at, pause_on, notice_sent, notice_plan FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1`,
     args: [tenantId],
   });
   const row = r.rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
-  return { endedAt: str(row.ended_at), pauseOn: str(row.pause_on), sent: parseSentDays(row.notice_sent) };
+  return {
+    endedAt: str(row.ended_at), pauseOn: str(row.pause_on), sent: parseSentDays(row.notice_sent),
+    noticePlan: str(row.notice_plan),
+  };
 }
 
 interface HeldRow extends PlanEndItem {
@@ -113,7 +122,7 @@ export async function reconcileVerifyPlan(tenantId: string, today: string = toda
   await ensureVerifyTables();
   const row = await readPlanRow(tenantId);
   if (!row) return 'no_plan';
-  const [{ limits }, held] = await Promise.all([getVerifyEntitlements(tenantId), readHeld(tenantId)]);
+  const [{ plan, limits }, held] = await Promise.all([getVerifyEntitlements(tenantId), readHeld(tenantId)]);
   const now = nowUtc();
 
   if (fitsLimits(held, limits)) {
@@ -125,17 +134,27 @@ export async function reconcileVerifyPlan(tenantId: string, today: string = toda
       args: [now, tenantId],
     });
     await db.execute({
-      sql: `UPDATE verify_subscriptions SET ended_at = NULL, pause_on = NULL, notice_sent = NULL WHERE tenant_id = ?`,
+      sql: `UPDATE verify_subscriptions SET ended_at = NULL, pause_on = NULL, notice_sent = NULL, notice_plan = NULL WHERE tenant_id = ?`,
       args: [tenantId],
     });
     for (const d of paused) logActivity(tenantId, 'verify_destination_restored', 'Verify destination restored: the plan holds it again', { destinationId: d.id, kind: d.kind });
     return row.pauseOn || paused.length ? 'restored' : 'fits';
   }
 
-  if (!row.pauseOn) {
+  // A new notice: none runs yet, or the plan moved below the one the running notice was given for
+  // (Pro to Business, then Business to Free). Every move down gets its own 14 days; what is already
+  // paused stays paused meanwhile. A move up only records the larger plan, and the pause in force
+  // follows its limits at once.
+  if (row.pauseOn && rank(plan) > rank(row.noticePlan)) {
     await db.execute({
-      sql: `UPDATE verify_subscriptions SET ended_at = ?, pause_on = ?, notice_sent = ? WHERE tenant_id = ?`,
-      args: [today, addDaysUtc(today, VERIFY_NOTICE_DAYS), '', tenantId],
+      sql: `UPDATE verify_subscriptions SET notice_plan = ? WHERE tenant_id = ?`,
+      args: [plan, tenantId],
+    });
+  }
+  if (!row.pauseOn || rank(plan) < rank(row.noticePlan)) {
+    await db.execute({
+      sql: `UPDATE verify_subscriptions SET ended_at = ?, pause_on = ?, notice_sent = ?, notice_plan = ? WHERE tenant_id = ?`,
+      args: [today, addDaysUtc(today, VERIFY_NOTICE_DAYS), '', plan, tenantId],
     });
     logActivity(tenantId, 'verify_plan_notice', 'Verify plan notice started: destinations over the limits pause in 14 days', {
       pauseOn: addDaysUtc(today, VERIFY_NOTICE_DAYS), held: held.length,

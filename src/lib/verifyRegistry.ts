@@ -362,13 +362,16 @@ export const PLAN_END_DDL: readonly string[] = [
   `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS ended_at TEXT`,
   `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS pause_on TEXT`,
   `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS notice_sent TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS notice_plan TEXT`,
 ];
 
 /**
  * The one condition every public read of verify_destinations carries: a paused destination is
  * not shown. It reads like one nobody registered (no badge, `unknown` from the agent check), never
  * as a warning. The claim reads (claimStateElsewhere, provenByAnotherAccount, the mirror guard)
- * leave it out on purpose: a paused value stays claimed, so nobody else can take it.
+ * leave it out on purpose: a paused value stays claimed, so nobody else can take it. An answer read by
+ * a payer or an agent leaves the paused proof out there too (claimStateElsewhere's shownOnly, and
+ * provenByAnotherAccount in the public lookup), so it never turns into a warning or a dispute.
  * tests/verify/planEnd.test.ts fails if a public lookup drops it.
  */
 export const NOT_PAUSED = 'paused_at IS NULL';
@@ -669,8 +672,9 @@ export async function isClaimedElsewhere(
   tenantId: string,
   kind: DestinationKind,
   value: string,
+  opts: { shownOnly?: boolean } = {},
 ): Promise<boolean> {
-  return (await claimStateElsewhere(tenantId, kind, value)).claimedElsewhere;
+  return (await claimStateElsewhere(tenantId, kind, value, opts)).claimedElsewhere;
 }
 
 export interface ClaimState {
@@ -695,13 +699,16 @@ export async function claimStateElsewhere(
   tenantId: string,
   kind: DestinationKind,
   value: string,
+  /** shownOnly: count only proofs the public reads show, leaving paused ones out. For an answer a
+   *  payer or an agent reads (agentVault trustChecks), never for a guard on registering a value. */
+  opts: { shownOnly?: boolean } = {},
 ): Promise<ClaimState> {
   const mine = claimIdentity(kind, value);
   if (!mine.canonical) return NOT_CLAIMED;
   await ensureVerifyTables();
   const res = await db.execute({
     sql: `SELECT value FROM verify_destinations
-          WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?
+          WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?${opts.shownOnly ? ` AND ${NOT_PAUSED}` : ''}
             AND strpos(lower(value), ?) > 0`,
     args: [kind, tenantId, mine.canonical.toLowerCase()],
   });

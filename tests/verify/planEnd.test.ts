@@ -276,6 +276,9 @@ describe('when a plan ends', () => {
     const row = dests(A).find((r) => r.value === addr(5))!;
     expect(row).toMatchObject({ proof_status: 'proven', proof_method: 'self_send' });
     expect(await reg.claimStateElsewhere(B, 'address', addr(5))).toMatchObject({ claimedElsewhere: true });
+    // An answer a payer or an agent reads (the Agentics trust check) does not count it: no warning.
+    expect(await reg.isClaimedElsewhere(B, 'address', addr(5), { shownOnly: true })).toBe(false);
+    expect(await reg.isClaimedElsewhere(B, 'address', addr(1), { shownOnly: true })).toBe(true);
   });
 
   it('the page monitor leaves a paused destination alone', async () => {
@@ -324,6 +327,48 @@ describe('when a plan ends', () => {
     await end.reconcileVerifyPlan(A);
     expect(live(A)).toHaveLength(10);
     expect(paused(A)).toEqual([addr(11), addr(12)].sort());
+  });
+
+  it('a further move down gets its own 14 days: Business ending after a Pro to Business pause', async () => {
+    setRow(A, { plan: 'pro' });
+    for (let n = 1; n <= 12; n++) seedProven(A, n, addDaysUtc('2026-10-01', n));
+    setRow(A, { plan: 'business' });
+    await end.reconcileVerifyPlan(A);
+    at('2026-12-15');
+    await end.reconcileVerifyPlan(A);
+    expect(live(A)).toHaveLength(10);
+
+    at('2027-01-10');
+    setRow(A, { plan: 'business', status: 'canceled' });
+    expect(await end.reconcileVerifyPlan(A)).toBe('notice_started');
+    expect(subRow(A)).toMatchObject({ ended_at: '2027-01-10', pause_on: '2027-01-24', notice_plan: 'free' });
+    expect(live(A)).toHaveLength(10);
+    expect(await end.sendDueVerifyPlanNotice(A)).toBe(true);
+
+    at('2027-01-23');
+    expect(await end.reconcileVerifyPlan(A)).toBe('notice');
+    expect(live(A)).toHaveLength(10);
+    at('2027-01-24');
+    await end.reconcileVerifyPlan(A);
+    expect(live(A)).toEqual([addr(1), addr(2)].sort());
+  });
+
+  it('a move up during a pause records the larger plan, so a later move down still gets notice', async () => {
+    businessWithSeven();
+    setRow(A, { plan: 'business', status: 'canceled' });
+    await end.reconcileVerifyPlan(A);
+    at('2026-12-15');
+    await end.reconcileVerifyPlan(A);
+    for (let n = 6; n <= 12; n++) seedProven(A, n, '2026-12-15');
+    setRow(A, { plan: 'business', status: 'active' });
+    // 14 held, Business holds 10: the pause stays in force, now at Business's limits.
+    expect(await end.reconcileVerifyPlan(A)).toBe('paused');
+    expect(subRow(A)).toMatchObject({ notice_plan: 'business' });
+    expect(live(A)).toHaveLength(10);
+    at('2027-02-01');
+    setRow(A, { plan: 'business', status: 'canceled' });
+    expect(await end.reconcileVerifyPlan(A)).toBe('notice_started');
+    expect(live(A)).toHaveLength(10);
   });
 });
 
