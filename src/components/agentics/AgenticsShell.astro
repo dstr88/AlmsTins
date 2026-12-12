@@ -34,6 +34,7 @@ import type { PlanSummary } from '@/lib/agentVault/entitlements';
 import { copy } from './copy';
 import PlanMeter from './PlanMeter';
 import { ACCOUNT_PATH, FEED_PATH, HISTORY_PATH, HOME_PATH, REPORTS_PATH, WALLETS_PATH } from './paths';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 interface Props {
   /** The page's own fixed name. Never an account's text (see above). */
@@ -55,7 +56,7 @@ const links = door.landing.footerLinks;
 // where Agentics plans are bought and managed. Agentics is in English.
 const user = session?.user ?? null;
 const accountFacts = await loadAccountMenuFacts(user);
-const accountLinks = [{ href: ACCOUNT_PATH, label: getDashboardCommon('en').chrome.billingPlan }];
+const accountLinks = [{ href: PLAN_PAGES.agentics, label: getDashboardCommon('en').chrome.billingPlan }];
 ---
 <!doctype html>
 <html lang="en">

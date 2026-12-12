@@ -1,0 +1,27 @@
+/* The Receivables Billing & Plan page's top bar (src/pages/receivables/billing.astro). The plan page
+   itself is the shared one (src/components/billing/PlanPage). */
+.rb-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  background: color-mix(in srgb, var(--surface-bg) 88%, transparent);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rb-bar__brand { display: flex; align-items: baseline; gap: 0.5rem; text-decoration: none; }
+.rb-bar__wordmark { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); }
+.rb-bar__tag {
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-glow);
+  padding: 0.15rem 0.5rem; border-radius: 999px;
+}
+.rb-bar__right { display: flex; align-items: center; gap: 1rem; }
+.rb-bar__desk { font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); text-decoration: none; }
+.rb-bar__desk:hover { color: var(--accent); }
+@media (max-width: 40rem) { .rb-bar__tag { display: none; } }

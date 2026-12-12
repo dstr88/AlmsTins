@@ -26,6 +26,7 @@ import { ensureVerifySubscriptionsTable } from '@/lib/verifyEntitlements';
 import { reconcileVerifyPlan, sendDueVerifyPlanNotice } from '@/lib/verifyPlanEnd';
 import { billingAvailable, hasOpenSubscription, parseTesters, type BillingResult, type BillingRow } from '../products';
 import { startCheckout } from './checkout';
+import { PLAN_PAGES } from '../planPages';
 import { openPortal, type PortalSpec } from './portal';
 import { firstPriceId, ownerMail, tenantExists } from './stripeFacts';
 
@@ -84,8 +85,8 @@ export async function startVerifyCheckout(
     // Free is the trial; the founding price, while it runs, is a coupon applied here.
     promotionCodes: false,
     coupon: verifyCouponFor(process.env),
-    successPath: '/dashboard/verify?billing=done',
-    cancelPath: '/dashboard/verify?billing=canceled',
+    successPath: `${PLAN_PAGES.verify}?billing=done`,
+    cancelPath: `${PLAN_PAGES.verify}?billing=canceled`,
   });
 }
 
@@ -104,7 +105,7 @@ const portalSpec = (list: string[]): PortalSpec => ({
 
 export async function openVerifyPortal(stripe: Stripe, tenantId: string, origin: string): Promise<BillingResult> {
   const list = [...prices().keys()].sort();
-  return openPortal(stripe, portalSpec(list), await readVerifyRow(tenantId), `${origin}/dashboard/verify`);
+  return openPortal(stripe, portalSpec(list), await readVerifyRow(tenantId), `${origin}${PLAN_PAGES.verify}`);
 }
 
 // ── Webhook ───────────────────────────────────────────────────────────────────────────────────────

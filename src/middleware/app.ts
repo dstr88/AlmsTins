@@ -238,9 +238,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			if (PETRO_TINS_PUBLIC && pathname.startsWith('/dashboard/petro-tins')) {
 				return finish(Response.redirect(`https://${canonicalHost}/petro-tins${cutQuery ? `?${cutQuery}` : ''}`, 303));
 			}
-			// Agentics dashboard and account page → the Agentics sign-in (titled for Agentics), not the general /login.
+			// Agentics dashboard, account page and Billing & Plan → the Agentics sign-in (titled for Agentics), not the general /login.
 			const oneSlashes = pathname.replace(/\/{2,}/g, '/'); // `//agentics/account` is the same page
-			if (pathname === '/dashboard/agentics' || pathname.startsWith('/dashboard/agentics/') || oneSlashes.replace(/\/+$/, '') === '/agentics/account') {
+			const agenticsPage = oneSlashes.replace(/\/+$/, '');
+			if (pathname === '/dashboard/agentics' || pathname.startsWith('/dashboard/agentics/') || agenticsPage === '/agentics/account' || agenticsPage === '/agentics/billing') {
 				const next = encodeURIComponent(oneSlashes.replace(/(.)\/+$/, '$1'));
 				return finish(Response.redirect(`https://${canonicalHost}/agentics/login?next=${next}${cutQuery ? `&${cutQuery}` : ''}`, 303));
 			}

@@ -38,6 +38,7 @@ import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
 import VisitorAccount from '@/components/account/VisitorAccount.astro';
 import { readVisitor } from '@/lib/visitor';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 export const prerender = false;
 
@@ -164,7 +165,7 @@ const FAQ = [
 
   {visitor.signedIn && (
     <div class="apidocs__account">
-      <VisitorAccount visitor={visitor} dashboardHref="/dashboard/agentics" planHref="/agentics/account" />
+      <VisitorAccount visitor={visitor} dashboardHref="/dashboard/agentics" planHref={PLAN_PAGES.agentics} />
     </div>
   )}
   <header>

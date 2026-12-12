@@ -261,7 +261,7 @@ describe('checkout and the billing page', () => {
     expect(p.subscription_data).toEqual({ metadata: { tenant_id: A, product: 'receivables' } });
     expect(p.managed_payments).toEqual({ enabled: true });
     expect(p.customer_email).toBe('buyer@example.test');
-    expect(p.success_url).toBe('https://app.test/receivables/desk?billing=done');
+    expect(p.success_url).toBe('https://app.test/receivables/billing?billing=done');
   });
 
   it('reuses the Stripe customer the account already pays the tracker with', async () => {
@@ -309,7 +309,7 @@ describe('checkout and the billing page', () => {
     });
     expect(st.cache).toHaveProperty(`stripe:portal:receivables:v2:${PRICE}`);
     expect(cfg.features.subscription_cancel).toEqual({ enabled: true, mode: 'at_period_end' });
-    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_r', configuration: 'bpc_test', return_url: 'https://app.test/receivables/desk' });
+    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_r', configuration: 'bpc_test', return_url: 'https://app.test/receivables/billing' });
 
     await post(portal, '/api/verify/receivables/billing/portal');
     expect(stripeMock.portalConfig).toHaveBeenCalledTimes(1);

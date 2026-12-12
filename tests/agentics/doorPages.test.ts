@@ -65,7 +65,7 @@ describe('the landing page /agentics', () => {
   it('offers a returning visitor a Log in link, and shows it to nobody who is already signed in', () => {
     // The shared corner (src/components/account/VisitorAccount.astro): Log in for a visitor, the
     // Account menu for someone signed in.
-    expect(landing).toContain('<VisitorAccount visitor={visitor} signInHref="/agentics/login" signInLabel={l.loginLink} signInClass="ag-login" dashboardHref="/dashboard/agentics" planHref="/agentics/account" logoutNext="/agentics" />');
+    expect(landing).toContain('<VisitorAccount visitor={visitor} signInHref="/agentics/login" signInLabel={l.loginLink} signInClass="ag-login" dashboardHref="/dashboard/agentics" planHref={PLAN_PAGES.agentics} logoutNext="/agentics" />');
     expect(en.landing.loginLink).toBe('Log in');
   });
 

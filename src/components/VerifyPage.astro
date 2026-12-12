@@ -9,6 +9,7 @@ import { OG_VERIFY_CARD } from '../lib/ogCards';
 import VerifyCheckFirst from './verify/VerifyCheckFirst';
 import VisitorAccount from './account/VisitorAccount.astro';
 import { readVisitor } from '../lib/visitor';
+import { PLAN_PAGES } from '../lib/billing/planPages';
 
 interface Props {
   lang: Lang;
@@ -89,7 +90,7 @@ Authorization: Bearer <your-key>
              aria-current={l.code === lang ? 'true' : undefined}>{l.label}</a>
         ))}
       </div>
-      <VisitorAccount visitor={visitor} lang={lang} dashboardHref={DASHBOARD_HREF} planHref={null} />
+      <VisitorAccount visitor={visitor} lang={lang} dashboardHref={DASHBOARD_HREF} planHref={PLAN_PAGES.verify} />
       <a class="vnav__logo" href="/" aria-label={t.nav.brandAria}>
         <img src={AlmstinsLogo.src} alt="AlmsTins" width="960" height="1104" loading="eager" decoding="async" />
       </a>

@@ -39,3 +39,6 @@ export const PLAN_BILLING_BUSY = 'Opening Stripe…';
 export const PLAN_BILLING_FAILED = 'Stripe could not be reached. Try again in a minute.';
 /** After a paid checkout returns to the desk. Stripe confirms within a minute or so. */
 export const PLAN_BILLING_DONE = 'Payment received. Your new limit shows here once Stripe confirms it; reload in a minute if it has not.';
+/** The Billing & Plan page (src/pages/receivables/billing.astro): Stripe's return without a purchase, and the fine print. */
+export const PLAN_BILLING_CANCELED = 'Checkout was closed. Nothing was charged.';
+export const PLAN_PAGE_FINE = "At checkout you choose how many blocks. On Stripe's billing page you can add or remove blocks, update your card, see invoices or cancel. An added block is charged at once; a removed one stays until the end of the month already paid.";

@@ -275,9 +275,9 @@ describe('the shell and the sign-in redirect', () => {
     expect(shell).toContain('vault = true');
   });
 
-  it('a signed-out visitor of the account page is sent to the Agentics sign-in, ahead of the general /login, back to the page', () => {
+  it('a signed-out visitor of the account page (or Billing & Plan) is sent to the Agentics sign-in, ahead of the general /login, back to the page', () => {
     const app = read('src/middleware/app.ts');
-    const branch = app.indexOf("oneSlashes.replace(/\\/+$/, '') === '/agentics/account'");
+    const branch = app.indexOf("agenticsPage === '/agentics/account' || agenticsPage === '/agentics/billing'");
     const general = app.indexOf('const loginPath = ');
     expect(branch).toBeGreaterThan(0);
     expect(general).toBeGreaterThan(branch);

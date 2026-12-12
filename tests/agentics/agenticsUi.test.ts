@@ -577,7 +577,7 @@ describe('the files under src/components/agentics and src/pages/dashboard/agenti
     expect(shell).toMatch(/import AccountMenu from '@\/components\/account\/AccountMenu\.astro'/);
     expect(shell).toMatch(/<AccountMenu [^>]*logoutNext="\/agentics" \/>/);
     expect(shell).toMatch(/links=\{accountLinks\}/);
-    expect(shell).toMatch(/href: ACCOUNT_PATH/);
+    expect(shell).toMatch(/href: PLAN_PAGES\.agentics/);
     expect(shell).toMatch(/<footer class="ag-shell__foot">/);
     // The footer is the door's own, with the links the door has: docs, the free checker, privacy.
     expect(shell).toMatch(/door\.landing\.footer/);
