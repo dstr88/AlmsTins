@@ -269,6 +269,11 @@ export function VerifyDashboardView({
       <div className="vd">
         {error && <div className="vd__error">{error}</div>}
         <VerifyFirstRun t={t} limitText={limitText} carried={carried} onRegistered={(d) => onRegisteredFirst(d as Destination)} />
+        {/* Below the card, only where online billing is offered (testers now): a merchant who came
+            for a paid plan can buy it before registering anything. Everyone else keeps the one card. */}
+        {!isDemo && !loading && billing?.action && (
+          <PlanBilling t={t} planName={planName} held={destinations.length} limits={limits} billing={billing} />
+        )}
       </div>
     );
   }
