@@ -26,11 +26,28 @@ export interface CheckoutSpec {
   cancelPath: string;
 }
 
+/**
+ * The stored customer, if Stripe still has it. A customer deleted in the Stripe dashboard stays
+ * named in the account's rows, and a checkout for it is refused ("No such customer"): it is
+ * treated as none, so checkout fills in the owner's email and Stripe makes a new one. Any other
+ * error is thrown, so the route answers stripe_error as before.
+ */
+async function liveCustomer(stripe: Stripe, id: string | null): Promise<string | null> {
+  if (!id) return null;
+  try {
+    const c = await stripe.customers.retrieve(id);
+    return (c as { deleted?: boolean }).deleted ? null : id;
+  } catch (err) {
+    if ((err as { code?: unknown })?.code === 'resource_missing') return null;
+    throw err;
+  }
+}
+
 export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise<BillingResult> {
   // One subscription per product per account: a change goes through Stripe's billing page.
   if (hasOpenSubscription(spec.row)) return { ok: false, error: 'already_subscribed' };
 
-  const customer = await existingCustomer(spec.tenantId, spec.tag, spec.row);
+  const customer = await liveCustomer(stripe, await existingCustomer(spec.tenantId, spec.tag, spec.row));
   const email = customer ? undefined : await ownerEmail(spec.tenantId);
 
   // Managed Payments is off unless each session turns it on. Stripe is then the merchant of

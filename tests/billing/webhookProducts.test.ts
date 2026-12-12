@@ -64,6 +64,7 @@ vi.mock('@/lib/stripe', () => ({
   stripe: {
     webhooks: { constructEventAsync: stripeMock.constructEventAsync },
     subscriptions: { retrieve: stripeMock.retrieve, cancel: stripeMock.cancel },
+    customers: { retrieve: async (id: string) => ({ id }) },
     checkout: { sessions: { create: stripeMock.createSession } },
   },
   PRICE_TO_PLAN: wh.prices,

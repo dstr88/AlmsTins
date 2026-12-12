@@ -42,6 +42,7 @@ const stripeMock = vi.hoisted(() => ({
 
 vi.mock('@/lib/stripe', () => ({
   stripe: {
+    customers: { retrieve: async (id: string) => ({ id }) },
     checkout: { sessions: { create: stripeMock.createSession } },
     billingPortal: { sessions: { create: stripeMock.portalSession }, configurations: { create: stripeMock.portalConfig } },
     prices: { retrieve: stripeMock.priceRetrieve },
