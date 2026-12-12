@@ -1,0 +1,88 @@
+---
+// The body of every product's Billing & Plan page: the current plan, a Monthly/Yearly switch when
+// the product sells both, and a card per plan. The page around it (its layout, title, banners and
+// fine print) is the product's own; what it shows comes from src/lib/billing/planView.ts, built by
+// the page from the product's plans and copy.
+//
+// The current plan's card carries the border; a ribbon such as "Most popular" never does, so the
+// plan you are on is the one that stands out. Styles: PlanPage.css. Buttons: planPage.client.ts,
+// which posts to the product's checkout or opens its Stripe billing page.
+import './PlanPage.css';
+import type { PlanCardView, PlanCurrentView, PlanEndpoints, PlanPageCopy } from '@/lib/billing/planView';
+import { sellsYearly } from '@/lib/billing/planView';
+
+interface Props {
+  current: PlanCurrentView;
+  cards: PlanCardView[];
+  copy: PlanPageCopy;
+  endpoints: PlanEndpoints;
+}
+const { current, cards, copy, endpoints } = Astro.props;
+const showSwitch = sellsYearly(cards);
+---
+<div
+  class="plan-page"
+  data-checkout={endpoints.checkout}
+  data-portal={endpoints.portal}
+  data-redirecting={copy.redirecting}
+  data-checkout-error={copy.checkoutError}
+  data-opening-portal={copy.openingPortal}
+  data-portal-error={copy.portalError}
+>
+  <section class="plan-current">
+    <div class="plan-current__card">
+      <div class="plan-current__label">{current.label}</div>
+      <div class="plan-current__plan">{current.plan}</div>
+      {current.detail && <div class="plan-current__detail">{current.detail}</div>}
+      {current.renewal && <div class="plan-current__renewal">{current.renewal}</div>}
+      {current.manageLabel && <button type="button" class="plan-current__manage" data-plan-portal>{current.manageLabel}</button>}
+    </div>
+    <p class="plan-note" data-plan-note role="status" hidden></p>
+  </section>
+
+  {showSwitch && (
+    <div class="plan-switch">
+      <span class="plan-switch__label">{copy.monthly}</span>
+      <button type="button" class="plan-switch__btn" data-plan-interval aria-pressed="false" aria-label={copy.yearly}>
+        <span class="plan-switch__knob"></span>
+      </button>
+      <span class="plan-switch__label">
+        {copy.yearly} {copy.yearlySave && <em class="plan-switch__save">{copy.yearlySave}</em>}
+      </span>
+    </div>
+  )}
+
+  <div class="plan-cards">
+    {cards.map((card) => (
+      <div class:list={['plan-card', card.current && 'plan-card--current', card.ribbon && 'plan-card--ribbon']} data-plan={card.id}>
+        {card.ribbon && <div class="plan-card__ribbon">{card.ribbon}</div>}
+        <div class="plan-card__name">{card.name}</div>
+        <div class="plan-card__price">
+          <span class="plan-card__amount" data-monthly={card.price.monthly.amount} data-yearly={card.price.yearly.amount}>{card.price.monthly.amount}</span>
+          <span class="plan-card__per" data-monthly={card.price.monthly.per} data-yearly={card.price.yearly.per}>{card.price.monthly.per}</span>
+        </div>
+        <ul class="plan-card__features">
+          {card.features.map((f) => <li>{f}</li>)}
+        </ul>
+        {card.current
+          ? <div class="plan-card__badge">{copy.currentBadge}</div>
+          : card.button?.kind === 'link'
+            ? <a class:list={['plan-card__btn', card.primary && 'plan-card__btn--primary']} href={card.button.href}>{card.button.label}</a>
+            : card.button && (
+              <button
+                type="button"
+                class:list={['plan-card__btn', card.primary && 'plan-card__btn--primary']}
+                data-plan-action={card.button.kind}
+                data-monthly={card.button.kind === 'checkout' && card.button.body.monthly ? JSON.stringify(card.button.body.monthly) : undefined}
+                data-yearly={card.button.kind === 'checkout' && card.button.body.yearly ? JSON.stringify(card.button.body.yearly) : undefined}
+              >{card.button.label}</button>
+            )}
+      </div>
+    ))}
+  </div>
+</div>
+
+<script>
+  import { mountPlanPage } from './planPage.client';
+  document.querySelectorAll<HTMLElement>('.plan-page').forEach(mountPlanPage);
+</script>

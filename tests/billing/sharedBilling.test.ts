@@ -222,12 +222,13 @@ describe('the billing pages in the browser', () => {
 
   it('sends a subscribed account\'s plan buttons to Stripe\'s billing page, not a second checkout', () => {
     expect(page).toContain("const planAction = hasOpenSubscription(sub) ? 'portal' : 'checkout';");
-    expect(page.match(/data-action=\{planAction\}/g)).toHaveLength(3);
-    expect(page).toContain("if (btn.dataset.action === 'portal')");
+    expect(page).toMatch(/trackerPlanCards\(\{ currentId: currentPlan\.id, action: planAction,/);
+    // The cards and the shared page's script do the rest (tests/billing/planPage.test.ts).
+    expect(readFileSync('src/components/billing/PlanPage/planPage.client.ts', 'utf8')).toContain("if (btn.dataset.planAction === 'portal')");
   });
 
   it('every billing button uses the shared helper and none raises an alert', () => {
-    for (const f of ['src/pages/dashboard/billing.astro', 'src/components/receivables/PlanLine/planLine.client.ts']) {
+    for (const f of ['src/components/billing/PlanPage/planPage.client.ts', 'src/components/receivables/PlanLine/planLine.client.ts']) {
       const src = readFileSync(f, 'utf8');
       expect(src, f).toContain("from '@/lib/billing/goToStripe'");
       expect(src, f).not.toMatch(/\balert\(/);
