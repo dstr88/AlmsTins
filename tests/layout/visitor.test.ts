@@ -82,10 +82,13 @@ describe('every public page with a way to sign in reads the visitor once and use
     const page = read('src/components/VerifyPage.astro');
     expect(page).toMatch(/const startHref = visitor\.signedIn \? DASHBOARD_HREF : LOGIN_HREF;/);
     // The closing call to action too: signed in, it opens the dashboard, not the sign-in.
-    expect(page).toContain('<a class="vbtn vbtn--lg" href={startHref}>{startLabel(t.finalCta.button)}</a>');
-    expect(page).not.toMatch(/href=\{LOGIN_HREF\}>\{t\.finalCta/);
+    expect(page).toContain('const start = { href: startHref, label: startLabel(t.finalCta.button) };');
+    expect(page).toContain('<VerifyHero t={t} start={start}>');
+    expect(page).toContain('<VerifyClosing t={t} start={start} />');
+    expect(read('src/components/verify/page/VerifyClosing.astro')).toContain('<a class="vbtn" href={start.href}>{start.label}</a>');
+    expect(page).not.toMatch(/LOGIN_HREF\}>|href=\{LOGIN_HREF\}/);
     expect(page).toContain("const DASHBOARD_HREF = '/dashboard/verify';");
-    expect(page).toMatch(/visitor\.signedIn \? AGENT_KEYS_HREF : `\/verify\/login\?next=\$\{AGENT_KEYS_HREF\}`/);
+    expect(read('src/components/verify/page/VerifyTools.astro')).toMatch(/signedIn \? agentKeysHref : `\/verify\/login\?next=\$\{agentKeysHref\}`/);
     const { copy, LANGS } = await import('../../src/i18n/verify');
     for (const l of LANGS) {
       const s = copy[l.code].tools.signedIn;

@@ -1,0 +1,24 @@
+---
+// The close of /verify's main story: "Early and honest" beside "Check before money moves" with
+// the page's start button, in one band; the link home under it.
+import './VerifyClosing.css';
+import { ALMSTINS_URL, type VerifyCopy } from '../../../i18n/verify';
+
+interface Props {
+  t: VerifyCopy;
+  start: { href: string; label: string };
+}
+const { t, start } = Astro.props;
+---
+<div class="vclose">
+  <section class="vclose__early" aria-labelledby="vearly-h">
+    <h2 id="vearly-h" class="vclose__heading">{t.early.heading}</h2>
+    <p class="vclose__body">{t.early.body}</p>
+  </section>
+  <section class="vclose__final" aria-labelledby="vfinal-h">
+    <h2 id="vfinal-h" class="vclose__heading vclose__heading--final">{t.finalCta.heading}</h2>
+    <a class="vbtn" href={start.href}>{start.label}</a>
+    <p class="vclose__sub">{t.finalCta.sub}</p>
+  </section>
+</div>
+<p class="vclose__home"><a href="https://almstins.com" aria-label={t.finalCta.footerAria}>{ALMSTINS_URL}</a></p>

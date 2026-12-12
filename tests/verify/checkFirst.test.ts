@@ -335,9 +335,12 @@ describe('the field itself', () => {
 
   it('sits near the top of the public Verify page, above the tools, in the page’s language', () => {
     const page = read('src/components/VerifyPage.astro');
+    // Inside the hero, beside the headline, and above the tools.
     const at = page.indexOf('<VerifyCheckFirst client:load lang={lang} t={t.checkFirst} />');
-    expect(at).toBeGreaterThan(page.indexOf('</header>'));
-    expect(at).toBeLessThan(page.indexOf('class="vsection vtools"'));
+    expect(at).toBeGreaterThan(page.indexOf('<VerifyHero '));
+    expect(at).toBeLessThan(page.indexOf('</VerifyHero>'));
+    expect(at).toBeLessThan(page.indexOf('<VerifyTools '));
+    expect(read('src/components/verify/page/VerifyHero.astro')).toMatch(/<div class="vhero__check">\s*<slot \/>/);
     for (const file of ['src/pages/verify.astro', 'src/pages/verify/es.astro', 'src/pages/verify/fr.astro']) {
       expect(read(file)).toMatch(/<VerifyPage lang="(en|es|fr)" \/>/);
     }

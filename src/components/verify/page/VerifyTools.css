@@ -1,0 +1,112 @@
+/* "The tools" on /verify (VerifyTools.astro). Colors from src/styles/tokens.css; sizes from
+   src/styles/typeScale.css. Three tiles across from 64rem (1024px), one column below. */
+.vtools__lede { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.7; margin: -0.25rem 0 1.75rem; }
+
+/* Phone only: three persona words, each jumping to its tile. */
+.vtools__banner { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+@media (min-width: 64rem) { .vtools__banner { display: none; } }
+.vtools__banner a {
+  flex: 1 1 auto; text-align: center; text-decoration: none;
+  font-size: var(--type-small); font-weight: 800; color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-glow);
+  border-radius: 999px; padding: 0.45rem 0.9rem;
+}
+
+.vtools__levels { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); margin-bottom: 1.25rem; }
+@media (min-width: 64rem) { .vtools__levels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.vtool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  padding: 1.5rem 1.5rem 1.6rem;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.1s ease;
+}
+/* Each tile holds several controls, so the accent border shows where focus is. */
+.vtool:hover { transform: translateY(-3px); }
+.vtool:focus-within, .vtool:hover { border-color: var(--accent); }
+.vtool__persona {
+  font-size: var(--type-small); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+  line-height: 1.4; color: var(--accent);
+}
+.vtool__title { font-size: var(--type-h3); font-weight: 800; line-height: 1.3; color: var(--text-primary); }
+.vtool__body { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.65; overflow-wrap: anywhere; }
+.vtool__price {
+  align-self: flex-start;
+  font-size: var(--type-small); font-weight: 700; color: var(--accent);
+  background: var(--accent-soft); border: 1px solid var(--accent-glow);
+  padding: 0.25rem 0.7rem; border-radius: 999px;
+}
+/* A tile's own action: the page's button, sized for a card. */
+.vtool__cta {
+  display: inline-block; align-self: flex-start; margin-top: 0.35rem;
+  padding: 0.65rem 1.2rem; border-radius: 0.65rem;
+  background: var(--accent); color: var(--surface-bg);
+  font-size: var(--type-body); font-weight: 700; text-decoration: none;
+  transition: filter 0.15s ease;
+}
+.vtool__cta:hover { filter: brightness(1.08); }
+.vtool__cta--ghost { background: transparent; color: var(--accent); border: 1px solid var(--border-bright); }
+.vtool__cta--ghost:hover { border-color: var(--accent); filter: none; }
+.vtool__key-hint { font-size: var(--type-small); color: var(--text-muted); line-height: 1.5; margin: 0; }
+.vtool__business a { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.vtool__business a:hover { text-decoration: underline; }
+
+/* A tile's demo, set apart from its button by a rule. */
+.vdemo {
+  margin-top: auto; padding-top: 0.9rem; border-top: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; gap: 0.5rem;
+}
+.vdemo__row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.vdemo__input {
+  flex: 1 1 8rem; min-width: 0; font-family: inherit; font-size: var(--type-small); padding: 0.5rem 0.65rem;
+  background: var(--surface-bg); border: 1px solid var(--border-bright); border-radius: 0.45rem;
+  color: var(--text-primary); outline: none;
+}
+.vdemo__input:focus { border-color: var(--accent); }
+.vdemo__input::placeholder { color: var(--text-muted); }
+.vdemo__btn {
+  font-family: inherit; font-size: var(--type-small); font-weight: 700; padding: 0.5rem 0.85rem;
+  background: var(--accent); color: var(--surface-bg); border: none; border-radius: 0.45rem;
+  cursor: pointer; white-space: nowrap;
+}
+.vdemo__btn:hover { filter: brightness(1.08); }
+.vdemo__btn:disabled { opacity: 0.6; cursor: default; }
+.vdemo__btn--link { display: inline-block; text-align: center; text-decoration: none; }
+.vdemo__result {
+  font-size: var(--type-small); line-height: 1.5;
+  background: var(--surface-bg); border: 1px solid var(--border-subtle); border-radius: 0.45rem;
+  padding: 0.6rem 0.75rem; margin: 0; overflow-x: auto; white-space: pre-wrap; color: var(--gain);
+}
+.vdemo__hint { font-size: var(--type-small); color: var(--text-muted); margin: 0; }
+.vdemo__label { font-size: var(--type-small); color: var(--text-secondary); margin: 0; }
+.vdemo__code {
+  display: block; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: var(--type-small);
+  background: var(--surface-bg); border: 1px solid var(--border-subtle); border-radius: 0.45rem;
+  padding: 0.6rem 0.75rem; overflow-x: auto; white-space: pre; color: var(--text-primary);
+}
+/* :not([hidden]) so this never overrides [hidden] while the reveal is closed. */
+.vdemo__reveal:not([hidden]) { display: flex; flex-direction: column; gap: 0.5rem; }
+
+/* The scanner and the one sign-in: side by side from a laptop up. */
+.vtools__after { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 64rem) { .vtools__after { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.vtool--scan { background: var(--surface-card-2); border-style: dashed; border-color: var(--border-bright); }
+.vtool__badge {
+  align-self: flex-start;
+  font-size: var(--type-small); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em;
+  color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-glow);
+  padding: 0.25rem 0.65rem; border-radius: 999px;
+}
+.vtools__login {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1.1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--accent-glow); background: var(--accent-soft); border-radius: 1rem;
+}
+.vtools__login-copy { min-width: 0; }
+.vtools__login-heading { font-size: var(--type-h3); font-weight: 800; color: var(--text-primary); margin: 0 0 0.4rem; }
+.vtools__login-body { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.6; margin: 0; }

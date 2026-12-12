@@ -1,0 +1,17 @@
+/* The FAQ on /verify (VerifyFaq.astro). Two columns from a laptop up; an open answer pushes down
+   only its own column. */
+.vfaq__list { columns: 1; column-gap: 3rem; }
+@media (min-width: 64rem) { .vfaq__list { columns: 2; } }
+.vfaq__item { break-inside: avoid; border-top: 1px solid var(--border-subtle); }
+.vfaq__q {
+  cursor: pointer; padding: 1.1rem 0; font-size: var(--type-body); font-weight: 700; line-height: 1.45;
+  color: var(--text-primary); list-style: none;
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+}
+.vfaq__q::-webkit-details-marker { display: none; }
+.vfaq__q:hover { color: var(--accent); }
+.vfaq__chevron { flex: none; color: var(--text-muted); font-size: var(--type-h3); line-height: 1; transition: transform 0.15s; }
+.vfaq__item[open] .vfaq__chevron { transform: rotate(90deg); color: var(--accent); }
+.vfaq__a { margin: 0 0 1.2rem; font-size: var(--type-body); line-height: 1.7; color: var(--text-secondary); }
+.vfaq__link { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.vfaq__link:hover { text-decoration: underline; }

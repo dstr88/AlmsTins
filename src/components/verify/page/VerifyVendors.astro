@@ -1,0 +1,39 @@
+---
+// "Verified vendors" on /verify: how a business gets verified, and, beside it, the path for
+// exchanges and platforms with many addresses, with the endpoint they host.
+import './VerifyVendors.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props { t: VerifyCopy }
+const { t } = Astro.props;
+
+const EXCHANGE_CONTRACT = `GET  https://<your-domain>/.well-known/payment-addresses
+Authorization: Bearer <your-key>
+
+200 OK
+{
+  "addresses": [
+    { "address": "0xA1b2…", "chain": "ethereum" },
+    { "address": "bc1q…",   "chain": "bitcoin"  }
+  ]
+}`;
+---
+<section class="vsection vexch" aria-labelledby="vexch-h">
+  <h2 id="vexch-h" class="vsection__heading">{t.vendors.heading}</h2>
+  <p class="vexch__intro">{t.vendors.intro}</p>
+  <div class="vexch__cols">
+    <div>
+      <h3 class="vexch__sub">{t.vendors.howToLabel}</h3>
+      <ol class="vexch__steps">
+        {t.vendors.steps.map((s) => <li class="vexch__step">{s}</li>)}
+      </ol>
+    </div>
+    <div>
+      <h3 class="vexch__sub">{t.vendors.scaleLabel}</h3>
+      <p class="vexch__intro">{t.vendors.scaleBody}</p>
+      <p class="vexch__label">{t.vendors.contractLabel}</p>
+      <pre class="vexch__code">{EXCHANGE_CONTRACT}</pre>
+      <p class="vexch__note" set:html={t.vendors.earlyNote}></p>
+    </div>
+  </div>
+</section>
