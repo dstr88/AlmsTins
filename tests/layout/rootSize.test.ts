@@ -21,7 +21,7 @@ function files(dir: string, out: string[] = []): string[] {
 
 describe('one root text size, in rem', () => {
   it('rootSize.css sets the root in rem, not px', () => {
-    expect(read('src/styles/rootSize.css')).toMatch(/html\s*\{\s*font-size:\s*1\.0625rem;\s*\}/);
+    expect(read('src/styles/rootSize.css')).toMatch(/html\s*\{\s*font-size:\s*1\.125rem;\s*\}/);
   });
 
   it('tokens.css loads it, so every page on the shared tokens gets it', () => {
