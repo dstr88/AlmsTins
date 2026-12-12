@@ -24,7 +24,7 @@
 import { db } from '@/lib/db';
 import { isOwner } from '@/lib/owner';
 import { logActivity } from '@/lib/activityLog';
-import { deliverAccountMessage, MESSAGE_KINDS } from '@/lib/accountMessages';
+import { deliverAccountMessage, messagesForRefs, MESSAGE_KINDS } from '@/lib/accountMessages';
 import { resolveAlertRecipient } from '@/lib/verifyAlertRecipient';
 import { getVerifyPlanNotice as noticeEmail, VERIFY_PLAN_NOTICE_TEMPLATE_VERSION } from '@/i18n/emails/verifyPlanNotice';
 import { ensureVerifyTables } from './verifyRegistry';
@@ -239,10 +239,19 @@ export async function sendDueVerifyPlanNotice(tenantId: string, today: string = 
   if (!row?.endedAt || !row.pauseOn) return false;
   const due = dueNoticeEmail(row.endedAt, row.pauseOn, today, row.sent);
   if (!due) return false;
-  await db.execute({
-    sql: `UPDATE verify_subscriptions SET notice_sent = ? WHERE tenant_id = ?`,
-    args: [formatSentDays([...row.sent, ...due.skipped, due.day]), tenantId],
+  // Claimed only if nobody else changed the record since it was read: the /admin switch and the
+  // cron can reach the same day at once, and only one of them sends. A running notice always holds
+  // text here (empty when nothing is sent yet), never NULL.
+  const claimed = await db.execute({
+    sql: `UPDATE verify_subscriptions SET notice_sent = ? WHERE tenant_id = ? AND notice_sent = ?`,
+    args: [formatSentDays([...row.sent, ...due.skipped, due.day]), tenantId, formatSentDays(row.sent)],
   });
+  if (!claimed.rowsAffected) return false;
+  // A notice ended and started again on the same day (a plan moved down, up and down again) has
+  // the same date, so the same ref: the email it already sent is not sent again.
+  const ref = `${row.endedAt}:day${due.day}`;
+  const before = await messagesForRefs(tenantId, MESSAGE_KINDS.verify_plan_notice, [ref]);
+  if (before.some((m) => m.status === 'sent')) return false;
   const { email, lang, userId } = await resolveAlertRecipient(tenantId);
   if (!email) return false;
   const [{ label, limits }, held] = await Promise.all([getVerifyEntitlements(tenantId), readHeld(tenantId)]);
@@ -250,7 +259,7 @@ export async function sendDueVerifyPlanNotice(tenantId: string, today: string = 
     day: due.day, planName: label, limits, held: held.length, pauseOn: row.pauseOn, appBase: APP_BASE,
   });
   const outcome = await deliverAccountMessage({
-    tenantId, userId, kind: MESSAGE_KINDS.verify_plan_notice, ref: `${row.endedAt}:day${due.day}`,
+    tenantId, userId, kind: MESSAGE_KINDS.verify_plan_notice, ref,
     subject, text, lang, templateVersion: VERIFY_PLAN_NOTICE_TEMPLATE_VERSION, to: email,
   });
   if (outcome.status !== 'sent') console.error('[verify] plan notice not sent', { status: outcome.status, error: outcome.error });
