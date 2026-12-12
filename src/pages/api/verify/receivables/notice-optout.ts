@@ -22,8 +22,8 @@ const page = (title: string, body: string) => `<!doctype html><html lang="en"><h
 <meta name="robots" content="noindex"><title>${title} · Almstins</title></head>
 <body style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:#0a0f1a;color:#f5f8ff;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;">
 <div style="max-width:440px;text-align:center;">
-<div style="font-weight:700;font-size:20px;margin-bottom:14px;">Almstins Verify</div>
-<p style="color:rgba(245,248,255,.72);line-height:1.65;font-size:15px;">${body}</p>
+<div style="font-weight:700;font-size:1.25rem;margin-bottom:14px;">Almstins Verify</div>
+<p style="color:rgba(245,248,255,.72);line-height:1.65;font-size:0.9375rem;">${body}</p>
 <a href="https://almstins.com" style="color:#2dd4a8;text-decoration:none;font-weight:600;">almstins.com</a>
 </div></body></html>`;
 

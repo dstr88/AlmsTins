@@ -493,14 +493,14 @@
 	left: 50%;
 	transform: translateX(-50%);
 	color: var(--text-primary);
-	font-size: 20px;
+	font-size: 1.25rem;
 }
 
 .defi-summary-tin .salmon-tin__label {
 	left: 50%;
 	transform: translateX(-50%);
 	color: var(--text-primary);
-	font-size: 20px;
+	font-size: 1.25rem;
 }
 
 /* ── DeFi summary tin internals ───────────────────────────────────────────── */
