@@ -1,0 +1,15 @@
+---
+// "What you get, free" on /verify: the Free plan's list and the note on paid plans.
+import './VerifyFree.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props { t: VerifyCopy }
+const { t } = Astro.props;
+---
+<section class="vsection vfree" aria-labelledby="vfree-h">
+  <h2 id="vfree-h" class="vsection__heading">{t.free.heading}</h2>
+  <ul class="vfree__list">
+    {t.free.items.map((item) => <li class="vfree__item">{item}</li>)}
+  </ul>
+  <p class="vfree__note">{t.free.note}</p>
+</section>

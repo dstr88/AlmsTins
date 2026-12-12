@@ -1,0 +1,12 @@
+---
+// "The problem" on /verify: why a published receiving address needs checking.
+import './VerifyProblem.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props { t: VerifyCopy }
+const { t } = Astro.props;
+---
+<section class="vsection vproblem" aria-labelledby="vproblem-h">
+  <h2 id="vproblem-h" class="vsection__heading">{t.problem.heading}</h2>
+  {t.problem.body.map((p) => <p class="vproblem__p">{p}</p>)}
+</section>

@@ -1,0 +1,22 @@
+---
+// "How it works" on /verify: the three steps, numbered.
+import './VerifyHow.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props { t: VerifyCopy }
+const { t } = Astro.props;
+---
+<section id="how" class="vsection" aria-labelledby="vhow-h">
+  <h2 id="vhow-h" class="vsection__heading">{t.how.heading}</h2>
+  <ol class="vsteps">
+    {t.how.steps.map((s, i) => (
+      <li class="vstep">
+        <span class="vstep__num" aria-hidden="true">{i + 1}</span>
+        <div>
+          <h3 class="vstep__title">{s.title}</h3>
+          <p class="vstep__body">{s.body}</p>
+        </div>
+      </li>
+    ))}
+  </ol>
+</section>

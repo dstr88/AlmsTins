@@ -1,0 +1,101 @@
+---
+// "The tools" on /verify: three tiles, one per kind of user, each with its own demo; under them
+// the free scanner and the one sign-in. Three across from a laptop up, one column on a phone,
+// where a row of three words jumps to each tile. The demos' behaviour is verifyTools.client.ts.
+import './VerifyTools.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props {
+  t: VerifyCopy;
+  signedIn: boolean;
+  /** Sign-in, or the dashboard when signed in, with the words for each. */
+  startHref: string;
+  startLabel: (signedOut: string) => string;
+  agentKeysHref: string;
+  businessHref: string;
+  /** The signed-in account's email, for "Signed in as …". */
+  email: string | null;
+}
+const { t, signedIn, startHref, startLabel, agentKeysHref, businessHref, email } = Astro.props;
+---
+<section class="vsection vtools" aria-labelledby="vtools-h">
+  <h2 id="vtools-h" class="vsection__heading">{t.tools.heading}</h2>
+  <p class="vtools__lede">{t.tools.lede}</p>
+
+  <!-- Phone only: jump straight to whichever tile applies. -->
+  <nav class="vtools__banner" aria-label={t.tools.heading}>
+    <a href="#tile-agent">{t.tools.bannerLabels[0]}</a>
+    <a href="#tile-store">{t.tools.bannerLabels[1]}</a>
+    <a href="#tile-dns">{t.tools.bannerLabels[2]}</a>
+  </nav>
+
+  <div class="vtools__levels">
+    <!-- Agents first in source order, so a phone shows it first too. -->
+    <article class="vtool" id="tile-agent">
+      <span class="vtool__persona">{t.tools.levels[0].persona}</span>
+      <span class="vtool__title">{t.tools.levels[0].title}</span>
+      <span class="vtool__body">{t.tools.levels[0].body}</span>
+      <span class="vtool__price">{t.tools.levels[0].price}</span>
+      <a class="vtool__cta vtool__cta--ghost" href="/agentics/docs">{t.tools.levels[0].cta} <span aria-hidden="true">→</span></a>
+      <p class="vtool__key-hint">{t.tools.agentKeyLine}</p>
+      <a class="vtool__cta" href={signedIn ? agentKeysHref : `/verify/login?next=${agentKeysHref}`}>{signedIn ? t.tools.signedIn.agentKeys : t.tools.agentSigninBtn}</a>
+      <div class="vdemo">
+        <a class="vdemo__btn vdemo__btn--link" href="/agentics/docs">{t.tools.agentDemo.button}</a>
+      </div>
+    </article>
+
+    <article class="vtool" id="tile-store">
+      <span class="vtool__persona">{t.tools.levels[1].persona}</span>
+      <span class="vtool__title">{t.tools.levels[1].title}</span>
+      <span class="vtool__body">{t.tools.levels[1].body}</span>
+      <span class="vtool__price">{t.tools.levels[1].price}</span>
+      <a class="vtool__cta" href={startHref}>{startLabel(t.tools.levels[1].cta)} <span aria-hidden="true">→</span></a>
+      <div class="vdemo">
+        <div class="vdemo__row">
+          <input class="vdemo__input" id="store-demo-addr" placeholder={t.tools.storeDemo.placeholder} spellcheck="false" autocomplete="off" />
+          <button class="vdemo__btn" id="store-demo-btn" type="button">{t.tools.storeDemo.button}</button>
+        </div>
+        <p class="vdemo__result" id="store-demo-result" hidden>{t.tools.storeDemo.result}</p>
+        <p class="vdemo__hint">{t.tools.storeDemo.hint}</p>
+      </div>
+    </article>
+
+    <article class="vtool" id="tile-dns">
+      <span class="vtool__persona">{t.tools.levels[2].persona}</span>
+      <span class="vtool__title">{t.tools.levels[2].title}</span>
+      <span class="vtool__body">{t.tools.levels[2].body}</span>
+      <span class="vtool__price">{t.tools.levels[2].price}</span>
+      <a class="vtool__cta" href={startHref}>{startLabel(t.tools.levels[2].cta)} <span aria-hidden="true">→</span></a>
+      <p class="vtool__key-hint vtool__business">{t.tools.businessLine.text} <a href={businessHref}>{t.tools.businessLine.link} <span aria-hidden="true">→</span></a></p>
+      <div class="vdemo">
+        <button class="vdemo__btn" id="dns-demo-btn" type="button">{t.tools.dnsDemo.watchLabel}</button>
+        <div class="vdemo__reveal" id="dns-demo-reveal" hidden>
+          <p class="vdemo__label">{t.tools.dnsDemo.label}</p>
+          <code class="vdemo__code">_almstins-verify.yourdomain.com&nbsp;&nbsp;TXT&nbsp;&nbsp;"0x7a3b…41f0"</code>
+          <p class="vdemo__hint">{t.tools.dnsDemo.hint}</p>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <div class="vtools__after">
+    <a class="vtool vtool--scan" href="/verify/scan">
+      <span class="vtool__badge">{t.tools.scan.badge}</span>
+      <span class="vtool__title">{t.tools.scan.title}</span>
+      <span class="vtool__body">{t.tools.scan.body}</span>
+      <span class="vtool__cta">{t.tools.scan.cta} <span aria-hidden="true">→</span></span>
+    </a>
+    <div class="vtools__login">
+      <div class="vtools__login-copy">
+        <h3 class="vtools__login-heading">{signedIn ? t.tools.signedIn.heading : t.tools.login.heading}</h3>
+        <p class="vtools__login-body">{signedIn ? (email ? t.tools.signedIn.body.replace('{email}', email) : '') : t.tools.login.body}</p>
+      </div>
+      <a class="vbtn" href={startHref}>{signedIn ? t.tools.signedIn.button : t.tools.login.button}</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { mountToolDemos } from './verifyTools.client';
+  mountToolDemos();
+</script>

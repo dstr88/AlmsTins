@@ -53,11 +53,15 @@ describe('where the business page lives', () => {
 
 describe('/verify', () => {
 	const page = read('src/components/VerifyPage.astro');
+	// The sections are components under src/components/verify/page; the page passes them the link.
+	const tools = read('src/components/verify/page/VerifyTools.astro');
+	const faq = read('src/components/verify/page/VerifyFaq.astro');
 
 	it('the Domain-verified tile points to the business page in the page language', () => {
 		expect(page).toMatch(/const BUSINESS_HREF = verifyBusinessHref\(lang\);/);
-		const tile = page.slice(page.indexOf('id="tile-dns"'), page.indexOf('</article>', page.indexOf('id="tile-dns"')));
-		expect(tile).toContain('<a href={BUSINESS_HREF}>{t.tools.businessLine.link}');
+		expect(page).toMatch(/<VerifyTools [^>]*businessHref=\{BUSINESS_HREF\}/);
+		const tile = tools.slice(tools.indexOf('id="tile-dns"'), tools.indexOf('</article>', tools.indexOf('id="tile-dns"')));
+		expect(tile).toContain('<a href={businessHref}>{t.tools.businessLine.link}');
 		for (const lang of LANGS) {
 			clean(verifyCopy[lang].tools.businessLine.text, lang);
 			clean(verifyCopy[lang].tools.businessLine.link, lang);
@@ -65,7 +69,8 @@ describe('/verify', () => {
 	});
 
 	it('has one FAQ question that ends with the link, in every language, with the Free plan read from the plans file', () => {
-		expect(page).toContain('href={BUSINESS_HREF}>{item.businessLink}');
+		expect(page).toContain('<VerifyFaq t={t} businessHref={BUSINESS_HREF} />');
+		expect(faq).toContain('href={businessHref}>{item.businessLink}');
 		for (const lang of LANGS) {
 			const linked = verifyCopy[lang].faq.items.filter((i) => i.businessLink);
 			expect(linked).toHaveLength(1);

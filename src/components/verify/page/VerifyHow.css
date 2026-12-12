@@ -1,0 +1,27 @@
+/* "How it works" on /verify (VerifyHow.astro). */
+.vsteps { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.vpage .vstep { max-width: none; }
+.vstep {
+  display: flex;
+  gap: 1.1rem;
+  align-items: flex-start;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.9rem;
+  padding: 1.35rem 1.5rem;
+}
+.vstep__num {
+  flex-shrink: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: var(--type-body);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.vstep__title { font-size: var(--type-h3); font-weight: 700; color: var(--text-primary); margin: 0.1rem 0 0.4rem; }
+.vstep__body { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.7; margin: 0; }

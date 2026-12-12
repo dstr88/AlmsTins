@@ -1,0 +1,20 @@
+/* "What you get, free" on /verify (VerifyFree.astro). */
+.vfree__list { list-style: none; padding: 0; margin: 0 0 1.5rem; display: grid; gap: 0.85rem; }
+.vfree__item {
+  position: relative;
+  padding-left: 1.6rem;
+  font-size: var(--type-body);
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+.vfree__item::before {
+  content: '';
+  position: absolute;
+  left: 0.1rem;
+  top: 0.6em;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.vfree__note { font-size: var(--type-small); color: var(--text-muted); line-height: 1.7; margin: 0; }
