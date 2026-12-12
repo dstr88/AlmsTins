@@ -10,3 +10,5 @@
 .vd-plan__toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .vd-plan__buy { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .vd-plan__note { font-size: 0.88rem; color: var(--text-secondary); margin: 0.6rem 0 0; }
+/* Under the first-run card: a gap from the card above. */
+.vfr + .vd-plan { margin-top: 1.5rem; }

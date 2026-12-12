@@ -53,6 +53,7 @@ beforeAll(async () => {
 function render(state: {
   destinations?: Dest[]; isDemo?: boolean; platformAccount?: boolean; entitiesApproved?: boolean;
   loading?: boolean; firstId?: string | null; error?: string | null;
+  billing?: { action: 'buy' | 'manage' | null; intervals: Array<'monthly' | 'yearly'> } | null;
 }): string {
   const destinations = state.destinations ?? [];
   const isDemo = state.isDemo ?? false;
@@ -62,7 +63,7 @@ function render(state: {
   return renderToStaticMarkup(React.createElement(View, {
     t: T, isDemo, entitiesApproved: state.entitiesApproved ?? false, firstRun,
     destinations, limits: FREE, planName: 'Free', loading: state.loading ?? false, error: state.error ?? null,
-    firstId: state.firstId ?? null, proveRequest: null,
+    firstId: state.firstId ?? null, proveRequest: null, billing: state.billing ?? null,
     onChange: () => {}, onRegisteredFirst: () => {}, onStartProof: () => {},
   }));
 }
@@ -108,6 +109,23 @@ describe('an empty account: the three steps and one card, nothing else', () => {
       T.notice, T.addressesTitle, T.qrTitle, T.emptyNone, T.emptyAddrBody, T.emptyQrBody,
       T.verifyTitle, T.entHeading, T.howToHeading, T.demoBanner, T.labelPlaceholder,
     ]) expect(shown).not.toContain(hidden);
+  });
+
+  it('where online billing is offered, the plan and its Buy buttons follow the card', () => {
+    const html = render({ billing: { action: 'buy', intervals: ['monthly', 'yearly'] } });
+    const shown = text(html);
+    expect(html.indexOf('vfr-card__title')).toBeLessThan(html.indexOf('class="vd-plan"'));
+    expect(shown).toContain('Free plan: 2 wallet addresses and 1 payment QR');
+    expect(shown).toContain('Business, 10 destinations: $99 a month');
+    expect(shown).toContain('Pro, 50 destinations: $299 a month');
+    // The demo never gets them, and nothing shows before the list has loaded.
+    expect(render({ isDemo: true, billing: { action: 'buy', intervals: ['monthly'] } })).not.toContain('vd-plan');
+    expect(render({ loading: true, billing: { action: 'buy', intervals: ['monthly'] } })).not.toContain('vd-plan');
+  });
+
+  it('where it is not offered, the card stays alone', () => {
+    expect(render({ billing: { action: null, intervals: [] } })).not.toContain('vd-plan');
+    expect(render({})).not.toContain('vd-plan');
   });
 
   it('is there before the list has loaded, and a load error still shows', () => {
