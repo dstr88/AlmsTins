@@ -12,6 +12,8 @@
  *  - Semantic green (--gain) for positive P&L / success states only.
  */
 
+@import './rootSize.css';
+
 :root {
 	/* ── Surfaces (4) ─────────────────────────────────────────────────────── */
 	--surface-bg:     #0a0f1a;   /* page background                           */

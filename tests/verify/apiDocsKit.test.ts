@@ -123,7 +123,8 @@ describe('ApiDocsLayout', () => {
 
   it('scopes everything but the documented reset under .apidocs', () => {
     const sels = selectors(read(KIT[LAYOUT]));
-    expect(sels.filter((s) => !s.startsWith('.apidocs '))).toEqual(['*', 'html', 'body']);
+    // The root text size is the site's own (src/styles/rootSize.css, through tokens.css), not the layout's.
+    expect(sels.filter((s) => !s.startsWith('.apidocs '))).toEqual(['*', 'body']);
   });
 });
 
