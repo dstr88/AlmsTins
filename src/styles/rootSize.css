@@ -1,7 +1,8 @@
 /* The site's one text size. Every size in the app is in rem, a multiple of this, so changing the
    number here makes all text (and the rem spacing around it) larger or smaller on every page.
    It is itself in rem, a multiple of the visitor's own browser text setting, so a visitor who
-   has asked their browser for larger text keeps that on top. 1.0625rem is 17px at the default
-   16px (Dec 11, 2026: text across Agentics, Receivables and the dashboard read too small).
+   has asked their browser for larger text keeps that on top. 1.125rem is 18px at the default
+   16px (Dec 11, 2026: text across Agentics, Receivables and the dashboard read too small; 17px
+   was tried first and was still small).
    Loaded by tokens.css, and directly by the few pages that do not load tokens.css. */
-html { font-size: 1.0625rem; }
+html { font-size: 1.125rem; }
