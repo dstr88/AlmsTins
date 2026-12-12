@@ -4,6 +4,7 @@
  * browser to follow (src/lib/billing/goToStripe.ts), or { ok: false, error }.
  */
 import type { APIRoute } from 'astro';
+import { stripeModeProblem } from '@/lib/siteMode';
 import type Stripe from 'stripe';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getAuthSession } from '@/lib/authSession';
@@ -35,6 +36,13 @@ export function billingRoute(
     if (!session) return json({ ok: false, error: 'unauthenticated' }, 401, { noStore: true });
     if (session.isDemo) return json({ ok: false, error: 'demo_readonly' }, 403, { noStore: true });
     if (!available(session.tenantId)) return json({ ok: false, error: 'not_available' }, 403, { noStore: true });
+
+    // A Stripe key of the wrong mode for this copy of the site (src/lib/siteMode.ts): stop here.
+    const wrongMode = stripeModeProblem();
+    if (wrongMode) {
+      console.error(`[${name}] ${wrongMode}`);
+      return json({ ok: false, error: 'stripe_mode' }, 503, { noStore: true });
+    }
 
     const auth = await getAuthSession(request);
     if (!(await isVerifiedUser(auth?.user?.id))) return json({ ok: false, error: 'email_unverified' }, 403, { noStore: true });

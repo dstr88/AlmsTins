@@ -1,0 +1,11 @@
+/* The test-site strip (SITE_MODE=staging only; see src/lib/siteMode.ts). */
+.staging-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10000;
+  padding: 0.5rem 1rem;
+  background: #b45309;
+  color: #fff;
+  font: 600 1rem/1.4 system-ui, sans-serif;
+  text-align: center;
+}
