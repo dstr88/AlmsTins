@@ -26,6 +26,9 @@ const mail = vi.hoisted(() => ({ sent: [] as Array<Record<string, any>> }));
 vi.mock('@/lib/accountMessages', async (orig) => ({
   ...(await orig<typeof import('../../src/lib/accountMessages')>()),
   deliverAccountMessage: async (m: Record<string, any>) => { mail.sent.push(m); return { id: 'm', status: 'sent' }; },
+  messagesForRefs: async (tenantId: string, kind: string, refs: string[]) => mail.sent
+    .filter((m) => m.tenantId === tenantId && m.kind === kind && refs.includes(m.ref))
+    .map((m) => ({ id: 'm', userId: m.userId, refs: [m.ref], status: 'sent', attemptedAt: '', attempts: 1, sentTo: m.to })),
 }));
 vi.mock('@/lib/verifyAlertRecipient', () => ({
   resolveAlertRecipient: async () => ({ email: 'shop@example.test', lang: 'en', userId: 'u1' }),
@@ -210,6 +213,36 @@ describe('when a plan ends', () => {
     expect(mail.sent[0].text).toContain('December 15, 2026');
     expect(mail.sent[0].text).toContain('2 wallet addresses and 1 payment QR');
     expect(mail.sent[0].text).not.toContain(addr(1));
+  });
+
+  it('a plan moved down, up and down again on the same day sends the day-0 email once', async () => {
+    businessWithSeven();
+    setRow(A, { plan: 'business', status: 'canceled' });
+    expect(await end.reconcileVerifyPlan(A)).toBe('notice_started');
+    expect(await end.sendDueVerifyPlanNotice(A)).toBe(true);
+    setRow(A, { plan: 'business', status: 'active' });
+    expect(await end.reconcileVerifyPlan(A)).toBe('restored');
+    setRow(A, { plan: 'business', status: 'canceled' });
+    expect(await end.reconcileVerifyPlan(A)).toBe('notice_started');
+    expect(await end.sendDueVerifyPlanNotice(A)).toBe(false);
+    expect(mail.sent.map((m) => m.ref)).toEqual([`${DAY0}:day0`]);
+    // On a later day it is a new notice, with a new date, and its email goes out.
+    setRow(A, { plan: 'business', status: 'active' });
+    await end.reconcileVerifyPlan(A);
+    at('2026-12-03');
+    setRow(A, { plan: 'business', status: 'canceled' });
+    await end.reconcileVerifyPlan(A);
+    expect(await end.sendDueVerifyPlanNotice(A)).toBe(true);
+    expect(mail.sent.map((m) => m.ref)).toEqual([`${DAY0}:day0`, '2026-12-03:day0']);
+  });
+
+  it('two senders reaching the same day at once send one email', async () => {
+    businessWithSeven();
+    setRow(A, { plan: 'business', status: 'canceled' });
+    await end.reconcileVerifyPlan(A);
+    const results = await Promise.all([end.sendDueVerifyPlanNotice(A), end.sendDueVerifyPlanNotice(A)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(mail.sent).toHaveLength(1);
   });
 
   it('day 14 pauses everything past Free: the earliest registered stay when nothing was picked', async () => {
