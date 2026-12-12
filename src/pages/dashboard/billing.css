@@ -1,4 +1,7 @@
+/* A second <main> inside the layout's own, which Layout.css makes a flex row: stack it. */
 .billing-page {
+  display: block;
+  width: 100%;
   max-width: 900px;
   margin: 0 auto;
   padding: 2rem 1.5rem 4rem;
