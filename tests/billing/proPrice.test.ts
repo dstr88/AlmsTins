@@ -21,7 +21,8 @@ describe('Pro is $20/month everywhere', () => {
 	});
 
 	it('on the billing page and in the plan config', () => {
-		expect(billing).toMatch(/data-monthly="\$20"/);
+		// The billing page prices its cards from PLANS (src/lib/billing/trackerPlanView.ts).
+		expect(billing).toContain('trackerPlanCards(');
 		expect(subs).toMatch(/monthlyPrice: 20,/);
 		expect(subs).not.toMatch(/monthlyPrice: 19,/);
 	});

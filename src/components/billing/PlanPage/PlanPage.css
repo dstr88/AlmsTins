@@ -1,0 +1,174 @@
+/* Every product's Billing & Plan page body (PlanPage.astro). Design tokens only (src/styles/tokens.css).
+   The current plan's card is the bordered one; a ribbon such as "Most popular" adds a label, not a border. */
+
+.plan-page { color: var(--text-secondary); }
+
+/* Current plan */
+.plan-current { margin-bottom: 2.5rem; }
+.plan-current__card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-bright);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+}
+.plan-current__label   { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.plan-current__plan    { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); }
+.plan-current__detail  { color: var(--text-secondary); font-size: 0.875rem; }
+.plan-current__renewal { font-size: 0.8rem; color: var(--text-muted); }
+.plan-current__manage {
+  margin-left: auto;
+  background: transparent;
+  border: 1px solid var(--border-bright);
+  color: var(--text-secondary);
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: border-color 0.15s, color 0.15s;
+}
+.plan-current__manage:hover { border-color: var(--accent-dim); color: var(--accent); }
+.plan-current__manage:disabled { opacity: 0.5; cursor: wait; }
+
+/* What went wrong with a button, said on the page */
+.plan-note { margin: 0.75rem 0 0; font-size: 0.875rem; color: var(--loss); }
+
+/* Monthly / Yearly */
+.plan-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-bottom: 2rem;
+}
+.plan-switch__label { font-size: 0.9rem; opacity: 0.8; }
+.plan-switch__save  { font-style: normal; font-size: 0.75rem; color: var(--gain); margin-left: 0.25rem; }
+.plan-switch__btn {
+  width: 2.75rem;
+  height: 1.5rem;
+  background: var(--surface-card-2);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.2s;
+}
+.plan-switch__btn.is-yearly { background: var(--accent); }
+.plan-switch__knob {
+  position: absolute;
+  top: 0.1875rem; left: 0.1875rem;
+  width: 1.125rem; height: 1.125rem;
+  background: var(--text-primary);
+  border-radius: 50%;
+  transition: transform 0.2s;
+}
+.plan-switch__btn.is-yearly .plan-switch__knob { transform: translateX(1.25rem); }
+
+/* Plan cards */
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+.plan-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.75rem;
+  padding: 1.75rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: relative;
+}
+/* The plan you are on: the one bordered card. */
+.plan-card--current {
+  border: 2px solid var(--accent);
+  background: var(--surface-card-2);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.plan-card__ribbon {
+  position: absolute;
+  top: -0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--surface-bg);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0.2rem 0.75rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.plan-card__name {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.plan-card--current .plan-card__name { color: var(--accent); }
+.plan-card__price { display: flex; align-items: baseline; gap: 0.2rem; flex-wrap: wrap; }
+.plan-card__amount { font-size: 2.25rem; font-weight: 800; line-height: 1; color: var(--text-primary); }
+.plan-card__per { font-size: 0.9rem; color: var(--text-muted); }
+
+.plan-card__features {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
+}
+.plan-card__features li {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  padding-left: 1.25rem;
+  position: relative;
+}
+.plan-card__features li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  color: var(--gain);
+  font-weight: 700;
+}
+
+.plan-card__btn {
+  margin-top: auto;
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  padding: 0.65rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-bright);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.plan-card__btn:hover { background: var(--surface-hover); border-color: var(--accent-dim); }
+.plan-card__btn--primary { background: var(--accent); border-color: var(--accent); color: var(--surface-bg); }
+.plan-card__btn--primary:hover { background: var(--accent); filter: brightness(0.88); }
+.plan-card__btn:disabled { opacity: 0.5; cursor: wait; }
+
+.plan-card__badge {
+  margin-top: auto;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--accent);
+  font-weight: 700;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+}
