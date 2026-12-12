@@ -573,7 +573,11 @@ describe('the files under src/components/agentics and src/pages/dashboard/agenti
     expect(shell).toMatch(/aria-current=\{active === 'agents' \? 'page' : undefined\}/);
     expect(shell).toMatch(/aria-current=\{active === 'reports' \? 'page' : undefined\}/);
     expect(shell).toMatch(/<PlanMeter client:load plan=\{plan\} \/>/);
-    expect(shell).toMatch(/<LogoutButton class="ag-shell__out" next="\/agentics">/);
+    // The way out is the site's one Account menu, as on the dashboard; signing out lands on the door.
+    expect(shell).toMatch(/import AccountMenu from '@\/components\/account\/AccountMenu\.astro'/);
+    expect(shell).toMatch(/<AccountMenu [^>]*logoutNext="\/agentics" \/>/);
+    expect(shell).toMatch(/links=\{accountLinks\}/);
+    expect(shell).toMatch(/href: ACCOUNT_PATH/);
     expect(shell).toMatch(/<footer class="ag-shell__foot">/);
     // The footer is the door's own, with the links the door has: docs, the free checker, privacy.
     expect(shell).toMatch(/door\.landing\.footer/);

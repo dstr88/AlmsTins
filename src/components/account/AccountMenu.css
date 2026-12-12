@@ -1,0 +1,360 @@
+/* The Account menu: src/components/account/AccountMenu.astro. One menu on every kind of page
+   (the dashboard layout, the Agentics bar, the Receivables desks), so its styles live here, global
+   by class name, and every page that renders it gets the same look. The dashboard's phone drawer
+   widens it to the drawer (Layout.css, max-width 720px). */
+
+.account-menu {
+	position: relative;
+}
+
+.account-menu > summary {
+	list-style: none;
+}
+.account-menu > summary::-webkit-details-marker {
+	display: none;
+}
+
+.account-trigger {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	background: var(--border-subtle);
+	border: 1px solid var(--border-bright);
+	color: var(--text-secondary);
+	padding: 0.35rem 0.75rem 0.35rem 0.45rem;
+	border-radius: 999px;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.9rem;
+	transition: background 0.2s, border-color 0.2s, color 0.2s;
+	user-select: none;
+}
+
+.account-trigger:hover,
+.account-menu[open] .account-trigger {
+	background: rgba(255, 255, 255, 0.10);
+	border-color: var(--border-bright);
+	color: var(--text-primary);
+}
+
+.account-avatar {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.account-avatar--default {
+	object-position: top center;
+	border-radius: 50%;
+	border: 1px solid var(--border-bright);
+}
+
+.account-initials {
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: rgba(255, 255, 255, 0.18);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 0.65rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	flex-shrink: 0;
+	line-height: 1;
+}
+
+.account-label {
+	font-weight: 500;
+}
+
+.account-caret {
+	font-size: 0.7rem;
+	opacity: 0.6;
+	transition: transform 0.2s;
+}
+
+.account-menu[open] .account-caret {
+	transform: rotate(180deg);
+}
+
+/* Dropdown panel */
+.account-dropdown {
+	position: absolute;
+	top: calc(100% + 0.6rem);
+	right: 0;
+	min-width: 260px;
+	background: var(--surface-card);
+	border: 1px solid var(--border-bright);
+	border-radius: 14px;
+	padding: 1rem;
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+	backdrop-filter: blur(16px);
+	z-index: 100;
+	animation: dropdown-in 0.15s ease;
+}
+
+@keyframes dropdown-in {
+	from { opacity: 0; transform: translateY(-6px); }
+	to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Identity row */
+.account-identity {
+	display: flex;
+	align-items: center;
+	gap: 0.85rem;
+}
+
+.account-avatar--lg {
+	width: 44px;
+	height: 44px;
+	flex-shrink: 0;
+}
+
+.account-initials--lg {
+	width: 44px;
+	height: 44px;
+	font-size: 1rem;
+}
+
+.account-info {
+	min-width: 0;
+}
+
+.account-name {
+	margin: 0 0 0.2rem;
+	font-weight: 600;
+	font-size: 0.95rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: var(--text-primary);
+}
+
+.account-email {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--text-secondary);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.account-divider {
+	border: none;
+	border-top: 1px solid var(--border-subtle);
+	margin: 0.75rem 0;
+}
+
+.account-meta-block {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.account-meta-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.72rem;
+}
+
+.account-meta-label {
+	color: var(--text-muted);
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.account-meta-value {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	color: var(--text-secondary);
+	text-align: right;
+}
+
+.account-meta-value code {
+	font-family: 'JetBrains Mono', 'Fira Code', monospace;
+	font-size: 0.7rem;
+	color: var(--text-muted);
+}
+
+.account-meta-email {
+	max-width: 170px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	display: block;
+}
+
+.copy-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: none;
+	border: none;
+	padding: 2px;
+	cursor: pointer;
+	color: var(--text-muted);
+	border-radius: 4px;
+	transition: color 0.15s, background 0.15s;
+	line-height: 1;
+}
+
+.copy-btn:hover {
+	color: var(--text-secondary);
+	background: var(--border-subtle);
+}
+
+.copy-btn.copied {
+	color: var(--gain);
+}
+
+.account-billing-link {
+	display: block;
+	padding: 0.55rem 0.9rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--text-secondary);
+	text-decoration: none;
+	border-radius: 8px;
+	transition: background 0.15s, color 0.15s;
+}
+.account-billing-link:hover {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.account-logout {
+	width: 100%;
+	padding: 0.55rem 0.9rem;
+	background: var(--loss-bg);
+	border: 1px solid var(--loss-border);
+	color: var(--loss);
+	border-radius: 8px;
+	font: inherit;
+	font-size: 0.875rem;
+	font-weight: 500;
+	cursor: pointer;
+	text-align: center;
+	transition: background 0.2s, border-color 0.2s;
+}
+
+.account-logout:hover {
+	background: var(--loss-bg);
+	border-color: var(--loss-border);
+}
+
+/* Delete account */
+.account-delete-wrap {
+	padding: 0.5rem 0;
+}
+.account-delete {
+	width: 100%;
+	padding: 0.5rem 0.9rem;
+	background: transparent;
+	border: 1px solid var(--border-subtle);
+	color: var(--text-muted);
+	border-radius: 8px;
+	font: inherit;
+	font-size: 0.8rem;
+	cursor: pointer;
+	text-align: center;
+	transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+.account-delete:hover {
+	background: var(--loss-bg);
+	border-color: var(--loss-border);
+	color: var(--loss);
+}
+
+/* ── Alert email inline editor ───────────────────────────────────────── */
+.account-meta-unset {
+	color: var(--text-muted);
+	font-style: italic;
+	font-size: 0.82rem;
+}
+
+.account-inline-edit {
+	background: none;
+	border: none;
+	color: var(--text-muted);
+	cursor: pointer;
+	font-size: 0.75rem;
+	padding: 0 0.2rem;
+	margin-left: 0.25rem;
+	line-height: 1;
+	transition: color 0.15s;
+	vertical-align: middle;
+}
+.account-inline-edit:hover { color: var(--accent); }
+
+.alert-email-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	margin-top: 0.4rem;
+	width: 100%;
+}
+
+.alert-email-form input[type="email"] {
+	width: 100%;
+	background: var(--surface-card-2);
+	border: 1px solid var(--border-bright);
+	border-radius: 8px;
+	color: var(--text-primary);
+	font-size: 0.82rem;
+	padding: 0.45rem 0.7rem;
+	outline: none;
+	transition: border-color 0.15s;
+}
+.alert-email-form input[type="email"]:focus {
+	border-color: var(--accent-dim);
+}
+
+.alert-email-actions {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.alert-email-save {
+	flex: 1;
+	padding: 0.35rem 0.6rem;
+	border-radius: 6px;
+	border: none;
+	background: var(--accent-soft);
+	color: var(--accent);
+	font-size: 0.8rem;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+.alert-email-save:hover { background: var(--accent-dim); }
+
+.alert-email-cancel {
+	padding: 0.35rem 0.6rem;
+	border-radius: 6px;
+	border: 1px solid var(--border-subtle);
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 0.8rem;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+.alert-email-cancel:hover { background: var(--border-subtle); }
+
+/* A link's muted note, such as which party a Receivables desk is for. */
+.account-desk-who {
+	font-size: 0.68rem;
+	color: var(--text-muted);
+	margin-left: 0.35rem;
+}
+
+/* Outside the dashboard drawer, keep the open card inside a narrow window. */
+.account-dropdown {
+	max-width: calc(100vw - 2rem);
+}

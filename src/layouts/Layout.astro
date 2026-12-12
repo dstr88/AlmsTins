@@ -9,23 +9,19 @@ import { getAuthSession } from '@/lib/authSession';
 import { isOwner } from '@/lib/owner';
 import { newAccountKey } from '@/lib/analytics/newAccount';
 import { db } from '@/lib/db';
-import LogoutButton from '@/components/LogoutButton.astro';
+import AccountMenu from '@/components/account/AccountMenu.astro';
 import LotIdentificationPrompt from '@/components/LotIdentificationPrompt.astro';
 import { isDemoRequest } from '@/lib/demo';
 import { getActivePlan } from '@/lib/subscriptions';
 import { tenantHasTaxAccess } from '@/lib/taxAuth';
 import { isPetroTinsOwnerSession, petroTinsVisibility } from '@/lib/petroTinsAccess';
-import kingSolomon from '@/assets/KingSolomon.png';
-
-import minerva from '@/assets/Minerva.png';
 import { getLang, isLang } from '@/lib/i18n/locale';
 import { getDashboardCommon } from '@/i18n/dashboard/common';
 import { getMessages } from '@/i18n/dashboard/messages';
 import { showMessagesChrome } from '@/lib/messagesChrome';
-import { formatDate, formatDateTime, toDate } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
-import { serviceLabelForId } from '@/lib/signupService';
-import { countryName } from '@/lib/countryName';
+import { loadAccountMenuFacts } from '@/lib/accountMenu';
 
 const currentPath = Astro.url.pathname;
 const isActive = (path: string) => currentPath === path;
@@ -44,45 +40,11 @@ const tenantId = session?.tenantId ?? null;
 // hide the nav entry from everyone else so nobody gets a link they cannot open.
 const canTax = tenantHasTaxAccess(tenantId);
 
-// Avatar: use OAuth profile image if available, otherwise pick a random default
-const defaultAvatars = [kingSolomon, minerva];
-const defaultAvatar = defaultAvatars[Math.floor(Math.random() * defaultAvatars.length)];
-
-// Pull last_login, email, and member-since from DB for the account dropdown
-let lastLoginIso: string | null = null;
-let memberSinceIso: string | null = null;
-let dbEmail: string | null = null;
-let alertEmail: string | null = null;
-if (user?.id) {
-  try {
-    const [userRow, memberRow] = await Promise.all([
-      db.execute({ sql: 'SELECT last_login, email, alert_email FROM auth_users WHERE id = ? LIMIT 1', args: [user.id] }),
-      db.execute({ sql: 'SELECT created_at FROM tenant_memberships WHERE user_id = ? ORDER BY created_at ASC LIMIT 1', args: [user.id] }),
-    ]);
-    lastLoginIso = userRow.rows[0] ? String((userRow.rows[0] as any).last_login ?? '') || null : null;
-    dbEmail = userRow.rows[0] ? String((userRow.rows[0] as any).email ?? '') || null : null;
-    alertEmail = userRow.rows[0] ? String((userRow.rows[0] as any).alert_email ?? '') || null : null;
-    memberSinceIso = memberRow.rows[0] ? String((memberRow.rows[0] as any).created_at ?? '') || null : null;
-  } catch { /* non-fatal */ }
-}
-// The product and country of the last sign-in, read on their own, so a database that does not have
-// the two columns yet still shows the rest of the menu.
-let lastLoginPlace: string | null = null;
-if (user?.id) {
-  try {
-    const placeRow = await db.execute({
-      sql: 'SELECT last_login_service, last_login_country FROM auth_users WHERE id = ? LIMIT 1',
-      args: [user.id],
-    });
-    const row = placeRow.rows[0] as any;
-    if (row && (row.last_login_service || row.last_login_country)) {
-      lastLoginPlace = `${serviceLabelForId(row.last_login_service ? String(row.last_login_service) : null)} · ${countryName(row.last_login_country ? String(row.last_login_country) : null)}`;
-    }
-  } catch { /* non-fatal */ }
-}
-
-// Prefer session email, fall back to DB email
-const displayEmail = user?.email || dbEmail;
+// The Account menu's facts (src/lib/accountMenu.ts). The layout also uses the email, for the admin
+// check, and the join date, for Google Analytics' new-account count.
+const accountFacts = await loadAccountMenuFacts(user);
+const displayEmail = accountFacts.email;
+const memberSinceIso = accountFacts.memberSinceIso;
 
 // What Google Analytics may learn about this session, and nothing about who: the owner's own
 // visits are internal, and a membership only minutes old is a new account to count once.
@@ -192,8 +154,6 @@ if (tenantId) {
   } catch { /* non-fatal */ }
 }
 
-const lastLoginDisplay = toDate(lastLoginIso) ? formatDateTime(lastLoginIso, navLang) : null;
-const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) : null;
 ---
 
 <!doctype html>
@@ -324,112 +284,18 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
 						<button type="button" class={`lang-opt ${navLang === 'fr' ? 'active' : ''}`} data-setlang="fr">FR</button>
 					</div>
 
-					<!-- Account dropdown -->
-					<details class="account-menu">
-						<summary class="account-trigger">
-							{user?.image ? (
-								<img class="account-avatar" src={user.image} alt={user.name ?? 'Account'} referrerpolicy="no-referrer" />
-							) : (
-								<img class="account-avatar account-avatar--default" src={defaultAvatar.src} alt="Account" />
-							)}
-							<span class="account-label">{tNav.chrome.account}</span>
-							<span class="account-caret" aria-hidden="true">▾</span>
-						</summary>
-
-						<div class="account-dropdown">
-							<!-- Identity -->
-							<div class="account-identity">
-								{user?.image ? (
-									<img class="account-avatar account-avatar--lg" src={user.image} alt={user.name ?? ''} referrerpolicy="no-referrer" />
-								) : (
-									<img class="account-avatar account-avatar--lg account-avatar--default" src={defaultAvatar.src} alt="Account" />
-								)}
-								<div class="account-info">
-									{user?.name && <p class="account-name">{user.name}</p>}
-									<p class="account-email">{displayEmail ?? '—'}</p>
-								</div>
-							</div>
-
-							<hr class="account-divider" />
-
-							<!-- Meta: email, tenant ID, last login, member since -->
-							<div class="account-meta-block">
-								<div class="account-meta-row">
-									<span class="account-meta-label">{tNav.chrome.accountEmail}</span>
-									<span class="account-meta-value account-meta-email">{displayEmail ?? '—'}</span>
-								</div>
-								<div class="account-meta-row">
-									<span class="account-meta-label">{tNav.chrome.alertEmail}</span>
-									<span id="alert-email-display" class="account-meta-value">
-										{alertEmail
-											? <span id="alert-email-text">{alertEmail}</span>
-											: <em id="alert-email-text" class="account-meta-unset">{tNav.chrome.notSet}</em>
-										}
-										<button type="button" id="alert-email-edit-btn" class="account-inline-edit" title={tNav.chrome.ariaEditAlertEmail} aria-label={tNav.chrome.ariaEditAlertEmail}>✏</button>
-									</span>
-									<form id="alert-email-form" class="alert-email-form" hidden>
-										<input
-											type="email"
-											id="alert-email-input"
-											name="alertEmail"
-											placeholder={displayEmail ?? 'you@example.com'}
-											value={alertEmail ?? ''}
-											autocomplete="email"
-										/>
-										<div class="alert-email-actions">
-											<button type="submit" class="alert-email-save">{tNav.ui.save}</button>
-											<button type="button" id="alert-email-cancel" class="alert-email-cancel">{tNav.ui.cancel}</button>
-										</div>
-									</form>
-								</div>
-								{tenantId && (
-									<div class="account-meta-row">
-										<span class="account-meta-label">{tNav.chrome.tenantId}</span>
-										<span class="account-meta-value">
-											<code>{tenantId.slice(0, 8)}&hellip;</code>
-											<button
-												class="copy-btn"
-												type="button"
-												data-copy={tenantId}
-												aria-label={tNav.chrome.ariaCopyTenantId}
-												title={tNav.chrome.ariaCopyTenantId}
-											>
-												<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-											</button>
-										</span>
-									</div>
-								)}
-								{lastLoginDisplay && (
-									<div class="account-meta-row">
-										<span class="account-meta-label">{tNav.chrome.lastLogin}</span>
-										<span class="account-meta-value">{lastLoginDisplay}{lastLoginPlace ? ` · ${lastLoginPlace}` : ''}</span>
-									</div>
-								)}
-								{memberSinceDisplay && (
-									<div class="account-meta-row">
-										<span class="account-meta-label">{tNav.chrome.memberSince}</span>
-										<span class="account-meta-value">{memberSinceDisplay}</span>
-									</div>
-								)}
-							</div>
-
-							<hr class="account-divider" />
-
-							<a href="/dashboard/billing" class="account-billing-link">{tNav.chrome.billingPlan}</a>
-
-							<hr class="account-divider" />
-
-							<!-- Delete account -->
-							<div class="account-delete-wrap">
-								<button id="delete-account-btn" class="account-delete" type="button">{tNav.chrome.deleteAccount}</button>
-							</div>
-
-							<hr class="account-divider" />
-
-							<!-- Logout: the one logout component -->
-							<LogoutButton class="account-logout" next={logoutRedirect}>{tNav.chrome.logOut}</LogoutButton>
-						</div>
-					</details>
+					<!-- Account menu: the one component every kind of page uses -->
+					<AccountMenu
+						lang={navLang}
+						image={user?.image}
+						name={user?.name}
+						facts={accountFacts}
+						tenantId={tenantId}
+						alertEmail
+						links={[{ href: '/dashboard/billing', label: tNav.chrome.billingPlan }]}
+						canDelete
+						logoutNext={logoutRedirect}
+					/>
 					</div>
 					{isDemo && (
 						<div class="nav-demo-links">
@@ -542,10 +408,6 @@ const memberSinceDisplay = memberSinceIso ? formatDate(memberSinceIso, navLang) 
   helpSending:       tNav.chrome.helpSending,
   helpSend:          tNav.chrome.helpSend,
   helpSendError:     tNav.chrome.helpSendError,
-  deleteConfirm1:    tNav.chrome.deleteConfirm1,
-  deleteConfirm2:    tNav.chrome.deleteConfirm2,
-  deleteFailed:      tNav.chrome.deleteFailed,
-  deleteBillingFailed: tNav.chrome.deleteBillingFailed,
   dateLocale:        navLang === 'es' ? 'es-ES' : navLang === 'fr' ? 'fr-FR' : 'en-US',
 } }}>
 window.__chromeI18n = chromeI18n;
@@ -884,134 +746,6 @@ import { renderMessageList, renderMessageWindow, fill } from '@/lib/messagesInbo
 })();
 </script>
 )}
-
-
-<script>
-	import { copyText } from '@/lib/clipboard';
-	// Copy-to-clipboard for tenant ID button
-	// Attach directly to each button so the click is treated as a user gesture
-	// (document-level delegation can lose transient activation in strict Chrome contexts).
-	function initCopyBtn(btn: HTMLButtonElement) {
-		btn.addEventListener('click', (e) => {
-			e.stopPropagation(); // prevent details from toggling
-			const text = btn.dataset.copy ?? '';
-			if (!text) return;
-
-			const checkmark = `<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
-
-			const showFeedback = () => {
-				const prev = btn.innerHTML;
-				const origTitle = btn.title;
-				btn.classList.add('copied');
-				btn.title = 'Copied!';
-				btn.innerHTML = checkmark;
-				setTimeout(() => {
-					btn.classList.remove('copied');
-					btn.title = origTitle;
-					btn.innerHTML = prev;
-				}, 2000);
-			};
-
-			void copyText(text).then((ok) => {
-				if (!ok) {
-					// No clipboard API, or the browser refused: the older way still works on some pages.
-					const ta = document.createElement('textarea');
-					ta.value = text;
-					ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
-					document.body.appendChild(ta);
-					ta.select();
-					document.execCommand('copy');
-					document.body.removeChild(ta);
-				}
-				showFeedback();
-			});
-		});
-	}
-
-	document.querySelectorAll<HTMLButtonElement>('.copy-btn[data-copy]').forEach(initCopyBtn);
-
-	// ── Alert email inline editor ────────────────────────────────────────────
-	(() => {
-		const editBtn   = document.getElementById('alert-email-edit-btn') as HTMLButtonElement | null;
-		const cancelBtn = document.getElementById('alert-email-cancel')   as HTMLButtonElement | null;
-		const form      = document.getElementById('alert-email-form')     as HTMLFormElement   | null;
-		const display   = document.getElementById('alert-email-display')  as HTMLElement       | null;
-		const input     = document.getElementById('alert-email-input')    as HTMLInputElement  | null;
-
-		if (!editBtn || !form || !display || !input) return;
-
-		editBtn.addEventListener('click', () => {
-			display.hidden = true;
-			form.hidden = false;
-			input.focus();
-		});
-
-		cancelBtn?.addEventListener('click', () => {
-			form.hidden = true;
-			display.hidden = false;
-		});
-
-		form.addEventListener('submit', async (e) => {
-			e.preventDefault();
-			const saveBtn = form.querySelector<HTMLButtonElement>('.alert-email-save');
-			if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving\u2026'; }
-
-			try {
-				const res = await fetch('/api/account/alert-email', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ alertEmail: input.value.trim() }),
-				});
-				const data = await res.json();
-				if (!data.ok) throw new Error(data.error ?? 'Save failed');
-
-				// Update display text without a page reload
-				const textEl = document.getElementById('alert-email-text');
-				if (textEl) {
-					const newVal = data.alertEmail ?? '';
-					if (textEl.tagName === 'EM') {
-						const span = document.createElement('span');
-						span.id = 'alert-email-text';
-						span.textContent = newVal || 'not set';
-						textEl.replaceWith(span);
-					} else {
-						textEl.textContent = newVal || 'not set';
-					}
-				}
-				form.hidden = true;
-				display.hidden = false;
-			} catch (err: any) {
-				alert(err?.message ?? 'Could not save alert email. Please try again.');
-			} finally {
-				if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save'; }
-			}
-		});
-	})();
-</script>
-
-<script>
-	// Delete account
-	document.getElementById('delete-account-btn')?.addEventListener('click', async () => {
-		const i18n = (window as any).__chromeI18n || {};
-		const failed = i18n.deleteFailed || 'Could not delete account. Please try again.';
-		const confirmed = confirm(i18n.deleteConfirm1 || 'Are you sure? This will permanently delete everything you have stored. This cannot be undone.');
-		if (!confirmed) return;
-		const confirmed2 = confirm(i18n.deleteConfirm2 || 'Last chance: all your tins, entries, and subscription data will be permanently and irreversibly deleted. Any paid plan is canceled right away, and you will not be charged again. If you use Verify, your public Claimed and Verified results, your business name, and your agent API keys are removed too. Continue?');
-		if (!confirmed2) return;
-		try {
-			const res = await fetch('/api/account/delete', { method: 'POST' });
-			if (res.ok) {
-				window.location.href = '/login';
-			} else {
-				const d = await res.json().catch(() => ({}));
-				// The paid plan could not be canceled, so nothing was deleted (api/account/delete).
-				alert((d.code === 'billing_cancel_failed' && i18n.deleteBillingFailed) || (d.error ?? failed));
-			}
-		} catch {
-			alert(failed);
-		}
-	});
-</script>
 
 <script>
 	// Dashboard language switcher — set the almstins-lang cookie and reload.
