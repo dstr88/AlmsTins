@@ -94,6 +94,10 @@
 	backdrop-filter: blur(16px);
 	z-index: 100;
 	animation: dropdown-in 0.15s ease;
+	/* The header is sticky, so the page can't scroll the card into view; it scrolls itself. */
+	max-height: calc(100dvh - 7rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 @keyframes dropdown-in {
