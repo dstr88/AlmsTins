@@ -70,6 +70,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: st.row ? [st.row] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: st.trackerCustomer ? [{ stripe_customer_id: st.trackerCustomer }] : [], rowsAffected: 0 };
       }

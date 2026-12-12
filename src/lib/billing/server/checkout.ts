@@ -19,6 +19,9 @@ export interface CheckoutSpec {
   adjustableQuantity?: { minimum: number; maximum: number };
   /** Show Stripe's "Add promotion code" box. Codes themselves are made in the Stripe dashboard. */
   promotionCodes: boolean;
+  /** A coupon applied to the subscription at checkout (Verify's founding price). Stripe takes a
+   *  coupon or the promotion code box, never both, so a coupon hides the box. */
+  coupon?: string;
   successPath: string;
   cancelPath: string;
 }
@@ -40,7 +43,7 @@ export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise
   const session = await stripe.checkout.sessions.create({
     ...managedPayments,
     mode: 'subscription',
-    ...(spec.promotionCodes ? { allow_promotion_codes: true } : {}),
+    ...(spec.coupon ? { discounts: [{ coupon: spec.coupon }] } : spec.promotionCodes ? { allow_promotion_codes: true } : {}),
     customer: customer ?? undefined,
     customer_email: customer ? undefined : email,
     line_items: [{

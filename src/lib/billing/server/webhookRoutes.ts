@@ -6,6 +6,7 @@
 import type Stripe from 'stripe';
 import { handleReceivablesEvent, isReceivablesEvent } from '@/lib/receivables/server/billing';
 import { handleAgenticsEvent, isAgenticsEvent } from './agentics';
+import { handleVerifyEvent, isVerifyEvent } from './verify';
 
 export interface ProductEvents {
   tag: string;
@@ -17,4 +18,5 @@ export interface ProductEvents {
 export const OTHER_PRODUCT_EVENTS: readonly ProductEvents[] = [
   { tag: 'receivables', owns: isReceivablesEvent, handle: handleReceivablesEvent },
   { tag: 'agentics', owns: isAgenticsEvent, handle: handleAgenticsEvent },
+  { tag: 'verify', owns: isVerifyEvent, handle: handleVerifyEvent },
 ];

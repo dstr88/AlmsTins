@@ -87,6 +87,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: wh.customer ? [{ status: 'active', stripe_customer_id: wh.customer, stripe_subscription_id: null }] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: [], rowsAffected: 0 };
       }
