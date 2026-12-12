@@ -48,7 +48,7 @@ describe('the Messages pill and dialog copy exist in EN, ES and FR', () => {
 	it('the three locales label exactly the kinds the writer records, no more (the monthly digest is not an email)', () => {
 		const keys = (t: typeof msgEn) => Object.keys(t.kinds).sort();
 		const recorded = [...Object.values(MESSAGE_KINDS)].sort();
-		expect(recorded).toHaveLength(11);
+		expect(recorded).toHaveLength(12);
 		expect(keys(msgEn)).toEqual(recorded);
 		expect(keys(msgEs)).toEqual(recorded);
 		expect(keys(msgFr)).toEqual(recorded);

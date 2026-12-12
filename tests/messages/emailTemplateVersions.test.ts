@@ -9,6 +9,7 @@ import * as health from '../../src/i18n/emails/healthAlert';
 import * as price from '../../src/i18n/emails/priceAlert';
 import * as promo from '../../src/i18n/emails/promoExpiry';
 import * as verify from '../../src/i18n/emails/verifyAlert';
+import * as verifyPlanNotice from '../../src/i18n/emails/verifyPlanNotice';
 import * as agent from '../../src/i18n/emails/agentReport';
 import * as agentics from '../../src/i18n/emails/agenticsWelcome';
 import * as subscription from '../../src/i18n/emails/subscriptionWelcome';
@@ -82,6 +83,11 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 		LANGS.flatMap((lang) => onboarding.onboardingLocales[lang].emails.map((_, i) => renderDrip(onboarding.onboardingLocales[lang], i + 1, APP, `${APP}/api/email/unsubscribe?token=t`))),
 	[business.BUSINESS_DRIP_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => business.businessLocales[lang].emails.map((_, i) => renderDrip(business.businessLocales[lang], i + 1, APP, `${APP}/api/email/unsubscribe?token=t`))),
+	[verifyPlanNotice.VERIFY_PLAN_NOTICE_TEMPLATE_VERSION]: () =>
+		LANGS.flatMap((lang) => [0, 7, 13].flatMap((day) => [
+			verifyPlanNotice.getVerifyPlanNotice(lang).render({ day, planName: 'Free', limits: { address: 2, qr: 1, total: null }, held: 7, pauseOn: '2026-12-15', appBase: APP }),
+			verifyPlanNotice.getVerifyPlanNotice(lang).render({ day, planName: 'Business', limits: { address: null, qr: null, total: 10 }, held: 12, pauseOn: '2026-12-15', appBase: APP }),
+		])),
 	[verifyWelcome.VERIFY_WELCOME_DRIP_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => verifyWelcome.verifyWelcomeLocales[lang].emails.map((_, i) => renderDrip(verifyWelcome.verifyWelcomeLocales[lang], i + 1, APP, `${APP}/api/email/unsubscribe?token=t`))),
 };
@@ -97,7 +103,7 @@ describe('account message template versions move with their wording', () => {
 		// The receivables kinds are not recorded in account_messages (their own notice log), so every kind maps to a version here.
 		expect(Object.keys(MESSAGE_KINDS).sort()).toEqual([
 			'aave_health', 'aave_liquidation', 'agent_alert', 'agent_digest', 'agentics_opening', 'agentics_welcome',
-			'campaign_drip', 'price_alert', 'promo_expiry', 'subscription_welcome', 'verify_alert',
+			'campaign_drip', 'price_alert', 'promo_expiry', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
 		]);
 	});
 
@@ -109,6 +115,7 @@ describe('account message template versions move with their wording', () => {
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
 			'verify-alert/1': 'bae3925992d33023',
+			'verify-plan-notice/1': '180c615ff0e50563',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',
 			'agentics-welcome/2': '8aa49750f8c6926d',

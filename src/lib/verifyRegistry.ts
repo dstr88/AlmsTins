@@ -116,6 +116,11 @@ export interface Destination {
    *  flip (claimStateElsewhere) or by the platform's pull (verifyMirrorGuard.ts), cleared by the
    *  watchman's sweep once no platform lists it. Never on a public answer. */
   platformListedAt: string | null;
+  /** When it was paused because the account's plan ended (src/lib/verifyPlanEnd.ts), or null. A
+   *  paused destination keeps its claim and proof but no public read shows it. Never on a public answer. */
+  pausedAt: string | null;
+  /** When the merchant picked it to stay through a plan's end, or null. Never on a public answer. */
+  keepAt: string | null;
   /** Owner's dashboard only (listDestinationsForOwner): the claim was made under the old,
    *  unbound self-send rule and needs the satoshi test again before a domain can anchor it.
    *  Never on a public answer. */
@@ -125,7 +130,7 @@ export interface Destination {
 /** The columns mapRow reads. */
 const DEST_COLS = `id, kind, rail, value, label, display_hint, proof_method, proof_status, proof_domain,
   domain_anchored_at, last_confirmed_at, registered_at, proven_at, monitor_url, monitor_status, monitor_checked_at,
-  platform_listed_at`;
+  platform_listed_at, paused_at, keep_at`;
 
 const ENSURE_SQL = `
   CREATE TABLE IF NOT EXISTS verify_destinations (
@@ -346,6 +351,28 @@ export const PLATFORM_LISTED_DDL: readonly string[] = [
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS platform_listed_at TEXT`,
 ];
 
+// When a plan ends (src/lib/verifyPlanEnd.ts): paused_at is set on a destination over the smaller
+// plan's limits once the 14-day notice has run, and keep_at when the merchant picks it to stay.
+// On verify_subscriptions, ended_at is the day the notice started, pause_on the day it ends and
+// notice_sent the notice emails already sent. Lazy here; durable in
+// migrations-pg/0089_verify_plan_end.sql, the two kept identical by tests/verify/planEnd.test.ts.
+export const PLAN_END_DDL: readonly string[] = [
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS paused_at TEXT`,
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS keep_at TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS ended_at TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS pause_on TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS notice_sent TEXT`,
+];
+
+/**
+ * The one condition every public read of verify_destinations carries: a paused destination is
+ * not shown. It reads like one nobody registered (no badge, `unknown` from the agent check), never
+ * as a warning. The claim reads (claimStateElsewhere, provenByAnotherAccount, the mirror guard)
+ * leave it out on purpose: a paused value stays claimed, so nobody else can take it.
+ * tests/verify/planEnd.test.ts fails if a public lookup drops it.
+ */
+export const NOT_PAUSED = 'paused_at IS NULL';
+
 let ensured = false;
 export async function ensureVerifyTables(): Promise<void> {
   if (ensured) return;
@@ -369,6 +396,10 @@ export async function ensureVerifyTables(): Promise<void> {
   for (const sql of PLATFORM_LISTED_DDL) {
     try { await db.execute({ sql, args: [] }); }
     catch (e) { console.error('[verify] platform_listed_at column not applied:', e); }
+  }
+  for (const sql of PLAN_END_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] plan-end column not applied:', e); }
   }
   // Caches the last successfully decrypted + challenge-matched roster (addresses + labels),
   // encrypted to the roster key exactly like the published file (sealRosterCache), never as
@@ -430,6 +461,8 @@ function mapRow(r: any): Destination {
     monitorStatus: r.monitor_status ? String(r.monitor_status) : null,
     monitorCheckedAt: r.monitor_checked_at ? String(r.monitor_checked_at) : null,
     platformListedAt: r.platform_listed_at ? String(r.platform_listed_at) : null,
+    pausedAt: r.paused_at ? String(r.paused_at) : null,
+    keepAt: r.keep_at ? String(r.keep_at) : null,
   };
 }
 
@@ -1067,7 +1100,7 @@ export async function listMonitoredDestinations(): Promise<MonitorTarget[]> {
   const res = await db.execute({
     sql: `SELECT tenant_id, id, kind, rail, value, label, monitor_url
           FROM verify_destinations
-          WHERE monitor_url IS NOT NULL AND proof_status = 'proven'`,
+          WHERE monitor_url IS NOT NULL AND proof_status = 'proven' AND ${NOT_PAUSED}`,
     args: [],
   });
   return (res.rows as any[]).map((r) => ({

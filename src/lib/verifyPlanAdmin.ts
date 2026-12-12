@@ -10,12 +10,17 @@
  * id. Free does not delete the row: it marks it `canceled`, so the note and the day of the change
  * stay on record. The owner's own account is refused; it has no limit and a row would change
  * nothing. Which plan a row reads as is decided in ./verifyEntitlements.ts, not here.
+ *
+ * Every change is followed by the plan-end check (./verifyPlanEnd.ts): moving an account to a plan
+ * smaller than what it holds starts the 14-day notice, and moving it to one that holds everything
+ * ends a notice and restores what was paused.
  */
 import { db } from '@/lib/db';
 import { isOwner } from '@/lib/owner';
 import { ensureVerifyTables } from './verifyRegistry';
 import { isLiveVerifySubscription } from './verifyEntitlements';
 import { VERIFY_PLANS, VERIFY_PLAN_ORDER, isVerifyPaidPlan, type VerifyPlanId } from './verifyPlans';
+import { reconcileVerifyPlan, type ReconcileOutcome } from './verifyPlanEnd';
 
 /** The longest note a plan row holds. */
 export const VERIFY_PLAN_NOTE_MAX = 500;
@@ -57,6 +62,8 @@ export type SetVerifyPlanResult =
       previous: VerifyPlanPrevious | null;
       /** False when the account was already on Free and nothing was written. */
       changed: boolean;
+      /** What the plan-end check did after the change (./verifyPlanEnd.ts). */
+      planEnd: ReconcileOutcome;
     }
   | { ok: false; error: VerifyPlanAdminError };
 
@@ -74,6 +81,8 @@ export interface VerifyPlanListRow extends VerifyPlanAccount {
   readsAs: string;
   /** How many destinations the account holds. */
   destinations: number;
+  /** The day the destinations over the plan's limits pause (or paused), when a notice is running. */
+  pauseOn: string | null;
 }
 
 const str = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v));
@@ -180,13 +189,13 @@ export async function setVerifyPlan(input: SetVerifyPlanInput): Promise<SetVerif
   if (!isVerifyPaidPlan(plan)) {
     // Free is "no live row". An account with no row, or one already canceled, is there already.
     if (!previous || previous.status === 'canceled') {
-      return { ok: true, account, plan: 'free', status: previous?.status ?? 'none', paidThrough: null, previous, changed: false };
+      return { ok: true, account, plan: 'free', status: previous?.status ?? 'none', paidThrough: null, previous, changed: false, planEnd: await reconcileVerifyPlan(account.tenantId) };
     }
     await db.execute({
       sql: `UPDATE verify_subscriptions SET status = ?, note = ?, set_by = ?, updated_at = ? WHERE tenant_id = ?`,
       args: ['canceled', note || null, input.setBy, now, account.tenantId],
     });
-    return { ok: true, account, plan: 'free', status: 'canceled', paidThrough: null, previous, changed: true };
+    return { ok: true, account, plan: 'free', status: 'canceled', paidThrough: null, previous, changed: true, planEnd: await reconcileVerifyPlan(account.tenantId) };
   }
 
   // The Stripe ids are left as they are: a plan set by hand does not touch a subscription's link.
@@ -198,14 +207,14 @@ export async function setVerifyPlan(input: SetVerifyPlanInput): Promise<SetVerif
             updated_at = excluded.updated_at`,
     args: [account.tenantId, plan, 'active', paidThrough || null, note || null, input.setBy, now],
   });
-  return { ok: true, account, plan, status: 'active', paidThrough: paidThrough || null, previous, changed: true };
+  return { ok: true, account, plan, status: 'active', paidThrough: paidThrough || null, previous, changed: true, planEnd: await reconcileVerifyPlan(account.tenantId) };
 }
 
 /** Every account with a plan row, newest change first, with what each row means today. */
 export async function listVerifyPlans(): Promise<VerifyPlanListRow[]> {
   await ensureVerifyTables();
   const r = await db.execute({
-    sql: `SELECT tenant_id, plan, status, paid_through, note, set_by, created_at, updated_at
+    sql: `SELECT tenant_id, plan, status, paid_through, note, set_by, created_at, updated_at, pause_on
             FROM verify_subscriptions
            ORDER BY COALESCE(updated_at, created_at) DESC
            LIMIT ?`,
@@ -244,6 +253,7 @@ export async function listVerifyPlans(): Promise<VerifyPlanListRow[]> {
       live,
       readsAs: live && isVerifyPaidPlan(plan) ? VERIFY_PLANS[plan].name : VERIFY_PLANS.free.name,
       destinations: counts.get(tenantId) ?? 0,
+      pauseOn: str(row.pause_on),
     };
   });
 }

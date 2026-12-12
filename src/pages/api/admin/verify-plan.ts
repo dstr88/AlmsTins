@@ -14,6 +14,9 @@
  * the row and marks it canceled; an account already on Free answers `changed: false` and nothing
  * is written. The owner's own account is refused (409 `owner_account`): it has no limit.
  *
+ * A move to a plan smaller than what the account holds starts the 14-day notice (src/lib/verifyPlanEnd.ts)
+ * and sends its first email at once; `planEnd` in the answer says what the check did.
+ *
  * Every change writes one line in admin_activity_log under the account's tenant id: the plan, the
  * status and what the row said before. The line carries no email and no note; the note stays on
  * the row. The rules are in src/lib/verifyPlanAdmin.ts.
@@ -23,6 +26,7 @@ import { requireAdminSession } from '@/lib/adminGuard';
 import { logActivity } from '@/lib/activityLog';
 import { json } from '@/lib/http';
 import { listVerifyPlans, setVerifyPlan, type VerifyPlanAdminError } from '@/lib/verifyPlanAdmin';
+import { sendDueVerifyPlanNotice } from '@/lib/verifyPlanEnd';
 import { VERIFY_PLANS } from '@/lib/verifyPlans';
 
 export const prerender = false;
@@ -81,6 +85,13 @@ export const POST: APIRoute = async ({ request }) => {
     });
     if (!result.ok) return json({ ok: false, error: result.error }, ERROR_STATUS[result.error], { noStore: true });
 
+    // The notice's first email goes out now rather than at the next cron run. A failed send is
+    // recorded in account_messages and never fails the change.
+    if (result.planEnd === 'notice_started') {
+      try { await sendDueVerifyPlanNotice(result.account.tenantId); }
+      catch (err) { console.error('[admin] verify plan notice not sent', { name: String((err as { name?: unknown })?.name ?? 'Error') }); }
+    }
+
     if (result.changed) {
       logActivity(result.account.tenantId, 'verify_plan_set', `Verify plan set to ${VERIFY_PLANS[result.plan].name}`, {
         plan: result.plan,
@@ -98,6 +109,7 @@ export const POST: APIRoute = async ({ request }) => {
       status: result.status,
       paidThrough: result.paidThrough,
       changed: result.changed,
+      planEnd: result.planEnd,
     }, 200, { noStore: true });
   } catch (err) {
     console.error('[admin] verify plan set failed', { name: String((err as { name?: unknown })?.name ?? 'Error') });

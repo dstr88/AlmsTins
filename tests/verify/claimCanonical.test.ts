@@ -132,7 +132,7 @@ vi.mock('@/lib/db', () => {
       return { rows: store.rows.filter((r) => r.kind === 'address' && r.proof_status === 'proven' && r.tenant_id !== tenant && r.value.toLowerCase() === folded).map((r) => ({ value: r.value })) };
     }
     if (sql.startsWith('SELECT tenant_id, rail, value,')
-      && sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)")) {
+      && sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
       const [exact, folded] = args as string[];
       const rows = store.rows.filter((r) => r.kind === 'address' && r.proof_status === 'proven'
         && (r.value === exact || r.value.toLowerCase() === folded));

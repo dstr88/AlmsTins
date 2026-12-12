@@ -42,6 +42,8 @@ export const VERIFY_PLANS_COPY = {
 	noEmail: 'no member',
 	noEndDate: 'no end date',
 	destinationsOf: '{n} of {total}',
+	/** Beside the count while a plan-end notice runs: the day the destinations over the limits pause. */
+	pausesOn: 'pauses {date}',
 	loading: 'Loading',
 	empty: 'No account has a plan row yet, so every account is on Free.',
 	loadFailed: 'Could not load the plans.',

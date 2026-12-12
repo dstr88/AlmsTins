@@ -82,6 +82,8 @@ export const MESSAGE_KINDS = {
 	promo_expiry: 'promo_expiry',
 	/** Verify watchman alert (a lapse, a swap, a conflict); ref "<alert kind>:<domain>". */
 	verify_alert: 'verify_alert',
+	/** Verify plan-end notice (day 0, 7 or 13 of the 14 days); ref "<day the notice started>:day<n>". */
+	verify_plan_notice: 'verify_plan_notice',
 	/** One step of an email series (onboarding, business, verify-welcome); ref "<campaign>:<step>". */
 	campaign_drip: 'campaign_drip',
 	/** The Agent Vault's daily or weekly digest; ref the period key. */

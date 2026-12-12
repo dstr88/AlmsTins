@@ -280,7 +280,7 @@ const en: VerifyBusinessCopy = {
       items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Not sold online: ask by email'],
       cta: 'Ask by email',
     },
-    note: 'A destination is one wallet address, or one payment QR or link. To move to Business or Pro, write to {email}.',
+    note: 'A destination is one wallet address, or one payment QR or link. To move to Business or Pro, write to {email}. When a paid plan ends, you get two weeks\' notice by email. Then the destinations over the smaller plan\'s limits are paused: they keep their proof but are not shown as verified, until a paid plan restores them.',
     pricesLink: 'All Almstins prices',
   },
   closing: {
@@ -465,7 +465,7 @@ const es: VerifyBusinessCopy = {
       items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'No se vende en línea: pídelo por correo'],
       cta: 'Pedir por correo',
     },
-    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Para pasar a Business o Pro, escribe a {email}.',
+    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Para pasar a Business o Pro, escribe a {email}. Cuando termina un plan de pago, recibes dos semanas de aviso por correo. Después, los destinos que superan los límites del plan menor se pausan: conservan su prueba pero no se muestran como verificados, hasta que un plan de pago los restablece.',
     pricesLink: 'Todos los precios de Almstins',
   },
   closing: {
@@ -650,7 +650,7 @@ const fr: VerifyBusinessCopy = {
       items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Pas de vente en ligne : demandez par e-mail'],
       cta: 'Demander par e-mail',
     },
-    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Pour passer à Business ou Pro, écrivez à {email}.',
+    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Pour passer à Business ou Pro, écrivez à {email}. Quand un forfait payant prend fin, vous recevez un préavis de deux semaines par e-mail. Ensuite, les destinations au-delà des limites du forfait inférieur sont mises en pause : elles gardent leur preuve mais ne sont plus affichées comme vérifiées, jusqu\'à ce qu\'un forfait payant les rétablisse.',
     pricesLink: 'Tous les tarifs Almstins',
   },
   closing: {

@@ -21,6 +21,7 @@ import { takeCarriedDestination } from '@/lib/carriedDestination';
 import { VerifyFirstRun } from './FirstRunCard';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
+import { PlanNotice, KeepRow, type PlanNoticeView } from './PlanNotice';
 
 type ProofStatus = 'unproven' | 'proven' | 'lapsed' | 'revoked';
 interface Destination {
@@ -45,6 +46,19 @@ interface Destination {
   /** The claim was made under the old self-send check: the satoshi test must be taken again
    *  (on this row) before a domain can verify it. The account's own view only. */
   needsReproof?: boolean;
+  /** Paused because the account's plan ended (src/lib/verifyPlanEnd.ts): not shown as verified. */
+  pausedAt?: string | null;
+  /** Picked by the merchant to stay through a plan's end. */
+  keepAt?: string | null;
+}
+
+/** What a row needs to offer the Keep box while a plan-end notice runs. */
+interface KeepProps {
+  notice: PlanNoticeView;
+  all: Destination[];
+  limits: PlanLimits;
+  busy: boolean;
+  onKeep: (ids: string[]) => void;
 }
 
 const ADDRESS_RAILS: readonly string[] = VERIFY_ADDRESS_RAILS;
@@ -132,6 +146,8 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [limits, setLimits] = useState<PlanLimits>(LIMITS);
   const [planName, setPlanName] = useState('');
+  const [notice, setNotice] = useState<PlanNoticeView | null>(null);
+  const [keepBusy, setKeepBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -149,6 +165,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
         setLoaded(true);
         if (data.limits) setLimits({ address: data.limits.address ?? null, qr: data.limits.qr ?? null, total: data.limits.total ?? null });
         if (data.plan?.name) setPlanName(String(data.plan.name));
+        setNotice(data.notice ?? null);
         setError(null);
       }
       else setError(t.loadError);
@@ -159,6 +176,23 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
     }
   }
   useEffect(() => { void load(); }, []);
+
+  // The merchant's pick of what stays through a plan's end (src/pages/api/verify/plan-keep.ts).
+  async function keep(ids: string[]) {
+    setKeepBusy(true);
+    try {
+      const res = await fetch('/api/verify/plan-keep', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!data.ok) setError(t.keepError);
+      await load();
+    } catch {
+      setError(t.keepError);
+    } finally {
+      setKeepBusy(false);
+    }
+  }
 
   // What the visitor checked on the public Verify page before signing in (Verify first run,
   // Part D; src/lib/carriedDestination.ts). Read once and removed from the browser in the same
@@ -188,6 +222,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
     <VerifyDashboardView
       t={t} isDemo={isDemo} entitiesApproved={entitiesApproved} firstRun={firstRun}
       destinations={destinations} limits={limits} planName={planName} loading={loading} error={error}
+      notice={notice} keepBusy={keepBusy} onKeep={keep}
       firstId={firstId} proveRequest={proveRequest} carried={carried}
       onChange={load} onRegisteredFirst={registeredFirst}
       onStartProof={(method) => { if (firstId) setProveRequest({ id: firstId, method, n: Date.now() }); }}
@@ -202,10 +237,13 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
  */
 export function VerifyDashboardView({
   t, isDemo = false, entitiesApproved = false, firstRun, destinations, limits, planName, loading, error,
+  notice = null, keepBusy = false, onKeep = () => {},
   firstId = null, proveRequest = null, carried = null, onChange, onRegisteredFirst, onStartProof,
 }: {
   t: VerifyDashboardLocale; isDemo?: boolean; entitiesApproved?: boolean; firstRun: boolean;
   destinations: Destination[]; limits: PlanLimits; planName: string; loading: boolean; error: string | null;
+  /** The plan-end notice, while one runs (src/lib/verifyPlanEnd.ts). */
+  notice?: PlanNoticeView | null; keepBusy?: boolean; onKeep?: (ids: string[]) => void;
   firstId?: string | null; proveRequest?: ProveRequest | null;
   /** What the visitor checked on the public Verify page before signing in; the first-run card starts with it. */
   carried?: string | null;
@@ -230,6 +268,9 @@ export function VerifyDashboardView({
   }
 
   const first = firstId ? destinations.find(d => d.id === firstId) ?? null : null;
+  const keepProps: KeepProps | null = notice && !isDemo
+    ? { notice, all: destinations, limits, busy: keepBusy, onKeep }
+    : null;
   const guide = first
     ? proveGuideFor({ kind: first.kind, proofStatus: first.proofStatus, verified: isCurrentlyVerified(first) })
     : null;
@@ -249,14 +290,16 @@ export function VerifyDashboardView({
 
       {error && <div className="vd__error">{error}</div>}
 
+      {notice && !isDemo && <PlanNotice t={t} notice={notice} planName={planName} limits={limits} held={destinations.length} />}
+
       {!loading && destinations.length > 0 && !isDemo && <AlertEmailRow t={t} />}
       {!loading && destinations.length > 0 && <VerifySign t={t} />}
 
       <DestSection title={t.addressesTitle} kind="address" limit={limits.address}
-        full={planFull} limitText={limitText('address')}
+        full={planFull} limitText={limitText('address')} keep={keepProps}
         items={addresses} loading={loading} onChange={onChange} t={t} isDemo={isDemo} proveRequest={proveRequest} />
       <DestSection title={t.qrTitle} kind="qr" limit={limits.qr}
-        full={planFull} limitText={limitText('qr')}
+        full={planFull} limitText={limitText('qr')} keep={keepProps}
         items={qrs} loading={loading} onChange={onChange} t={t} isDemo={isDemo} />
 
       {isDemo ? <HowToAdd t={t} /> : <EntitiesSection t={t} approved={entitiesApproved} />}
@@ -574,8 +617,10 @@ function EntityCard({ e, t, onChange, approved }: {
   );
 }
 
-function DestSection({ title, kind, limit, full, limitText, items, loading, onChange, t, isDemo, proveRequest = null }: {
+function DestSection({ title, kind, limit, full, limitText, keep = null, items, loading, onChange, t, isDemo, proveRequest = null }: {
   title: string; kind: 'address' | 'qr'; limit: number | null; full: boolean; limitText: string;
+  /** While a plan-end notice runs: each row gets the Keep box (PlanNotice.tsx). */
+  keep?: KeepProps | null;
   items: Destination[]; loading: boolean; onChange: () => void; t: VerifyDashboardLocale; isDemo?: boolean;
   proveRequest?: ProveRequest | null;
 }) {
@@ -589,10 +634,15 @@ function DestSection({ title, kind, limit, full, limitText, items, loading, onCh
         <span className="vd-sec__count">{limit === null ? items.length : `${items.length} / ${limit}`}</span>
       </div>
       <div className="vd-list">
-        {items.map(d => (
-          <DestRow key={d.id} d={d} onChange={onChange} t={t} isDemo={isDemo}
-            proveRequest={proveRequest?.id === d.id ? proveRequest : null} />
-        ))}
+        {items.map(d => {
+          const row = (
+            <DestRow key={d.id} d={d} onChange={onChange} t={t} isDemo={isDemo}
+              proveRequest={proveRequest?.id === d.id ? proveRequest : null} />
+          );
+          return keep
+            ? <KeepRow key={d.id} t={t} item={d} all={keep.all} limits={keep.limits} busy={keep.busy} onKeep={keep.onKeep}>{row}</KeepRow>
+            : row;
+        })}
         {!loading && items.length === 0 && (
           <div className="vd-empty">
             <div className="vd-empty__icon" aria-hidden="true">

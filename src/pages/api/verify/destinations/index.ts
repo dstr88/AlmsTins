@@ -2,13 +2,15 @@
  * GET  /api/verify/destinations  — list the tenant's registered Destinations (with the
  *                                  owner-only needsReproof flag; see listDestinationsForOwner)
  *                                  the plan the account is on (id and name) and its limits:
- *                                  per kind, and in total over both kinds (verifyEntitlements.ts)
+ *                                  per kind, and in total over both kinds (verifyEntitlements.ts),
+ *                                  and the plan-end notice when one is running (verifyPlanEnd.ts)
  * POST /api/verify/destinations  — register a new Destination (capped by the plan; 403 limit_reached)
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { listDestinationsForOwner, createDestination } from '@/lib/verifyRegistry';
 import { getVerifyEntitlements } from '@/lib/verifyEntitlements';
+import { getVerifyPlanNotice } from '@/lib/verifyPlanEnd';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -16,9 +18,10 @@ export const prerender = false;
 export const GET: APIRoute = async ({ request }) => {
   const session = await requireTenantSession(request);
   if (!session) return json({ ok: false }, 401);
-  const [destinations, entitlements] = await Promise.all([
+  const [destinations, entitlements, notice] = await Promise.all([
     listDestinationsForOwner(session.tenantId),
     getVerifyEntitlements(session.tenantId),
+    getVerifyPlanNotice(session.tenantId),
   ]);
   // The plan and its caps (null: no limit), so the dashboard words the same rule the write enforces.
   return json({
@@ -26,6 +29,7 @@ export const GET: APIRoute = async ({ request }) => {
     destinations,
     plan: { id: entitlements.plan, name: entitlements.label },
     limits: entitlements.limits,
+    notice,
   });
 };
 
