@@ -95,6 +95,8 @@ export interface VerifyCopy {
     dnsDemo: { watchLabel: string; label: string; hint: string };
     scan: { badge: string; title: string; body: string; cta: string };
     login: { heading: string; body: string; button: string };
+    /** A signed-in visitor's words in place of the sign-in prompts. {email} is the account's address. */
+    signedIn: { cta: string; agentKeys: string; heading: string; body: string; button: string };
     /** Under the Domain-verified tile's button: a pointer to the business page (its href comes from src/lib/verifyBusinessHref.ts). */
     businessLine: { text: string; link: string };
   };
@@ -226,6 +228,13 @@ const en: VerifyCopy = {
       heading: 'One login for all three',
       body: 'New here? Google, GitHub, or an email link creates your free account. No card, no wallet connection.',
       button: 'Log in to get started',
+    },
+    signedIn: {
+      cta: 'Open your dashboard',
+      agentKeys: 'Open your agent keys',
+      heading: 'You’re signed in',
+      body: 'Signed in as {email}.',
+      button: 'Open your dashboard',
     },
   },
   problem: {
@@ -430,6 +439,13 @@ const es: VerifyCopy = {
       body: '¿Eres nuevo? Google, GitHub o un enlace por email crean tu cuenta gratuita. Sin tarjeta, sin conectar la billetera.',
       button: 'Inicia sesión para empezar',
     },
+    signedIn: {
+      cta: 'Abrir tu panel',
+      agentKeys: 'Abrir tus claves de agente',
+      heading: 'Sesión iniciada',
+      body: 'Cuenta: {email}.',
+      button: 'Abrir tu panel',
+    },
   },
   problem: {
     heading: 'El problema',
@@ -632,6 +648,13 @@ const fr: VerifyCopy = {
       heading: 'Une seule connexion pour les trois',
       body: 'Nouveau ? Google, GitHub ou un lien par e-mail crée votre compte gratuit. Sans carte, sans connexion de portefeuille.',
       button: 'Connectez-vous pour commencer',
+    },
+    signedIn: {
+      cta: 'Ouvrir votre tableau de bord',
+      agentKeys: 'Ouvrir vos clés d’agent',
+      heading: 'Session ouverte',
+      body: 'Compte : {email}.',
+      button: 'Ouvrir votre tableau de bord',
     },
   },
   problem: {

@@ -54,6 +54,8 @@ export interface DashboardCommon {
     lastLogin: string;
     memberSince: string;
     billingPlan: string;
+    /** On a public page's Account menu: the link back into the account. */
+    yourDashboard: string;
     deleteAccount: string;
     logOut: string;
     /** aria-labels */
@@ -139,6 +141,7 @@ const en: DashboardCommon = {
     lastLogin: 'Last login',
     memberSince: 'Member since',
     billingPlan: 'Billing & Plan',
+    yourDashboard: 'Your dashboard',
     deleteAccount: 'Delete my account',
     logOut: 'Log out',
     ariaEditAlertEmail: 'Edit alert email',
@@ -214,6 +217,7 @@ const es: DashboardCommon = {
     lastLogin: "Último acceso",
     memberSince: "Miembro desde",
     billingPlan: "Facturación y plan",
+    yourDashboard: "Tu panel",
     deleteAccount: "Eliminar mi cuenta",
     logOut: "Cerrar sesión",
     ariaEditAlertEmail: "Editar correo de alertas",
@@ -289,6 +293,7 @@ const fr: DashboardCommon = {
     lastLogin: "Dernière connexion",
     memberSince: "Membre depuis",
     billingPlan: "Facturation et plan",
+    yourDashboard: "Votre tableau de bord",
     deleteAccount: "Supprimer mon compte",
     logOut: "Se déconnecter",
     ariaEditAlertEmail: "Modifier l'e-mail d'alerte",

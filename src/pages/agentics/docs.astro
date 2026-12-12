@@ -36,8 +36,15 @@ import AnswerCards from '@/components/docs/AnswerCards.astro';
 import DocsFaq from '@/components/docs/DocsFaq.astro';
 import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
 
 export const prerender = false;
+
+// Signed in (src/lib/visitor.ts): the Account menu above the header, and Get started opens the agent
+// keys instead of the sign-in.
+const visitor = await readVisitor(Astro);
+const AGENT_KEYS_HREF = '/verify/agent-keys';
 
 const ANSWERS = [
   {
@@ -155,6 +162,11 @@ const FAQ = [
     <meta name="description" content="One GET before your agent authorizes a payment: does the business you intend to pay vouch for this destination? Proceed only when status is proven, level is verified, and you passed expect. Hold everything else for a human." />
   </Fragment>
 
+  {visitor.signedIn && (
+    <div class="apidocs__account">
+      <VisitorAccount visitor={visitor} dashboardHref="/dashboard/agentics" planHref="/agentics/account" />
+    </div>
+  )}
   <header>
     <div class="eyebrow">Almstins Verify · for agent builders</div>
     <h1>Call this before you authorize.</h1>
@@ -173,7 +185,9 @@ const FAQ = [
         Free and anonymous to try — 30 checks a minute, no login. Building a
         fleet? Mint your own key with one DNS record for 300 a minute.
       </p>
-      <a class="hero-tile__cta" href="/verify/login?next=/verify/agent-keys">Log in to get started <span aria-hidden="true">→</span></a>
+      {visitor.signedIn
+        ? <a class="hero-tile__cta" href={AGENT_KEYS_HREF}>Open your agent keys <span aria-hidden="true">→</span></a>
+        : <a class="hero-tile__cta" href={`/verify/login?next=${AGENT_KEYS_HREF}`}>Log in to get started <span aria-hidden="true">→</span></a>}
     </div>
     <div class="hero-tile">
       <h2 class="hero-tile__title">How this works</h2>

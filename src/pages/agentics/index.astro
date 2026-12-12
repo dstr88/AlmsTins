@@ -27,8 +27,8 @@ import Analytics from '@/components/Analytics.astro';
 import { agenticsCopy } from '@/i18n/agentics';
 import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { cleanSource, signupHref } from '@/lib/agenticsSource';
-import { hasAccount } from '@/lib/agenticsAccountEntry';
-import { requireTenantSession } from '@/lib/requireTenantSession';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
 import { OG_AGENTICS_CARD } from '@/lib/ogCards';
 
 export const prerender = false;
@@ -37,9 +37,10 @@ export const prerender = false;
 const t = agenticsCopy(AGENTICS_VAULT_PUBLIC);
 const l = t.landing;
 const signup = signupHref(cleanSource(Astro.url.searchParams.get('src')));
-const session = await requireTenantSession(Astro.request).catch(() => null);
-const member = hasAccount(session);
-if (member) Astro.response.headers.set('Cache-Control', 'private, no-store');
+// Signed in (src/lib/visitor.ts: a real account, never the demo): the Account menu at the top and a
+// button into the account instead of the sign-up. readVisitor marks every render private, never stored.
+const visitor = await readVisitor(Astro);
+const member = visitor.signedIn;
 const canonical = 'https://almstins.com/agentics';
 // The link preview (LinkedIn, X): the Agentics card, not the site-wide wallet image.
 const ogImage = OG_AGENTICS_CARD;
@@ -176,7 +177,7 @@ const ogImage = OG_AGENTICS_CARD;
   <main class="ag">
     <header class="ag-top">
       <a class="ag-brand" href="/agentics">{t.brand}</a>
-      {!member && <a class="ag-login" href="/agentics/login">{l.loginLink}</a>}
+      <VisitorAccount visitor={visitor} signInHref="/agentics/login" signInLabel={l.loginLink} signInClass="ag-login" dashboardHref="/dashboard/agentics" planHref="/agentics/account" logoutNext="/agentics" />
     </header>
 
     <div class="ag-stage">

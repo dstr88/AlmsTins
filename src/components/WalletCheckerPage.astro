@@ -4,6 +4,8 @@ import '@/styles/dialog.css';
 import LoginLayout from '../layouts/LoginLayout.astro';
 import WalletChecker from './WalletChecker';
 import PoweredByGoPlus from './PoweredByGoPlus';
+import VisitorAccount from './account/VisitorAccount.astro';
+import { readVisitor } from '../lib/visitor';
 
 interface Props {
   t: WalletCheckerLocale;
@@ -11,6 +13,10 @@ interface Props {
 }
 
 const { t, prefilledAddress } = Astro.props;
+
+// Signed in (src/lib/visitor.ts): the Account menu in place of Log in and Sign up, and none of the
+// prompts to create an account. Everyone else sees the page as it always was.
+const visitor = await readVisitor(Astro);
 ---
 
 <LoginLayout title={t.meta.title} description={t.meta.description} noindex={false}>
@@ -56,8 +62,8 @@ const { t, prefilledAddress } = Astro.props;
         <a class="topnav__lang" href="/wallet-checker/es" aria-current={t.lang === 'es' ? 'true' : undefined}>ES</a>
         <a class="topnav__lang" href="/wallet-checker/fr" aria-current={t.lang === 'fr' ? 'true' : undefined}>FR</a>
       </div>
-      <a class="topnav__login" href="/login">{t.nav.login}</a>
-      <a class="topnav__signup" href="/login">{t.nav.signup}</a>
+      <VisitorAccount visitor={visitor} lang={t.lang} signInHref="/login" signInLabel={t.nav.login} signInClass="topnav__login" />
+      {!visitor.signedIn && <a class="topnav__signup" href="/login">{t.nav.signup}</a>}
     </div>
   </nav>
 
@@ -75,8 +81,8 @@ const { t, prefilledAddress } = Astro.props;
         <button type="button" id="qr-top-btn" class="qr-top-btn" aria-label={t.checker.scanAria}>
           {t.checker.scanQr}
         </button>
-        <a class="qr-top-login" href="/login">{t.hero.loginCta}</a>
-        <p class="qr-top-note">{t.hero.loginNote}</p>
+        {!visitor.signedIn && <a class="qr-top-login" href="/login">{t.hero.loginCta}</a>}
+        {!visitor.signedIn && <p class="qr-top-note">{t.hero.loginNote}</p>}
       </div>
 
       <p class="hero__or">{t.hero.orPaste}</p>
@@ -235,15 +241,15 @@ const { t, prefilledAddress } = Astro.props;
       <div id="dapp-error" class="dapp-error" hidden></div>
     </div>
 
-    <!-- Almstins CTA -->
-    <section class="cta-banner" aria-label={t.cta.ariaLabel}>
+    <!-- Almstins CTA: an invitation to sign up, so not for someone already signed in. -->
+    {!visitor.signedIn && <section class="cta-banner" aria-label={t.cta.ariaLabel}>
       <div class="cta-banner__icon" aria-hidden="true">📊</div>
       <div class="cta-banner__body">
         <p class="cta-banner__headline">{t.cta.headline}</p>
         <p class="cta-banner__sub">{t.cta.sub}</p>
       </div>
       <a class="cta-banner__btn" href="/login">{t.cta.button}</a>
-    </section>
+    </section>}
 
     <!-- What we check -->
     <section class="signals" aria-labelledby="signals-heading">

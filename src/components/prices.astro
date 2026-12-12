@@ -22,9 +22,14 @@ import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { AGENTICS_PAID_ORDER, AGENTICS_PAID_SIZES, FREE_LIMITS as AGENTICS_FREE, FREE_LOGGED_CHECKS_PER_DAY } from '@/lib/agentVault/plans';
 import { verifyBusinessHref } from '@/lib/verifyBusinessHref';
 import { legalHref } from '@/lib/legalLinks';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
 
 interface Props { t: PricesCopy }
 const { t } = Astro.props;
+
+// Signed in (src/lib/visitor.ts): the Account menu in place of Log in and Sign up.
+const visitor = await readVisitor(Astro);
 
 const langs = [
   { code: 'en', label: 'EN', href: '/prices' },
@@ -79,8 +84,8 @@ const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
           <a href={l.href} aria-current={l.code === t.lang ? 'true' : undefined}>{l.label}</a>
         ))}
       </span>
-      <a href="/login">{t.nav.login}</a>
-      <a class="prices-top__cta" href="/signup">{t.nav.signup}</a>
+      <VisitorAccount visitor={visitor} lang={t.lang} signInHref="/login" signInLabel={t.nav.login} />
+      {!visitor.signedIn && <a class="prices-top__cta" href="/signup">{t.nav.signup}</a>}
     </nav>
   </header>
 

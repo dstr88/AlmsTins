@@ -119,3 +119,6 @@ body {
 @media (max-width: 480px) {
   .apidocs table.spec th { width: 42%; }
 }
+
+/* A signed-in visitor's Account menu, above the header at the right (src/components/account/VisitorAccount.astro). */
+.apidocs .apidocs__account { display: flex; justify-content: flex-end; margin-bottom: -1rem; }
