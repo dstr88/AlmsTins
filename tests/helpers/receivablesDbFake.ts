@@ -4,7 +4,8 @@
  * Hermetic: no Postgres, no network. It parses the small SQL subset the registry uses
  * (CREATE TABLE / CREATE INDEX / ALTER TABLE ADD COLUMN, INSERT [ON CONFLICT], UPDATE, DELETE,
  * and single-table or one-[LEFT] JOIN SELECTs with AND / OR / IS NULL / LIKE / IN (?, ...), a
- * comparison on substr(col, <start>, <length>) (the drip engine's "day of a stored timestamp") and a
+ * comparison on substr(col, <start>, <length>) (the drip engine's "day of a stored timestamp"), on
+ * lower(<operand>) and strpos(<operand>, <operand>) (Verify's case-folded address match) and a
  * correlated EXISTS (SELECT 1 FROM t c WHERE ...) in WHERE and ON, select items that are columns,
  * COALESCE(a, b, ...) AS x or a parenthesized comparison or EXISTS ((a = ?) AS x,
  * (EXISTS (...)) AS x) or a correlated sum ((SELECT COALESCE(SUM(c.col), 0) FROM t c WHERE ...)
@@ -127,7 +128,11 @@ type Operand =
 	| { kind: 'param'; index: number }
 	| { kind: 'lit'; value: unknown }
 	/** substr(<operand>, <start>, <length>), 1-based like Postgres; NULL in, NULL out. */
-	| { kind: 'substr'; of: Operand; start: number; length: number };
+	| { kind: 'substr'; of: Operand; start: number; length: number }
+	/** lower(<operand>); NULL in, NULL out. */
+	| { kind: 'lower'; of: Operand }
+	/** strpos(<operand>, <operand>), 1-based like Postgres, 0 when absent; NULL in, NULL out. */
+	| { kind: 'strpos'; of: Operand; needle: Operand };
 type Expr =
 	| { kind: 'and' | 'or'; left: Expr; right: Expr }
 	| { kind: 'cmp'; op: string; left: Operand; right: Operand }
@@ -259,6 +264,20 @@ class ExprParser {
 				if (start?.t !== 'num' || length?.t !== 'num') throw new Error('fake db: substr takes a literal start and length');
 				return { kind: 'substr', of, start: Number(start.v), length: Number(length.v) };
 			}
+			if (u === 'LOWER' && this.toks[this.pos]?.v === '(') {
+				this.pos++;
+				const of = this.operand();
+				this.expect(')');
+				return { kind: 'lower', of };
+			}
+			if (u === 'STRPOS' && this.toks[this.pos]?.v === '(') {
+				this.pos++;
+				const of = this.operand();
+				this.expect(',');
+				const needle = this.operand();
+				this.expect(')');
+				return { kind: 'strpos', of, needle };
+			}
 			return { kind: 'col', name: t.v };
 		}
 		throw new Error(`fake db: unsupported operand ${t.v}`);
@@ -269,7 +288,8 @@ class ExprParser {
 function exprColumns(e: Expr, out: string[] = []): string[] {
 	const op = (o: Operand) => {
 		if (o.kind === 'col') out.push(o.name);
-		else if (o.kind === 'substr') op(o.of);
+		else if (o.kind === 'substr' || o.kind === 'lower') op(o.of);
+		else if (o.kind === 'strpos') { op(o.of); op(o.needle); }
 	};
 	switch (e.kind) {
 		case 'and': case 'or': exprColumns(e.left, out); exprColumns(e.right, out); break;
@@ -331,6 +351,15 @@ function evalExpr(e: Expr, get: (col: string) => unknown, args: unknown[], env?:
 		if (o.kind === 'substr') {
 			const v = val(o.of);
 			return v == null ? null : String(v).slice(o.start - 1, o.start - 1 + o.length);
+		}
+		if (o.kind === 'lower') {
+			const v = val(o.of);
+			return v == null ? null : String(v).toLowerCase();
+		}
+		if (o.kind === 'strpos') {
+			const v = val(o.of);
+			const n = val(o.needle);
+			return v == null || n == null ? null : String(v).indexOf(String(n)) + 1;
 		}
 		return o.value;
 	};

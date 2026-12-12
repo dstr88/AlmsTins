@@ -140,7 +140,8 @@ export const defaultTrustDeps: TrustDeps = {
     const [{ lookupVerifiedAddress }, { isClaimedElsewhere }] = await Promise.all([verifyEntities(), verifyRegistry()]);
     const [hit, claimedElsewhere] = await Promise.all([
       lookupVerifiedAddress(address),
-      isClaimedElsewhere(tenantId, 'address', address),
+      // shownOnly: a destination paused by its plan's end reads like nobody's, never as a hit.
+      isClaimedElsewhere(tenantId, 'address', address, { shownOnly: true }),
     ]);
     return {
       level: hit ? hit.level : null,

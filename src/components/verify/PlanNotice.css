@@ -1,0 +1,17 @@
+/* The plan-end notice (PlanNotice.tsx): the banner and the Keep box on each row. Plain information,
+   in the dashboard's own accent: a plan ending is never shown as a warning. */
+.vd-pe {
+  margin: 0 0 1.25rem; padding: 0.9rem 1rem; border-radius: 10px;
+  background: var(--accent-soft); border: 1px solid var(--accent-glow);
+}
+.vd-pe__title { font-size: 1rem; font-weight: 700; margin: 0 0 0.35rem; color: var(--text-primary); }
+.vd-pe__body { font-size: 0.92rem; line-height: 1.55; color: var(--text-secondary); margin: 0.35rem 0 0; }
+
+.vd-pe-row__bar {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  font-size: 0.82rem; margin: 0 0 0.3rem;
+}
+.vd-pe-row__keep { display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-secondary); cursor: pointer; }
+.vd-pe-row__keep input:disabled + span { opacity: 0.55; }
+.vd-pe-row__paused { color: var(--text-muted); }
+.vd-pe-row--paused > :last-child { opacity: 0.55; }

@@ -40,13 +40,13 @@ vi.mock('@/lib/db', () => {
     if (sql.startsWith('SELECT m.chain AS chain')) return { rows: [] };
     if (sql.startsWith('SELECT 1 AS one FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith("SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ?")) return { rows: [] };
-    if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)")) {
+    if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
       mem.selects.push(sql);
       const [exact, folded] = args;
       return { rows: project(sql, mem.dests.filter((d) => d.kind === 'address' && d.proof_status === 'proven'
         && (d.value === exact || d.value.toLowerCase() === folded))) };
     }
-    if (/FROM verify_destinations WHERE kind = 'qr' AND proof_status = 'proven'$/.test(sql)) {
+    if (/FROM verify_destinations WHERE kind = 'qr' AND proof_status = 'proven' AND paused_at IS NULL$/.test(sql)) {
       mem.selects.push(sql);
       return { rows: project(sql, mem.dests.filter((d) => d.kind === 'qr' && d.proof_status === 'proven')) };
     }

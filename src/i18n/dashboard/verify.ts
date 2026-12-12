@@ -36,6 +36,18 @@ export interface VerifyDashboardLocale {
   loading: string;
   limitReached: string; // "… ({n}) …"
   planLimitReached: string; // a paid plan at its total: "{plan}", "{n}"
+  // When a plan ends (PlanNotice.tsx): "{plan}", "{limit}", "{held}", "{date}"
+  planNoticeTitle: string;
+  planNoticeBody: string;
+  planPausedTitle: string;
+  planPausedBody: string;
+  planNoticeRestore: string;
+  planLimitTotal: string; // "{n}"
+  planLimitFree: string; // "{a}", "{q}"
+  keepLabel: string;
+  keepFull: string;
+  keepError: string;
+  pausedLabel: string;
   // Row
   confirmRemove: string;
   removeAria: string;
@@ -339,6 +351,17 @@ export const en: VerifyDashboardLocale = {
   loading: 'Loading…',
   limitReached: "You have reached the Free plan's limit ({n}). Get in touch to move up.",
   planLimitReached: 'This account has all {n} destinations of the {plan} plan. Remove one to add another, or contact us for a larger plan.',
+  planNoticeTitle: 'Your Verify plan has changed',
+  planNoticeBody: 'This account is on the {plan} plan, which holds {limit}, and it has {held} destinations. On {date}, the destinations over that limit will be paused. A paused destination stays here with its proof, but it is no longer shown as verified. Tick Keep on the ones that should stay. If you tick none, the ones you registered first stay.',
+  planPausedTitle: 'Some destinations are paused',
+  planPausedBody: 'This account is on the {plan} plan, which holds {limit}. A destination marked Paused is not shown as verified: a payer who checks it gets the same answer as for an address nobody has registered. Its proof is kept. To change which ones stay, tick Keep.',
+  planNoticeRestore: 'A paid plan restores every paused destination at once, without proving it again. To move to one, write to hello@almstins.com.',
+  planLimitTotal: '{n} destinations',
+  planLimitFree: '{a} wallet addresses and {q} payment QR',
+  keepLabel: 'Keep',
+  keepFull: 'Untick another destination to keep this one.',
+  keepError: 'Your choice could not be saved. Try again.',
+  pausedLabel: 'Paused: not shown as verified',
   confirmRemove: 'Remove this destination?',
   removeAria: 'Remove destination',
   chainAria: 'Chain',
@@ -619,6 +642,17 @@ export const es: VerifyDashboardLocale = {
   loading: 'Cargando…',
   limitReached: 'Has alcanzado el límite del plan gratuito ({n}). Escríbenos para pasar a un plan mayor.',
   planLimitReached: 'Esta cuenta ya tiene los {n} destinos del plan {plan}. Elimina uno para añadir otro, o escríbenos para un plan mayor.',
+  planNoticeTitle: 'Tu plan de Verify ha cambiado',
+  planNoticeBody: 'Esta cuenta está en el plan {plan}, que admite {limit}, y tiene {held} destinos. El {date} se pausarán los destinos que superen ese límite. Un destino pausado sigue aquí con su prueba, pero ya no se muestra como verificado. Marca Conservar en los que deben quedarse. Si no marcas ninguno, se quedan los que registraste primero.',
+  planPausedTitle: 'Algunos destinos están pausados',
+  planPausedBody: 'Esta cuenta está en el plan {plan}, que admite {limit}. Un destino marcado como Pausado no se muestra como verificado: quien lo compruebe antes de pagar recibe la misma respuesta que para una dirección que nadie ha registrado. Su prueba se conserva. Para cambiar cuáles se quedan, marca Conservar.',
+  planNoticeRestore: 'Un plan de pago restablece de inmediato todos los destinos pausados, sin volver a probarlos. Para pasar a uno, escribe a hello@almstins.com.',
+  planLimitTotal: '{n} destinos',
+  planLimitFree: '{a} direcciones de billetera y {q} QR de pago',
+  keepLabel: 'Conservar',
+  keepFull: 'Desmarca otro destino para conservar este.',
+  keepError: 'No se pudo guardar tu elección. Inténtalo de nuevo.',
+  pausedLabel: 'Pausado: no se muestra como verificado',
   confirmRemove: '¿Eliminar este destino?',
   removeAria: 'Eliminar destino',
   chainAria: 'Cadena',
@@ -899,6 +933,17 @@ export const fr: VerifyDashboardLocale = {
   loading: 'Chargement…',
   limitReached: 'Vous avez atteint la limite du forfait gratuit ({n}). Écrivez-nous pour passer à un forfait supérieur.',
   planLimitReached: 'Ce compte a déjà les {n} destinations du forfait {plan}. Supprimez-en une pour en ajouter une autre, ou écrivez-nous pour un forfait supérieur.',
+  planNoticeTitle: 'Votre forfait Verify a changé',
+  planNoticeBody: 'Ce compte est au forfait {plan}, qui comprend {limit}, et il a {held} destinations. Le {date}, les destinations au-delà de cette limite seront mises en pause. Une destination en pause reste ici avec sa preuve, mais elle n\'est plus affichée comme vérifiée. Cochez Garder sur celles qui doivent rester. Si vous n\'en cochez aucune, celles que vous avez enregistrées en premier restent.',
+  planPausedTitle: 'Certaines destinations sont en pause',
+  planPausedBody: 'Ce compte est au forfait {plan}, qui comprend {limit}. Une destination marquée En pause n\'est pas affichée comme vérifiée : un payeur qui la vérifie obtient la même réponse que pour une adresse que personne n\'a enregistrée. Sa preuve est conservée. Pour changer celles qui restent, cochez Garder.',
+  planNoticeRestore: 'Un forfait payant rétablit aussitôt toutes les destinations en pause, sans nouvelle preuve. Pour en prendre un, écrivez à hello@almstins.com.',
+  planLimitTotal: '{n} destinations',
+  planLimitFree: '{a} adresses de portefeuille et {q} QR de paiement',
+  keepLabel: 'Garder',
+  keepFull: 'Décochez une autre destination pour garder celle-ci.',
+  keepError: 'Votre choix n\'a pas pu être enregistré. Réessayez.',
+  pausedLabel: 'En pause : pas affichée comme vérifiée',
   confirmRemove: 'Supprimer cette destination ?',
   removeAria: 'Supprimer la destination',
   chainAria: 'Chaîne',

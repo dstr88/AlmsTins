@@ -17,6 +17,9 @@
  *  D. The guard's sweep (spec 3i): a merchant row's platform_listed_at is cleared once no other
  *     account's mirror lists the address, verified or as a conflict.
  *
+ *  E. When a plan ends (src/lib/verifyPlanEnd.ts): the 14-day notice, its emails, the pause on
+ *     day 14 and the restore on a new plan, for every account with a Verify plan row.
+ *
  *  B. Merchant proofs — re-fetch each proven domain's proof, the plain .well-known file or,
  *     when that's absent, the encrypted roster document its DNS TXT record points to (see
  *     verifyProof.ts). On a DEFINITIVE change (challenge/file/document no longer validates,
@@ -50,6 +53,7 @@ import {
 import { verifyDomainProof, verifyRosterDocument } from '@/lib/verifyProof';
 import { checkPublishedSource } from '@/lib/verifyPublishedSource';
 import { recordCronSuccess } from '@/lib/cronHeartbeat';
+import { runVerifyPlanEndStep, type PlanEndStepCounts } from '@/lib/verifyPlanEnd';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -244,12 +248,24 @@ export const GET: APIRoute = async ({ request }) => {
     console.error('[cron/verify-monitor] platform_listed_at sweep failed', err);
   }
 
+  // ── Pass E: when a plan ends ──────────────────────────────────────────────────
+  // Every account with a Verify plan row is compared with its plan today (src/lib/verifyPlanEnd.ts):
+  // a passed paid_through date starts the 14-day notice, the notice emails go out on day 0, 7 and
+  // 13, and on day 14 the destinations over the limits are paused. A new plan restores them.
+  let planEnd: PlanEndStepCounts | { errors: number } = { errors: 0 };
+  try {
+    planEnd = await runVerifyPlanEndStep();
+  } catch (err) {
+    planEnd = { errors: 1 };
+    console.error('[cron/verify-monitor] plan-end step failed', err);
+  }
+
   // Heartbeat: this run completed. A separate, frequently-running cron (refresh-threat-lists)
   // alerts the owner if this heartbeat goes stale — the dead-man's-switch for a silently-stopped
   // watchman. (Users stay safe regardless: badges fail closed to unverified via the max-stale TTL.)
   await recordCronSuccess('verify-monitor');
 
   const elapsed_ms = Date.now() - startedAt;
-  console.log(`[cron/verify-monitor] done in ${elapsed_ms}ms — entity:`, entity, 'merchant:', merchant, 'watch:', watch, 'sweep:', sweep);
-  return json({ ok: true, elapsed_ms, entity, merchant, watch, sweep }, 200, { pretty: true });
+  console.log(`[cron/verify-monitor] done in ${elapsed_ms}ms — entity:`, entity, 'merchant:', merchant, 'watch:', watch, 'sweep:', sweep, 'planEnd:', planEnd);
+  return json({ ok: true, elapsed_ms, entity, merchant, watch, sweep, planEnd }, 200, { pretty: true });
 };

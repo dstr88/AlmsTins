@@ -133,10 +133,10 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
       .map(({ m, e }) => ({ chain: m.chain, entity_domain: m.entity_domain, proven_at: e.proven_at, tenant_id: e.tenant_id }));
     return { rows, rowsAffected: 0 };
   }
-  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ? AND lower(value) = ?") {
+  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND tenant_id <> ? AND lower(value) = ?") {
     return { rows: t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven' && r.tenant_id !== args[0] && String(r.value).toLowerCase() === args[1]).map((r) => ({ value: r.value })), rowsAffected: 0 };
   }
-  if (sql.startsWith("SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)")) {
+  if (sql.startsWith("SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
     return { rows: t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven' && (r.value === args[0] || String(r.value).toLowerCase() === args[1])), rowsAffected: 0 };
   }
   if (sql.startsWith("SELECT 1 AS one FROM verified_address_mirror m JOIN verified_entities e ON e.id = m.entity_id WHERE m.address = ? AND m.status IN ('verified', 'conflict')")) {

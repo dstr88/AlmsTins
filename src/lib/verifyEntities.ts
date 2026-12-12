@@ -27,7 +27,7 @@ import {
   validateEntityEndpoint, pullEntityList, type EntityPullCode,
 } from './verifyProof';
 import { encryptSecret, decryptSecret, encryptionAvailable } from './verifyCrypto';
-import { normalizeDestinationValue, addressKey, ensureVerifyTables } from './verifyRegistry';
+import { normalizeDestinationValue, addressKey, ensureVerifyTables, NOT_PAUSED } from './verifyRegistry';
 import { canPublishEntities, publishingTenantIds, ENTITY_NOT_APPROVED } from './verifyEntityAccess';
 import { merchantAddressAssurance, staleCutoffUtc } from './verifyAnchor';
 import { classifyPulledList, markMerchantsListed, type Classified } from './verifyMirrorGuard';
@@ -472,10 +472,12 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
   //    Matched on addressKey, the key the claim guard uses: an EVM or segwit address in any
   //    letter case is one wallet ('BC1Q…', the QR form, is 'bc1q…'); base58 stays exact. The SQL
   //    finds every case spelling (lower(value) = key) and the key compare in code decides.
+  //    A paused destination (its account's plan ended, verifyPlanEnd.ts) is left out: it answers
+  //    like one nobody registered, never as a warning.
   await ensureVerifyTables();
   const dest = await db.execute({
     sql: `SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at FROM verify_destinations
-          WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)
+          WHERE kind = 'address' AND proof_status = 'proven' AND ${NOT_PAUSED} AND (value = ? OR lower(value) = ?)
           ORDER BY proven_at ASC, id ASC`,
     args: [key, key],
   });
@@ -559,7 +561,7 @@ async function provenByAnotherAccount(key: string, exceptTenant: string): Promis
   await ensureVerifyTables();
   const res = await db.execute({
     sql: `SELECT value FROM verify_destinations
-          WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ? AND lower(value) = ?`,
+          WHERE kind = 'address' AND proof_status = 'proven' AND ${NOT_PAUSED} AND tenant_id <> ? AND lower(value) = ?`,
     args: [exceptTenant, key.toLowerCase()],
   });
   return (res.rows as any[]).some((r) => addressKey(String(r.value)) === key);
@@ -609,7 +611,7 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   await ensureVerifyTables();
   const dest = await db.execute({
     sql: `SELECT tenant_id, rail, value, proven_at, monitor_url, last_confirmed_at FROM verify_destinations
-          WHERE kind = 'qr' AND proof_status = 'proven'`,
+          WHERE kind = 'qr' AND proof_status = 'proven' AND ${NOT_PAUSED}`,
     args: [],
   });
   const hit = (dest.rows as any[]).find((r) => normalizeDestinationValue(String(r.value)) === normalized);

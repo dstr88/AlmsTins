@@ -5,6 +5,7 @@
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { deleteDestination, setMonitorUrl } from '@/lib/verifyRegistry';
+import { reconcileVerifyPlan } from '@/lib/verifyPlanEnd';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -16,6 +17,9 @@ export const DELETE: APIRoute = async ({ request, params }) => {
   const id = String(params.id ?? '');
   if (!id) return json({ ok: false, error: 'invalid' }, 400);
   await deleteDestination(session.tenantId, id);
+  // Removing enough destinations to fit the plan ends a running notice and restores any paused one.
+  try { await reconcileVerifyPlan(session.tenantId); }
+  catch (err) { console.error('[verify] plan check after a removal failed', { name: String((err as { name?: unknown })?.name ?? 'Error') }); }
   return json({ ok: true });
 };
 

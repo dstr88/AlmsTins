@@ -128,6 +128,7 @@ describe('setting a plan', () => {
       paidThrough: '2027-11-11',
       previous: null,
       changed: true,
+      planEnd: 'fits',
     });
     expect(planRows()).toHaveLength(1);
     expect(planRows(A)[0]).toMatchObject({
@@ -330,7 +331,7 @@ describe('the endpoint: setting and listing', () => {
     const { res, json } = await call('POST', { account: 'shop@example.test', plan: 'business', paidThrough: '2027-11-11', note: 'Invoice 1042' });
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
-    expect(json).toEqual({ ok: true, tenantId: A, email: 'shop@example.test', plan: 'business', status: 'active', paidThrough: '2027-11-11', changed: true });
+    expect(json).toEqual({ ok: true, tenantId: A, email: 'shop@example.test', plan: 'business', status: 'active', paidThrough: '2027-11-11', changed: true, planEnd: 'fits' });
     expect(planRows(A)[0]).toMatchObject({ plan: 'business', status: 'active', set_by: 'u-admin', note: 'Invoice 1042' });
   });
 
@@ -352,7 +353,7 @@ describe('the endpoint: setting and listing', () => {
   it('an account already on Free answers changed: false and writes no activity line', async () => {
     const { res, json } = await call('POST', { account: B, plan: 'free' });
     expect(res.status).toBe(200);
-    expect(json).toEqual({ ok: true, tenantId: B, email: 'second@example.test', plan: 'free', status: 'none', paidThrough: null, changed: false });
+    expect(json).toEqual({ ok: true, tenantId: B, email: 'second@example.test', plan: 'free', status: 'none', paidThrough: null, changed: false, planEnd: 'no_plan' });
     expect(activity.log).not.toHaveBeenCalled();
   });
 
