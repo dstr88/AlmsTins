@@ -1,0 +1,24 @@
+/* Breadcrumbs on an article (BlogBreadcrumbs.astro). Tokens only. */
+.blog-crumbs ol {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.35rem;
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+}
+.blog-crumbs li + li::before {
+	content: '\203A';
+	margin-right: 0.35rem;
+	color: var(--text-muted);
+}
+.blog-crumbs a {
+	color: var(--accent);
+	text-decoration: none;
+}
+.blog-crumbs a:hover,
+.blog-crumbs a:focus-visible {
+	text-decoration: underline;
+}

@@ -1,0 +1,63 @@
+/* The blog's top bar and page column (BlogFrame.astro and the pages in it). Tokens only. */
+.blog-top {
+	width: 100%;
+	max-width: 1080px;
+	margin: 0 auto;
+	padding: 1.25rem 1rem 0.25rem;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	flex-wrap: wrap;
+}
+.blog-top__brand {
+	font-weight: 700;
+	font-size: 1.1rem;
+	color: var(--text-primary);
+	text-decoration: none;
+}
+.blog-top__nav {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+.blog-top__nav a {
+	font-size: 0.9rem;
+	color: var(--text-secondary);
+	text-decoration: none;
+}
+.blog-top__nav a:hover,
+.blog-top__nav a:focus-visible {
+	color: var(--text-primary);
+}
+
+.blog-page {
+	width: 100%;
+	max-width: 46rem;
+	margin: 0 auto;
+	padding: 2rem 1rem 4rem;
+	display: flex;
+	flex-direction: column;
+	gap: 1.5rem;
+	color: var(--text-secondary);
+}
+.blog-page h1 {
+	margin: 0;
+	font-size: clamp(1.9rem, 4.6vw, 2.5rem);
+	line-height: 1.15;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	color: var(--text-primary);
+}
+.blog-page__lede {
+	margin: 0;
+	font-size: 1.05rem;
+	line-height: 1.6;
+}
+.blog-page__rss {
+	margin: 0;
+	font-size: 0.88rem;
+}
+.blog-page__rss a {
+	color: var(--accent);
+}

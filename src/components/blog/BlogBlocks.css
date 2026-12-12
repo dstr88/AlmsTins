@@ -1,0 +1,68 @@
+/* Article body blocks (BlogBlocks.astro). Tokens only. */
+.blog-p {
+	margin: 0;
+}
+.blog-listing {
+	margin: 0;
+	padding-left: 1.4rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+}
+.blog-listing li::marker {
+	color: var(--accent);
+	font-weight: 650;
+}
+.blog-h3 {
+	margin: 0.6rem 0 0;
+	font-size: 1.12rem;
+	line-height: 1.35;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+.blog-table {
+	overflow-x: auto;
+	border: 1px solid var(--border-subtle);
+	border-radius: 10px;
+}
+.blog-table:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.blog-table table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.92rem;
+}
+.blog-table caption {
+	padding: 0.6rem 0.8rem;
+	text-align: left;
+	color: var(--text-primary);
+	font-weight: 650;
+}
+.blog-table th,
+.blog-table td {
+	padding: 0.55rem 0.8rem;
+	text-align: left;
+	vertical-align: top;
+	border-top: 1px solid var(--border-subtle);
+}
+.blog-table th {
+	background: var(--surface-card);
+	color: var(--text-primary);
+	font-weight: 650;
+}
+.blog-faq {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+.blog-faq dt {
+	margin-top: 0.6rem;
+	font-weight: 650;
+	color: var(--text-primary);
+}
+.blog-faq dd {
+	margin: 0;
+}

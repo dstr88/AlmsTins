@@ -22,6 +22,9 @@ export interface FooterLocale {
   pricingHref: string;
   learnLabel: string;
   learnHref: string;
+  /** The blog is English only; every language links to /blog. */
+  blogLabel: string;
+  blogHref: string;
   privacyLabel: string;
   termsLabel: string;
   privacyAria: string;
@@ -38,6 +41,8 @@ export const en: FooterLocale = {
   pricingHref: '/prices',
   learnLabel: 'learn',
   learnHref: '/learn',
+  blogLabel: 'blog',
+  blogHref: '/blog',
   privacyLabel: 'privacy-policy',
   termsLabel: 'user agreement',
   privacyAria: 'Privacy Policy',
@@ -54,6 +59,8 @@ export const es: FooterLocale = {
   pricingHref: '/prices/es',
   learnLabel: 'aprender',
   learnHref: '/learn/es',
+  blogLabel: 'blog',
+  blogHref: '/blog',
   privacyLabel: 'política de privacidad',
   termsLabel: 'acuerdo de usuario',
   privacyAria: 'Política de Privacidad',
@@ -70,6 +77,8 @@ export const fr: FooterLocale = {
   pricingHref: '/prices/fr',
   learnLabel: 'découvrir',
   learnHref: '/learn/fr',
+  blogLabel: 'blog',
+  blogHref: '/blog',
   privacyLabel: 'politique de confidentialité',
   termsLabel: 'accord d’utilisateur',
   privacyAria: 'Politique de Confidentialité',

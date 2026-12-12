@@ -1,0 +1,40 @@
+---
+/*
+ * The frame of every blog page: the public, indexable layout (LoginLayout with noindex={false},
+ * which already renders the one Analytics tag and the Footer), the RSS link, the top bar and the
+ * tool bar. Pages pass their own JSON-LD through the "head" slot.
+ */
+import './BlogFrame.css';
+import LoginLayout from '@/layouts/LoginLayout.astro';
+import BlogToolBar from './BlogToolBar.astro';
+import type { BlogTool } from '@/lib/blog/tools';
+import { BLOG_RSS_PATH } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+
+interface Props {
+	title: string;
+	description: string;
+	canonical: string;
+	tools: BlogTool[];
+	current: { kind: 'all' } | { kind: 'tool'; slug: string } | { kind: 'article'; tags: readonly string[] };
+	/** The page's author meta tag; the layout's default otherwise. */
+	author?: string;
+}
+const { title, description, canonical, tools, current, author } = Astro.props;
+---
+<LoginLayout title={title} description={description} lang="en" noindex={false} canonical={canonical} author={author}>
+	<Fragment slot="head">
+		<link rel="alternate" type="application/rss+xml" title={blogUi.rss.title} href={BLOG_RSS_PATH} />
+		<slot name="head" />
+	</Fragment>
+
+	<header class="blog-top">
+		<a class="blog-top__brand" href="/">{blogUi.nav.brand}</a>
+		<nav class="blog-top__nav">
+			{blogUi.nav.links.map((l) => <a href={l.href}>{l.label}</a>)}
+		</nav>
+	</header>
+	<BlogToolBar tools={tools} current={current} />
+
+	<slot />
+</LoginLayout>

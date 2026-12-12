@@ -1,0 +1,38 @@
+---
+/*
+ * The bar of tools on every blog page: All, then each tool that has at least one article
+ * (src/lib/blog/articles.ts), in the order of src/lib/blog/tools.ts. Real links, one address per
+ * tool, so crawlers that never click can read each tool's list. A list page marks its own link
+ * with aria-current="page"; an article highlights every tool it is tagged with.
+ */
+import './BlogToolBar.css';
+import type { BlogTool } from '@/lib/blog/tools';
+import { BLOG_PATH, blogToolPath } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+
+interface Props {
+	tools: BlogTool[];
+	/** 'all' on /blog, a tool slug on its page, or the article's tags on an article. */
+	current: { kind: 'all' } | { kind: 'tool'; slug: string } | { kind: 'article'; tags: readonly string[] };
+}
+const { tools, current } = Astro.props;
+const isPage = (slug: string | null) =>
+	(slug === null && current.kind === 'all') || (current.kind === 'tool' && current.slug === slug);
+const isTagged = (slug: string) => current.kind === 'article' && current.tags.includes(slug);
+---
+<nav class="blog-toolbar" aria-label={blogUi.toolBarLabel}>
+	<ul class="blog-toolbar__list">
+		<li>
+			<a class:list={['blog-toolbar__link', { 'is-current': isPage(null) }]} href={BLOG_PATH} aria-current={isPage(null) ? 'page' : undefined}>{blogUi.all}</a>
+		</li>
+		{tools.map((t) => (
+			<li>
+				<a
+					class:list={['blog-toolbar__link', { 'is-current': isPage(t.slug), 'is-tagged': isTagged(t.slug) }]}
+					href={blogToolPath(t.slug)}
+					aria-current={isPage(t.slug) ? 'page' : undefined}
+				>{t.name}</a>
+			</li>
+		))}
+	</ul>
+</nav>
