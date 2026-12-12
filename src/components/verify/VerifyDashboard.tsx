@@ -22,6 +22,7 @@ import { VerifyFirstRun } from './FirstRunCard';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
 import { PlanNotice, KeepRow, type PlanNoticeView } from './PlanNotice';
+import { PlanBilling, type VerifyBillingView } from './PlanBilling';
 
 type ProofStatus = 'unproven' | 'proven' | 'lapsed' | 'revoked';
 interface Destination {
@@ -147,6 +148,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   const [limits, setLimits] = useState<PlanLimits>(LIMITS);
   const [planName, setPlanName] = useState('');
   const [notice, setNotice] = useState<PlanNoticeView | null>(null);
+  const [billing, setBilling] = useState<VerifyBillingView | null>(null);
   const [keepBusy, setKeepBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
@@ -166,6 +168,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
         if (data.limits) setLimits({ address: data.limits.address ?? null, qr: data.limits.qr ?? null, total: data.limits.total ?? null });
         if (data.plan?.name) setPlanName(String(data.plan.name));
         setNotice(data.notice ?? null);
+        setBilling(data.billing ?? null);
         setError(null);
       }
       else setError(t.loadError);
@@ -223,7 +226,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
     <VerifyDashboardView
       t={t} isDemo={isDemo} entitiesApproved={entitiesApproved} firstRun={firstRun}
       destinations={destinations} limits={limits} planName={planName} loading={loading} error={error}
-      notice={notice} keepBusy={keepBusy} onKeep={keep}
+      notice={notice} keepBusy={keepBusy} onKeep={keep} billing={billing}
       firstId={firstId} proveRequest={proveRequest} carried={carried}
       onChange={load} onRegisteredFirst={registeredFirst}
       onStartProof={(method) => { if (firstId) setProveRequest({ id: firstId, method, n: Date.now() }); }}
@@ -238,13 +241,15 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
  */
 export function VerifyDashboardView({
   t, isDemo = false, entitiesApproved = false, firstRun, destinations, limits, planName, loading, error,
-  notice = null, keepBusy = false, onKeep = () => {},
+  notice = null, keepBusy = false, onKeep = () => {}, billing = null,
   firstId = null, proveRequest = null, carried = null, onChange, onRegisteredFirst, onStartProof,
 }: {
   t: VerifyDashboardLocale; isDemo?: boolean; entitiesApproved?: boolean; firstRun: boolean;
   destinations: Destination[]; limits: PlanLimits; planName: string; loading: boolean; error: string | null;
   /** The plan-end notice, while one runs (src/lib/verifyPlanEnd.ts). */
   notice?: PlanNoticeView | null; keepBusy?: boolean; onKeep?: (ids: string[]) => void;
+  /** What online billing offers this account (PlanBilling.tsx); null while loading or not offered. */
+  billing?: VerifyBillingView | null;
   firstId?: string | null; proveRequest?: ProveRequest | null;
   /** What the visitor checked on the public Verify page before signing in; the first-run card starts with it. */
   carried?: string | null;
@@ -290,6 +295,8 @@ export function VerifyDashboardView({
         : <div className="vd__notice">{t.notice}</div>}
 
       {error && <div className="vd__error">{error}</div>}
+
+      {!isDemo && !loading && <PlanBilling t={t} planName={planName} held={destinations.length} limits={limits} billing={billing} />}
 
       {notice && !isDemo && <PlanNotice t={t} notice={notice} planName={planName} limits={limits} held={destinations.length} />}
 

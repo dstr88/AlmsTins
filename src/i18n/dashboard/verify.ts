@@ -48,6 +48,22 @@ export interface VerifyDashboardLocale {
   keepFull: string;
   keepError: string;
   pausedLabel: string;
+  // The plan line and online billing (PlanBilling.tsx): "{plan}", "{held}", "{limit}", "{n}", "{price}"
+  planLine: string;
+  planLineFree: string;
+  billingBuyLede: string;
+  billingBuy: string;
+  billingPerMonth: string;
+  billingPerYear: string;
+  billingMonthly: string;
+  billingYearly: string;
+  billingIntervalLabel: string;
+  billingManage: string;
+  billingManageLede: string;
+  billingBusy: string;
+  billingFailed: string;
+  billingDone: string;
+  billingCanceled: string;
   // Row
   confirmRemove: string;
   removeAria: string;
@@ -362,6 +378,21 @@ export const en: VerifyDashboardLocale = {
   keepFull: 'Untick another destination to keep this one.',
   keepError: 'Your choice could not be saved. Try again.',
   pausedLabel: 'Paused: not shown as verified',
+  planLine: '{plan} plan: {held} of {limit}',
+  planLineFree: '{plan} plan: {limit}',
+  billingBuyLede: 'Pay by card through Stripe. A paid plan counts wallet addresses and payment QRs together, and you can cancel at any time.',
+  billingBuy: '{plan}, {n} destinations: {price}',
+  billingPerMonth: '{price} a month',
+  billingPerYear: '{price} a year',
+  billingMonthly: 'Monthly',
+  billingYearly: 'Yearly',
+  billingIntervalLabel: 'Billing',
+  billingManage: 'Change plan or billing',
+  billingManageLede: 'Move between Business and Pro, switch between monthly and yearly, update your card, see invoices or cancel, on Stripe\'s billing page. A move down takes effect at the end of the period already paid. If the plan ends, you get 14 days\' notice before anything is paused.',
+  billingBusy: 'Opening Stripe…',
+  billingFailed: 'Stripe could not be opened. Try again in a moment.',
+  billingDone: 'Thank you. Your plan shows here as soon as Stripe confirms the payment, usually within a minute.',
+  billingCanceled: 'Checkout was closed. Nothing was charged.',
   confirmRemove: 'Remove this destination?',
   removeAria: 'Remove destination',
   chainAria: 'Chain',
@@ -653,6 +684,21 @@ export const es: VerifyDashboardLocale = {
   keepFull: 'Desmarca otro destino para conservar este.',
   keepError: 'No se pudo guardar tu elección. Inténtalo de nuevo.',
   pausedLabel: 'Pausado: no se muestra como verificado',
+  planLine: 'Plan {plan}: {held} de {limit}',
+  planLineFree: 'Plan {plan}: {limit}',
+  billingBuyLede: 'Pago con tarjeta a través de Stripe. Un plan de pago cuenta juntas las direcciones de billetera y los QR de pago, y puedes cancelarlo cuando quieras.',
+  billingBuy: '{plan}, {n} destinos: {price}',
+  billingPerMonth: '{price} al mes',
+  billingPerYear: '{price} al año',
+  billingMonthly: 'Mensual',
+  billingYearly: 'Anual',
+  billingIntervalLabel: 'Facturación',
+  billingManage: 'Cambiar plan o facturación',
+  billingManageLede: 'Pasa de Business a Pro o al revés, cambia entre mensual y anual, actualiza tu tarjeta, consulta facturas o cancela, en la página de facturación de Stripe. Un cambio a un plan menor se aplica al final del período ya pagado. Si el plan termina, recibes un aviso de 14 días antes de que se pause nada.',
+  billingBusy: 'Abriendo Stripe…',
+  billingFailed: 'No se pudo abrir Stripe. Inténtalo de nuevo en un momento.',
+  billingDone: 'Gracias. Tu plan aparece aquí en cuanto Stripe confirme el pago, normalmente en menos de un minuto.',
+  billingCanceled: 'Se cerró el pago. No se cobró nada.',
   confirmRemove: '¿Eliminar este destino?',
   removeAria: 'Eliminar destino',
   chainAria: 'Cadena',
@@ -944,6 +990,21 @@ export const fr: VerifyDashboardLocale = {
   keepFull: 'Décochez une autre destination pour garder celle-ci.',
   keepError: 'Votre choix n\'a pas pu être enregistré. Réessayez.',
   pausedLabel: 'En pause : pas affichée comme vérifiée',
+  planLine: 'Forfait {plan}\u00a0: {held} sur {limit}',
+  planLineFree: 'Forfait {plan}\u00a0: {limit}',
+  billingBuyLede: 'Paiement par carte via Stripe. Un forfait payant compte ensemble les adresses de portefeuille et les QR de paiement, et vous pouvez le résilier à tout moment.',
+  billingBuy: '{plan}, {n} destinations\u00a0: {price}',
+  billingPerMonth: '{price} par mois',
+  billingPerYear: '{price} par an',
+  billingMonthly: 'Mensuel',
+  billingYearly: 'Annuel',
+  billingIntervalLabel: 'Facturation',
+  billingManage: 'Changer de forfait ou de facturation',
+  billingManageLede: 'Passez de Business à Pro ou l\'inverse, entre mensuel et annuel, mettez à jour votre carte, consultez vos factures ou résiliez, sur la page de facturation de Stripe. Un passage à un forfait inférieur prend effet à la fin de la période déjà payée. Si le forfait prend fin, vous recevez un préavis de 14\u00a0jours avant toute mise en pause.',
+  billingBusy: 'Ouverture de Stripe…',
+  billingFailed: 'Impossible d\'ouvrir Stripe. Réessayez dans un instant.',
+  billingDone: 'Merci. Votre forfait s\'affiche ici dès que Stripe confirme le paiement, en général en moins d\'une minute.',
+  billingCanceled: 'Le paiement a été fermé. Rien n\'a été débité.',
   confirmRemove: 'Supprimer cette destination ?',
   removeAria: 'Supprimer la destination',
   chainAria: 'Chaîne',

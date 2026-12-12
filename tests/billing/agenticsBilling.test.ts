@@ -76,6 +76,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: st.trackerCustomer ? [{ stripe_customer_id: st.trackerCustomer }] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql.startsWith('SELECT au.email FROM tenant_memberships tm')) return { rows: [{ email: 'buyer@example.test' }], rowsAffected: 0 };
       if (sql.startsWith('SELECT value_json, expires_at, updated_at FROM cache')) {
         const v = st.cache[String(args[0])];

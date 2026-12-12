@@ -1,0 +1,12 @@
+/* The plan line and online billing on the Verify dashboard (PlanBilling.tsx). */
+.vd-plan { margin: 0 0 1.25rem; }
+.vd-plan__line { font-size: 0.95rem; font-weight: 600; color: var(--text-primary); margin: 0 0 0.4rem; }
+.vd-plan__lede { font-size: 0.9rem; line-height: 1.55; color: var(--text-secondary); margin: 0 0 0.7rem; }
+.vd-plan__interval { display: flex; gap: 0.4rem; margin: 0 0 0.7rem; }
+.vd-plan__toggle {
+  font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 8px; cursor: pointer;
+  background: transparent; color: var(--text-secondary); border: 1px solid var(--border);
+}
+.vd-plan__toggle[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.vd-plan__buy { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.vd-plan__note { font-size: 0.88rem; color: var(--text-secondary); margin: 0.6rem 0 0; }
