@@ -94,8 +94,10 @@
 	backdrop-filter: blur(16px);
 	z-index: 100;
 	animation: dropdown-in 0.15s ease;
-	/* The header is sticky, so the page can't scroll the card into view; it scrolls itself. */
-	max-height: calc(100dvh - 7rem);
+	/* The header is sticky, so the page can't scroll the card into view; it scrolls itself. The
+	   script sets --account-dropdown-max to the room left below the card's top edge, since bars
+	   above the header (the staging strip, the demo notice) move it; the calc is the fallback. */
+	max-height: var(--account-dropdown-max, calc(100dvh - 7rem));
 	overflow-y: auto;
 	overscroll-behavior: contain;
 }

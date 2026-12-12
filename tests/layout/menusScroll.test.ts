@@ -40,7 +40,15 @@ describe('the sign-in panel', () => {
 describe('the Account menu', () => {
   it('scrolls itself when it is taller than the window', () => {
     const body = rule(read('src/components/account/AccountMenu.css'), '.account-dropdown');
-    expect(body).toMatch(/max-height:\s*calc\(100dvh - [\d.]+rem\)/);
+    expect(body).toMatch(/max-height:\s*var\(--account-dropdown-max,\s*calc\(100dvh - [\d.]+rem\)\)/);
     expect(body).toMatch(/overflow-y:\s*auto/);
+  });
+
+  it('measures where the card starts, since bars above the header move it', () => {
+    const script = read('src/components/account/accountMenu.client.ts');
+    expect(script).toMatch(/innerHeight - card\.getBoundingClientRect\(\)\.top/);
+    expect(script).toContain("setProperty('--account-dropdown-max'");
+    expect(script).toMatch(/addEventListener\('toggle'/);
+    expect(script).toMatch(/addEventListener\('resize'/);
   });
 });

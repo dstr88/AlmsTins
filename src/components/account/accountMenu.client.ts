@@ -1,6 +1,6 @@
 // What the Account menu does in the browser (src/components/account/AccountMenu.astro): copy the
-// account id, edit the alert email in place, delete the account, and close when a click lands
-// outside it. The words come from the menu's own data attributes, in the page's language.
+// account id, edit the alert email in place, delete the account, close when a click lands
+// outside it, and keep the open card inside the window. The words come from the menu's own data attributes, in the page's language.
 import { copyText } from '@/lib/clipboard';
 
 const CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
@@ -99,3 +99,28 @@ document.addEventListener('click', (e) => {
     if (!menu.contains(e.target as Node)) menu.open = false;
   });
 });
+
+// Keep the open card inside the window: its height stops at the window's bottom edge and the card
+// scrolls itself (AccountMenu.css reads --account-dropdown-max). How far down the card starts
+// depends on what sits above the header, so it is measured rather than guessed.
+const GAP_PX = 12;
+function fitDropdown(menu: HTMLDetailsElement): void {
+  const card = menu.querySelector<HTMLElement>('.account-dropdown');
+  if (!card) return;
+  const room = Math.max(160, Math.floor(window.innerHeight - card.getBoundingClientRect().top - GAP_PX));
+  card.style.setProperty('--account-dropdown-max', `${room}px`);
+}
+function fitOpenMenus(): void {
+  document.querySelectorAll<HTMLDetailsElement>('details.account-menu[open]').forEach(fitDropdown);
+}
+document.querySelectorAll<HTMLDetailsElement>('details.account-menu').forEach((menu) => {
+  menu.addEventListener('toggle', () => { if (menu.open) fitDropdown(menu); });
+});
+let fitQueued = false;
+function queueFit(): void {
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => { fitQueued = false; fitOpenMenus(); });
+}
+window.addEventListener('resize', queueFit);
+window.addEventListener('scroll', queueFit, { passive: true });
