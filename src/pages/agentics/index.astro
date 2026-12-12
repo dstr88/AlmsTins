@@ -29,6 +29,7 @@ import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { cleanSource, signupHref } from '@/lib/agenticsSource';
 import VisitorAccount from '@/components/account/VisitorAccount.astro';
 import { readVisitor } from '@/lib/visitor';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 import { OG_AGENTICS_CARD } from '@/lib/ogCards';
 
 export const prerender = false;
@@ -177,7 +178,7 @@ const ogImage = OG_AGENTICS_CARD;
   <main class="ag">
     <header class="ag-top">
       <a class="ag-brand" href="/agentics">{t.brand}</a>
-      <VisitorAccount visitor={visitor} signInHref="/agentics/login" signInLabel={l.loginLink} signInClass="ag-login" dashboardHref="/dashboard/agentics" planHref="/agentics/account" logoutNext="/agentics" />
+      <VisitorAccount visitor={visitor} signInHref="/agentics/login" signInLabel={l.loginLink} signInClass="ag-login" dashboardHref="/dashboard/agentics" planHref={PLAN_PAGES.agentics} logoutNext="/agentics" />
     </header>
 
     <div class="ag-stage">

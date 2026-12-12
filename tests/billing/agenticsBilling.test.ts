@@ -214,8 +214,8 @@ describe('checkout and the billing page', () => {
     expect(p.metadata).toEqual({ tenant_id: A, product: 'agentics' });
     expect(p.subscription_data).toEqual({ metadata: { tenant_id: A, product: 'agentics' } });
     expect(p.managed_payments).toEqual({ enabled: true });
-    expect(p.success_url).toBe('https://app.test/agentics/account?billing=done');
-    expect(p.cancel_url).toBe('https://app.test/agentics/account?billing=canceled');
+    expect(p.success_url).toBe('https://app.test/agentics/billing?billing=done');
+    expect(p.cancel_url).toBe('https://app.test/agentics/billing?billing=canceled');
   });
 
   it('reuses the Stripe customer the account already pays the tracker with', async () => {
@@ -268,7 +268,7 @@ describe('checkout and the billing page', () => {
       schedule_at_period_end: { conditions: [{ type: 'decreasing_item_amount' }, { type: 'shortening_interval' }] },
     });
     expect(cfg.features.subscription_cancel).toEqual({ enabled: true, mode: 'at_period_end' });
-    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_ag', configuration: 'bpc_agentics', return_url: 'https://app.test/agentics/account' });
+    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_ag', configuration: 'bpc_agentics', return_url: 'https://app.test/agentics/billing' });
   });
 });
 

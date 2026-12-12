@@ -22,6 +22,7 @@ import { showMessagesChrome } from '@/lib/messagesChrome';
 import { formatDate } from '@/lib/format';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { loadAccountMenuFacts } from '@/lib/accountMenu';
+import { dashboardPlanPage } from '@/lib/billing/planPages';
 
 const currentPath = Astro.url.pathname;
 const isActive = (path: string) => currentPath === path;
@@ -292,7 +293,7 @@ if (tenantId) {
 						facts={accountFacts}
 						tenantId={tenantId}
 						alertEmail
-						links={[{ href: '/dashboard/billing', label: tNav.chrome.billingPlan }]}
+						links={[{ href: dashboardPlanPage(currentPath), label: tNav.chrome.billingPlan }]}
 						canDelete
 						logoutNext={logoutRedirect}
 					/>

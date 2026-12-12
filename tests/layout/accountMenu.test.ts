@@ -17,15 +17,15 @@ vi.mock('@/lib/db', () => ({ db: dbMock }));
 describe('every kind of page renders the one menu', () => {
   it('the layout passes the full card: alert email, the plan link, Delete account', () => {
     const layout = read('src/layouts/Layout.astro');
-    expect(layout).toMatch(/<AccountMenu[\s\S]*?alertEmail[\s\S]*?links=\{\[\{ href: '\/dashboard\/billing'[\s\S]*?canDelete[\s\S]*?\/>/);
+    expect(layout).toMatch(/<AccountMenu[\s\S]*?alertEmail[\s\S]*?links=\{\[\{ href: dashboardPlanPage\(currentPath\)[\s\S]*?canDelete[\s\S]*?\/>/);
     expect(layout).not.toContain('<details class="account-menu">');
     expect(layout).not.toContain('delete-account-btn');
   });
 
-  it('the Agentics bar has it too, with its plan link to the Agentics account page', () => {
+  it('the Agentics bar has it too, with its plan link to the Agentics Billing & Plan page', () => {
     const shell = read('src/components/agentics/AgenticsShell.astro');
     expect(shell).toMatch(/<AccountMenu [^>]*alertEmail[^>]*canDelete[^>]*\/>/);
-    expect(shell).toMatch(/\{ href: ACCOUNT_PATH, label: getDashboardCommon\('en'\)\.chrome\.billingPlan \}/);
+    expect(shell).toMatch(/\{ href: PLAN_PAGES\.agentics, label: getDashboardCommon\('en'\)\.chrome\.billingPlan \}/);
   });
 
   it('the Receivables desks keep their address label, desk links and Account ID, and no Delete account', () => {

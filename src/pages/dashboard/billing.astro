@@ -1,5 +1,4 @@
 ---
-import './billing.css';
 import Layout from '../../layouts/Layout.astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getActivePlan, PLANS } from '@/lib/subscriptions';
@@ -9,7 +8,9 @@ import { getBilling } from '@/i18n/dashboard/billing';
 import { formatDate, toLang } from '@/lib/format';
 import { hasOpenSubscription } from '@/lib/billing/products';
 import { trackerPlanCards, trackerPriceIds } from '@/lib/billing/trackerPlanView';
+import { planPageCopy } from '@/lib/billing/productPlanViews';
 import PlanPage from '@/components/billing/PlanPage/PlanPage.astro';
+import PlanFrame from '@/components/billing/PlanPage/PlanFrame.astro';
 
 const lang = getLang(Astro.request);
 const t = getBilling(lang);
@@ -40,22 +41,10 @@ const renewDate = periodEnd ? formatDate(periodEnd, toLang(dateLocale), { style:
 ---
 
 <Layout title={t.pageTitle} noindex={true}>
-  <main class="billing-page">
-
-    <header class="billing-header">
-      <h1 class="billing-title">{t.heroTitle}</h1>
-      {successParam && (
-        <div class="billing-banner billing-banner--success">
-          {t.successBanner(currentPlan.label)}
-        </div>
-      )}
-      {cancelledParam && (
-        <div class="billing-banner billing-banner--warn">
-          {t.cancelledBanner}
-        </div>
-      )}
-    </header>
-
+  <PlanFrame
+    title={t.heroTitle}
+    banner={successParam ? { kind: 'success', text: t.successBanner(currentPlan.label) } : cancelledParam ? { kind: 'warn', text: t.cancelledBanner } : null}
+  >
     <PlanPage
       current={{
         label: t.currentPlanLabel,
@@ -65,17 +54,10 @@ const renewDate = periodEnd ? formatDate(periodEnd, toLang(dateLocale), { style:
         manageLabel: hasStripeSubscription ? t.manageSubscription : undefined,
       }}
       cards={cards}
-      copy={{
-        monthly: t.intervalMonthly, yearly: t.intervalYearly, yearlySave: t.yearlySave, currentBadge: t.currentPlanBadge,
-        redirecting: t.redirecting, checkoutError: t.checkoutError, openingPortal: t.openingPortal, portalError: t.portalError,
-      }}
+      copy={planPageCopy(t)}
       endpoints={{ checkout: '/api/billing/checkout', portal: '/api/billing/portal' }}
     />
 
-    <p class="billing-fine">
-      {t.finePrint}
-      <a href="mailto:donnie@almstins.com">{t.contactUs}</a>.
-    </p>
-
-  </main>
+    <Fragment slot="fine">{t.finePrint} <a href="mailto:donnie@almstins.com">{t.contactUs}</a>.</Fragment>
+  </PlanFrame>
 </Layout>

@@ -19,8 +19,10 @@ describe('a page <main> inside the layout stacks its content', () => {
   });
 
   it('Billing & Plan', () => {
-    expect(read('src/pages/dashboard/billing.astro')).toContain('<main class="billing-page">');
-    expect(rule(read('src/pages/dashboard/billing.css'), '.billing-page')).toMatch(/display:\s*block/);
+    // Every product's plan page sits in the shared frame, a block <div>, not a second <main>.
+    expect(read('src/pages/dashboard/billing.astro')).toContain('<PlanFrame');
+    expect(read('src/components/billing/PlanPage/PlanFrame.astro')).toContain('<div class="plan-frame">');
+    expect(rule(read('src/components/billing/PlanPage/PlanFrame.css'), '.plan-frame')).toMatch(/display:\s*block/);
   });
 
   it('Shared files', () => {

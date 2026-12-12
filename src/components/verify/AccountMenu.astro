@@ -11,6 +11,8 @@ import AccountMenu from '@/components/account/AccountMenu.astro';
 import { hasProjects } from '@/lib/cairnRegistry';
 import { DEMO_TENANT_ID } from '@/lib/demo';
 import type { AccountMenuLink } from '@/lib/accountMenu';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
+import { getDashboardCommon } from '@/i18n/dashboard/common';
 
 interface Props {
   tenantId: string;
@@ -35,6 +37,7 @@ const showProjectDesk =
 const links: AccountMenuLink[] = [
   ...DESKS.filter((d) => d.key !== current && (d.key !== 'project' || showProjectDesk)).map(({ href, label, who }) => ({ href, label, who })),
   { href: '/verify/registry', label: 'Public receivable check' },
+  { href: PLAN_PAGES.receivables, label: getDashboardCommon('en').chrome.billingPlan },
   { href: '/verify/faq', label: 'FAQ' },
 ];
 

@@ -1,0 +1,48 @@
+---
+// Agentics' Billing & Plan page: Free, 20 wallets and 100 wallets on the shared plan page
+// (src/components/billing/PlanPage), the account's plan bordered. Who may see it is decided as for
+// /agentics/account (src/lib/agenticsAccountEntry.ts). A plan button buys, changes the plan on
+// Stripe's billing page, or, where online billing is not open to the account, asks by email
+// (src/lib/billing/productPlanViews.ts). Stripe sends the buyer back here. Never cached or indexed.
+import AgenticsShell from '../../components/agentics/AgenticsShell.astro';
+import PlanFrame from '@/components/billing/PlanPage/PlanFrame.astro';
+import PlanPage from '@/components/billing/PlanPage/PlanPage.astro';
+import { copy } from '../../components/agentics/copy';
+import { getEntitlements } from '@/lib/agentVault/entitlements';
+import { agenticsBillingAction, agenticsIntervalsOnSale } from '@/lib/billing/server/agentics';
+import { agenticsPlanCards, agenticsPlanName, planPageCopy, stripeReturnBanner } from '@/lib/billing/productPlanViews';
+import { accountEntry } from '@/lib/agenticsAccountEntry';
+import { canAccessAgenticsVault } from '@/lib/agenticsAccess';
+import { getAuthSession } from '@/lib/authSession';
+import { requireTenantSession } from '@/lib/requireTenantSession';
+import { en as t } from '@/i18n/dashboard/billing';
+import { en as prices } from '@/i18n/prices';
+
+export const prerender = false;
+
+const auth = await getAuthSession(Astro.request).catch(() => null);
+const session = await requireTenantSession(Astro.request);
+const entry = accountEntry({ signedIn: Boolean(auth?.user?.id), session });
+if (entry.kind === 'redirect') return Astro.redirect(entry.to, 303);
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const tenantId = entry.session.tenantId;
+const plan = await getEntitlements(tenantId).then((e) => e.plan, () => 'free' as const);
+const action = await agenticsBillingAction(tenantId, !!entry.session.isDemo).catch(() => null);
+const cards = agenticsPlanCards({ current: plan, action, intervals: agenticsIntervalsOnSale(), prices, t });
+---
+<AgenticsShell title="Billing & Plan" active="account" vault={canAccessAgenticsVault(entry.session)}>
+  <PlanFrame kicker="Almstins Agentics" title={t.heroTitle} banner={stripeReturnBanner(Astro.url.searchParams, { done: copy.billing.done, canceled: copy.billing.canceled })}>
+    <PlanPage
+      current={{
+        label: t.currentPlanLabel,
+        plan: plan === 'unlimited' ? 'Unlimited' : agenticsPlanName(plan),
+        manageLabel: action === 'manage' ? t.manageSubscription : undefined,
+      }}
+      cards={cards}
+      copy={planPageCopy(t)}
+      endpoints={{ checkout: '/api/billing/agentics/checkout', portal: '/api/billing/agentics/portal' }}
+    />
+    <Fragment slot="fine">{copy.billing.manageLede}</Fragment>
+  </PlanFrame>
+</AgenticsShell>

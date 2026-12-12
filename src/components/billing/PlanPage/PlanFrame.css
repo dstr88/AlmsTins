@@ -1,0 +1,39 @@
+/* The frame of every product's Billing & Plan page (PlanFrame.astro). Block, so a layout that makes
+   its <main> a flex row (Layout.css) still stacks it. */
+.plan-frame {
+  display: block;
+  width: 100%;
+  max-width: 56rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 4rem;
+  color: var(--text-secondary);
+}
+
+.plan-frame__header { margin-bottom: 2rem; }
+.plan-frame__kicker {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+.plan-frame__title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 1rem;
+  color: var(--text-primary);
+}
+
+.plan-frame__banner {
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+.plan-frame__banner--success { background: var(--gain-bg); color: var(--gain); border: 1px solid var(--gain-border); }
+.plan-frame__banner--warn    { background: var(--loss-bg); color: var(--loss); border: 1px solid var(--loss-border); }
+
+.plan-frame__fine { text-align: center; font-size: 0.8rem; color: var(--text-muted); }
+.plan-frame__fine a { color: inherit; }

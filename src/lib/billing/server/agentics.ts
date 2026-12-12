@@ -20,6 +20,7 @@ import { AGENTICS_PAID_SIZES } from '@/lib/agentVault/plans';
 import { ensureAgenticsSubscriptions, readAgenticsRow } from '@/lib/agentVault/subscriptionStore';
 import { billingAvailable, hasOpenSubscription, parseTesters, type BillingResult } from '../products';
 import { startCheckout } from './checkout';
+import { PLAN_PAGES } from '../planPages';
 import { openPortal, type PortalSpec } from './portal';
 import { firstPriceId, ownerMail, periodEndIso, tenantExists } from './stripeFacts';
 
@@ -68,8 +69,8 @@ export async function startAgenticsCheckout(
     price,
     // Free is the trial: no promotion codes.
     promotionCodes: false,
-    successPath: '/agentics/account?billing=done',
-    cancelPath: '/agentics/account?billing=canceled',
+    successPath: `${PLAN_PAGES.agentics}?billing=done`,
+    cancelPath: `${PLAN_PAGES.agentics}?billing=canceled`,
   });
 }
 
@@ -88,7 +89,7 @@ const portalSpec = (list: string[]): PortalSpec => ({
 
 export async function openAgenticsPortal(stripe: Stripe, tenantId: string, origin: string): Promise<BillingResult> {
   const list = [...prices().keys()].sort();
-  return openPortal(stripe, portalSpec(list), await readAgenticsRow(tenantId), `${origin}/agentics/account`);
+  return openPortal(stripe, portalSpec(list), await readAgenticsRow(tenantId), `${origin}${PLAN_PAGES.agentics}`);
 }
 
 // ── Webhook ───────────────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,59 @@
+---
+// Receivables' Billing & Plan page: Free and Standard on the shared plan page
+// (src/components/billing/PlanPage), the account's plan bordered. Standard is bought in blocks:
+// checkout asks how many, and Stripe's billing page adds or removes blocks
+// (src/lib/receivables/server/billing.ts). Stripe sends the buyer back here. Signed in only; the
+// page gates itself, like every /receivables page.
+import './billing.css';
+import LoginLayout from '../../layouts/LoginLayout.astro';
+import PlanFrame from '@/components/billing/PlanPage/PlanFrame.astro';
+import PlanPage from '@/components/billing/PlanPage/PlanPage.astro';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
+import { getPlanSummary } from '@/lib/receivables/server/entitlements';
+import { getBillingState } from '@/lib/receivables/server/billing';
+import { BLOCK_MONTHLY_USD } from '@/lib/receivables/billing';
+import { receivablesLogin, receivablesPath } from '@/lib/receivables/paths';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
+import { planPageCopy, receivablesPlanCards, stripeReturnBanner } from '@/lib/billing/productPlanViews';
+import { en as t } from '@/i18n/dashboard/billing';
+import { en as prices } from '@/i18n/prices';
+import { PLAN_BILLING_CANCELED, PLAN_BILLING_DONE, PLAN_LINE, PLAN_LINE_UNLIMITED, PLAN_MANAGE, PLAN_PAGE_FINE } from '@/lib/receivables/copy/plan';
+
+export const prerender = false;
+
+const visitor = await readVisitor(Astro);
+if (!visitor.signedIn) return Astro.redirect(receivablesLogin(PLAN_PAGES.receivables), 302);
+
+const [summary, billing] = await Promise.all([
+  getPlanSummary(visitor.tenantId),
+  getBillingState(visitor.tenantId, false).catch(() => ({ available: false, manage: false })),
+]);
+const current = summary.plan === 'unlimited' ? 'unlimited' : summary.plan === 'standard' ? 'standard' : 'free';
+const cards = receivablesPlanCards({ current, billing, blockUsd: BLOCK_MONTHLY_USD, manageLabel: PLAN_MANAGE, prices, t });
+const contracts = summary.limits.contracts;
+const detail = contracts === null
+  ? PLAN_LINE_UNLIMITED
+  : PLAN_LINE.replace('{used}', String(summary.use.total)).replace('{limit}', String(contracts)).replace('{plan}', summary.label);
+---
+<LoginLayout title="Billing & Plan · Almstins Receivables" noindex={true} lang="en" favicon="/favicon-verify.png">
+  <nav class="rb-bar" aria-label="Almstins Receivables">
+    <a class="rb-bar__brand" href="/receivables">
+      <span class="rb-bar__wordmark">Almstins Verify</span>
+      <span class="rb-bar__tag">Receivables</span>
+    </a>
+    <div class="rb-bar__right">
+      <a class="rb-bar__desk" href={receivablesPath('desk')}>Financing Desk</a>
+      <VisitorAccount visitor={visitor} desk="landing" />
+    </div>
+  </nav>
+  <PlanFrame kicker="Almstins Receivables" title={t.heroTitle} banner={stripeReturnBanner(Astro.url.searchParams, { done: PLAN_BILLING_DONE, canceled: PLAN_BILLING_CANCELED })}>
+    <PlanPage
+      current={{ label: t.currentPlanLabel, plan: summary.label, detail, manageLabel: billing.manage ? PLAN_MANAGE : undefined }}
+      cards={cards}
+      copy={planPageCopy(t)}
+      endpoints={{ checkout: '/api/verify/receivables/billing/checkout', portal: '/api/verify/receivables/billing/portal' }}
+    />
+    <Fragment slot="fine">{PLAN_PAGE_FINE}</Fragment>
+  </PlanFrame>
+</LoginLayout>
