@@ -7,6 +7,7 @@ import { CHAINS, DEFAULT_WALLET_CHAINS, chainsForSymbol, normalizeChain } from '
 import { shortenAddress } from '@/lib/addressDisplay';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QuarantineButton } from '@/components/poisoning/QuarantineButton';
+import { AddressFormatWarning } from '@/components/poisoning/AddressFormatWarning';
 import { onQuarantine } from '@/components/poisoning/quarantineEvents';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
 import { WalletApprovals } from './WalletApprovals';
@@ -496,6 +497,8 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 						{adding ? t.addBtnAdding : t.addBtnAdd}
 					</button>
 				</div>
+				{/* A bc1…/ltc1… typo or broken address, said while pasting; /api/wallets refuses it too. */}
+				<AddressFormatWarning address={addAddress.replace(/\s+/g, '')} lang={getClientLang()} compact />
 				<p style={{ margin: '0.6rem 0 0', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{t.addXprHint}</p>
 				{addStatus && (
 					<p style={{

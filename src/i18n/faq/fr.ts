@@ -1129,4 +1129,27 @@ export const items: FaqItem[] = [
           <strong>Ce qu'aucun outil ne peut voir :</strong> une autorisation que vous avez signée et que personne n'a encore soumise. Elle n'est pas sur la chaîne avant d'être utilisée. Une délégation se fixe par réseau, et Almstins lit Ethereum, Polygon, Arbitrum et Avalanche. Quand un réseau ne peut pas être lu, la page le dit et ne l'affiche jamais comme « aucune ».
         </p>`,
   },
+  {
+    id: "faq-bitcoin-address-format",
+    q: "Almstins repère-t-il une adresse Bitcoin mal saisie ?",
+    a: `<p>
+          Les adresses Bitcoin et Litecoin qui commencent par bc1 ou ltc1 portent une somme de contrôle : presque toute faute de frappe fait échouer l'adresse. Partout où vous saisissez une de ces adresses, Almstins lit sa somme de contrôle, sa version et sa longueur.
+        </p>
+
+        <p>
+          <strong>Dans le vérificateur de portefeuilles et de sites et sur Scannez avant de payer :</strong> un avertissement rouge apparaît au-dessus du résultat quand l'adresse contient une faute de frappe, quand ce n'est pas une adresse valide même si elle en a l'air, ou quand son format permet à n'importe qui de prendre les fonds envoyés, sans clé. Ce dernier cas est une adresse bc1p dont les données ne font pas les 32 octets qu'exige Taproot ; les règles de Bitcoin laissent une telle sortie ouverte à tous. Une version que Bitcoin n'utilise pas encore reçoit plutôt un avis orange. L'avertissement vient de l'adresse seule et ne change pas le score d'arnaque.
+        </p>
+
+        <p>
+          <strong>Dans Verify :</strong> une entreprise ne peut pas enregistrer une adresse qui présente l'un de ces trois problèmes, et le formulaire affiche l'avertissement pendant que vous collez. Un agent de paiement qui appelle l'API de vérification reçoit le résultat dans un champ <code>addressFormat</code>.
+        </p>
+
+        <p>
+          <strong>En ajoutant un portefeuille :</strong> les trois mêmes cas sont refusés, ainsi qu'une version que Bitcoin n'utilise pas encore, puisqu'aucun portefeuille ne crée ces adresses aujourd'hui.
+        </p>
+
+        <p>
+          Une adresse valide qui appartient à quelqu'un d'autre passe quand même : la somme de contrôle montre que l'adresse est bien formée, pas que c'est la bonne. Comparez-la avec la source avant d'envoyer. Les adresses qui commencent par 1 ou 3 ont leur propre somme de contrôle, qu'Almstins vérifiait déjà.
+        </p>`,
+  },
 ];

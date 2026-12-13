@@ -50,8 +50,13 @@
  * anonymous calls never get the field and are never screened or recorded, and a failure there never
  * changes the public answer.
  *
+ * Every 200 answer also carries `addressFormat`: for a bc1…/ltc1… address, what its own format says
+ * (ok, typo, broken, open, unused-version; src/lib/segwitAddress.ts), else null. It is read from the
+ * address alone and never changes `status`.
+ *
  * Every 200 answer also carries `warning`: one sentence naming the hazard, what it costs and what
  * to do, built from the fields above by src/lib/verifyCheckWarning.ts. It never calls anything safe.
+ * A typo, broken, open or unused-version address leads with its own sentence.
  *
  * Every answer, anonymous or keyed, also adds one to a per-day total (src/lib/checkCounts.ts): the
  * UTC day, anonymous or keyed, and the status. Nothing about the call is kept, no address, no
@@ -61,6 +66,7 @@
 import type { APIRoute } from 'astro';
 import { clientIpKey, createFixedWindowLimiter } from '@/lib/rateLimit';
 import { isValidAddress } from '@/lib/walletChecker';
+import { segwitVerdict } from '@/lib/segwitAddress';
 import { lookupVerifiedAddress, lookupVerifiedUrl } from '@/lib/verifyEntities';
 import { displayableName } from '@/lib/verifyPublicCard';
 import { isEmvPayload } from '@/lib/paymentQr';
@@ -177,6 +183,10 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   const checkedAt = new Date();
 
+  // What a bc1…/ltc1… address's own format says (src/lib/segwitAddress.ts): typo, broken, open
+  // (anyone can take coins sent there), unused-version, or ok; null for anything else.
+  const addressFormat = isQrValue ? null : segwitVerdict(raw);
+
   // The sentence naming the hazard, its cost and the action, from the fields above only.
   const warning = checkWarning({
     status,
@@ -185,6 +195,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     expect,
     since,
     isQrValue,
+    addressFormat,
   });
 
   // One more on the day's total; nothing about this call is kept (src/lib/checkCounts.ts).
@@ -227,6 +238,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     proofAgeDays,
     checkedAt: checkedAt.toISOString(),
     reason: disputed ? 'disputed' : null,
+    addressFormat,
     warning,
     ...(vault ? { vault } : {}),
   }, 200, { headers: HEADERS });

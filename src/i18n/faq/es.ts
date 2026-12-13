@@ -1121,4 +1121,27 @@ export const items: FaqItem[] = [
           <strong>Lo que ninguna herramienta puede ver:</strong> una autorización que firmaste y que nadie ha enviado todavía. No está en la cadena hasta que se usa. La delegación se fija por red, y Almstins lee Ethereum, Polygon, Arbitrum y Avalanche. Cuando una red no se puede leer, la página lo dice y nunca la muestra como "ninguna".
         </p>`,
   },
+  {
+    id: "faq-bitcoin-address-format",
+    q: "¿Almstins detecta una dirección de Bitcoin mal escrita?",
+    a: `<p>
+          Las direcciones de Bitcoin y Litecoin que empiezan por bc1 o ltc1 llevan una suma de verificación, así que casi cualquier error de escritura hace que la dirección no la cumpla. Dondequiera que escribas una de estas direcciones, Almstins lee su suma de verificación, su versión y su longitud.
+        </p>
+
+        <p>
+          <strong>En el Verificador de billeteras y sitios y en Escanea antes de pagar:</strong> aparece un aviso rojo encima del resultado cuando la dirección tiene un error de escritura, cuando no es una dirección válida aunque empiece como una, o cuando su formato permite a cualquiera tomar las monedas enviadas sin clave. Este último caso es una dirección bc1p cuyos datos no son los 32 bytes que necesita Taproot; las reglas de Bitcoin dejan esa salida abierta a cualquiera. Una versión que Bitcoin todavía no usa recibe en cambio un aviso ámbar. El aviso sale solo de la dirección y no cambia la puntuación de estafa.
+        </p>
+
+        <p>
+          <strong>En Verify:</strong> una empresa no puede registrar una dirección con ninguno de esos tres problemas, y el formulario muestra el aviso mientras pegas. Un agente de pagos que llama a la API de comprobación recibe el resultado en un campo <code>addressFormat</code>.
+        </p>
+
+        <p>
+          <strong>Al agregar una billetera:</strong> se rechazan los mismos tres casos, y también una versión que Bitcoin todavía no usa, porque hoy ninguna billetera crea esas direcciones.
+        </p>
+
+        <p>
+          Una dirección válida que pertenece a otra persona sigue pasando: la suma de verificación muestra que la dirección está bien formada, no que sea la correcta. Compárala con el origen antes de enviar. Las direcciones que empiezan por 1 o 3 tienen su propia suma de verificación, que Almstins ya comprobaba.
+        </p>`,
+  },
 ];

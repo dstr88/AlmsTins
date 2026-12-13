@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { db } from '../../lib/db';
-import { parseWalletChains, sanitizeAddress, transformWalletRow } from '../../lib/wallets-service';
+import { parseWalletChains, sanitizeAddress, transformWalletRow, walletAddressFormatProblem } from '../../lib/wallets-service';
+import { walletRefusalText } from '@/i18n/components/addressFormat';
 import { deriveDefaultLabel } from '../../lib/wallets';
 import { requireTenantSession } from '../../lib/requireTenantSession';
 import { checkWalletLimit } from '../../lib/subscriptions';
@@ -216,6 +217,15 @@ export const POST: APIRoute = async ({ request }) => {
 		const address = sanitizeAddress(body.address);
 		if (!address) {
 			return responseWithError('A valid wallet address is required (0x… for EVM/Sui, bc1q… / bc1p… / 1… / 3… for Bitcoin, ltc1q… for Litecoin, base58 for Solana, T… for Tron).', 400);
+		}
+		// A bc1…/ltc1… address must decode: no typo, nothing broken, no output anyone can spend,
+		// no version not in use yet (src/lib/segwitAddress.ts). The add forms print `message`.
+		const formatProblem = walletAddressFormatProblem(body.address, address);
+		if (formatProblem) {
+			return new Response(JSON.stringify({ error: true, code: 'ADDRESS_FORMAT', verdict: formatProblem, message: walletRefusalText(formatProblem, getLang(request)) }), {
+				status: 400,
+				headers: { 'Content-Type': 'application/json' },
+			});
 		}
 
 		// Pre-check for duplicate before INSERT to give a clear, actionable message.

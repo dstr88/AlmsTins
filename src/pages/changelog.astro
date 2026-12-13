@@ -29,6 +29,13 @@ const t = getChangelog(lang);
       <div class="entries">
 
         <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now reads the checksum and format of Bitcoin and Litecoin addresses that start with bc1 or ltc1. Until today it checked their shape only, so a typo in one of these addresses was checked exactly as typed. On December 12, 2026 CoinDesk reported that 23.2 BTC was taken from outputs whose bc1p address carried 20 bytes where Taproot needs 32; Bitcoin's rules let anyone spend such an output without a key. The Wallet &amp; Site Checker and Scan before you pay now show a red warning above the result when an address has a typo, isn't a valid address though it starts like one, or has that open format, and an amber notice for a version Bitcoin doesn't use yet. The warning comes from the address alone and doesn't change the scam score. Verify won't register an address with any of those three problems and shows the warning while you paste, and the check API returns the result in a new addressFormat field, with a sentence that leads the warning. Adding a wallet refuses the same three, and a version Bitcoin doesn't use yet. Addresses that start with 1 or 3 were already checked by their own checksum and are unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
           <time class="entry-date">December 12, 2026</time>
           <div class="entry-body">
             <p>Verify now says what happens when a paid plan ends or moves to a smaller one. Nothing new can be registered beyond the smaller plan's limits, and you get an email that day, a reminder a week later and a last one the day before anything changes. During those 14 days you choose on your Verify dashboard which destinations stay; if you choose none, the ones you registered first stay. On day 14 the destinations over the limits are paused. A paused destination keeps its proof and no one else can register it, but a payer who checks it gets the same answer as for an address nobody has registered. It is never shown as a warning, and nothing is deleted. A paid plan restores every paused destination at once, without proving it again. Privacy Policy version 1.21 and User Agreement version 1.21 are in effect: User Agreement section B.5.4 says the same, and the Privacy Policy changes no wording.</p>

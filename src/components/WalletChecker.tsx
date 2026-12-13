@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { CheckerLookalike } from './poisoning/CheckerLookalike';
 import { CheckerDoNotSend } from './poisoning/CheckerDoNotSend';
+import { AddressFormatWarning } from './poisoning/AddressFormatWarning';
 import { CheckerDelegation } from './CheckerDelegation';
 import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
@@ -890,6 +891,9 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
         )}
       </div>
 
+      {/* A bc1…/ltc1… address's own format: a typo, a broken address, or one anyone can take coins
+          from. Read from the address alone, before anything else, for everyone. */}
+      {checkedAddr && <AddressFormatWarning address={checkedAddr} lang={lang} />}
       {/* Signed in: does it look like an address in the user's own book? Compared in the browser. */}
       {checkedAddr && <CheckerLookalike address={checkedAddr} lang={lang} />}
       {/* Signed in: did the user mark this exact address "Do not send"? Also compared in the browser. */}

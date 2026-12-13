@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto';
 import { EVM_ADDRESS, SOLANA_ADDRESS, SUI_ADDRESS, bech32Pattern } from './addressFormats';
 import { lookupSanctionedAddress } from './threatLists';
+import { segwitVerdict, type SegwitVerdict } from './segwitAddress';
 import { fetchEvmActivity } from './evmActivity';
 import { etherscanGate, GATE_PRIORITY } from './explorerGates';
 import { emptyActivity, isUnread, summarizeChains, type ActivityChain, type WalletActivity } from './walletActivity';
@@ -133,6 +134,11 @@ export function canonicalAddress(address: string): string {
   return segwit === 'bitcoin' || segwit === 'litecoin' ? address.toLowerCase() : address;
 }
 
+/**
+ * Shape only, and deliberately unchanged (see ACCEPTED_SHAPES). What a segwit address's own
+ * format says (checksum, version, program length) is read beside it by segwitVerdict() in
+ * src/lib/segwitAddress.ts, and returned as `addressFormat`.
+ */
 export function isValidAddress(address: string): boolean {
   if (typeof address !== 'string') return false;
   const trimmed = address.trim();
@@ -250,6 +256,13 @@ export interface WalletCheckResult {
   };
   /** True when no PRIMARY scam source ran for this chain — a "clean" must NOT read as a confident green. */
   partialCoverage: boolean;
+  /**
+   * What a bc1…/ltc1… address's own format says (src/lib/segwitAddress.ts): 'typo', 'broken' and
+   * 'open' mean nobody should send to it; null for any other kind of address. A fact from the
+   * address itself, shown above the result; it does not change the score, which is about who
+   * the address belongs to. Optional so results cached before it existed still read.
+   */
+  addressFormat?: SegwitVerdict | null;
 }
 
 // ─── In-memory LRU cache ──────────────────────────────────────────────────────
@@ -1373,5 +1386,6 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
     errors: allErrors,
     coverage,
     partialCoverage,
+    addressFormat: segwitVerdict(input),
   };
 }

@@ -140,7 +140,7 @@ const hit = (over: Record<string, any> = {}) => ({
   source: 'merchant', level: 'verified', since: '2026-10-04', domain: 'acme.com',
   provingDomain: 'acme.com', label: null, chain: 'ethereum', ...over,
 });
-const KEYS = ['v', 'status', 'level', 'domain', 'label', 'chain', 'since', 'proofAgeDays', 'checkedAt', 'reason', 'warning'];
+const KEYS = ['v', 'status', 'level', 'domain', 'label', 'chain', 'since', 'proofAgeDays', 'checkedAt', 'reason', 'addressFormat', 'warning'];
 
 beforeEach(() => {
   entities.address.mockReset().mockResolvedValue(null);
