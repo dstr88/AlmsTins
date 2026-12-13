@@ -1,5 +1,6 @@
 import { DEFAULT_ERC20_CHAINS } from './constants';
 import { BECH32_ADDRESS, EVM_ADDRESS, TRON_ADDRESS } from './addressFormats';
+import { segwitVerdict, type SegwitVerdict } from './segwitAddress';
 
 export type WalletRow = Record<string, any>;
 
@@ -24,6 +25,20 @@ export function sanitizeAddress(input: unknown): string | null {
 	// Solana — base58 public key, 32–44 chars from the base58 alphabet
 	if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(value)) return value;
 	return null;
+}
+
+/**
+ * Why a wallet address that sanitizeAddress() accepted as bc1…/ltc1… can't be added, or null when
+ * it can (src/lib/segwitAddress.ts). Adding a wallet is stricter than Verify: a version not in use
+ * yet (2 to 16) is refused too, since no wallet makes those addresses today. `raw` is what the
+ * user typed, before sanitizeAddress() lowercased it (mixed case is itself a broken address).
+ * A value sanitizeAddress() took as segwit that doesn't decode at all (a character outside the
+ * bech32 alphabet, such as "b", "i", "o" or "1" after the prefix) is broken.
+ */
+export function walletAddressFormatProblem(raw: unknown, sanitized: string): Exclude<SegwitVerdict, 'ok'> | null {
+	if (!/^(bc|ltc)1/.test(sanitized)) return null;
+	const verdict = segwitVerdict(raw) ?? 'broken';
+	return verdict === 'ok' ? null : verdict;
 }
 
 /**

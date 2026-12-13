@@ -1118,4 +1118,27 @@ export const items: FaqItem[] = [
           <strong>What no tool can see:</strong> an authorization you signed that nobody has submitted yet. It isn't on the chain until it's used. A delegation is set per network, and Almstins reads Ethereum, Polygon, Arbitrum and Avalanche. When a network can't be read, the page says so and never shows it as "none".
         </p>`,
   },
+  {
+    id: "faq-bitcoin-address-format",
+    q: "Does Almstins catch a mistyped Bitcoin address?",
+    a: `<p>
+          Bitcoin and Litecoin addresses that start with bc1 or ltc1 carry a checksum, so almost any typo makes the address fail it. Wherever you enter one of these addresses, Almstins reads its checksum, its version and its length.
+        </p>
+
+        <p>
+          <strong>In the Wallet &amp; Site Checker and on Scan before you pay:</strong> a red warning appears above the result when the address has a typo, when it isn't a valid address even though it starts like one, or when its format lets anyone take coins sent to it without a key. That last case is a bc1p address whose data is not the 32 bytes Taproot needs; Bitcoin's rules leave such an output open to anyone. A version Bitcoin doesn't use yet gets an amber notice instead. The warning comes from the address alone and doesn't change the scam score.
+        </p>
+
+        <p>
+          <strong>In Verify:</strong> a business can't register an address with any of those three problems, and the form shows the warning while you paste. A payment agent that calls the check API gets the result in an <code>addressFormat</code> field.
+        </p>
+
+        <p>
+          <strong>Adding a wallet:</strong> the same three are refused, and so is a version Bitcoin doesn't use yet, since no wallet makes those addresses today.
+        </p>
+
+        <p>
+          A valid address that belongs to someone else still passes: the checksum shows the address is well formed, not that it's the right one. Compare it with the source before you send. Addresses that start with 1 or 3 have their own checksum, which Almstins already checked.
+        </p>`,
+  },
 ];

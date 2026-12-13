@@ -33,6 +33,8 @@ import { encryptRosterPayload, decryptRosterDocument, getDecryptablePublicJwk } 
 import { BECH32_ADDRESS, EVM_ADDRESS_LOWER, findEvmAddress } from './addressFormats';
 import { VERIFY_ADDRESS_RAILS, VERIFY_RECEIVER_RAILS } from './chains';
 import { normalizeTronAddress } from './tron/address';
+import { isUnsafeVerdict, segwitVerdict } from './segwitAddress';
+import { registerRefusalText } from '../i18n/components/addressFormat';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -861,7 +863,9 @@ export async function compareToDestinations(tenantId: string, rawValue: string):
 
 export type CreateResult =
   | { ok: true; destination: Destination }
-  | { ok: false; error: 'limit_reached' | 'duplicate' | 'invalid' | 'claimed_elsewhere' | 'name_taken'; message: string };
+  | { ok: false; error: 'limit_reached' | 'duplicate' | 'invalid' | 'claimed_elsewhere' | 'name_taken'; message: string }
+  /** A bc1…/ltc1… address whose own format makes it unsafe to pay (src/lib/segwitAddress.ts). */
+  | { ok: false; error: 'address_format'; verdict: 'typo' | 'broken' | 'open'; message: string };
 
 export async function createDestination(
   tenantId: string,
@@ -897,6 +901,15 @@ export async function createDestination(
     // registered, and the hex form (41…) would never match what a payer pastes.
     if (rail === 'tron' && !normalizeTronAddress(rawValue)) {
       return { ok: false, error: 'invalid', message: 'Enter the Tron address that starts with T, exactly as your wallet shows it.' };
+    }
+    // A Bitcoin or Litecoin segwit address must decode: a typo (bad checksum), a broken one, or a
+    // version 1 output that is not 32 bytes (anyone can spend it, BIP 341) would be published for
+    // payers to trust. A version not in use yet (2 to 16) is valid, so it is registered; the card
+    // and the payer's check warn about it instead. The API route words the message in the
+    // account's language.
+    const verdict = segwitVerdict(rawValue);
+    if (isUnsafeVerdict(verdict)) {
+      return { ok: false, error: 'address_format', verdict, message: registerRefusalText(verdict, 'en') };
     }
   }
   // QR/payment-link destinations are stored canonicalized so the claim-once index and

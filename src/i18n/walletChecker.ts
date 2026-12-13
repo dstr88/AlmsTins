@@ -243,6 +243,7 @@ export const en: WalletCheckerLocale = {
       'Token balance lookup',
       'Wallet age and activity history',
       'EIP-7702 delegation detection',
+      'Bitcoin and Litecoin address typo check',
     ],
   },
   nav: {
@@ -338,6 +339,7 @@ export const en: WalletCheckerLocale = {
       { icon: '⚖️', label: 'Sanctions check',       body: 'Checks the address against the crypto addresses on the U.S. Treasury OFAC SDN sanctions list, using a public copy we refresh every few hours, and against GoPlus Security\'s sanctions flag on EVM chains. If the list cannot be read, the result says the check was limited.' },
       { icon: '🔑', label: 'Multi-sig detection',   body: 'Identifies if the address is a multi-sig contract. Legitimate investments never ask you to deposit into theirs.' },
       { icon: '📜', label: 'Delegation (EIP-7702)', body: 'Shows whether the address runs a contract’s code on Ethereum, Polygon, Arbitrum or Avalanche, and names the contract. A fact about the address, never scored.' },
+      { icon: '🔤', label: 'Bitcoin address format', body: 'For Bitcoin and Litecoin addresses that start with bc1 or ltc1, checks the built-in checksum and the kind of address. Warns about a typo, an address that isn’t valid, and one whose format lets anyone take coins sent to it. Read from the address alone, never scored.' },
     ],
     dappSub: '🌐 dApp / Website checker',
     dappCards: [
@@ -555,6 +557,7 @@ export const es: WalletCheckerLocale = {
       'Consulta de saldo de tokens',
       'Historial de actividad y antigüedad de la billetera',
       'Detección de delegación EIP-7702',
+      'Detección de errores en direcciones Bitcoin y Litecoin',
     ],
   },
   nav: {
@@ -650,6 +653,7 @@ export const es: WalletCheckerLocale = {
       { icon: '⚖️', label: 'Verificación de sanciones',          body: 'Compara la dirección con las direcciones cripto de la lista de sanciones OFAC SDN del Tesoro de EE. UU., a partir de una copia pública que actualizamos cada pocas horas, y con la señal de sanciones de GoPlus Security en cadenas EVM. Si la lista no se puede leer, el resultado indica que la comprobación fue limitada.' },
       { icon: '🔑', label: 'Detección multi-sig',                body: 'Identifica si la dirección es un contrato multi-sig. Las inversiones legítimas nunca te piden depositar en los suyos.' },
       { icon: '📜', label: 'Delegación (EIP-7702)',              body: 'Muestra si la dirección ejecuta el código de un contrato en Ethereum, Polygon, Arbitrum o Avalanche, y nombra el contrato. Un dato sobre la dirección, nunca una puntuación.' },
+      { icon: '🔤', label: 'Formato de dirección Bitcoin', body: 'En direcciones de Bitcoin y Litecoin que empiezan por bc1 o ltc1, revisa la suma de verificación integrada y el tipo de dirección. Avisa de un error de escritura, de una dirección que no es válida y de una cuyo formato permite a cualquiera tomar las monedas enviadas. Se lee solo de la dirección y nunca cuenta en la puntuación.' },
     ],
     dappSub: '🌐 Verificador de dApp / sitio web',
     dappCards: [
@@ -867,6 +871,7 @@ export const fr: WalletCheckerLocale = {
       'Consultation du solde de tokens',
       'Âge du portefeuille et historique d’activité',
       'Détection de délégation EIP-7702',
+      'Détection des fautes dans les adresses Bitcoin et Litecoin',
     ],
   },
   nav: {
@@ -962,6 +967,7 @@ export const fr: WalletCheckerLocale = {
       { icon: '⚖️', label: 'Vérification des sanctions', body: 'Compare l’adresse aux adresses crypto de la liste de sanctions OFAC SDN du Trésor américain, à partir d’une copie publique que nous actualisons toutes les quelques heures, et au signal de sanctions de GoPlus Security sur les chaînes EVM. Si la liste ne peut pas être lue, le résultat indique que la vérification était limitée.' },
       { icon: '🔑', label: 'Détection multi-signature', body: 'Identifie si l’adresse est un contrat multi-signature. Les investissements légitimes ne vous demandent jamais de déposer dans le leur.' },
       { icon: '📜', label: 'Délégation (EIP-7702)', body: 'Indique si l’adresse exécute le code d’un contrat sur Ethereum, Polygon, Arbitrum ou Avalanche, et nomme le contrat. Un fait sur l’adresse, jamais noté.' },
+      { icon: '🔤', label: 'Format d’adresse Bitcoin', body: 'Pour les adresses Bitcoin et Litecoin qui commencent par bc1 ou ltc1, vérifie la somme de contrôle intégrée et le type d’adresse. Signale une faute de frappe, une adresse non valide et une adresse dont le format permet à n’importe qui de prendre les fonds envoyés. Lu dans l’adresse seule, jamais noté.' },
     ],
     dappSub: '🌐 Vérificateur de dApp / site web',
     dappCards: [

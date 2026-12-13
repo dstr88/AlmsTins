@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { db } from '../../../lib/db';
-import { parseWalletChains, sanitizeAddress, transformWalletRow } from '../../../lib/wallets-service';
+import { parseWalletChains, sanitizeAddress, transformWalletRow, walletAddressFormatProblem } from '../../../lib/wallets-service';
+import { getLang } from '@/lib/i18n/locale';
+import { walletRefusalText } from '@/i18n/components/addressFormat';
 import { normalizeChain } from '@/lib/chains';
 import { isXprWallet } from '@/lib/sync/syncXprAddress';
 import { isTronWalletRow } from '@/lib/sync/syncTronAddress';
@@ -160,6 +162,9 @@ export const PATCH: APIRoute = async ({ params, request }) => {
 			if (!nextAddress) {
 				return responseWithError('Address must be a valid wallet address (0x… for EVM/Sui, bc1q… / bc1p… / 1… / 3… for Bitcoin).', 400);
 			}
+			// The same segwit check as adding a wallet (src/lib/segwitAddress.ts).
+			const formatProblem = walletAddressFormatProblem(body.address, nextAddress);
+			if (formatProblem) return responseWithError(walletRefusalText(formatProblem, getLang(request)), 400);
 			updates.push('address = ?');
 			args.push(nextAddress);
 		}

@@ -20,6 +20,7 @@
 import type { APIRoute } from 'astro';
 import { clientIpKey, createFixedWindowLimiter } from '@/lib/rateLimit';
 import { isValidAddress } from '@/lib/walletChecker';
+import { segwitVerdict } from '@/lib/segwitAddress';
 import { lookupVerifiedAddress, lookupVerifiedUrl } from '@/lib/verifyEntities';
 import { isEmvPayload } from '@/lib/paymentQr';
 import { displayableName } from '@/lib/verifyPublicCard';
@@ -47,6 +48,10 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   if (lookupLimiter.hit(clientIpKey(request))) return json({ ok: false, error: 'Too many requests.' }, 429);
 
+  // What a bc1…/ltc1… address's own format says (src/lib/segwitAddress.ts), on every answer:
+  // ok, typo, broken, open (anyone can take coins sent there) or unused-version; null otherwise.
+  const addressFormat = isQrValue ? null : segwitVerdict(query);
+
   try {
     const hit = isQrValue ? await lookupVerifiedUrl(query) : await lookupVerifiedAddress(query);
     // Name and domain go out only for a Verified hit, and the name only when it derives
@@ -71,11 +76,12 @@ export const GET: APIRoute = async ({ request, url }) => {
       provingDomain: verified ? (hit?.provingDomain ?? null) : null,
       label: domain ? displayableName(hit?.label ?? null, domain) : null,
       chain: hit?.chain ?? null,
+      addressFormat,
     });
   } catch (err) {
     console.error('[verify-lookup] error:', err instanceof Error ? err.message : err);
     // Fail closed: never block the page — just report "not verified" (no badge).
-    return json({ ok: true, verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null, chain: null });
+    return json({ ok: true, verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null, chain: null, addressFormat });
   }
 };
 

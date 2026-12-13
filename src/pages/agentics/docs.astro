@@ -94,6 +94,7 @@ const WARNINGS = [
 const WARNING_NOTES = [
   'Without expect, a proven answer adds: Check that this is the business you mean to pay.',
   'For a payment link or a payment QR (UPI, EMV), address reads payment link, and "a crypto payment cannot be reversed" reads "this payment may not be recoverable", because card and UPI payments can sometimes be pulled back.',
+  'A Bitcoin or Litecoin address whose addressFormat is not ok leads with one more sentence, before the one above. typo: This address has a typo: its checksum doesn\'t match, so one or more characters are wrong. broken: This isn\'t a valid Bitcoin or Litecoin address, even though it starts like one. open: This address\'s format lets anyone take coins sent to it, without a key. Each of those three ends: Hold the payment and ask the payee for the address again, copied from their wallet. unused-version: Bitcoin doesn\'t use this kind of address yet. Hold the payment unless you know exactly why the payee gave it.',
   'A proven answer with no since date leaves the date out. Errors (400, 401, 429, 503) keep their own messages and carry no warning.',
 ];
 
@@ -107,6 +108,7 @@ const FIELDS = [
   ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and a lapsed listing reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
   ['checkedAt', 'When this answer was computed (ISO 8601, UTC).'],
   ['reason', 'disputed when two accounts stand behind the destination (a platform\'s published list and another account\'s proof, or two platforms\' lists): status is then unknown and level null, and nothing vouches for it until one of them withdraws. null otherwise. Additive: an agent that does not read it already holds on unknown.'],
+  ['addressFormat', "For a Bitcoin or Litecoin segwit address (bc1…, ltc1… and their test-network forms), what the address's own format says, read from the address alone: ok; typo when its checksum fails; broken when it isn't a valid address though it starts like one; open when it is a version 1 address whose program is not 32 bytes, which anyone can spend without a key (BIP 341); unused-version for versions 2 to 16, valid but used by nothing on Bitcoin yet. null for every other address, payment link and QR payload. It never changes status. Hold on anything but ok or null: a typo, broken or open address is not one the payee can receive at."],
   ['warning', "One sentence for whoever reads the answer next, your agent's model or a person: what this answer leaves open, what it can cost, and what to do. It is built from the fields above and changes no rule: decide on status, level and domain, never on this text. The exact sentences are listed under The answers. On every 200 answer; errors carry their own message instead."],
   ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x, and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
 ];
@@ -247,6 +249,7 @@ const FAQ = [
   "proofAgeDays": 59,          // age of that proof, not freshness (freshness lives in level)
   "checkedAt": "2026-09-11T14:30:00Z",
   "reason": null,              // "disputed" when two accounts stand behind the destination; null otherwise
+  "addressFormat": null,       // bc1…/ltc1… only: "ok", "typo", "broken", "open" or "unused-version"; null otherwise
   "warning": "Proven by x-capital.com since 2026-07-14. This shows who published the address. It doesn't show that this payment is the right one."
 }`}</pre>
     </div>

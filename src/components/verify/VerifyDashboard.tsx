@@ -19,6 +19,7 @@ import { isVerifyFirstRun, proveGuideFor } from '@/lib/verifyFirstRun';
 import { registerDestination } from '@/lib/verifyRegister';
 import { takeCarriedDestination } from '@/lib/carriedDestination';
 import { VerifyFirstRun } from './FirstRunCard';
+import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
 import { PlanNotice, KeepRow, type PlanNoticeView } from './PlanNotice';
@@ -1372,6 +1373,8 @@ function AddForm({ kind, limitText, onChange, t }: { kind: 'address' | 'qr'; lim
         {busy ? t.addingBtn : t.registerBtn}
       </button>
       {err && <span className="vd-add__err">{err}</span>}
+      {/* A bc1…/ltc1… typo or broken address, said while pasting; the server refuses it too. */}
+      {kind === 'address' && <AddressFormatWarning address={value} lang={t.lang} compact />}
     </form>
   );
 }

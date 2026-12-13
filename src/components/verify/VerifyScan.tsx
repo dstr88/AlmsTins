@@ -6,6 +6,7 @@ import { verifyScanCopy, type ScanLang, type ScanNoun } from '../../i18n/verifyS
 import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';
 import './VerifyScan.css';
 import { findEvmAddress } from '@/lib/addressFormats';
+import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 
 /**
  * Public customer-scan. A customer scans (or pastes) the address from a merchant's
@@ -40,6 +41,8 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   const [scanning, setScanning] = useState(false);
   const [done, setDone] = useState(false);
   const [lookup, setLookup] = useState<ScanLookup | null>(null);
+  // The value the last check ran on, for the address-format warning (a bc1…/ltc1… typo or open output).
+  const [checked, setChecked] = useState('');
   const [safety, setSafety] = useState<ScanSafety>('idle');
   // True when GoPlus answered for the safety screen (credited under the card; see lib/goplusCredit.ts).
   const [goplus, setGoplus] = useState(false);
@@ -131,6 +134,7 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
     if (!q) return;
     const kind = scanValueKind(q);
     setIsUrl(kind.isUrl); setIsPaymentQr(kind.isPaymentQr);
+    setChecked(q);
     setBusy(true); setDone(false); setLookup(null); setSafety(kind.isPaymentQr ? 'idle' : 'checking'); setGoplus(false);
     // The one check (src/lib/verifyScanCheck.ts): the Verify lookup and the safety screen.
     const res = await runScanCheck(q);
@@ -206,6 +210,8 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
       )}
       {scanError && <p className="vs__foot" style={{ color: 'var(--loss)' }}>{scanError}</p>}
 
+      {/* What the address's own format says leads everything: no proof or screen makes a typo payable. */}
+      {done && checked && <AddressFormatWarning address={checked} lang={lang} />}
       {safetyLeads ? <>{safetyCard}{verifyCard}</> : <>{verifyCard}{safetyCard}</>}
 
       <p className="vs__foot">This confirms whether an address is a verified destination and screens it for known scams. It is not financial advice — always confirm the recipient yourself.</p>

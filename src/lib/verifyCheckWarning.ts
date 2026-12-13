@@ -14,6 +14,8 @@
  * The exact sentences are documented on /agentics/docs (The answers); change both together.
  */
 
+import type { SegwitVerdict } from './segwitAddress';
+
 export type CheckStatus = 'proven' | 'mismatch' | 'unanchored' | 'unknown';
 
 export interface CheckWarningInput {
@@ -28,12 +30,35 @@ export interface CheckWarningInput {
   since: string | null;
   /** True for a payment link or a QR payload (UPI, EMV); false for a crypto address. */
   isQrValue: boolean;
+  /** The answer's `addressFormat` (src/lib/segwitAddress.ts): a bc1…/ltc1… address's own format. */
+  addressFormat?: SegwitVerdict | null;
 }
 
 /** Hold-and-confirm, the one action every unproven answer asks for. */
 const HOLD = 'Hold the payment and confirm it with the payee out of band.';
 
+/** Ask again, the action for an address whose own format is wrong. */
+const ASK_AGAIN = 'Hold the payment and ask the payee for the address again, copied from their wallet.';
+
+/**
+ * The sentence that leads when a bc1…/ltc1… address's own format is wrong, whatever its proof
+ * says: a typo, a broken address, an output anyone can take (BIP 341), or a version not in use.
+ * The exact sentences are documented on /agentics/docs (The answers).
+ */
+export const ADDRESS_FORMAT_WARNINGS: Record<Exclude<SegwitVerdict, 'ok'>, string> = {
+  typo: `This address has a typo: its checksum doesn't match, so one or more characters are wrong. ${ASK_AGAIN}`,
+  broken: `This isn't a valid Bitcoin or Litecoin address, even though it starts like one. ${ASK_AGAIN}`,
+  open: `This address's format lets anyone take coins sent to it, without a key. ${ASK_AGAIN}`,
+  'unused-version': "Bitcoin doesn't use this kind of address yet. Hold the payment unless you know exactly why the payee gave it.",
+};
+
 export function checkWarning(a: CheckWarningInput): string {
+  const status = statusWarning(a);
+  const format = a.addressFormat && a.addressFormat !== 'ok' && !a.isQrValue ? ADDRESS_FORMAT_WARNINGS[a.addressFormat] : null;
+  return format ? `${format} ${status}` : status;
+}
+
+function statusWarning(a: CheckWarningInput): string {
   const noun = a.isQrValue ? 'payment link' : 'address';
   const cost = a.isQrValue ? 'This payment may not be recoverable.' : 'A crypto payment cannot be reversed.';
 
