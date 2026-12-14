@@ -35,7 +35,7 @@ describe('the Plan card', () => {
 
   it('on a paid size: one button to Stripe\'s billing page', () => {
     const t = text(render({ action: 'manage', intervals: ['monthly', 'yearly'] }));
-    expect(t).toContain('Change plan or billing');
+    expect(t).toContain('Change plan or cancel');
     expect(t).not.toContain('$99');
   });
 

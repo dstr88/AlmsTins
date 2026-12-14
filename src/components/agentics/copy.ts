@@ -151,7 +151,7 @@ export const copy = {
     intervalLabel: 'Billing',
     buy: (wallets: number, usd: number, interval: 'monthly' | 'yearly') =>
       `${wallets} wallets: ${formatUsd(usd, { cents: false })} a ${interval === 'monthly' ? 'month' : 'year'}`,
-    manage: 'Change plan or billing',
+    manage: 'Change plan or cancel',
     manageLede: "Move between 20 and 100 wallets, switch between monthly and yearly, update your card, see invoices or cancel, on Stripe's billing page. A move down takes effect at the end of the period already paid.",
     busy: 'Opening Stripe…',
     failed: 'Stripe could not be opened. Try again in a moment.',

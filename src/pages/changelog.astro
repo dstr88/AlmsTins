@@ -31,6 +31,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 13, 2026</time>
           <div class="entry-body">
+            <p>The button that opens Stripe's billing page now says you can cancel there. It reads "Change plan or cancel" for wallet tracking, Verify and Agentics, and "Change blocks or cancel" for Receivables, in English, Spanish and French where the page has them. Cancelling already worked on that page, but the old labels ("Manage subscription", "Change plan or billing" and "Add or remove blocks") didn't say so.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
             <p>Almstins now reads the checksum and format of Bitcoin and Litecoin addresses that start with bc1 or ltc1. Until today it checked their shape only, so a typo in one of these addresses was checked exactly as typed. On December 12, 2026 CoinDesk reported that 23.2 BTC was taken from outputs whose bc1p address carried 20 bytes where Taproot needs 32; Bitcoin's rules let anyone spend such an output without a key. The Wallet &amp; Site Checker and Scan before you pay now show a red warning above the result when an address has a typo, isn't a valid address though it starts like one, or has that open format, and an amber notice for a version Bitcoin doesn't use yet. The warning comes from the address alone and doesn't change the scam score. Verify won't register an address with any of those three problems and shows the warning while you paste, and the check API returns the result in a new addressFormat field, with a sentence that leads the warning. Adding a wallet refuses the same three, and a version Bitcoin doesn't use yet. Addresses that start with 1 or 3 were already checked by their own checksum and are unchanged.</p>
           </div>
         </article>
