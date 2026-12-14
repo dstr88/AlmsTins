@@ -3,7 +3,8 @@
 // Sent by the Verify cron (/api/cron/verify-monitor, the plan-end step in src/lib/verifyPlanEnd.ts)
 // on day 0, day 7 and day 13 of the 14-day notice, and on day 0 straight after the owner moves an
 // account down on /admin. It gives the day the destinations over the smaller plan's limits are
-// paused, and links to the dashboard, where the merchant picks which stay. It never names an
+// paused, and links to the dashboard, where the merchant picks which stay, and to Verify's Billing &
+// Plan page (version 2, Dec 14, 2026: it named an email address before). It never names an
 // address, and it never says a payment is stopped, blocked or held: nothing here touches a payment.
 //
 // Same pattern as verifyAlert.ts: render(args) -> { subject, text }; the cron resolves the
@@ -12,6 +13,7 @@
 import type { Lang } from '@/lib/i18n/locale';
 import type { VerifyPlanLimits } from '@/lib/verifyPlans';
 import { formatDate } from '@/lib/format';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 export interface RenderedEmail {
   subject: string;
@@ -62,7 +64,7 @@ export const en: VerifyPlanNoticeLocale = {
         ``,
         `Choose which destinations stay on your Verify dashboard. If you don't choose, the ones you registered first stay.`,
         ``,
-        `A paid plan restores every paused destination at once, without proving it again. To move to one, write to hello@almstins.com.`,
+        `A plan that holds them all restores every paused destination at once, without proving it again. To upgrade, open Billing & Plan: ${appBase}${PLAN_PAGES.verify}`,
         ``,
         `${appBase}/dashboard/verify`,
         ``,
@@ -93,7 +95,7 @@ export const es: VerifyPlanNoticeLocale = {
         ``,
         `Elige en tu panel de Verify qué destinos se quedan. Si no eliges, se quedan los que registraste primero.`,
         ``,
-        `Un plan de pago restablece de inmediato todos los destinos pausados, sin volver a probarlos. Para pasar a uno, escribe a hello@almstins.com.`,
+        `Un plan que los admita todos restablece de inmediato todos los destinos pausados, sin volver a probarlos. Para cambiar de plan, abre Facturación y plan: ${appBase}${PLAN_PAGES.verify}`,
         ``,
         `${appBase}/dashboard/verify`,
         ``,
@@ -124,7 +126,7 @@ export const fr: VerifyPlanNoticeLocale = {
         ``,
         `Choisissez dans votre tableau de bord Verify les destinations qui restent. Sans choix de votre part, celles que vous avez enregistrées en premier restent.`,
         ``,
-        `Un forfait payant rétablit aussitôt toutes les destinations en pause, sans nouvelle preuve. Pour en prendre un, écrivez à hello@almstins.com.`,
+        `Un forfait qui les comprend toutes rétablit aussitôt toutes les destinations en pause, sans nouvelle preuve. Pour changer de forfait, ouvrez Facturation et plan : ${appBase}${PLAN_PAGES.verify}`,
         ``,
         `${appBase}/dashboard/verify`,
         ``,
@@ -141,4 +143,4 @@ export function getVerifyPlanNotice(lang: Lang): VerifyPlanNoticeLocale {
 }
 
 /** The version each sent notice is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
-export const VERIFY_PLAN_NOTICE_TEMPLATE_VERSION = 'verify-plan-notice/1';
+export const VERIFY_PLAN_NOTICE_TEMPLATE_VERSION = 'verify-plan-notice/2';

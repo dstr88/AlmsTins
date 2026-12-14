@@ -49,7 +49,7 @@ export default function VerifyRecord() {
       setState({ s: 'error', message: 'That file is not valid JSON.' });
       return;
     }
-    // Resolve published keys: a pasted key (full offline trust) wins; else fetch the well-known list.
+    // Resolve published keys: a pasted key wins; else fetch the well-known list.
     let keys: PublishedKey[] = [];
     let keySource = 'published key (almstins.com/.well-known)';
     const pk = pastedKey.trim().toLowerCase();
@@ -91,7 +91,8 @@ export default function VerifyRecord() {
         <h1 className="vr__title">Verify an Almstins record</h1>
         <p className="vr__sub">
           Upload a proof bundle: the <code>almstins-&lt;year&gt;-proof.json</code> of a Year-Summary, the proof of an Agent Vault report, a signed Agent Vault ledger export, or a receivables proof file (<code>*.proof.json</code>). It is checked
-          <strong> in your browser</strong> — no account, and you do not have to trust this site.
+          <strong> in your browser</strong>, with no account, and the file is not uploaded. The check uses the key published on almstins.com unless you paste one below.
+          For a check that does not depend on this site at all, use the offline verifier.
         </p>
       </header>
 
@@ -107,10 +108,10 @@ export default function VerifyRecord() {
       </label>
 
       <details className="vr__adv">
-        <summary>Advanced — verify against a key you paste (full offline trust)</summary>
+        <summary>Advanced: verify against a key you paste</summary>
         <input className="vr__key-input" placeholder="Almstins public key (64 hex chars)" spellCheck={false}
           value={pastedKey} onChange={(e) => setPastedKey(e.target.value)} />
-        <p className="vr__hint">Leave blank to fetch the key from almstins.com/.well-known. For zero trust in this site, run the standalone offline verifier instead.</p>
+        <p className="vr__hint">Leave blank to fetch the key from almstins.com/.well-known. A pasted key still runs this page's code, which comes from almstins.com; for a check that does not depend on this site, run the standalone offline verifier instead.</p>
       </details>
 
       {state.s === 'verifying' && <div className="vr__pending">Verifying…</div>}

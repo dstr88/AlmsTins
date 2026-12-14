@@ -24,6 +24,8 @@ import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
 import { PlanNotice, KeepRow, type PlanNoticeView } from './PlanNotice';
 import { PlanBilling, type VerifyBillingView } from './PlanBilling';
+import { nextVerifyPlan, VERIFY_PLAN_ORDER, type VerifyPlanId } from '@/lib/verifyPlans';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 type ProofStatus = 'unproven' | 'proven' | 'lapsed' | 'revoked';
 interface Destination {
@@ -148,6 +150,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [limits, setLimits] = useState<PlanLimits>(LIMITS);
   const [planName, setPlanName] = useState('');
+  const [planId, setPlanId] = useState<string | null>(null);
   const [notice, setNotice] = useState<PlanNoticeView | null>(null);
   const [billing, setBilling] = useState<VerifyBillingView | null>(null);
   const [keepBusy, setKeepBusy] = useState(false);
@@ -168,6 +171,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
         setLoaded(true);
         if (data.limits) setLimits({ address: data.limits.address ?? null, qr: data.limits.qr ?? null, total: data.limits.total ?? null });
         if (data.plan?.name) setPlanName(String(data.plan.name));
+        if (data.plan?.id) setPlanId(String(data.plan.id));
         setNotice(data.notice ?? null);
         setBilling(data.billing ?? null);
         setError(null);
@@ -226,7 +230,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   return (
     <VerifyDashboardView
       t={t} isDemo={isDemo} entitiesApproved={entitiesApproved} firstRun={firstRun}
-      destinations={destinations} limits={limits} planName={planName} loading={loading} error={error}
+      destinations={destinations} limits={limits} planName={planName} planId={planId} loading={loading} error={error}
       notice={notice} keepBusy={keepBusy} onKeep={keep} billing={billing}
       firstId={firstId} proveRequest={proveRequest} carried={carried}
       onChange={load} onRegisteredFirst={registeredFirst}
@@ -235,18 +239,26 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   );
 }
 
+/** True when a larger Verify plan can be bought. Before the plan loads the dashboard shows Free, which can grow. */
+function planCanGrow(id: string | null): boolean {
+  if (!id) return true;
+  return (VERIFY_PLAN_ORDER as readonly string[]).includes(id) && nextVerifyPlan(id as VerifyPlanId) !== null;
+}
+
 /**
  * The dashboard for a given state: no fetching, no state of its own. First-run is the three steps
  * and the one card, and nothing else. Otherwise it is the dashboard as it was, with the proving
  * guide above it in the visit where the first destination was registered.
  */
 export function VerifyDashboardView({
-  t, isDemo = false, entitiesApproved = false, firstRun, destinations, limits, planName, loading, error,
+  t, isDemo = false, entitiesApproved = false, firstRun, destinations, limits, planName, planId = null, loading, error,
   notice = null, keepBusy = false, onKeep = () => {}, billing = null,
   firstId = null, proveRequest = null, carried = null, onChange, onRegisteredFirst, onStartProof,
 }: {
   t: VerifyDashboardLocale; isDemo?: boolean; entitiesApproved?: boolean; firstRun: boolean;
   destinations: Destination[]; limits: PlanLimits; planName: string; loading: boolean; error: string | null;
+  /** The plan's id from the destinations API (free, business, pro); null before it loads. */
+  planId?: string | null;
   /** The plan-end notice, while one runs (src/lib/verifyPlanEnd.ts). */
   notice?: PlanNoticeView | null; keepBusy?: boolean; onKeep?: (ids: string[]) => void;
   /** What online billing offers this account (PlanBilling.tsx); null while loading or not offered. */
@@ -261,8 +273,11 @@ export function VerifyDashboardView({
   // A plan that counts both kinds together closes both sections once the account holds its total.
   const planFull = limits.total !== null && destinations.length >= limits.total;
   // What a section says at its limit: the plan's total on a paid plan, the kind's own number on Free.
+  // Below the largest plan, a limit points to Verify's Billing & Plan page (owner decision, Dec 14,
+  // 2026: limits link to the upgrade, not to an email address). The largest plan still says to ask.
+  const upgradeHref = planCanGrow(planId) ? PLAN_PAGES.verify : null;
   const limitText = (kind: 'address' | 'qr') => limits.total !== null
-    ? t.planLimitReached.replace('{plan}', planName).replace('{n}', String(limits.total))
+    ? (upgradeHref ? t.planLimitReached : t.planLimitReachedTop).replace('{plan}', planName).replace('{n}', String(limits.total))
     : t.limitReached.replace('{n}', String(limits[kind] ?? LIMITS[kind]));
 
   if (firstRun) {
@@ -304,16 +319,16 @@ export function VerifyDashboardView({
 
       {!isDemo && !loading && <PlanBilling t={t} planName={planName} held={destinations.length} limits={limits} billing={billing} />}
 
-      {notice && !isDemo && <PlanNotice t={t} notice={notice} planName={planName} limits={limits} held={destinations.length} />}
+      {notice && !isDemo && <PlanNotice t={t} notice={notice} planName={planName} limits={limits} held={destinations.length} upgradeHref={upgradeHref} />}
 
       {!loading && destinations.length > 0 && !isDemo && <AlertEmailRow t={t} />}
       {!loading && destinations.length > 0 && <VerifySign t={t} />}
 
       <DestSection title={t.addressesTitle} kind="address" limit={limits.address}
-        full={planFull} limitText={limitText('address')} keep={keepProps}
+        full={planFull} limitText={limitText('address')} upgradeHref={upgradeHref} keep={keepProps}
         items={addresses} loading={loading} onChange={onChange} t={t} isDemo={isDemo} proveRequest={proveRequest} />
       <DestSection title={t.qrTitle} kind="qr" limit={limits.qr}
-        full={planFull} limitText={limitText('qr')} keep={keepProps}
+        full={planFull} limitText={limitText('qr')} upgradeHref={upgradeHref} keep={keepProps}
         items={qrs} loading={loading} onChange={onChange} t={t} isDemo={isDemo} />
 
       {isDemo ? <HowToAdd t={t} /> : <EntitiesSection t={t} approved={entitiesApproved} />}
@@ -631,8 +646,10 @@ function EntityCard({ e, t, onChange, approved }: {
   );
 }
 
-function DestSection({ title, kind, limit, full, limitText, keep = null, items, loading, onChange, t, isDemo, proveRequest = null }: {
+function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, keep = null, items, loading, onChange, t, isDemo, proveRequest = null }: {
   title: string; kind: 'address' | 'qr'; limit: number | null; full: boolean; limitText: string;
+  /** Verify's Billing & Plan page when a larger plan can be bought; null on the largest plan. */
+  upgradeHref?: string | null;
   /** While a plan-end notice runs: each row gets the Keep box (PlanNotice.tsx). */
   keep?: KeepProps | null;
   items: Destination[]; loading: boolean; onChange: () => void; t: VerifyDashboardLocale; isDemo?: boolean;
@@ -679,7 +696,7 @@ function DestSection({ title, kind, limit, full, limitText, keep = null, items, 
       </div>
       {/* Live add-form is hidden in the demo — registering is a real-account action. */}
       {!isDemo && (atLimit
-        ? <p className="vd-sec__limit">{limitText}</p>
+        ? <p className="vd-sec__limit">{limitText}{upgradeHref && <> <a className="vd-sec__upgrade" href={upgradeHref}>{t.upgradeLink}</a></>}</p>
         : <AddForm kind={kind} limitText={limitText} onChange={onChange} t={t} />)}
     </section>
   );
@@ -831,8 +848,8 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
           </button>
         )}
         {canMonitor && (
-          // Live swap-monitoring (the "watchman") is the paid tier — gated until pricing
-          // ships. Disabled + "coming soon"; the panel/backend stay built behind it.
+          // Watching a pay-to page is not open to owners yet: disabled + "coming soon" (the docs say
+          // the same, Dec 14, 2026). The panel and the backend stay built behind it.
           <button className="vd-row__prove" disabled title={t.monitorSoonTitle}
             style={{ opacity: 0.55, cursor: 'not-allowed' }}>
             {t.monitorSoonBtn}

@@ -105,10 +105,10 @@ describe('the plans in one file', () => {
   });
 
   it('a refusal names the limit reached and the next plan up', () => {
-    expect(plans.verifyLimitMessage('free', 'address')).toBe('The Free plan includes 2 wallet addresses. The Business plan holds 10 destinations. Get in touch to move up.');
-    expect(plans.verifyLimitMessage('free', 'qr')).toBe('The Free plan includes 1 payment QR. The Business plan holds 10 destinations. Get in touch to move up.');
+    expect(plans.verifyLimitMessage('free', 'address')).toBe('The Free plan includes 2 wallet addresses. The Business plan holds 10 destinations. Upgrade on Billing & Plan, in the Account menu.');
+    expect(plans.verifyLimitMessage('free', 'qr')).toBe('The Free plan includes 1 payment QR. The Business plan holds 10 destinations. Upgrade on Billing & Plan, in the Account menu.');
     for (const kind of ['address', 'qr'] as const) {
-      expect(plans.verifyLimitMessage('business', kind)).toBe('The Business plan holds 10 destinations. The Pro plan holds 50 destinations. Get in touch to move up.');
+      expect(plans.verifyLimitMessage('business', kind)).toBe('The Business plan holds 10 destinations. The Pro plan holds 50 destinations. Upgrade on Billing & Plan, in the Account menu.');
       expect(plans.verifyLimitMessage('pro', kind)).toBe('The Pro plan holds 50 destinations. Need more? Get in touch.');
       expect(plans.verifyLimitMessage('unlimited', kind)).toBe('This account is at its destination limit.');
     }
@@ -193,7 +193,7 @@ describe('the total where the row is written', () => {
     for (const kind of ['address', 'qr'] as const) {
       const r = await add(A, 99, kind);
       expect(r).toMatchObject({ ok: false, error: 'limit_reached' });
-      expect((r as any).message).toBe('The Business plan holds 10 destinations. The Pro plan holds 50 destinations. Get in touch to move up.');
+      expect((r as any).message).toBe('The Business plan holds 10 destinations. The Pro plan holds 50 destinations. Upgrade on Billing & Plan, in the Account menu.');
     }
     expect(rows(A)).toHaveLength(10);
   });

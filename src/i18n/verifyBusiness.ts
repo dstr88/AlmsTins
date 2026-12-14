@@ -189,7 +189,7 @@ const en: VerifyBusinessCopy = {
       },
       {
         title: 'After that, Almstins keeps checking',
-        body: 'Almstins re-checks your domain proof, and any page you ask it to watch, every {hours} hours, and emails you if something changes.',
+        body: 'Almstins re-checks your domain proof every {hours} hours, and emails you if something changes.',
       },
     ],
     cta: 'Prove your addresses',
@@ -374,7 +374,7 @@ const es: VerifyBusinessCopy = {
       },
       {
         title: 'Después, Almstins sigue comprobando',
-        body: 'Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada {hours} horas, y te avisa por correo si algo cambia.',
+        body: 'Almstins vuelve a comprobar tu prueba de dominio cada {hours} horas, y te avisa por correo si algo cambia.',
       },
     ],
     cta: 'Demuestra tus direcciones',
@@ -559,7 +559,7 @@ const fr: VerifyBusinessCopy = {
       },
       {
         title: 'Ensuite, Almstins continue de vérifier',
-        body: 'Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les {hours} heures, et vous écrit par e-mail si quelque chose change.',
+        body: 'Almstins revérifie votre preuve de domaine toutes les {hours} heures, et vous écrit par e-mail si quelque chose change.',
       },
     ],
     cta: 'Prouvez vos adresses',
