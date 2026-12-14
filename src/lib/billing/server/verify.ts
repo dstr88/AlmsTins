@@ -18,7 +18,7 @@ import { formatUsd } from '@/lib/format';
 import { isOwner } from '@/lib/owner';
 import { cancelSubscriptionNow } from '@/lib/accountDeleteBilling';
 import {
-  VERIFY_BILLING_OPEN, VERIFY_PRODUCT, isVerifyBilling, verifyCouponFor, verifyPriceFor, verifyPriceMap,
+  VERIFY_BILLING_OPEN, VERIFY_PRODUCT, checkoutUsesCoupon, isVerifyBilling, verifyCouponFor, verifyPriceFor, verifyPriceMap,
   type BillingInterval,
 } from '@/lib/verifyBilling';
 import { VERIFY_PLANS, type VerifyPaidPlanId } from '@/lib/verifyPlans';
@@ -26,6 +26,7 @@ import { ensureVerifySubscriptionsTable } from '@/lib/verifyEntitlements';
 import { reconcileVerifyPlan, sendDueVerifyPlanNotice } from '@/lib/verifyPlanEnd';
 import { billingAvailable, hasOpenSubscription, parseTesters, type BillingResult, type BillingRow } from '../products';
 import { startCheckout } from './checkout';
+import { foundingCoupon } from './foundingCoupon';
 import { PLAN_PAGES } from '../planPages';
 import { openPortal, type PortalSpec } from './portal';
 import { firstPriceId, ownerMail, tenantExists } from './stripeFacts';
@@ -76,6 +77,9 @@ export async function startVerifyCheckout(
 ): Promise<BillingResult> {
   const price = verifyPriceFor(process.env, plan, interval);
   if (!price) return { ok: false, error: 'unknown_price' };
+  // The founding coupon goes in unless Stripe has said it is ended (./foundingCoupon.ts). When
+  // Stripe could not be asked it still goes in, and a refusal falls back to full price (./checkout.ts).
+  const founding = await foundingCoupon(stripe);
   return startCheckout(stripe, {
     tag: VERIFY_PRODUCT,
     tenantId,
@@ -84,7 +88,7 @@ export async function startVerifyCheckout(
     price,
     // Free is the trial; the founding price, while it runs, is a coupon applied here.
     promotionCodes: false,
-    coupon: verifyCouponFor(process.env),
+    coupon: founding && checkoutUsesCoupon(founding) ? verifyCouponFor(process.env) : undefined,
     successPath: `${PLAN_PAGES.verify}?billing=done`,
     cancelPath: `${PLAN_PAGES.verify}?billing=canceled`,
   });

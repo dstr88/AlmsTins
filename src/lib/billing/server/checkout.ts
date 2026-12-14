@@ -20,7 +20,8 @@ export interface CheckoutSpec {
   /** Show Stripe's "Add promotion code" box. Codes themselves are made in the Stripe dashboard. */
   promotionCodes: boolean;
   /** A coupon applied to the subscription at checkout (Verify's founding price). Stripe takes a
-   *  coupon or the promotion code box, never both, so a coupon hides the box. */
+   *  coupon or the promotion code box, never both, so a coupon hides the box. A coupon Stripe
+   *  refuses is dropped and checkout goes on at full price. */
   coupon?: string;
   successPath: string;
   cancelPath: string;
@@ -43,6 +44,16 @@ async function liveCustomer(stripe: Stripe, id: string | null): Promise<string |
   }
 }
 
+/** Whether Stripe refused the request because of its coupon, not for any other reason. */
+export function isCouponRefusal(err: unknown): boolean {
+  const e = err as { type?: unknown; rawType?: unknown; param?: unknown; message?: unknown } | null;
+  if (!e) return false;
+  const invalid = e.type === 'StripeInvalidRequestError' || e.rawType === 'invalid_request_error';
+  if (!invalid) return false;
+  if (typeof e.param === 'string' && e.param.startsWith('discounts')) return true;
+  return typeof e.message === 'string' && /coupon/i.test(e.message);
+}
+
 export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise<BillingResult> {
   // One subscription per product per account: a change goes through Stripe's billing page.
   if (hasOpenSubscription(spec.row)) return { ok: false, error: 'already_subscribed' };
@@ -57,10 +68,10 @@ export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise
   const managedPayments = { managed_payments: { enabled: true } };
   // The product tag tells the webhook whose subscription this is.
   const metadata = { tenant_id: spec.tenantId, product: spec.tag };
-  const session = await stripe.checkout.sessions.create({
+  const params = (coupon: string | undefined) => ({
     ...managedPayments,
     mode: 'subscription',
-    ...(spec.coupon ? { discounts: [{ coupon: spec.coupon }] } : spec.promotionCodes ? { allow_promotion_codes: true } : {}),
+    ...(coupon ? { discounts: [{ coupon }] } : spec.promotionCodes ? { allow_promotion_codes: true } : {}),
     customer: customer ?? undefined,
     customer_email: customer ? undefined : email,
     line_items: [{
@@ -73,6 +84,16 @@ export async function startCheckout(stripe: Stripe, spec: CheckoutSpec): Promise
     metadata,
     subscription_data: { metadata },
   } as Stripe.Checkout.SessionCreateParams);
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.create(params(spec.coupon));
+  } catch (err) {
+    // A coupon Stripe refuses (its last day has passed, it was used up or deleted) must not stop
+    // the sale: the buyer goes on at full price, and the log says so.
+    if (!spec.coupon || !isCouponRefusal(err)) throw err;
+    console.warn(`[checkout] coupon ${spec.coupon} refused by Stripe; going on at full price:`, (err as Error).message);
+    session = await stripe.checkout.sessions.create(params(undefined));
+  }
   if (!session.url) throw new Error('Stripe returned no checkout address');
   return { ok: true, url: session.url };
 }
