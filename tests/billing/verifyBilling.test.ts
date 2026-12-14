@@ -8,7 +8,8 @@ import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
 /**
  * Online billing for the Verify paid plans (plan file claudeVerifyBilling-plan.html, PR 2):
  * Business $99 a month or $990 a year for 10 destinations, Pro $299 or $2,990 for 50; open to every
- * account since Dec 13, 2026; the founding price as a coupon while STRIPE_COUPON_VERIFY_FOUNDING is set. Pinned:
+ * account since Dec 13, 2026; the founding price as a coupon while STRIPE_COUPON_VERIFY_FOUNDING is set and Stripe
+ * still accepts it (after its last day, checkout goes on at full price). Pinned:
  *   - the pure rules (which price sells what, whose subscription it is, the coupon);
  *   - checkout picks the price from plan and interval, refuses a second subscription and anyone
  *     the owner and the demo (open to every other account since Dec 13, 2026); the billing page is Verify's own;
@@ -47,6 +48,7 @@ const stripeMock = vi.hoisted(() => ({
   portalConfig: vi.fn(async (_p: Record<string, any>) => ({ id: 'bpc_verify' })),
   priceRetrieve: vi.fn(async (id: string) => ({ id, product: 'prod_verify' })),
   customerRetrieve: vi.fn(async (id: string): Promise<Record<string, unknown>> => ({ id })),
+  couponRetrieve: vi.fn(async (id: string): Promise<Record<string, unknown>> => ({ id, valid: true, redeem_by: null })),
 }));
 
 const planEnd = vi.hoisted(() => ({
@@ -62,6 +64,7 @@ vi.mock('@/lib/stripe', () => ({
     checkout: { sessions: { create: stripeMock.createSession } },
     billingPortal: { sessions: { create: stripeMock.portalSession }, configurations: { create: stripeMock.portalConfig } },
     prices: { retrieve: stripeMock.priceRetrieve },
+    coupons: { retrieve: stripeMock.couponRetrieve },
   },
   PRICE_TO_PLAN: { price_test_pro: 'pro' },
 }));
@@ -104,6 +107,7 @@ vi.mock('@/lib/i18n/userLang', () => ({ getTenantLang: async () => 'en' }));
 vi.mock('nodemailer', () => ({ default: { createTransport: () => ({ sendMail: async () => ({}) }) } }));
 
 import { verifyBillingAction, verifyIntervalsOnSale } from '../../src/lib/billing/server/verify';
+import { resetFoundingCouponForTests } from '../../src/lib/billing/server/foundingCoupon';
 import { POST as webhook } from '../../src/pages/api/billing/webhook';
 import { POST as checkout } from '../../src/pages/api/verify/billing/checkout';
 import { POST as portal } from '../../src/pages/api/verify/billing/portal';
@@ -152,6 +156,7 @@ beforeEach(() => {
   st.signedIn = { tenantId: A, isDemo: false };
   for (const fn of Object.values(stripeMock)) fn.mockClear();
   for (const fn of Object.values(planEnd)) fn.mockClear();
+  resetFoundingCouponForTests();
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(() => { for (const s of [log, warn, error]) s.mockRestore(); });
@@ -209,6 +214,64 @@ describe('checkout and the billing page', () => {
     const p = stripeMock.createSession.mock.calls[0][0];
     expect(p.discounts).toEqual([{ coupon: 'coupon_f' }]);
     expect(p.allow_promotion_codes).toBeUndefined();
+  });
+
+  it('leaves out a founding coupon Stripe says has ended, used up or deleted: full price, no error', async () => {
+    vi.stubEnv('STRIPE_COUPON_VERIFY_FOUNDING', 'coupon_f');
+    const ended = [
+      { id: 'coupon_f', valid: false, redeem_by: null },
+      { id: 'coupon_f', valid: true, redeem_by: Math.floor(Date.now() / 1000) - 60 },
+    ];
+    for (const c of ended) {
+      resetFoundingCouponForTests();
+      stripeMock.couponRetrieve.mockResolvedValueOnce(c);
+      expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
+      expect(stripeMock.createSession.mock.calls.at(-1)![0].discounts).toBeUndefined();
+    }
+    resetFoundingCouponForTests();
+    stripeMock.couponRetrieve.mockRejectedValueOnce(Object.assign(new Error('No such coupon'), { code: 'resource_missing' }));
+    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
+    expect(stripeMock.createSession.mock.calls.at(-1)![0].discounts).toBeUndefined();
+    expect(stripeMock.createSession).toHaveBeenCalledTimes(3);
+  });
+
+  it('applies the coupon until its last second, and asks Stripe once in ten minutes', async () => {
+    vi.stubEnv('STRIPE_COUPON_VERIFY_FOUNDING', 'coupon_f');
+    stripeMock.couponRetrieve.mockResolvedValueOnce({ id: 'coupon_f', valid: true, redeem_by: Math.floor(Date.now() / 1000) + 3600 });
+    await buy({ plan: 'business', interval: 'monthly' });
+    await buy({ plan: 'pro', interval: 'yearly' });
+    expect(stripeMock.couponRetrieve).toHaveBeenCalledTimes(1);
+    for (const [p] of stripeMock.createSession.mock.calls) expect(p.discounts).toEqual([{ coupon: 'coupon_f' }]);
+  });
+
+  it('when Stripe cannot be asked about the coupon, checkout still tries it', async () => {
+    vi.stubEnv('STRIPE_COUPON_VERIFY_FOUNDING', 'coupon_f');
+    stripeMock.couponRetrieve.mockRejectedValueOnce(Object.assign(new Error('Stripe is down'), { code: 'api_error' }));
+    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
+    expect(stripeMock.createSession.mock.calls[0][0].discounts).toEqual([{ coupon: 'coupon_f' }]);
+  });
+
+  it('a coupon Stripe refuses at checkout falls back to full price; any other refusal still fails', async () => {
+    vi.stubEnv('STRIPE_COUPON_VERIFY_FOUNDING', 'coupon_f');
+    stripeMock.createSession.mockRejectedValueOnce(Object.assign(new Error('Coupon expired: coupon_f'), {
+      type: 'StripeInvalidRequestError', rawType: 'invalid_request_error', param: 'discounts[0][coupon]',
+    }));
+    const res = await buy({ plan: 'business', interval: 'monthly' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, url: 'https://checkout.stripe.test/s' });
+    expect(stripeMock.createSession).toHaveBeenCalledTimes(2);
+    expect(stripeMock.createSession.mock.calls[0][0].discounts).toEqual([{ coupon: 'coupon_f' }]);
+    const retry = stripeMock.createSession.mock.calls[1][0];
+    expect(retry.discounts).toBeUndefined();
+    expect(retry.allow_promotion_codes).toBeUndefined();
+    expect(retry.line_items).toEqual([{ price: P.bm, quantity: 1 }]);
+
+    stripeMock.createSession.mockClear();
+    stripeMock.createSession.mockRejectedValueOnce(Object.assign(new Error('Invalid price'), {
+      type: 'StripeInvalidRequestError', rawType: 'invalid_request_error', param: 'line_items[0][price]',
+    }));
+    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(502);
+    expect(stripeMock.createSession).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a plan or interval that is not sold, a price from the browser, and a second subscription', async () => {

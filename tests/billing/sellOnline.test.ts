@@ -11,7 +11,7 @@ import { AGENTICS_BILLING_OPEN } from '../../src/lib/agentVault/billing';
  * Dec 13, 2026 (owner decision after the staging billing tests), with Verify's founding price as a
  * Stripe coupon. Pinned: both switches are on; /prices sends a buyer to each product's Billing &
  * Plan page and no longer says these plans are sold by email; the founding line shows only while
- * the coupon is set; the User Agreement (v1.22) says they are bought online, in every language.
+ * Stripe says the coupon can be used, with its last day; the User Agreement (v1.22) says they are bought online, in every language.
  */
 const read = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
 const BY_EMAIL = /by email|por correo|par e-mail/i;
@@ -31,6 +31,8 @@ describe('Verify and Agentics are sold online', () => {
       expect(part.paid.ask).toMatch(BY_EMAIL);
     }
     expect(t.verify.paid.founding).toMatch(/12/);
+    expect(t.verify.paid.foundingUntil.startsWith(t.verify.paid.founding)).toBe(true);
+    expect(t.verify.paid.foundingUntil).toContain('{date}');
   });
 
   it('the /prices buttons open each Billing & Plan page, and the founding line waits for the coupon', () => {
@@ -38,7 +40,7 @@ describe('Verify and Agentics are sold online', () => {
     expect(src).not.toMatch(/mailto:hello@almstins\.com\?subject=Almstins%20(—|Agentics)/);
     expect(src).toContain('href={PLAN_PAGES.verify}>{t.verify.paid.cta}');
     expect(src).toContain('href={PLAN_PAGES.agentics}>{t.agentics.paid.cta}');
-    expect(src).toContain('verifyCouponFor(process.env) ? t.verify.paid.founding : null');
+    expect(src).toContain('foundingLine(t.verify.paid, await foundingCoupon(),');
   });
 
   it.each(['en', 'es', 'fr'] as const)('%s: the User Agreement no longer arranges these plans by email', (lang) => {

@@ -57,9 +57,57 @@ export function verifyPriceFor(env: Env, plan: unknown, interval: unknown): stri
   return env[VERIFY_PRICE_ENV[plan][interval]]?.trim() || undefined;
 }
 
-/** The founding coupon to apply at checkout, or undefined when none is set. */
+/** The founding coupon's id, or undefined when none is set. Whether it still works is Stripe's to say. */
 export function verifyCouponFor(env: Env): string | undefined {
   return env[VERIFY_COUPON_ENV]?.trim() || undefined;
+}
+
+/**
+ * What Stripe says about the founding coupon, read by src/lib/billing/server/foundingCoupon.ts.
+ * `usable`: Stripe still accepts it. `ended`: Stripe will refuse it (its last day has passed, it was
+ * used up, or it was deleted). `unknown`: Stripe could not be asked.
+ */
+export type FoundingCouponState =
+  | { state: 'usable'; redeemBy: number | null }
+  | { state: 'ended' }
+  | { state: 'unknown' };
+
+/** Stripe's answer about a coupon, reduced to what the founding price needs. `redeemBy` is Unix seconds. */
+export function foundingCouponState(
+  coupon: { valid: boolean; redeem_by?: number | null }, nowMs: number,
+): FoundingCouponState {
+  const redeemBy = coupon.redeem_by ?? null;
+  if (!coupon.valid || (redeemBy !== null && redeemBy * 1000 <= nowMs)) return { state: 'ended' };
+  return { state: 'usable', redeemBy };
+}
+
+/**
+ * Whether checkout sends the coupon. Only a coupon Stripe has said is ended stays out: when Stripe
+ * could not be asked, checkout still tries it, and a refusal falls back to full price (checkout.ts).
+ */
+export function checkoutUsesCoupon(state: FoundingCouponState): boolean {
+  return state.state !== 'ended';
+}
+
+/**
+ * The last day the founding price can be bought, as a date in the owner's zone, where the end
+ * date was set in the Stripe dashboard. The coupon's end is the first moment it stops working, so
+ * the day shown is the one holding the second before it.
+ */
+export const FOUNDING_ZONE = 'America/Chicago';
+export function foundingLastMoment(redeemBy: number): Date {
+  return new Date((redeemBy - 1) * 1000);
+}
+
+/** The /prices founding line, or null when it must not show (no coupon, ended, or Stripe not asked). */
+export function foundingLine(
+  copy: { founding: string; foundingUntil: string },
+  state: FoundingCouponState | null,
+  formatDay: (at: Date) => string,
+): string | null {
+  if (!state || state.state !== 'usable') return null;
+  if (state.redeemBy === null) return copy.founding;
+  return copy.foundingUntil.replace('{date}', formatDay(foundingLastMoment(state.redeemBy)));
 }
 
 type Metadata = Record<string, unknown> | null | undefined;

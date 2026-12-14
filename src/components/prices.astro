@@ -9,7 +9,7 @@
  * Unlimited ∞ (live Stripe $7/$70 · $20/$200 · $39/$400); premium features (AI Triage,
  * receipts, price backfill) unlock at the first paid tier; Year-Summary PDF is Unlimited.
  * Verify: Free (2 wallet addresses + 1 payment QR or link, always free), Business and Pro
- * (bought online on Verify's Billing & Plan page, with the founding line while its coupon is set) and Exchanges (let's talk); placements are unlimited. Verify's
+ * (bought online on Verify's Billing & Plan page, with the founding line and its last day while Stripe says its coupon can be used) and Exchanges (let's talk); placements are unlimited. Verify's
  * names, prices and limits are read from src/lib/verifyPlans.ts.
  * Agentics: Free and two paid sizes counted in wallets (bought online on Agentics' Billing & Plan page), read from
  * src/lib/agentVault/plans.ts.
@@ -25,7 +25,9 @@ import { legalHref } from '@/lib/legalLinks';
 import VisitorAccount from '@/components/account/VisitorAccount.astro';
 import { readVisitor } from '@/lib/visitor';
 import { PLAN_PAGES } from '@/lib/billing/planPages';
-import { verifyCouponFor } from '@/lib/verifyBilling';
+import { FOUNDING_ZONE, foundingLine } from '@/lib/verifyBilling';
+import { foundingCoupon } from '@/lib/billing/server/foundingCoupon';
+import { formatDate } from '@/lib/format';
 
 interface Props { t: PricesCopy }
 const { t } = Astro.props;
@@ -40,8 +42,10 @@ const langs = [
 ] as const;
 
 const EXCHANGE = 'mailto:hello@almstins.com?subject=Verify%20for%20Exchanges';
-// The founding price is a Stripe coupon (src/lib/verifyBilling.ts): the line shows only while checkout applies it.
-const verifyFounding = verifyCouponFor(process.env) ? t.verify.paid.founding : null;
+// The founding price is a Stripe coupon (src/lib/verifyBilling.ts). The line shows only while Stripe says it can
+// still be used, with its last day when it has one; if Stripe cannot be asked, the line stays hidden.
+const verifyFounding = foundingLine(t.verify.paid, await foundingCoupon(),
+  (at) => formatDate(at, t.lang, { style: 'long', timeZone: FOUNDING_ZONE }));
 // Standard is bought on the desk (signed out, the desk sends the visitor to sign in first).
 const RECEIVABLES_STANDARD = '/receivables/desk';
 
