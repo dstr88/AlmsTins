@@ -49,7 +49,8 @@ export interface PlanCurrentView {
   detail?: string;
   /** "Renews 1/12/2027", "Cancels on …" */
   renewal?: string;
-  /** The button to Stripe's billing page, when there is a subscription to manage. */
+  /** The button to Stripe's billing page, when there is a subscription to manage. It sits on the
+   *  current plan's card (manageOnCard), or here when no card is current. */
   manageLabel?: string;
 }
 
@@ -69,6 +70,15 @@ export interface PlanPageCopy {
 export interface PlanEndpoints {
   checkout: string;
   portal: string;
+}
+
+/**
+ * Where the button to Stripe's billing page goes: on the current plan's card, in place of its
+ * "Current plan" mark, so changing or cancelling sits on the plan you pay for (Dec 13, 2026). Only
+ * when no card is current (a plan set by hand that no card sells) does it stay in the summary.
+ */
+export function manageOnCard(current: PlanCurrentView, cards: readonly PlanCardView[]): boolean {
+  return !!current.manageLabel && cards.some((c) => c.current);
 }
 
 /** Whether the switch is shown: only when some plan's yearly price differs from its monthly one. */
