@@ -1133,7 +1133,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>En Verify:</strong> una empresa no puede registrar una dirección con ninguno de esos tres problemas, y el formulario muestra el aviso mientras pegas. Un agente de pagos que llama a la API de comprobación recibe el resultado en un campo <code>addressFormat</code>.
+          <strong>En Verify:</strong> una empresa no puede registrar una dirección con ninguno de esos tres problemas, y el formulario muestra el aviso mientras pegas. La comprobación «Verifica un letrero» del panel muestra el mismo aviso cuando escaneas o pegas una dirección de uno de tus propios letreros. Un agente de pagos que llama a la API de comprobación recibe el resultado en un campo <code>addressFormat</code>.
         </p>
 
         <p>

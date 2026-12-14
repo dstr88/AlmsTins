@@ -15,7 +15,8 @@
  * Browser-side: no database, no server module. `fetchImpl` is passed in so a test needs no network.
  */
 import { goplusRanForAddress, goplusRanForSite } from './goplusCredit';
-import { addressSafetyVerdict, type PublicVerifyLookup } from './verifyPublicCard';
+import type { PublicVerifyLookup } from './verifyPublicCard';
+import { addressScreen, siteScreen } from './safetyScreen';
 
 /** What the scanner keeps of GET /api/verify/lookup. */
 export interface ScanLookup {
@@ -98,19 +99,10 @@ export async function runScanCheck(value: string, fetchImpl: typeof fetch = fetc
       : { ...NO_HIT };
 
     if (isPaymentQr) return { lookup, lookupAnswered, safety: 'idle', goplus: false };
-    if (isUrl) {
-      // dapp-check returns verdict: 'red' | 'yellow' | 'green'
-      const v = sf?.verdict;
-      const safety: ScanSafety = v === 'red' ? 'danger' : v === 'green' ? 'clean' : v === 'yellow' ? 'unclear' : 'error';
-      return { lookup, lookupAnswered, safety, goplus: goplusRanForSite(sf) };
-    }
-    if (sf && sf.ok && sf.result) {
-      // Community reports count as a caution flag, as on the wallet-checker.
-      const lvl = addressSafetyVerdict(sf.result.scamLevel, sf.result.chainabuseReports);
-      const safety: ScanSafety = lvl === 'danger' ? 'danger' : lvl === 'caution' ? 'caution' : sf.result.partialCoverage ? 'unclear' : 'clean';
-      return { lookup, lookupAnswered, safety, goplus: goplusRanForAddress(sf.result) };
-    }
-    return { lookup, lookupAnswered, safety: 'error', goplus: false };
+    // One reading of the answer for every screen (lib/safetyScreen.ts).
+    if (isUrl) return { lookup, lookupAnswered, safety: siteScreen(sf), goplus: goplusRanForSite(sf) };
+    const safety = addressScreen(sf);
+    return { lookup, lookupAnswered, safety, goplus: safety !== 'error' && goplusRanForAddress(sf.result) };
   } catch {
     return miss();
   }

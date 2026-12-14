@@ -7,7 +7,8 @@ import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
 import type { WalletActivity } from '@/lib/walletActivity';
 import type { WalletCheckerLocale } from '@/i18n/walletChecker';
-import { publicVerifyCard, publisherText, fillTemplate, addressSafetyVerdict, type PublicVerifyCard, type PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import { publicVerifyCard, publisherText, fillTemplate, type PublicVerifyCard, type PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import { addressResultScreen } from '@/lib/safetyScreen';
 import { goplusRanForAddress } from '@/lib/goplusCredit';
 import PoweredByGoPlus from './PoweredByGoPlus';
 import WalletActivityPanel from './WalletActivityPanel';
@@ -782,9 +783,10 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
   const activeFlags = result
     ? Object.entries(result.flags).filter(([, v]) => v).map(([k]) => k)
     : [];
-  // Community reports count as a flag here: a green Verified never sits above a red report badge.
+  // The verdict the scanner and the Verify dashboard give for this answer (lib/safetyScreen.ts).
+  // Community reports count as a flag: a green Verified never sits above a red report badge.
   const verifyCard = result
-    ? publicVerifyCard(verifiedPublisher, addressSafetyVerdict(result.scamLevel, result.chainabuseReports))
+    ? publicVerifyCard(verifiedPublisher, addressResultScreen(result))
     : null;
 
   return (

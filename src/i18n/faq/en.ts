@@ -1130,7 +1130,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>In Verify:</strong> a business can't register an address with any of those three problems, and the form shows the warning while you paste. A payment agent that calls the check API gets the result in an <code>addressFormat</code> field.
+          <strong>In Verify:</strong> a business can't register an address with any of those three problems, and the form shows the warning while you paste. The dashboard's "Verify a sign" check shows the same warning when you scan or paste an address from one of your own signs. A payment agent that calls the check API gets the result in an <code>addressFormat</code> field.
         </p>
 
         <p>

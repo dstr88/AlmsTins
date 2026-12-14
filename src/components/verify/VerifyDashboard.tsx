@@ -3,10 +3,9 @@ import type { ReactNode } from 'react';
 import { decodeQrFromImageData, decodeQrFromImageFile } from '../../lib/qrScan';
 import { hasAnchor, merchantAddressAssurance, staleCutoffUtc } from '../../lib/verifyAnchor';
 import type { VerifyDashboardLocale } from '../../i18n/dashboard/verify';
-import { goplusRanForAddress, goplusRanForSite } from '../../lib/goplusCredit';
+import { screenSignValue } from '../../lib/verifySignScreen';
 import PoweredByGoPlus from '../PoweredByGoPlus';
 import './VerifyDashboard.css';
-import { findEvmAddress } from '@/lib/addressFormats';
 import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
@@ -112,26 +111,6 @@ function timeAgo(stamp: string | null, t: VerifyDashboardLocale): string | null 
   const hours = Math.floor(mins / 60);
   if (hours < 24) return t.timeAgoHours.replace('{n}', String(hours));
   return t.timeAgoDays.replace('{n}', String(Math.floor(hours / 24)));
-}
-
-// Name-service handles (vitalik.eth, foo.sol …) resolve to an address — they take
-// the wallet safety check, not the website check, despite containing a dot.
-const NAME_SERVICE_TLD = /\.(eth|sol|crypto|nft|wallet|bnb|x|dao|zil|blockchain|888)$/i;
-
-// Decide whether a scanned/pasted payload is a website / payment URL (→ dapp-check)
-// or a blockchain address / payment URI (→ wallet-check). Mirrors the public
-// wallet-checker's classifier so both surfaces route a scan the same way.
-function classifyScan(raw: string): { kind: 'url' | 'address'; value: string } {
-  const s = raw.trim();
-  if (/^https?:\/\//i.test(s)) return { kind: 'url', value: s };
-  const evm = findEvmAddress(s);
-  if (evm) return { kind: 'address', value: evm };
-  const host = s.split(/[/?#\s]/)[0];
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(host) && !NAME_SERVICE_TLD.test(host)) {
-    return { kind: 'url', value: s };
-  }
-  const noScheme = s.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:/, '');
-  return { kind: 'address', value: noScheme.split(/[?@\s]/)[0].trim() };
 }
 
 /** A press of one of the guide's buttons: open this row's proof on that method. `n` tells two presses apart. */
@@ -1401,6 +1380,8 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
   const [safety, setSafety] = useState<SafetyState>({ s: 'idle' });
   // True when GoPlus answered for the safety check (credited under it; see lib/goplusCredit.ts).
   const [goplus, setGoplus] = useState(false);
+  // The address that was screened, so its own format (a bc1 typo, say) is shown as on the scanner.
+  const [signAddress, setSignAddress] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -1464,6 +1445,7 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
     setState({ status: 'checking' });
     setSafety({ s: 'checking' });
     setGoplus(false);
+    setSignAddress(null);
     void runSafety(q); // independent scam screen, in parallel with the match check
     try {
       const res = await fetch('/api/verify/compare', {
@@ -1480,40 +1462,14 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
     }
   }
 
-  // Screen the scanned value for scam signals — reusing the public safety
-  // checkers. A URL goes to dapp-check (phishing lists); an address goes to
-  // wallet-check (GoPlus / OFAC / honeypot; never wallet age). This is independent of the
-  // match: a "still yours" address is reassuringly clean; a swapped one is most
-  // useful to screen because it's brand-new and a registry match alone can't flag it.
+  // Screen the scanned value for scam signals with the public checkers (lib/verifySignScreen.ts).
+  // Independent of the match: a "still yours" address is reassuringly clean; a swapped one is
+  // most useful to screen because it's brand-new and a registry match alone can't flag it.
   async function runSafety(q: string) {
-    const { kind, value: target } = classifyScan(q);
-    try {
-      if (kind === 'url') {
-        const res = await fetch(`/api/dapp-check?url=${encodeURIComponent(target)}`);
-        const d = await res.json();
-        // Only an explicit green is clean; an error or rate-limited reply has no verdict.
-        setSafety({ s: d.verdict === 'red' ? 'danger' : d.verdict === 'yellow' ? 'unclear' : d.verdict === 'green' ? 'clean' : 'error' });
-        setGoplus(goplusRanForSite(d));
-      } else {
-        const res = await fetch('/api/wallet-check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ address: target }),
-        });
-        const d = await res.json();
-        if (!d.ok || !d.result) { setSafety({ s: 'error' }); return; }
-        const lvl = d.result.scamLevel;
-        setSafety({
-          s: lvl === 'danger' ? 'danger'
-            : lvl === 'caution' ? 'caution'
-            : d.result.partialCoverage ? 'unclear'
-            : 'clean',
-        });
-        setGoplus(goplusRanForAddress(d.result));
-      }
-    } catch {
-      setSafety({ s: 'error' });
-    }
+    const screen = await screenSignValue(q);
+    setSafety({ s: screen.safety });
+    setGoplus(screen.goplus);
+    setSignAddress(screen.address);
   }
 
   // Upload a photo/screenshot of the QR (explicit file path; the camera path is separate).
@@ -1554,7 +1510,7 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
         <input
           className="vd-verify__input"
           value={value}
-          onChange={(e) => { setValue(e.target.value); if (state.status !== 'idle' && state.status !== 'checking') { setState({ status: 'idle' }); setSafety({ s: 'idle' }); } }}
+          onChange={(e) => { setValue(e.target.value); if (state.status !== 'idle' && state.status !== 'checking') { setState({ status: 'idle' }); setSafety({ s: 'idle' }); setSignAddress(null); } }}
           placeholder={t.verifyPlaceholder}
           spellCheck={false}
           autoComplete="off"
@@ -1578,6 +1534,8 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
         </div>
       )}
 
+      {/* What the address's own format says leads, as on the scanner: no match makes a typo payable. */}
+      {signAddress && <AddressFormatWarning address={signAddress} lang={t.lang} />}
       {state.status === 'match' && (
         <div className="vd-verify__result vd-verify__result--ok">
           {matchDetail ? t.matchWith.replace('{what}', matchDetail) : t.match}
