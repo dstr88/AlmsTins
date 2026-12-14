@@ -4,7 +4,7 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('@/lib/db', () => ({ db: { execute: vi.fn() } }));
 import { readFileSync } from 'node:fs';
 import { trackerPlanCards, trackerPriceIds } from '../../src/lib/billing/trackerPlanView';
-import { sellsYearly } from '../../src/lib/billing/planView';
+import { manageOnCard, sellsYearly } from '../../src/lib/billing/planView';
 import { en } from '../../src/i18n/dashboard/billing';
 
 /**
@@ -60,6 +60,30 @@ describe('the component', () => {
     expect(astro).toContain('const showSwitch = sellsYearly(cards);');
     const one = { id: 'x', name: 'X', price: { monthly: { amount: '$95', per: '/mo' }, yearly: { amount: '$95', per: '/mo' } }, features: [], current: false, button: null };
     expect(sellsYearly([one])).toBe(false);
+  });
+
+  // Dec 13, 2026: the button to Stripe's billing page sits on the plan you pay for, where the
+  // "Current plan" mark was, so changing or cancelling is found on that card.
+  const card = (id: string, current: boolean) =>
+    ({ id, name: id, price: { monthly: { amount: '$1', per: '/mo' }, yearly: { amount: '$1', per: '/mo' } }, features: [], current, button: null });
+
+  it('puts the billing-page button on the current card when there is a subscription', () => {
+    expect(manageOnCard({ label: 'Current plan', plan: 'Standard', manageLabel: 'Change blocks or cancel' }, [card('free', false), card('standard', true)])).toBe(true);
+  });
+
+  it('keeps the mark on Free, with nothing to manage', () => {
+    expect(manageOnCard({ label: 'Current plan', plan: 'Free' }, [card('free', true), card('standard', false)])).toBe(false);
+  });
+
+  it('leaves the button in the summary when no card is the current plan', () => {
+    expect(manageOnCard({ label: 'Current plan', plan: 'Custom', manageLabel: 'Change plan or cancel' }, [card('a', false), card('b', false)])).toBe(false);
+  });
+
+  it('draws one billing-page button: on the card, or in the summary, never both', () => {
+    expect(astro).toContain('const onCard = manageOnCard(current, cards);');
+    expect(astro).toContain('current.manageLabel && !onCard && <button type="button" class="plan-current__manage" data-plan-portal>');
+    expect(astro).toContain('<button type="button" class="plan-card__btn plan-card__btn--manage" data-plan-portal>{current.manageLabel}</button>');
+    expect(astro).toContain('card.current && onCard && <div class="plan-card__tag">{copy.currentBadge}</div>');
   });
 
   it('keeps its text sizes in rem', () => {
