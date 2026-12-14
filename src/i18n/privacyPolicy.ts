@@ -1,6 +1,8 @@
 // Privacy Policy — footer-modal content, all user-visible copy (EN · ES · FR).
 //
-// Operative Privacy Policy v1.22, effective 2026-12-13. v1.22 changes no wording here: it keeps the policy on the
+// Operative Privacy Policy v1.23, effective 2026-12-14. v1.23 changes no wording here: it keeps the policy on the
+// Agreement's version and date (the Agreement's v1.23 says an Agentics paid plan has no limit on Agents or addresses).
+// Earlier: v1.22, effective 2026-12-13. v1.22 changes no wording here: it keeps the policy on the
 // Agreement's version and date (the Agreement's v1.22 says the Verify and Agentics paid plans are bought online).
 // Earlier: v1.21, effective 2026-12-12. v1.21 changes no wording here: it keeps the policy on the
 // Agreement's version and date (the Agreement's v1.21 adds to B.5.4 what happens when a Verify paid plan ends).
@@ -91,7 +93,7 @@ export const en: PrivacyLocale = {
   ariaLabel: 'Privacy Policy',
   body: `
 <h1>ALMSTINS PRIVACY POLICY</h1>
-<p><strong>Effective Date:</strong> December 13, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.22<br/>
+<p><strong>Effective Date:</strong> December 14, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.23<br/>
 <strong>Operator:</strong> Almstins LLC ("Almstins," "we," "us," "our")</p>
 
 <hr/>
@@ -275,7 +277,7 @@ export const es: PrivacyLocale = {
   ariaLabel: 'Política de Privacidad',
   body: `
 <h1>POLÍTICA DE PRIVACIDAD DE ALMSTINS</h1>
-<p><strong>Fecha de Vigencia:</strong> 13 de diciembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.22<br/>
+<p><strong>Fecha de Vigencia:</strong> 14 de diciembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.23<br/>
 <strong>Operador:</strong> Almstins LLC ("Almstins," "nosotros," "nos," "nuestro")</p>
 
 <hr/>
@@ -459,7 +461,7 @@ export const fr: PrivacyLocale = {
   ariaLabel: 'Politique de Confidentialité',
   body: `
 <h1>POLITIQUE DE CONFIDENTIALITÉ D'ALMSTINS</h1>
-<p><strong>Date d'entrée en vigueur :</strong> 13 décembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.22<br/>
+<p><strong>Date d'entrée en vigueur :</strong> 14 décembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.23<br/>
 <strong>Opérateur :</strong> Almstins LLC (« Almstins », « nous », « notre »)</p>
 
 <hr/>

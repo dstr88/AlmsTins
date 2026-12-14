@@ -138,10 +138,10 @@ describe('the sentence about the admin tools names what they show', () => {
 });
 
 describe('the three languages agree', () => {
-	it('each is version 1.22, the version in effect', () => {
-		expect(bodies.en).toContain('<strong>Version:</strong> 1.22');
-		expect(bodies.es).toContain('<strong>Versión:</strong> 1.22');
-		expect(bodies.fr).toContain('<strong>Version :</strong> 1.22');
+	it('each is version 1.23, the version in effect', () => {
+		expect(bodies.en).toContain('<strong>Version:</strong> 1.23');
+		expect(bodies.es).toContain('<strong>Versión:</strong> 1.23');
+		expect(bodies.fr).toContain('<strong>Version :</strong> 1.23');
 	});
 
 	it('none says a sign-in or an active day is "not recorded", and none describes a referring site', () => {

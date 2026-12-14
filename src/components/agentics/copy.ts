@@ -24,7 +24,7 @@ export const copy = {
     emailLabel: 'Signed in as',
     noEmail: 'This sign-in has no email address on it.',
     planLabel: 'Plan',
-    plan: `Free: ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. For more wallets, write to ${ASK}.`,
+    plan: `Free: ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. A paid plan adds wallets and has no limit on bots or addresses.`,
     planUnlimited: 'Unlimited: this account has no limit on bots, addresses or wallets.',
     planPaid: (wallets: number) => `${wallets} wallets: up to ${wallets} wallets across your agents, with no limit on bots or addresses.`,
     products: 'The same sign-in also opens the Almstins wallet tracker, which has a Vault dashboard of its own. The Agent Vault here is a separate record.',
@@ -168,16 +168,18 @@ export const copy = {
       `${label} plan: ${wallets} of ${walletLimit} wallets, ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}`,
     unlimited: (bots: number, addresses: number, wallets: number) =>
       `No limits on this account: ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}, ${wallets} ${wallets === 1 ? 'wallet' : 'wallets'}`,
-    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and where a larger one is asked for. */
+    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and where a larger one is bought. */
     limit: {
-      bots: (limit: number) => `Your free plan covers ${limit} agents. For more, write to ${ASK}.`,
-      addresses: (limit: number) => `Your free plan covers ${limit} addresses. For more, write to ${ASK}.`,
+      bots: (limit: number) => `Your free plan covers ${limit} agents. A paid plan has no limit on agents: upgrade on Billing & Plan, in the Account menu.`,
+      addresses: (limit: number) => `Your free plan covers ${limit} addresses. A paid plan has no limit on addresses: upgrade on Billing & Plan, in the Account menu.`,
       wallets: (limit: number) => `Your plan covers ${limit} wallets across your agents. For more, see Plan on your Account page.`,
     },
+    /** The link a free plan's at-limit notice ends with: the Agentics Billing & Plan page (paths.ts BILLING_PATH). */
+    upgrade: 'Upgrade your plan',
     /** What a screen says before the limit is reached, beside the control it would block. */
     full: {
-      bots: 'You are at the most agents the free plan covers. Remove one to add another.',
-      addresses: 'You are at the most addresses the free plan covers. Remove one to add another.',
+      bots: 'You are at the most agents the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on agents.',
+      addresses: 'You are at the most addresses the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on addresses.',
       wallets: 'Your agents are at the most wallets your plan covers. Remove one to add another, or see Plan on your Account page for more.',
     },
     left: (n: number, what: string) => `${n} ${what} left on the free plan.`,

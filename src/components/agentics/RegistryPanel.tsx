@@ -17,6 +17,7 @@ import type { Destination } from '@/lib/agentVault/store';
 import { failureText, send } from './client';
 import { copy } from './copy';
 import { describePaste, PASTE_MAX_LINES, planPaste, runPaste, type PasteOutcome } from './paste';
+import { BILLING_PATH } from './paths';
 import { ConfirmRemove, VaultCopyButton, pillOf, Readout, shouldTakeFocus, Status, TrustPill } from './ui';
 import { DestinationQrButton } from './WalletQr';
 
@@ -276,7 +277,14 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
             {busy === 'paste' ? copy.registry.adding : copy.registry.add}
           </button>
         </div>
-        {full ? <p className="ag-notice ag-notice--warn">{copy.plan.full.addresses}</p> : null}
+        {full ? (
+          <p className="ag-notice ag-notice--warn">
+            {copy.plan.full.addresses}{' '}
+            <a className="ag-link" href={BILLING_PATH}>
+              {copy.plan.upgrade}
+            </a>
+          </p>
+        ) : null}
         <Status kind={error ? 'bad' : 'working'}>{error ?? progress}</Status>
       </form>
 

@@ -12,7 +12,7 @@ import { formatUtc } from '@/lib/agentVault/reportFormat';
 import type { AgentCard, HomePageData, KeyInfo } from '@/lib/agentVault/vaultPages';
 import { failureText, send } from './client';
 import { copy } from './copy';
-import { agentHref, DOCS_PATH, KEYS_PATH } from './paths';
+import { agentHref, BILLING_PATH, DOCS_PATH, KEYS_PATH } from './paths';
 
 /** What a card says about the key linked to its agent. */
 export function keyLine(key: KeyInfo | null): string {
@@ -134,7 +134,14 @@ function AddAgent({ data }: { data: HomePageData }) {
           {copy.home.add.mint}
         </a>
       </p>
-      {full ? <p className="ag-notice ag-notice--warn">{copy.plan.full.bots}</p> : null}
+      {full ? (
+        <p className="ag-notice ag-notice--warn">
+          {copy.plan.full.bots}{' '}
+          <a className="ag-link" href={BILLING_PATH}>
+            {copy.plan.upgrade}
+          </a>
+        </p>
+      ) : null}
       <p className="ag-status ag-status--bad" role="alert" aria-live="assertive">
         {message}
       </p>
