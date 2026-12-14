@@ -87,7 +87,7 @@ describe('Agentics\' cards', () => {
 });
 
 describe('Receivables\' cards', () => {
-  const base = { blockUsd: 95, manageLabel: 'Add or remove blocks', prices, t };
+  const base = { blockUsd: 95, manageLabel: 'Change blocks or cancel', prices, t };
   it('Standard at $95 a block, bought by checkout, blocks changed on Stripe\'s billing page', () => {
     const buy = receivablesPlanCards({ ...base, current: 'free', billing: { available: true, manage: false } });
     expect(buy[1].price.monthly).toEqual({ amount: '$95', per: '/mo a block' });

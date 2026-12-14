@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-13',
+    label: 'Sunday',
+    entries: [
+      { kind: 'change', what: 'The button for Stripe’s billing page now says “Change blocks or cancel”.',
+        why: 'It used to say “Add or remove blocks”, though the same page also cancels Standard, so someone who wanted to stop had no button that said so. A cancelled Standard still runs to the end of the month already paid; then the account is back on the free plan and keeps every record.' },
+    ],
+  },
+  {
     date: '2026-12-09',
     label: 'Wednesday',
     entries: [
