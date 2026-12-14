@@ -23,6 +23,7 @@
  * created lazily by ensureAgenticsSignupsTable and mirrored in
  * migrations-pg/0060_agentics_signups.sql (tests/agentics/doorSignup.test.ts keeps the two equal).
  */
+import { siteOrigin } from '@/lib/siteOrigin';
 import { db } from '@/lib/db';
 import { sendMail as realSendMail } from '@/lib/email';
 import { sendVaultMail } from '@/lib/agentVault/mailer';
@@ -188,11 +189,9 @@ export interface WelcomeDeps {
   vaultOpen: boolean;
 }
 
-/** The site's address for links in the letter: AUTH_URL when it is set (with https:// added if it has no scheme), else almstins.com. No trailing slash. */
+/** The site's address for links in the letter: src/lib/siteOrigin.ts (AUTH_URL, else almstins.com). */
 export function siteUrl(env: string | undefined = process.env.AUTH_URL): string {
-  const raw = (env ?? '').trim();
-  if (!raw) return 'https://almstins.com';
-  return (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).replace(/\/+$/, '');
+  return siteOrigin(env);
 }
 
 const defaultDeps = (): WelcomeDeps => ({

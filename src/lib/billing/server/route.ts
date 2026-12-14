@@ -10,6 +10,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getAuthSession } from '@/lib/authSession';
 import { isVerifiedUser } from '@/lib/sessionGate';
 import { json } from '@/lib/http';
+import { siteOrigin } from '@/lib/siteOrigin';
 import type { BillingError, BillingResult } from '../products';
 
 export interface BillingCall {
@@ -48,9 +49,11 @@ export function billingRoute(
     if (!(await isVerifiedUser(auth?.user?.id))) return json({ ok: false, error: 'email_unverified' }, 403, { noStore: true });
 
     try {
+      // The return address Stripe sends the buyer back to is the site's own (src/lib/siteOrigin.ts),
+      // never the request's: behind Render's proxy that is localhost.
       // Loaded here, not at the top: the client throws on import without a key.
       const { stripe } = await import('@/lib/stripe');
-      const r = await run({ stripe, tenantId: session.tenantId, origin: new URL(request.url).origin, request });
+      const r = await run({ stripe, tenantId: session.tenantId, origin: siteOrigin(), request });
       return json(r, r.ok ? 200 : STATUS[r.error], { noStore: true });
     } catch (err) {
       console.error(`[${name}]`, err instanceof Error ? err.message : err);

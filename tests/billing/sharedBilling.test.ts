@@ -109,6 +109,7 @@ beforeEach(() => {
   st.signedIn = { tenantId: A, isDemo: false };
   st.verified = true;
   for (const fn of Object.values(stripeMock)) fn.mockClear();
+  vi.stubEnv('AUTH_URL', 'https://app.test'); // Stripe's return addresses use the site's own address
 });
 afterAll(() => error.mockRestore());
 

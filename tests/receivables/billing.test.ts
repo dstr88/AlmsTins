@@ -124,6 +124,7 @@ beforeEach(() => {
   vi.stubEnv('STRIPE_PRICE_RECEIVABLES_STANDARD', PRICE);
   vi.stubEnv('RECEIVABLES_BILLING_TESTERS', `other-tenant, ${A}`);
   vi.stubEnv('EMAIL_SERVER', '');
+  vi.stubEnv('AUTH_URL', 'https://app.test'); // Stripe's return addresses use the site's own address
   st.sql = [];
   st.liveTenants = new Set([A]);
   st.row = null;
