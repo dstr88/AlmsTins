@@ -10,6 +10,8 @@
  *
  * It refuses any key that is not a test key, so it can never create anything in live mode.
  * Running it again reuses what it made before (found by lookup key); the webhook is made only once.
+ * Every product carries TAX_CODE: checkout turns on Stripe Managed Payments, which refuses a product
+ * with no tax code. A run also adds the code to products an earlier run made without it.
  *
  * The amounts must match the app's plan tables; tests/staging/stagingSite.test.ts checks them.
  */
@@ -38,6 +40,12 @@ export const TEST_PRICES = [
   { env: 'STRIPE_PRICE_RECEIVABLES_STANDARD', product: 'Almstins Receivables Standard', usd: 95, interval: 'month' },
 ];
 
+/**
+ * Stripe's product tax code for every test product: software as a service, business use. Managed
+ * Payments (src/lib/billing/server/checkout.ts) refuses checkout for a product without one.
+ */
+export const TAX_CODE = 'txcd_10103001';
+
 /** The events the app's webhook handles (src/pages/api/billing/webhook.ts). */
 export const WEBHOOK_EVENTS = ['checkout.session.completed', 'customer.subscription.updated', 'customer.subscription.deleted'];
 
@@ -45,30 +53,37 @@ export const isTestKey = (key) => /^(sk|rk)_test_/.test(String(key ?? '').trim()
 
 const lookupKey = (env) => `staging_${env.toLowerCase()}`;
 
-async function main() {
-  const key = process.env.STRIPE_TEST_KEY ?? '';
-  if (!isTestKey(key)) {
-    console.error('Stopped: STRIPE_TEST_KEY must be a Stripe TEST key (sk_test_... or rk_test_...). Nothing was created.');
-    process.exit(1);
-  }
-  const at = process.argv.indexOf('--webhook');
-  const site = at > 0 ? process.argv[at + 1] : null;
-  if (at > 0 && !/^https:\/\/[^/]+\/?$/.test(site ?? '')) {
-    console.error('Stopped: --webhook takes the test site address, like https://almstins-staging.onrender.com');
-    process.exit(1);
-  }
+const idOf = (ref) => (typeof ref === 'string' ? ref : ref?.id ?? null);
 
-  const stripe = new Stripe(key);
+/**
+ * Makes (or finds) the test products and prices, gives every product TAX_CODE, and, with a site
+ * address, makes the webhook. Answers the Render lines to print.
+ */
+export async function setUpTestPrices(stripe, site = null) {
   const products = new Map();
+  const taxed = new Set();
+  const withTaxCode = async (productId) => {
+    if (taxed.has(productId)) return;
+    const product = await stripe.products.retrieve(productId);
+    if (idOf(product.tax_code) !== TAX_CODE) await stripe.products.update(productId, { tax_code: TAX_CODE });
+    taxed.add(productId);
+  };
   const lines = [];
   for (const p of TEST_PRICES) {
     const existing = await stripe.prices.list({ lookup_keys: [lookupKey(p.env)], limit: 1 });
     let price = existing.data[0];
-    if (!price) {
+    if (price) {
+      await withTaxCode(idOf(price.product));
+    } else {
       let product = products.get(p.product);
       if (!product) {
         const found = await stripe.products.search({ query: `metadata['staging_name']:'${p.product}'` });
-        product = found.data[0] ?? (await stripe.products.create({ name: p.product, metadata: { staging_name: p.product } }));
+        product = found.data[0];
+        if (product) await withTaxCode(product.id);
+        else {
+          product = await stripe.products.create({ name: p.product, tax_code: TAX_CODE, metadata: { staging_name: p.product } });
+          taxed.add(product.id);
+        }
         products.set(p.product, product);
       }
       price = await stripe.prices.create({
@@ -92,7 +107,23 @@ async function main() {
       lines.push(`STRIPE_WEBHOOK_SECRET=${hook.secret}`);
     }
   }
+  return lines;
+}
 
+async function main() {
+  const key = process.env.STRIPE_TEST_KEY ?? '';
+  if (!isTestKey(key)) {
+    console.error('Stopped: STRIPE_TEST_KEY must be a Stripe TEST key (sk_test_... or rk_test_...). Nothing was created.');
+    process.exit(1);
+  }
+  const at = process.argv.indexOf('--webhook');
+  const site = at > 0 ? process.argv[at + 1] : null;
+  if (at > 0 && !/^https:\/\/[^/]+\/?$/.test(site ?? '')) {
+    console.error('Stopped: --webhook takes the test site address, like https://almstins-staging.onrender.com');
+    process.exit(1);
+  }
+
+  const lines = await setUpTestPrices(new Stripe(key), site);
   console.log('\nPaste these into the staging service\'s Environment settings on Render:\n');
   console.log(lines.join('\n'));
 }

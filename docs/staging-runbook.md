@@ -44,7 +44,7 @@ Create a second web service from the same GitHub repository:
    STRIPE_TEST_KEY=sk_test_PASTE_HERE node src/scripts/stagingTestPrices.mjs --webhook STAGING
    ```
 
-   It makes the 15 test prices (wallet tracking 6, Verify 4, Agentics 4, Receivables 1) and the webhook, then prints the lines to paste into Render. It refuses a live key. Running it again reuses the prices; the webhook is made only the first time, so keep the `STRIPE_WEBHOOK_SECRET` line it prints.
+   It makes the 15 test prices (wallet tracking 6, Verify 4, Agentics 4, Receivables 1) and the webhook, then prints the lines to paste into Render. It refuses a live key. Every product gets Stripe's tax code for business software (`txcd_10103001`), which checkout needs: Stripe Managed Payments refuses a product without one ("the product tax code is missing"). Running it again adds the code to products made before it was set, and reuses the prices; the webhook is made only the first time, so keep the `STRIPE_WEBHOOK_SECRET` line it prints.
 
 ### 4. Settings on the staging service (Render, Environment)
 

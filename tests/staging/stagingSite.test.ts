@@ -11,7 +11,7 @@ import { VERIFY_PLANS } from '@/lib/verifyPlans';
 import { AGENTICS_PAID_SIZES } from '@/lib/agentVault/plans';
 import { BLOCK_MONTHLY_USD } from '@/lib/receivables/billing';
 // @ts-expect-error: a plain .mjs script with no types
-import { TEST_PRICES, WEBHOOK_EVENTS, isTestKey } from '../../src/scripts/stagingTestPrices.mjs';
+import { TEST_PRICES, WEBHOOK_EVENTS, TAX_CODE, isTestKey, setUpTestPrices } from '../../src/scripts/stagingTestPrices.mjs';
 
 /**
  * The test copy of the site (Dec 12, 2026): SITE_MODE=staging runs the same code with Stripe's
@@ -129,6 +129,55 @@ describe('the Stripe test-price script', () => {
     expect(amount('STRIPE_PRICE_AGENTICS_100')).toBe(AGENTICS_PAID_SIZES.wallets100.monthlyUsd);
     expect(amount('STRIPE_PRICE_AGENTICS_100_YEARLY')).toBe(AGENTICS_PAID_SIZES.wallets100.yearlyUsd);
     expect(amount('STRIPE_PRICE_RECEIVABLES_STANDARD')).toBe(BLOCK_MONTHLY_USD);
+  });
+
+  // Checkout turns on Managed Payments, which refuses a product with no tax code (Dec 13, 2026).
+  type Call = [string, ...unknown[]];
+  const fakeStripe = (opts: { pricesExist: boolean; taxCode: string | null }) => {
+    const calls: Call[] = [];
+    return {
+      calls,
+      stripe: {
+        prices: {
+          list: async ({ lookup_keys }: { lookup_keys: string[] }) =>
+            ({ data: opts.pricesExist ? [{ id: `price_${lookup_keys[0]}`, product: 'prod_old' }] : [] }),
+          create: async (a: { lookup_key: string }) => { calls.push(['prices.create', a]); return { id: `price_${a.lookup_key}` }; },
+        },
+        products: {
+          search: async () => ({ data: [] }),
+          create: async (a: { name: string }) => { calls.push(['products.create', a]); return { id: `prod_${a.name}` }; },
+          retrieve: async (id: string) => { calls.push(['products.retrieve', id]); return { id, tax_code: opts.taxCode }; },
+          update: async (id: string, a: unknown) => { calls.push(['products.update', id, a]); return { id }; },
+        },
+        webhookEndpoints: { list: async () => ({ data: [] }), create: async () => ({ secret: 'whsec_x' }) },
+      },
+    };
+  };
+
+  it('uses a Stripe product tax code', () => {
+    expect(TAX_CODE).toMatch(/^txcd_\d{8}$/);
+  });
+
+  it('makes every new product with the tax code', async () => {
+    const f = fakeStripe({ pricesExist: false, taxCode: null });
+    const lines = await setUpTestPrices(f.stripe);
+    const made = f.calls.filter((c) => c[0] === 'products.create').map((c) => c[1] as { tax_code?: string });
+    expect(made.length).toBe(new Set(TEST_PRICES.map((p: { product: string }) => p.product)).size);
+    expect(made.every((p) => p.tax_code === TAX_CODE)).toBe(true);
+    expect(lines.length).toBe(TEST_PRICES.length);
+  });
+
+  it('adds the tax code to a product an earlier run made without it, once, and leaves the prices alone', async () => {
+    const f = fakeStripe({ pricesExist: true, taxCode: null });
+    await setUpTestPrices(f.stripe);
+    expect(f.calls.filter((c) => c[0] === 'products.update')).toEqual([['products.update', 'prod_old', { tax_code: TAX_CODE }]]);
+    expect(f.calls.some((c) => c[0] === 'prices.create' || c[0] === 'products.create')).toBe(false);
+  });
+
+  it('changes nothing when the product already has the tax code', async () => {
+    const f = fakeStripe({ pricesExist: true, taxCode: TAX_CODE });
+    await setUpTestPrices(f.stripe);
+    expect(f.calls.some((c) => c[0] === 'products.update')).toBe(false);
   });
 
   it('subscribes the webhook to every event the app handles', () => {
