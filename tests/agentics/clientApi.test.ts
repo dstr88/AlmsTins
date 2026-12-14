@@ -71,8 +71,8 @@ describe('codeOf and failureText', () => {
   });
 
   it('says which cap a plan limit ran into and what the plan covers, in calm words', () => {
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'bots', limit: 3, used: 3 }))).toBe('Your free plan covers 3 agents. For more, write to hello@almstins.com.');
-    expect(failureText(r(409, { error: 'plan_limit', cap: 'addresses', limit: 15, used: 15 }))).toBe('Your free plan covers 15 addresses. For more, write to hello@almstins.com.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'bots', limit: 3, used: 3 }))).toBe('Your free plan covers 3 agents. A paid plan has no limit on agents: upgrade on Billing & Plan, in the Account menu.');
+    expect(failureText(r(409, { error: 'plan_limit', cap: 'addresses', limit: 15, used: 15 }))).toBe('Your free plan covers 15 addresses. A paid plan has no limit on addresses: upgrade on Billing & Plan, in the Account menu.');
     expect(failureText(r(409, { error: 'plan_limit', cap: 'wallets', limit: 5, used: 5 }))).toBe('Your plan covers 5 wallets across your agents. For more, see Plan on your Account page.');
   });
 
@@ -83,17 +83,19 @@ describe('codeOf and failureText', () => {
     expect(planLimitText('bots', 3)).toBe(copy.plan.limit.bots(3));
   });
 
-  it('never talks about money: no price, no upgrade, no billing, no exclamation', () => {
-    const words = [
-      copy.plan.limit.bots(3), copy.plan.limit.addresses(15), copy.plan.limit.wallets(5), copy.errors.plan_limit,
-      copy.plan.full.bots, copy.plan.full.addresses, copy.plan.full.wallets,
-      copy.plan.free(2, 3, 9, 15, 4, 5), copy.plan.unlimited(2, 9, 4),
-    ];
-    for (const w of words) {
-      expect(w, w).not.toMatch(/upgrade|price|pric|billing|subscri|checkout|invoice|\$|premium|!/i);
+  it('names no price and no exclamation; only the free plan\'s agent and address limits point to the upgrade (owner decision, Dec 14, 2026)', () => {
+    // A paid plan has no limit on agents or addresses, so a Free account at either limit is sent to Billing & Plan,
+    // never to an email address. Every other plan word stays off money altogether.
+    const upgrade = [copy.plan.limit.bots(3), copy.plan.limit.addresses(15), copy.plan.full.bots, copy.plan.full.addresses];
+    const quiet = [copy.plan.limit.wallets(5), copy.errors.plan_limit, copy.plan.full.wallets, copy.plan.free(2, 3, 9, 15, 4, 5), copy.plan.unlimited(2, 9, 4)];
+    for (const w of [...upgrade, ...quiet, copy.plan.upgrade]) {
+      expect(w, w).not.toMatch(/price|pric|subscri|checkout|invoice|\$|premium|!/i);
+      expect(w, w).not.toMatch(/@|write to/i);
       expect(brightLineViolations(w), w).toEqual([]);
     }
-    expect(copy.plan.limit.bots(3)).toMatch(/For more, write to hello@almstins\.com\.$/);
+    for (const w of upgrade) expect(w, w).toMatch(/upgrade/i);
+    for (const w of quiet) expect(w, w).not.toMatch(/upgrade|billing/i);
+    expect(copy.plan.upgrade).toBe('Upgrade your plan');
   });
 });
 

@@ -119,7 +119,7 @@ export function agenticsPlanCards(input: {
         monthly: { amount: usd(size.monthlyUsd), per: '/mo' },
         yearly: { amount: usd(size.yearlyUsd), per: '/yr' },
       },
-      features: withoutSalesLine(prices.agentics.paid.items).map((s) => fill(s, { n: size.wallets })),
+      features: withoutSalesLine(prices.agentics.paid.items).map((s) => fill(s, { n: size.wallets, checks: FREE_LOGGED_CHECKS_PER_DAY.toLocaleString(prices.lang) })),
       current: current === id,
       primary: id === 'wallets20',
       button: paidButton({ action, label, body: intervalBody(intervals, (i) => ({ size: id, interval: i })), askLabel: prices.agentics.paid.ask, product: 'Agentics' }),
