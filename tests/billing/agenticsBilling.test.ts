@@ -131,6 +131,7 @@ const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
 beforeEach(() => {
   for (const [k, v] of Object.entries(ENV)) vi.stubEnv(k, v);
+  vi.stubEnv('AUTH_URL', 'https://app.test'); // Stripe's return addresses use the site's own address
   vi.stubEnv('AGENTICS_BILLING_TESTERS', `other, ${A}`);
   vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'configured-for-tests');
   vi.stubEnv('STRIPE_PRICE_RECEIVABLES_STANDARD', 'price_rcv');
