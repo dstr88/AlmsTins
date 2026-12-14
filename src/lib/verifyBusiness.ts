@@ -19,6 +19,7 @@
  */
 
 import type { Lang } from '@/lib/i18n/locale';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 import { CHAINS, VERIFY_ADDRESS_RAILS } from '@/lib/chains';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { VERIFY_PLANS, type VerifyPaidPlanId, type VerifyPlanId } from '@/lib/verifyPlans';
@@ -50,9 +51,10 @@ export const READER_HREFS = [VERIFY_SIGNIN_HREF, SCANNER_HREF, AGENT_DOCS_HREF] 
 const SHOP_HREF: Record<Lang, string> = { en: '/verify', es: '/verify/es', fr: '/verify/fr' };
 const PRICES_HREF: Record<Lang, string> = { en: '/prices', es: '/prices/es', fr: '/prices/fr' };
 
-/** The mailbox that arranges the Business and Pro plans (the same one the dashboard's plan notice names). */
+/** Support's mailbox, which the copy may place as {email}. */
 export const PLANS_EMAIL = 'support@almstins.com';
-const PLANS_MAILTO = `mailto:${PLANS_EMAIL}?subject=${encodeURIComponent('Almstins Verify: Business or Pro plan')}`;
+/** Business and Pro are bought on Verify's Billing & Plan page (signed out, it asks the visitor to sign in first). */
+const PLANS_HREF = PLAN_PAGES.verify;
 
 /** How often Almstins re-checks a domain proof, in hours. */
 export const MONITOR_EVERY_HOURS = 6;
@@ -129,7 +131,7 @@ export function planCards(t: VerifyBusinessCopy): PlanCard[] {
       yearly: t.plans.paid.yearly.replace('{price}', money(plan.yearlyUsd)),
       items: t.plans.paid.items.map((item) => item.replace('{n}', String(plan.limits.total))),
       cta: t.plans.paid.cta,
-      href: PLANS_MAILTO,
+      href: PLANS_HREF,
     };
   });
   const free: PlanCard = {

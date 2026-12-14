@@ -197,7 +197,7 @@ export const en: LearnCopy = {
           'Exchanges: let users confirm official deposit addresses before they send',
           'Developers and AI agents: a pre-send destination check API',
         ],
-        limit: `Free, always: ${V_FREE.address} wallet addresses and ${V_FREE.qr} payment link or QR. Business holds ${V_BUSINESS.limits.total} destinations and Pro ${V_PRO.limits.total}; ask by email. Verify proves control and publication, not that a business is honest.`,
+        limit: `Free, always: ${V_FREE.address} wallet addresses and ${V_FREE.qr} payment link or QR. Business holds ${V_BUSINESS.limits.total} destinations and Pro ${V_PRO.limits.total}, bought online. Verify proves control and publication, not that a business is honest.`,
         open: { label: 'Open Verify', href: '/verify' },
         learnMore: [
           { label: 'Verify for businesses that invoice', href: VERIFY_BUSINESS_HREF.en },
@@ -255,7 +255,7 @@ export const en: LearnCopy = {
           'A daily report as a signed PDF, and a History page of where your agents’ money came from',
           `Free plan: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day`,
         ],
-        limit: 'Agentics verifies, warns and flags; you decide. It never holds keys and is never in the payment path. Larger plans are sold by email, not online.',
+        limit: 'Agentics verifies, warns and flags; you decide. It never holds keys and is never in the payment path. Larger plans are sold online.',
         open: { label: 'Open Agentics', href: '/agentics' },
         learnMore: [
           { label: 'API docs: the pre-send check and the decision rule', href: '/agentics/docs' },
@@ -285,12 +285,12 @@ export const en: LearnCopy = {
     rows: [
       { plan: 'Wallet & Site Checker', price: '$0', body: 'Free checks, no login.' },
       { plan: 'Wallet Watcher', price: '$0 to $39/mo', body: 'Free up to 3 wallets. Starter $7, Pro $20, Unlimited $39 a month, or pay yearly.' },
-      { plan: 'Verify', price: `$0 to $${V_PRO.monthlyUsd}/mo`, body: `Free, always: ${V_FREE.address} wallets and ${V_FREE.qr} link or QR. Business $${V_BUSINESS.monthlyUsd} a month for ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} for ${V_PRO.limits.total}, or pay yearly; ask by email. Exchanges: let’s talk.` },
-      { plan: 'Agentics', price: '$0', body: `Free: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day. Larger plans: ask by email.` },
+      { plan: 'Verify', price: `$0 to $${V_PRO.monthlyUsd}/mo`, body: `Free, always: ${V_FREE.address} wallets and ${V_FREE.qr} link or QR. Business $${V_BUSINESS.monthlyUsd} a month for ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} for ${V_PRO.limits.total}, or pay yearly, online. Exchanges: let’s talk.` },
+      { plan: 'Agentics', price: '$0', body: `Free: ${A_FREE.bots} agents, ${A_FREE.addresses} addresses and ${A_FREE.wallets} wallets, shared across your agents, and 5,000 recorded checks per agent per day. Larger plans: online.` },
       { plan: 'Receivables and milestone desks', price: '$0 or $95/mo', body: 'Free: one open contract at a time. Standard: $95 a month for ten, plus two free with every ten, in as many blocks as you need. Buy Standard online from the Financing Desk.' },
     ],
     link: { label: 'See the full pricing table', href: '/prices' },
-    note: 'Prices in US dollars. Verify Business and Pro, and the larger Agentics plans: ask by email.',
+    note: 'Prices in US dollars. Verify Business and Pro, and the larger Agentics plans, are bought online.',
   },
 
   not: {
@@ -453,7 +453,7 @@ export const es: LearnCopy = {
           'Exchanges: deja que tus usuarios confirmen las direcciones de depósito oficiales antes de enviar',
           'Desarrolladores y agentes de IA: una API de comprobación de destino antes de enviar',
         ],
-        limit: `Gratis, siempre: ${V_FREE.address} direcciones de billetera y ${V_FREE.qr} enlace de pago o QR. Business admite ${V_BUSINESS.limits.total} destinos y Pro ${V_PRO.limits.total}; pídelos por correo. Verify prueba el control y la publicación, no que un negocio sea honesto.`,
+        limit: `Gratis, siempre: ${V_FREE.address} direcciones de billetera y ${V_FREE.qr} enlace de pago o QR. Business admite ${V_BUSINESS.limits.total} destinos y Pro ${V_PRO.limits.total}, comprados en línea. Verify prueba el control y la publicación, no que un negocio sea honesto.`,
         open: { label: 'Abrir Verify', href: '/verify/es' },
         learnMore: [
           { label: 'Verify para empresas que facturan', href: VERIFY_BUSINESS_HREF.es },
@@ -511,7 +511,7 @@ export const es: LearnCopy = {
           'Un informe diario como PDF firmado, y una página de Historial de dónde vino el dinero de tus agentes',
           `Plan gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día`,
         ],
-        limit: 'Agentics verifica, avisa y señala; tú decides. Nunca guarda claves y nunca está en la ruta del pago. Los planes más grandes se venden por correo, no en línea.',
+        limit: 'Agentics verifica, avisa y señala; tú decides. Nunca guarda claves y nunca está en la ruta del pago. Los planes más grandes se venden en línea.',
         open: { label: 'Abrir Agentics (en inglés)', href: '/agentics' },
         learnMore: [
           { label: 'Documentación de la API: la comprobación antes de enviar y la regla de decisión', href: '/agentics/docs' },
@@ -541,12 +541,12 @@ export const es: LearnCopy = {
     rows: [
       { plan: 'Comprobador de billeteras y sitios', price: '$0', body: 'Comprobaciones gratis, sin cuenta.' },
       { plan: 'Wallet Watcher', price: '$0 a $39/mes', body: 'Gratis hasta 3 billeteras. Starter $7, Pro $20, Unlimited $39 al mes, o paga por año.' },
-      { plan: 'Verify', price: `$0 a $${V_PRO.monthlyUsd}/mes`, body: `Gratis, siempre: ${V_FREE.address} billeteras y ${V_FREE.qr} enlace o QR. Business $${V_BUSINESS.monthlyUsd} al mes por ${V_BUSINESS.limits.total} destinos, Pro $${V_PRO.monthlyUsd} por ${V_PRO.limits.total}, o paga por año; pídelo por correo. Exchanges: hablemos.` },
-      { plan: 'Agentics', price: '$0', body: `Gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día. Planes más grandes: pídelos por correo.` },
+      { plan: 'Verify', price: `$0 a $${V_PRO.monthlyUsd}/mes`, body: `Gratis, siempre: ${V_FREE.address} billeteras y ${V_FREE.qr} enlace o QR. Business $${V_BUSINESS.monthlyUsd} al mes por ${V_BUSINESS.limits.total} destinos, Pro $${V_PRO.monthlyUsd} por ${V_PRO.limits.total}, o paga por año, en línea. Exchanges: hablemos.` },
+      { plan: 'Agentics', price: '$0', body: `Gratis: ${A_FREE.bots} agentes, ${A_FREE.addresses} direcciones y ${A_FREE.wallets} billeteras, compartidas entre tus agentes, y 5,000 comprobaciones registradas por agente al día. Planes más grandes: en línea.` },
       { plan: 'Mesas de cuentas por cobrar y de hitos', price: '$0 o $95/mes', body: 'Gratis: un contrato abierto a la vez. Standard: $95 al mes por diez, más dos gratis con cada diez, en tantos paquetes como necesites. Standard se compra en línea desde la Mesa de Financiación.' },
     ],
     link: { label: 'Ver la tabla de precios completa', href: '/prices/es' },
-    note: 'Precios en dólares estadounidenses. Verify Business y Pro, y los planes más grandes de Agentics: pídelos por correo.',
+    note: 'Precios en dólares estadounidenses. Verify Business y Pro, y los planes más grandes de Agentics, se compran en línea.',
   },
 
   not: {
@@ -702,7 +702,7 @@ export const fr: LearnCopy = {
           'Bourses d’échange : laissez vos utilisateurs confirmer les adresses de dépôt officielles avant d’envoyer',
           'Développeurs et agents IA : une API de vérification de destination avant envoi',
         ],
-        limit: `Gratuit, toujours : ${V_FREE.address} adresses de portefeuille et ${V_FREE.qr} lien de paiement ou QR. Business contient ${V_BUSINESS.limits.total} destinations et Pro ${V_PRO.limits.total} ; demandez-les par e-mail. Verify prouve le contrôle et la publication, pas l’honnêteté d’une entreprise.`,
+        limit: `Gratuit, toujours : ${V_FREE.address} adresses de portefeuille et ${V_FREE.qr} lien de paiement ou QR. Business contient ${V_BUSINESS.limits.total} destinations et Pro ${V_PRO.limits.total}, achetés en ligne. Verify prouve le contrôle et la publication, pas l’honnêteté d’une entreprise.`,
         open: { label: 'Ouvrir Verify', href: '/verify/fr' },
         learnMore: [
           { label: 'Verify pour les entreprises qui facturent', href: VERIFY_BUSINESS_HREF.fr },
@@ -760,7 +760,7 @@ export const fr: LearnCopy = {
           'Un rapport quotidien en PDF signé, et une page Historique de la provenance de l’argent de vos agents',
           `Forfait gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour`,
         ],
-        limit: 'Agentics vérifie, avertit et signale ; vous décidez. Il ne détient jamais de clés et n’est jamais sur le chemin du paiement. Les forfaits plus grands se vendent par e-mail, pas en ligne.',
+        limit: 'Agentics vérifie, avertit et signale ; vous décidez. Il ne détient jamais de clés et n’est jamais sur le chemin du paiement. Les forfaits plus grands se vendent en ligne.',
         open: { label: 'Ouvrir Agentics (en anglais)', href: '/agentics' },
         learnMore: [
           { label: 'Documentation de l’API : la vérification avant envoi et la règle de décision', href: '/agentics/docs' },
@@ -790,12 +790,12 @@ export const fr: LearnCopy = {
     rows: [
       { plan: 'Vérificateur de portefeuilles et de sites', price: '$0', body: 'Vérifications gratuites, sans compte.' },
       { plan: 'Wallet Watcher', price: '$0 à $39/mois', body: 'Gratuit jusqu’à 3 portefeuilles. Starter $7, Pro $20, Unlimited $39 par mois, ou à l’année.' },
-      { plan: 'Verify', price: `$0 à $${V_PRO.monthlyUsd}/mois`, body: `Gratuit, toujours : ${V_FREE.address} portefeuilles et ${V_FREE.qr} lien ou QR. Business $${V_BUSINESS.monthlyUsd} par mois pour ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} pour ${V_PRO.limits.total}, ou à l’année ; demandez par e-mail. Bourses d’échange : parlons-en.` },
-      { plan: 'Agentics', price: '$0', body: `Gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour. Forfaits plus grands : demandez par e-mail.` },
+      { plan: 'Verify', price: `$0 à $${V_PRO.monthlyUsd}/mois`, body: `Gratuit, toujours : ${V_FREE.address} portefeuilles et ${V_FREE.qr} lien ou QR. Business $${V_BUSINESS.monthlyUsd} par mois pour ${V_BUSINESS.limits.total} destinations, Pro $${V_PRO.monthlyUsd} pour ${V_PRO.limits.total}, ou à l’année, en ligne. Bourses d’échange : parlons-en.` },
+      { plan: 'Agentics', price: '$0', body: `Gratuit : ${A_FREE.bots} agents, ${A_FREE.addresses} adresses et ${A_FREE.wallets} portefeuilles, partagés entre vos agents, et 5 000 vérifications consignées par agent et par jour. Forfaits plus grands : en ligne.` },
       { plan: 'Bureaux des créances et des jalons', price: '$0 ou $95/mois', body: 'Gratuit : un contrat ouvert à la fois. Standard : $95 par mois pour dix, plus deux offerts par tranche de dix, en autant de blocs que nécessaire. Standard s’achète en ligne depuis le Bureau de Financement.' },
     ],
     link: { label: 'Voir le tableau complet des tarifs', href: '/prices/fr' },
-    note: 'Prix en dollars américains. Verify Business et Pro, et les forfaits Agentics plus grands : demandez par e-mail.',
+    note: 'Prix en dollars américains. Verify Business et Pro, et les forfaits Agentics plus grands, s’achètent en ligne.',
   },
 
   not: {

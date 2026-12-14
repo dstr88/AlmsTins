@@ -14,8 +14,8 @@ import type { AgenticsPaidSizeId } from './plans';
 /** The `product` metadata value checkout puts on every Agentics session and subscription. */
 export const AGENTICS_PRODUCT = 'agentics';
 
-/** Off: testers only. Opening it to every account is this one line. */
-export const AGENTICS_BILLING_OPEN = false;
+/** Open to every account since Dec 13, 2026; before it, only the accounts in AGENTICS_BILLING_TESTERS could buy. */
+export const AGENTICS_BILLING_OPEN = true;
 
 export type BillingInterval = 'monthly' | 'yearly';
 

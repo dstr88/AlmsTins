@@ -261,7 +261,7 @@ const en: VerifyBusinessCopy = {
   },
   plans: {
     heading: 'Plans',
-    lede: 'The Free plan stays free. The paid plans hold more destinations and are arranged by email.',
+    lede: 'The Free plan stays free. The paid plans hold more destinations and are bought online.',
     free: {
       name: 'Free',
       price: '$0',
@@ -277,10 +277,10 @@ const en: VerifyBusinessCopy = {
       money: '${n}',
       unit: '/mo',
       yearly: 'or {price}/year',
-      items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Not sold online: ask by email'],
-      cta: 'Ask by email',
+      items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', "Buy online, then change plan or cancel on Stripe's billing page"],
+      cta: 'Buy online',
     },
-    note: 'A destination is one wallet address, or one payment QR or link. To move to Business or Pro, write to {email}. When a paid plan ends, you get two weeks\' notice by email. Then the destinations over the smaller plan\'s limits are paused: they keep their proof but are not shown as verified, until a paid plan restores them.',
+    note: 'A destination is one wallet address, or one payment QR or link. You buy Business or Pro on your Verify dashboard, and change or cancel it on Stripe\'s billing page. When a paid plan ends, you get two weeks\' notice by email. Then the destinations over the smaller plan\'s limits are paused: they keep their proof but are not shown as verified, until a paid plan restores them.',
     pricesLink: 'All Almstins prices',
   },
   closing: {
@@ -446,7 +446,7 @@ const es: VerifyBusinessCopy = {
   },
   plans: {
     heading: 'Planes',
-    lede: 'El plan gratuito sigue siendo gratis. Los planes de pago admiten más destinos y se contratan por correo.',
+    lede: 'El plan gratuito sigue siendo gratis. Los planes de pago admiten más destinos y se compran en línea.',
     free: {
       name: 'Gratis',
       price: '$0',
@@ -462,10 +462,10 @@ const es: VerifyBusinessCopy = {
       money: '${n}',
       unit: '/mes',
       yearly: 'o {price}/año',
-      items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'No se vende en línea: pídelo por correo'],
-      cta: 'Pedir por correo',
+      items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'Cómpralo en línea y cambia de plan o cancela en la página de facturación de Stripe'],
+      cta: 'Comprar en línea',
     },
-    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Para pasar a Business o Pro, escribe a {email}. Cuando termina un plan de pago, recibes dos semanas de aviso por correo. Después, los destinos que superan los límites del plan menor se pausan: conservan su prueba pero no se muestran como verificados, hasta que un plan de pago los restablece.',
+    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Compras Business o Pro en tu panel de Verify, y lo cambias o cancelas en la página de facturación de Stripe. Cuando termina un plan de pago, recibes dos semanas de aviso por correo. Después, los destinos que superan los límites del plan menor se pausan: conservan su prueba pero no se muestran como verificados, hasta que un plan de pago los restablece.',
     pricesLink: 'Todos los precios de Almstins',
   },
   closing: {
@@ -631,7 +631,7 @@ const fr: VerifyBusinessCopy = {
   },
   plans: {
     heading: 'Forfaits',
-    lede: 'Le forfait gratuit reste gratuit. Les forfaits payants contiennent plus de destinations et se demandent par e-mail.',
+    lede: 'Le forfait gratuit reste gratuit. Les forfaits payants contiennent plus de destinations et s’achètent en ligne.',
     free: {
       name: 'Gratuit',
       price: '0 $',
@@ -647,10 +647,10 @@ const fr: VerifyBusinessCopy = {
       money: '{n} $',
       unit: '/mois',
       yearly: 'ou {price}/an',
-      items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Pas de vente en ligne : demandez par e-mail'],
-      cta: 'Demander par e-mail',
+      items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Achat en ligne, puis changement de forfait ou résiliation sur la page de facturation de Stripe'],
+      cta: 'Acheter en ligne',
     },
-    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Pour passer à Business ou Pro, écrivez à {email}. Quand un forfait payant prend fin, vous recevez un préavis de deux semaines par e-mail. Ensuite, les destinations au-delà des limites du forfait inférieur sont mises en pause : elles gardent leur preuve mais ne sont plus affichées comme vérifiées, jusqu\'à ce qu\'un forfait payant les rétablisse.',
+    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Vous achetez Business ou Pro depuis votre tableau de bord Verify, et le modifiez ou le résiliez sur la page de facturation de Stripe. Quand un forfait payant prend fin, vous recevez un préavis de deux semaines par e-mail. Ensuite, les destinations au-delà des limites du forfait inférieur sont mises en pause : elles gardent leur preuve mais ne sont plus affichées comme vérifiées, jusqu\'à ce qu\'un forfait payant les rétablisse.',
     pricesLink: 'Tous les tarifs Almstins',
   },
   closing: {

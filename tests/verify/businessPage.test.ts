@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { PLAN_PAGES } from '../../src/lib/billing/planPages';
 import path from 'node:path';
 
 // Pin PetroTins to owner-only, so the sitemap cases hold whatever the committed switch says.
@@ -326,7 +327,7 @@ describe('every number comes from the code that enforces it', () => {
 			expect(card.price.replace(/\D/g, '')).toBe(String(plan.monthlyUsd));
 			expect(card.yearly!.replace(/\D/g, '')).toBe(String(plan.yearlyUsd));
 			expect(card.items[0].startsWith(`${plan.limits.total} `), card.items[0]).toBe(true);
-			expect(card.href).toBe(`mailto:${PLANS_EMAIL}?subject=Almstins%20Verify%3A%20Business%20or%20Pro%20plan`);
+			expect(card.href).toBe(PLAN_PAGES.verify);
 		}
 	});
 
@@ -336,18 +337,21 @@ describe('every number comes from the code that enforces it', () => {
 		expect(business.items[0]).toBe('10 destinations, any mix of wallet addresses and payment QRs or links');
 		expect(pro.items[0]).toBe('50 destinations, any mix of wallet addresses and payment QRs or links');
 		expect([business.price, business.yearly, pro.price, pro.yearly]).toEqual(['$99', 'or $990/year', '$299', 'or $2,990/year']);
-		expect(business.items).toContain('Not sold online: ask by email');
-		expect(page('en').t.plans.lede).toBe('The Free plan stays free. The paid plans hold more destinations and are arranged by email.');
+		expect(business.items).toContain("Buy online, then change plan or cancel on Stripe's billing page");
+		expect(business.cta).toBe('Buy online');
+		expect(page('en').t.plans.lede).toBe('The Free plan stays free. The paid plans hold more destinations and are bought online.');
 	});
 
-	it.each(LANGS)('%s: the page description and the plans note carry the Free sizes and the plans mailbox', (lang) => {
+	it.each(LANGS)('%s: the page description carries the Free sizes, and the plans note says the paid plans are bought online', (lang) => {
 		const p = page(lang);
 		expect(p.t.meta.description).toMatch(new RegExp(`\\b${free.address}\\b.+\\b${free.qr}\\b`));
-		expect(p.t.plans.note).toContain(PLANS_EMAIL);
+		expect(p.t.plans.note).not.toContain(PLANS_EMAIL);
+		expect(p.t.plans.note).toMatch(/Stripe/);
 	});
 
-	it("the plans mailbox is the one the dashboard's plan notice names", () => {
-		expect(read('src/i18n/dashboard/verify.ts')).toContain(`available by email at ${PLANS_EMAIL}`);
+	it("the dashboard's plan notice no longer sends anyone to the mailbox for a plan", () => {
+		expect(read('src/i18n/dashboard/verify.ts')).not.toContain(`available by email at ${PLANS_EMAIL}`);
+		expect(read('src/i18n/dashboard/verify.ts')).toContain('you can buy one from Billing & Plan in the Account menu');
 	});
 
 	it('the re-check interval is the monitor job\'s schedule', () => {
