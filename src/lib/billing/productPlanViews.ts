@@ -1,8 +1,8 @@
 /**
  * Verify's, Agentics' and Receivables' Billing & Plan pages, in the shared plan page's shape
  * (./planView.ts). Prices and limits come from each product's own plan file; the words on the
- * cards are the ones /prices already uses (src/i18n/prices.ts), less its "ask by email" line,
- * which here is the button. Reads nothing: each page passes the account's plan and what its
+ * cards are the ones /prices already uses (src/i18n/prices.ts), less its last line (how the plan is
+ * bought), which here is the button. Reads nothing: each page passes the account's plan and what its
  * billing allows.
  *
  * What a plan button does, per product (the same rule as each product's checkout):
@@ -22,7 +22,7 @@ export type BillingAction = 'buy' | 'manage' | null;
 const fill = (s: string, vars: Record<string, string | number>) =>
   Object.entries(vars).reduce((out, [k, v]) => out.split(`{${k}}`).join(String(v)), s);
 
-/** /prices' items for a paid card, less the last ("Not sold online: ask by email"), which is the button here. */
+/** /prices' items for a paid card, less the last (how it is bought), which is the button here. */
 const withoutSalesLine = (items: readonly string[]) => items.slice(0, -1);
 
 function paidButton(opts: {
@@ -72,7 +72,7 @@ export function verifyPlanCards(input: {
       // Free has nothing to buy: leaving a paid plan is done on Stripe's billing page.
       button: isFree
         ? (action === 'manage' && current !== 'unlimited' ? { kind: 'portal', label } : null)
-        : paidButton({ action, label, body: intervalBody(intervals, (i) => ({ plan: id, interval: i })), askLabel: prices.verify.paid.cta, product: 'Verify' }),
+        : paidButton({ action, label, body: intervalBody(intervals, (i) => ({ plan: id, interval: i })), askLabel: prices.verify.paid.ask, product: 'Verify' }),
     };
   });
 }
@@ -122,7 +122,7 @@ export function agenticsPlanCards(input: {
       features: withoutSalesLine(prices.agentics.paid.items).map((s) => fill(s, { n: size.wallets })),
       current: current === id,
       primary: id === 'wallets20',
-      button: paidButton({ action, label, body: intervalBody(intervals, (i) => ({ size: id, interval: i })), askLabel: prices.agentics.paid.cta, product: 'Agentics' }),
+      button: paidButton({ action, label, body: intervalBody(intervals, (i) => ({ size: id, interval: i })), askLabel: prices.agentics.paid.ask, product: 'Agentics' }),
     };
   });
 }

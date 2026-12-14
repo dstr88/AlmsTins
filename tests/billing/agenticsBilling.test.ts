@@ -8,11 +8,11 @@ import { planMeterText } from '../../src/components/agentics/PlanMeter';
 /**
  * Online billing for the Agentics paid sizes (plan file claudeAgenticsStripe-plan.html, owner
  * decisions Dec 9, 2026): 20 wallets for $99 a month or $990 a year, 100 for $299 a month or
- * $2,990 a year; wallets are a paid size's only limit; no promotion codes; testers first. Pinned:
+ * $2,990 a year; wallets are a paid size's only limit; no promotion codes; open to every account since Dec 13, 2026. Pinned:
  *   - the pure rules (which price sells what, whose subscription it is, which row is a paid size);
  *   - the Vault's limits read the account's own Agentics row, never the tracker's;
  *   - checkout picks the price from size and interval, refuses a second subscription and anyone
- *     not a tester while the switch is off; the billing page is Agentics' own;
+ *     the owner and the demo (open to every other account since Dec 13, 2026); the billing page is Agentics' own;
  *   - the webhook writes only agentics_subscriptions, and a tracker or Receivables event never
  *     reaches it.
  *
@@ -148,10 +148,10 @@ afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(() => { for (const s of [log, warn, error]) s.mockRestore(); });
 
 describe('the rules', () => {
-  it('sizes and prices as decided: 20 wallets $99 or $990, 100 wallets $299 or $2,990; testers first', () => {
+  it('sizes and prices as decided: 20 wallets $99 or $990, 100 wallets $299 or $2,990; open to every account', () => {
     expect(AGENTICS_PAID_SIZES.wallets20).toMatchObject({ wallets: 20, monthlyUsd: 99, yearlyUsd: 990 });
     expect(AGENTICS_PAID_SIZES.wallets100).toMatchObject({ wallets: 100, monthlyUsd: 299, yearlyUsd: 2990 });
-    expect(AGENTICS_BILLING_OPEN).toBe(false);
+    expect(AGENTICS_BILLING_OPEN).toBe(true);
   });
 
   it('each set price sells one size and interval; an unset one sells nothing', () => {
@@ -235,10 +235,9 @@ describe('checkout and the billing page', () => {
     expect(stripeMock.createSession).not.toHaveBeenCalled();
   });
 
-  it('while the switch is off, only a named tester may buy; never the owner or the demo; nothing without prices', async () => {
+  it('open to every account, tester or not; never the owner or the demo; nothing without prices', async () => {
     vi.stubEnv('AGENTICS_BILLING_TESTERS', 'someone-else');
-    expect((await buy({ size: 'wallets20', interval: 'monthly' })).status).toBe(403);
-    expect(await agenticsBillingAction(A, false)).toBeNull();
+    expect(await agenticsBillingAction(A, false)).toBe('buy');
     vi.stubEnv('AGENTICS_BILLING_TESTERS', `${A},${OWNER_TENANT_ID}`);
     expect(await agenticsBillingAction(OWNER_TENANT_ID, false)).toBeNull();
     expect(await agenticsBillingAction(A, true)).toBeNull();

@@ -7,8 +7,8 @@
  * cannot drift apart. Every line here is held to the product's wording rules in
  * tests/agentics/doorCopy.test.ts: Almstins verifies, warns and flags and never says it stops or
  * blocks anything; nothing is called safe; the free plan is described only as what it will cover
- * when the vault opens; the paid sizes are named with their prices and as sold by email, because
- * they are not sold online.
+ * when the vault opens; the paid sizes are named with their prices and as sold online (since Dec 13,
+ * 2026, on the Agentics Billing & Plan page).
  *
  * The copy has two states, chosen by the flag that opens the Vault (AGENTICS_VAULT_PUBLIC, see
  * src/lib/agenticsFlag.mjs): `en` while the vault is private ("opening soon"), `enOpen` once it is
@@ -166,7 +166,7 @@ export const en: AgenticsCopy = {
       },
       {
         name: 'Larger plans',
-        status: 'By email',
+        status: 'Online',
         body: `${PAID_SIZES}.`,
       },
     ],
@@ -205,7 +205,7 @@ export const en: AgenticsCopy = {
     blurb: 'Agentics is opening soon. Create your free account now and we will write to you once, when your vault opens.',
     foot: 'No separate signup. The first sign-in creates your account.',
     docsLink: 'Read the API docs',
-    trust: ['Read-only. No keys. No wallet connection.', 'Free to sign up. Larger plans by email.'],
+    trust: ['Read-only. No keys. No wallet connection.', 'Free to sign up. Larger plans online.'],
   },
 
   welcome: {
@@ -229,7 +229,7 @@ export const en: AgenticsCopy = {
     greeting: 'Hi,',
     paragraphs: [
       'Thanks for signing up for Almstins Agentics. Agentics checks the address an AI agent is about to send to, and keeps a dated record of what it answered. We verify, warn and flag. We never hold keys, and we are never in the transaction.',
-      `Where it stands. Live now: the pre-send check, free, no login. Opening soon: your vault, where you add your bots and the addresses they may pay, and get a daily report. Your free plan will cover ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. Larger plans are sold by email: ${PAID_SIZES}.`,
+      `Where it stands. Live now: the pre-send check, free, no login. Opening soon: your vault, where you add your bots and the addresses they may pay, and get a daily report. Your free plan will cover ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. Larger plans are sold online: ${PAID_SIZES}.`,
       'What happens next. I will write once, when your vault opens. No newsletter.',
       'If you run agents that move money, reply and tell me what they do and which chains they use. I read every reply, and it decides what I build first.',
     ],
@@ -255,7 +255,7 @@ export const enOpen: AgenticsCopy = {
     status: {
       liveLabel: 'Live today',
       liveText: 'the pre-send check (one request, no login), the free address checker, and your vault.',
-      soonLabel: 'By email',
+      soonLabel: 'Online',
       soonText: `larger plans: ${PAID_SIZES}.`,
     },
     steps: [
@@ -270,7 +270,7 @@ export const enOpen: AgenticsCopy = {
     ],
     plans: [
       { name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets.` },
-      { name: 'Larger plans', status: 'By email', body: `${PAID_SIZES}.` },
+      { name: 'Larger plans', status: 'Online', body: `${PAID_SIZES}.` },
     ],
   },
   login: {
@@ -282,7 +282,7 @@ export const enOpen: AgenticsCopy = {
     greeting: 'Hi,',
     paragraphs: [
       'Thanks for signing up for Almstins Agentics. Agentics checks the address an AI agent is about to send to, and keeps a dated record of what it answered. We verify, warn and flag. We never hold keys, and we are never in the transaction.',
-      `Your vault is open. Add a bot, list the addresses it may pay, link a key to it (you make a key by proving a domain), and have the bot send that key with its pre-send checks. Your free plan covers ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. Larger plans are sold by email: ${PAID_SIZES}.`,
+      `Your vault is open. Add a bot, list the addresses it may pay, link a key to it (you make a key by proving a domain), and have the bot send that key with its pre-send checks. Your free plan covers ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. Larger plans are sold online: ${PAID_SIZES}.`,
       'Each check your bot asks with its key appears on its page. Every transfer of your bot’s wallet appears once a day, about once a minute while your Live page is open (one agent at a time, in turn, up to a daily limit), or when you press Read the chain, for Ethereum, Polygon and Avalanche, and for token transfers on Base, marked with whether the other side was on your list.',
       'If you run agents that move money, reply and tell me what they do and which chains they use. I read every reply, and it decides what I build first.',
     ],

@@ -9,9 +9,9 @@
  * Unlimited ∞ (live Stripe $7/$70 · $20/$200 · $39/$400); premium features (AI Triage,
  * receipts, price backfill) unlock at the first paid tier; Year-Summary PDF is Unlimited.
  * Verify: Free (2 wallet addresses + 1 payment QR or link, always free), Business and Pro
- * (sold by email, not online) and Exchanges (let's talk); placements are unlimited. Verify's
+ * (bought online on Verify's Billing & Plan page, with the founding line while its coupon is set) and Exchanges (let's talk); placements are unlimited. Verify's
  * names, prices and limits are read from src/lib/verifyPlans.ts.
- * Agentics: Free and two paid sizes counted in wallets (sold by email, not online), read from
+ * Agentics: Free and two paid sizes counted in wallets (bought online on Agentics' Billing & Plan page), read from
  * src/lib/agentVault/plans.ts.
  * Receivables: Free (one open contract) and Standard ($95 a month a block of twelve, bought
  * online from the Financing Desk), as on /receivables and in User Agreement section B.10, which the section links.
@@ -24,6 +24,8 @@ import { verifyBusinessHref } from '@/lib/verifyBusinessHref';
 import { legalHref } from '@/lib/legalLinks';
 import VisitorAccount from '@/components/account/VisitorAccount.astro';
 import { readVisitor } from '@/lib/visitor';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
+import { verifyCouponFor } from '@/lib/verifyBilling';
 
 interface Props { t: PricesCopy }
 const { t } = Astro.props;
@@ -37,9 +39,9 @@ const langs = [
   { code: 'fr', label: 'FR', href: '/prices/fr' },
 ] as const;
 
-const CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20—%20more%20Verify%20destinations';
 const EXCHANGE = 'mailto:hello@almstins.com?subject=Verify%20for%20Exchanges';
-const AGENTICS_CONTACT = 'mailto:hello@almstins.com?subject=Almstins%20Agentics%20%E2%80%94%20more%20wallets';
+// The founding price is a Stripe coupon (src/lib/verifyBilling.ts): the line shows only while checkout applies it.
+const verifyFounding = verifyCouponFor(process.env) ? t.verify.paid.founding : null;
 // Standard is bought on the desk (signed out, the desk sends the visitor to sign in first).
 const RECEIVABLES_STANDARD = '/receivables/desk';
 
@@ -153,10 +155,11 @@ const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
           <h3 class="card__name">{plan.name}</h3>
           <p class="card__price">{plan.price}<span class="card__unit">{t.verify.paid.unit}</span></p>
           <p class="card__yearly">{plan.yearly}</p>
+          {verifyFounding && <p class="card__founding">{verifyFounding}</p>}
           <ul class="card__list">
             {plan.items.map((it) => <li>{it}</li>)}
           </ul>
-          <a class="card__cta" href={CONTACT}>{t.verify.paid.cta}</a>
+          <a class="card__cta" href={PLAN_PAGES.verify}>{t.verify.paid.cta}</a>
         </article>
       ))}
       <article class="card card--enterprise">
@@ -187,7 +190,7 @@ const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
           <ul class="card__list">
             {plan.items.map((it) => <li>{it}</li>)}
           </ul>
-          <a class="card__cta" href={AGENTICS_CONTACT}>{t.agentics.paid.cta}</a>
+          <a class="card__cta" href={PLAN_PAGES.agentics}>{t.agentics.paid.cta}</a>
         </article>
       ))}
     </div>
@@ -248,6 +251,7 @@ const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
   .card__price { font-size: 1.7rem; font-weight: 600; margin: 0; color: var(--text-primary); }
   .card__unit { font-size: .9rem; font-weight: 400; color: var(--text-muted); }
   .card__yearly { font-size: .82rem; color: var(--accent-dim); margin: .2rem 0 0; }
+  .card__founding { font-size: .82rem; color: var(--accent); font-weight: 600; margin: .3rem 0 0; }
   .card__desc { font-size: .9rem; line-height: 1.55; color: var(--text-secondary); margin: .75rem 0 1.1rem; flex: 1; }
   .card__list { list-style: none; padding: 0; margin: .85rem 0 1.1rem; flex: 1; display: flex; flex-direction: column; gap: .5rem; }
   .card__list li { font-size: .88rem; line-height: 1.45; color: var(--text-secondary); padding-left: 1.1rem; position: relative; }

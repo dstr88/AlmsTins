@@ -7,11 +7,11 @@ import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
 
 /**
  * Online billing for the Verify paid plans (plan file claudeVerifyBilling-plan.html, PR 2):
- * Business $99 a month or $990 a year for 10 destinations, Pro $299 or $2,990 for 50; testers
- * first; the founding price as a coupon while STRIPE_COUPON_VERIFY_FOUNDING is set. Pinned:
+ * Business $99 a month or $990 a year for 10 destinations, Pro $299 or $2,990 for 50; open to every
+ * account since Dec 13, 2026; the founding price as a coupon while STRIPE_COUPON_VERIFY_FOUNDING is set. Pinned:
  *   - the pure rules (which price sells what, whose subscription it is, the coupon);
  *   - checkout picks the price from plan and interval, refuses a second subscription and anyone
- *     not a tester while the switch is off; the billing page is Verify's own;
+ *     the owner and the demo (open to every other account since Dec 13, 2026); the billing page is Verify's own;
  *   - the webhook writes only verify_subscriptions, then asks the plan-end rule what the change
  *     means (a cancel starts the 14-day notice and its first email; a new plan restores), and a
  *     tracker, Receivables or Agentics event never reaches it.
@@ -157,10 +157,10 @@ afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(() => { for (const s of [log, warn, error]) s.mockRestore(); });
 
 describe('the rules', () => {
-  it('plans and prices as decided: Business 10 for $99 or $990, Pro 50 for $299 or $2,990; testers first', () => {
+  it('plans and prices as decided: Business 10 for $99 or $990, Pro 50 for $299 or $2,990; open to every account', () => {
     expect(VERIFY_PLANS.business).toMatchObject({ monthlyUsd: 99, yearlyUsd: 990, limits: { total: 10 } });
     expect(VERIFY_PLANS.pro).toMatchObject({ monthlyUsd: 299, yearlyUsd: 2990, limits: { total: 50 } });
-    expect(VERIFY_BILLING_OPEN).toBe(false);
+    expect(VERIFY_BILLING_OPEN).toBe(true);
   });
 
   it('each set price sells one plan and interval; an unset one sells nothing', () => {
@@ -257,10 +257,9 @@ describe('checkout and the billing page', () => {
     expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(200);
   });
 
-  it('while the switch is off, only a named tester may buy; never the owner or the demo; nothing without prices', async () => {
+  it('open to every account, tester or not; never the owner or the demo; nothing without prices', async () => {
     vi.stubEnv('VERIFY_BILLING_TESTERS', 'someone-else');
-    expect((await buy({ plan: 'business', interval: 'monthly' })).status).toBe(403);
-    expect(await verifyBillingAction(A, false)).toBeNull();
+    expect(await verifyBillingAction(A, false)).toBe('buy');
     vi.stubEnv('VERIFY_BILLING_TESTERS', `${A},${OWNER_TENANT_ID}`);
     expect(await verifyBillingAction(OWNER_TENANT_ID, false)).toBeNull();
     expect(await verifyBillingAction(A, true)).toBeNull();

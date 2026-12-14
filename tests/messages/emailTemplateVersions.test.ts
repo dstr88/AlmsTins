@@ -118,7 +118,7 @@ describe('account message template versions move with their wording', () => {
 			'verify-plan-notice/1': '180c615ff0e50563',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',
-			'agentics-welcome/2': '8aa49750f8c6926d',
+			'agentics-welcome/3': 'bab1f82d8548768b',
 			'agentics-opening/2': '03acd1b810ac293b',
 			'subscription-welcome/1': 'acab76c760930814',
 			'drip-onboarding/1': '2b441a942080bdc6',

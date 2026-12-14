@@ -17,8 +17,8 @@ import type { VerifyPaidPlanId } from './verifyPlans';
 /** The `product` metadata value checkout puts on every Verify session and subscription. */
 export const VERIFY_PRODUCT = 'verify';
 
-/** Off: testers only. Opening it to every account is this one line (PR 3). */
-export const VERIFY_BILLING_OPEN = false;
+/** Open to every account since Dec 13, 2026; before it, only the accounts in VERIFY_BILLING_TESTERS could buy. */
+export const VERIFY_BILLING_OPEN = true;
 
 export type BillingInterval = 'monthly' | 'yearly';
 

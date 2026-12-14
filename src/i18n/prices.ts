@@ -14,15 +14,17 @@ interface StoreFreeCard { name: string; price: string; unit: string; items: stri
 // A Verify paid plan (Business, Pro). The name, prices and destination count come from
 // src/lib/verifyPlans.ts: `money` places the amount ({n}), `yearly` places the yearly price
 // ({price}) and an item may place the plan's destinations ({n}).
-interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: string[]; cta: string }
+// The last item is the sales line, which the Billing & Plan pages leave out (their button says it). `ask` is the
+// button where online billing is not open to an account; `founding` shows only while the founding coupon is set.
+interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: string[]; cta: string; ask: string; founding: string }
 // Receivables: Free and Standard (sold in blocks, online from the Financing Desk since Dec 6, 2026). Prices as on the /receivables landing
 // (src/lib/receivables/copy/plan.ts) and in the User Agreement, section B.10.12.
 interface ReceivablesCard { name: string; price: string; unit: string; items: string[]; cta: string }
-// Agentics: Free and two paid sizes counted in wallets (sold by email since Dec 9, 2026). The numbers
+// Agentics: Free and two paid sizes counted in wallets (priced Dec 9, 2026, sold online since Dec 13). The numbers
 // come from src/lib/agentVault/plans.ts. Free items may place {bots}, {addresses}, {wallets} and
 // {checks}; a paid card places its wallets ({n}) in `name` and `items`, and its price in `money`.
 interface AgenticsFreeCard { name: string; price: string; unit: string; items: string[]; cta: string }
-interface AgenticsPaidCopy { name: string; money: string; unit: string; items: string[]; cta: string }
+interface AgenticsPaidCopy { name: string; money: string; unit: string; items: string[]; cta: string; ask: string }
 
 export interface PricesCopy {
   lang: Lang;
@@ -67,19 +69,19 @@ export const en: PricesCopy = {
   },
   verify: {
     heading: 'Verify: let payers check your payment addresses before they send',
-    tag: 'paid plans by email',
+    tag: 'paid plans online',
     lead: "Post your QR on every table and every register — print a hundred. Verify checks the address behind it, not the paper. Scan or paste any sign and we'll tell you instantly whether it still matches what you registered — with automatic swap alerts rolling out.",
     storeFree: { name: 'Store · Free', price: '$0', unit: '· always', items: ['{address} wallet addresses and {qr} payment QR or link, e.g. your ETH and BTC addresses and your Stripe link', 'Unlimited placements, same QR on as many tables as you like', 'Best-effort checks + email alerts'], cta: 'Start free →' },
-    paid: { money: '${n}', unit: '/mo', yearly: 'or {price}/year', items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Unlimited placements', 'If the plan ends: 14 days\' notice, then the extra destinations pause, never deleted', 'Not sold online: ask by email'], cta: 'Ask by email →' },
+    paid: { money: '${n}', unit: '/mo', yearly: 'or {price}/year', items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Unlimited placements', 'If the plan ends: 14 days\' notice, then the extra destinations pause, never deleted', "Buy online, then change plan or cancel on Stripe's billing page"], cta: 'Buy online →', ask: 'Ask by email →', founding: 'Founding price: half off for your first 12 months' },
     exchanges: { name: 'Exchanges', price: "Let's talk", desc: 'Connect your API so your users can verify your official deposit addresses before they send — your defense against deposit-address phishing. Annual license + setup.', cta: 'Book a call →' },
     businessLink: 'Who Business and Pro are for',
   },
   agentics: {
     heading: 'Agentics: a record of what your AI agents check and pay',
-    tag: 'paid plans by email',
+    tag: 'paid plans online',
     lead: 'Register your agents, the wallets they pay from and the addresses they may pay. The agent asks before it sends, and the Agent Vault keeps a dated record of every answer and every transfer. Plans are counted in wallets, shared across all your agents.',
     free: { name: 'Agentics · Free', price: '$0', unit: '· no card', items: ['{bots} agents, {addresses} registered addresses and {wallets} wallets, shared across your agents', '{checks} recorded checks per agent per day', 'A daily report as a signed PDF'], cta: 'Start free →' },
-    paid: { name: 'Agentics · {n} wallets', money: '${n}', unit: '/mo', items: ['{n} wallets your agents pay from, shared across your agents', 'The same Vault and daily signed report as Free', 'Not sold online: ask by email'], cta: 'Ask by email →' },
+    paid: { name: 'Agentics · {n} wallets', money: '${n}', unit: '/mo', items: ['{n} wallets your agents pay from, shared across your agents', 'The same Vault and daily signed report as Free', "Buy online, then change size or cancel on Stripe's billing page"], cta: 'Buy online →', ask: 'Ask by email →' },
     docsLink: 'The pre-send check and its decision rule',
   },
   receivables: {
@@ -119,19 +121,19 @@ export const es: PricesCopy = {
   },
   verify: {
     heading: 'Verify: que quien te paga compruebe tus direcciones de pago antes de enviar',
-    tag: 'planes de pago por correo',
+    tag: 'planes de pago en línea',
     lead: 'Pon tu QR en cada mesa y cada caja — imprime cien. Verify comprueba la dirección que hay detrás, no el papel. Escanea o pega cualquier letrero y te diremos al instante si sigue coincidiendo con lo que registraste — con alertas automáticas de sustitución en camino.',
     storeFree: { name: 'Comercio · Gratis', price: '$0', unit: '· siempre', items: ['{address} direcciones de billetera y {qr} QR o enlace de pago, p. ej. tus direcciones de ETH y BTC y tu enlace de Stripe', 'Ubicaciones ilimitadas, el mismo QR en tantas mesas como quieras', 'Comprobaciones de mejor esfuerzo + alertas por correo'], cta: 'Empieza gratis →' },
-    paid: { money: '${n}', unit: '/mes', yearly: 'o {price}/año', items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'Ubicaciones ilimitadas', 'Si el plan termina: 14 días de aviso; después, los destinos de más se pausan, nunca se borran', 'No se vende en línea: pídelo por correo'], cta: 'Pedir por correo →' },
+    paid: { money: '${n}', unit: '/mes', yearly: 'o {price}/año', items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'Ubicaciones ilimitadas', 'Si el plan termina: 14 días de aviso; después, los destinos de más se pausan, nunca se borran', 'Cómpralo en línea y cambia de plan o cancela en la página de facturación de Stripe'], cta: 'Comprar en línea →', ask: 'Pedir por correo →', founding: 'Precio fundacional: la mitad durante tus primeros 12 meses' },
     exchanges: { name: 'Exchanges', price: 'Hablemos', desc: 'Conecta tu API para que tus usuarios verifiquen tus direcciones de depósito oficiales antes de enviar — tu defensa contra el phishing de direcciones de depósito. Licencia anual + configuración.', cta: 'Agenda una llamada →' },
     businessLink: 'Para quién son Business y Pro',
   },
   agentics: {
     heading: 'Agentics: un registro de lo que tus agentes de IA comprueban y pagan',
-    tag: 'planes de pago por correo',
+    tag: 'planes de pago en línea',
     lead: 'Registra tus agentes, las billeteras desde las que pagan y las direcciones a las que pueden pagar. El agente pregunta antes de enviar, y el Agent Vault guarda un registro fechado de cada respuesta y cada transferencia. Los planes se cuentan en billeteras, compartidas entre todos tus agentes.',
     free: { name: 'Agentics · Gratis', price: '$0', unit: '· sin tarjeta', items: ['{bots} agentes, {addresses} direcciones registradas y {wallets} billeteras, compartidas entre tus agentes', '{checks} comprobaciones registradas por agente al día', 'Un informe diario en PDF firmado'], cta: 'Empieza gratis →' },
-    paid: { name: 'Agentics · {n} billeteras', money: '${n}', unit: '/mes', items: ['{n} billeteras desde las que pagan tus agentes, compartidas entre ellos', 'El mismo Vault e informe diario firmado que el plan gratis', 'No se vende en línea: pídelo por correo'], cta: 'Pedir por correo →' },
+    paid: { name: 'Agentics · {n} billeteras', money: '${n}', unit: '/mes', items: ['{n} billeteras desde las que pagan tus agentes, compartidas entre ellos', 'El mismo Vault e informe diario firmado que el plan gratis', 'Cómpralo en línea y cambia de tamaño o cancela en la página de facturación de Stripe'], cta: 'Comprar en línea →', ask: 'Pedir por correo →' },
     docsLink: 'La comprobación previa al envío y su regla de decisión',
   },
   receivables: {
@@ -171,19 +173,19 @@ export const fr: PricesCopy = {
   },
   verify: {
     heading: 'Verify : vos payeurs vérifient vos adresses de paiement avant d’envoyer',
-    tag: 'forfaits payants par e-mail',
+    tag: 'forfaits payants en ligne',
     lead: "Affichez votre QR sur chaque table et chaque caisse — imprimez-en cent. Verify vérifie l'adresse qui se cache derrière, pas le papier. Scannez ou collez n'importe quel panneau et nous vous dirons aussitôt s'il correspond toujours à ce que vous avez enregistré — avec des alertes de remplacement automatiques qui arrivent.",
     storeFree: { name: 'Commerçant · Gratuit', price: '0 $', unit: '· toujours', items: ['{address} adresses de portefeuille et {qr} QR ou lien de paiement, p. ex. vos adresses ETH et BTC et votre lien Stripe', 'Emplacements illimités, le même QR sur autant de tables que vous voulez', 'Vérifications au mieux + alertes par e-mail'], cta: 'Commencer gratuitement →' },
-    paid: { money: '{n} $', unit: '/mois', yearly: 'ou {price}/an', items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Emplacements illimités', 'Si le forfait prend fin : 14 jours de préavis, puis les destinations en trop sont mises en pause, jamais supprimées', 'Pas de vente en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
+    paid: { money: '{n} $', unit: '/mois', yearly: 'ou {price}/an', items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Emplacements illimités', 'Si le forfait prend fin : 14 jours de préavis, puis les destinations en trop sont mises en pause, jamais supprimées', 'Achat en ligne, puis changement de forfait ou résiliation sur la page de facturation de Stripe'], cta: 'Acheter en ligne →', ask: 'Demander par e-mail →', founding: 'Prix fondateur : moitié prix pendant vos 12 premiers mois' },
     exchanges: { name: 'Exchanges', price: 'Discutons-en', desc: "Connectez votre API pour que vos utilisateurs vérifient vos adresses de dépôt officielles avant d'envoyer — votre défense contre l'hameçonnage d'adresses de dépôt. Licence annuelle + installation.", cta: 'Réserver un appel →' },
     businessLink: 'À qui s’adressent Business et Pro',
   },
   agentics: {
     heading: 'Agentics : un registre de ce que vos agents IA vérifient et paient',
-    tag: 'forfaits payants par e-mail',
+    tag: 'forfaits payants en ligne',
     lead: "Enregistrez vos agents, les portefeuilles depuis lesquels ils paient et les adresses qu'ils peuvent payer. L'agent demande avant d'envoyer, et l'Agent Vault garde un registre daté de chaque réponse et de chaque transfert. Les forfaits se comptent en portefeuilles, partagés entre tous vos agents.",
     free: { name: 'Agentics · Gratuit', price: '0 $', unit: '· sans carte', items: ['{bots} agents, {addresses} adresses enregistrées et {wallets} portefeuilles, partagés entre vos agents', '{checks} vérifications consignées par agent et par jour', 'Un rapport quotidien en PDF signé'], cta: 'Commencer gratuitement →' },
-    paid: { name: 'Agentics · {n} portefeuilles', money: '{n} $', unit: '/mois', items: ['{n} portefeuilles depuis lesquels vos agents paient, partagés entre eux', "Le même Vault et le même rapport quotidien signé qu'en gratuit", 'Pas de vente en ligne : demandez par e-mail'], cta: 'Demander par e-mail →' },
+    paid: { name: 'Agentics · {n} portefeuilles', money: '{n} $', unit: '/mois', items: ['{n} portefeuilles depuis lesquels vos agents paient, partagés entre eux', "Le même Vault et le même rapport quotidien signé qu'en gratuit", 'Achat en ligne, puis changement de taille ou résiliation sur la page de facturation de Stripe'], cta: 'Acheter en ligne →', ask: 'Demander par e-mail →' },
     docsLink: 'La vérification avant envoi et sa règle de décision',
   },
   receivables: {
