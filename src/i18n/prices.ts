@@ -23,7 +23,7 @@ interface VerifyPaidCopy { money: string; unit: string; yearly: string; items: s
 interface ReceivablesCard { name: string; price: string; unit: string; items: string[]; cta: string }
 // Agentics: Free and two paid sizes counted in wallets (priced Dec 9, 2026, sold online since Dec 13). The numbers
 // come from src/lib/agentVault/plans.ts. Free items may place {bots}, {addresses}, {wallets} and
-// {checks}; a paid card places its wallets ({n}) in `name` and `items`, and its price in `money`.
+// {checks}; a paid card places its wallets ({n}) in `name` and `items`, its items may place {checks}, and its price in `money`.
 interface AgenticsFreeCard { name: string; price: string; unit: string; items: string[]; cta: string }
 interface AgenticsPaidCopy { name: string; money: string; unit: string; items: string[]; cta: string; ask: string }
 
@@ -82,7 +82,7 @@ export const en: PricesCopy = {
     tag: 'paid plans online',
     lead: 'Register your agents, the wallets they pay from and the addresses they may pay. The agent asks before it sends, and the Agent Vault keeps a dated record of every answer and every transfer. Plans are counted in wallets, shared across all your agents.',
     free: { name: 'Agentics · Free', price: '$0', unit: '· no card', items: ['{bots} agents, {addresses} registered addresses and {wallets} wallets, shared across your agents', '{checks} recorded checks per agent per day', 'A daily report as a signed PDF'], cta: 'Start free →' },
-    paid: { name: 'Agentics · {n} wallets', money: '${n}', unit: '/mo', items: ['{n} wallets your agents pay from, shared across your agents', 'No limit on agents or registered addresses', 'The same Vault and daily signed report as Free', "Buy online, then change size or cancel on Stripe's billing page"], cta: 'Buy online →', ask: 'Ask by email →' },
+    paid: { name: 'Agentics · {n} wallets', money: '${n}', unit: '/mo', items: ['{n} wallets your agents pay from, shared across your agents', 'No limit on agents or registered addresses', '{checks} recorded checks per agent per day, as on Free', 'A daily report as a signed PDF', "Buy online, then change size or cancel on Stripe's billing page"], cta: 'Buy online →', ask: 'Ask by email →' },
     docsLink: 'The pre-send check and its decision rule',
   },
   receivables: {
@@ -134,7 +134,7 @@ export const es: PricesCopy = {
     tag: 'planes de pago en línea',
     lead: 'Registra tus agentes, las billeteras desde las que pagan y las direcciones a las que pueden pagar. El agente pregunta antes de enviar, y el Agent Vault guarda un registro fechado de cada respuesta y cada transferencia. Los planes se cuentan en billeteras, compartidas entre todos tus agentes.',
     free: { name: 'Agentics · Gratis', price: '$0', unit: '· sin tarjeta', items: ['{bots} agentes, {addresses} direcciones registradas y {wallets} billeteras, compartidas entre tus agentes', '{checks} comprobaciones registradas por agente al día', 'Un informe diario en PDF firmado'], cta: 'Empieza gratis →' },
-    paid: { name: 'Agentics · {n} billeteras', money: '${n}', unit: '/mes', items: ['{n} billeteras desde las que pagan tus agentes, compartidas entre ellos', 'Sin límite de agentes ni de direcciones registradas', 'El mismo Vault e informe diario firmado que el plan gratis', 'Cómpralo en línea y cambia de tamaño o cancela en la página de facturación de Stripe'], cta: 'Comprar en línea →', ask: 'Pedir por correo →' },
+    paid: { name: 'Agentics · {n} billeteras', money: '${n}', unit: '/mes', items: ['{n} billeteras desde las que pagan tus agentes, compartidas entre ellos', 'Sin límite de agentes ni de direcciones registradas', '{checks} comprobaciones registradas por agente al día, como en el plan gratis', 'Un informe diario en PDF firmado', 'Cómpralo en línea y cambia de tamaño o cancela en la página de facturación de Stripe'], cta: 'Comprar en línea →', ask: 'Pedir por correo →' },
     docsLink: 'La comprobación previa al envío y su regla de decisión',
   },
   receivables: {
@@ -186,7 +186,7 @@ export const fr: PricesCopy = {
     tag: 'forfaits payants en ligne',
     lead: "Enregistrez vos agents, les portefeuilles depuis lesquels ils paient et les adresses qu'ils peuvent payer. L'agent demande avant d'envoyer, et l'Agent Vault garde un registre daté de chaque réponse et de chaque transfert. Les forfaits se comptent en portefeuilles, partagés entre tous vos agents.",
     free: { name: 'Agentics · Gratuit', price: '0 $', unit: '· sans carte', items: ['{bots} agents, {addresses} adresses enregistrées et {wallets} portefeuilles, partagés entre vos agents', '{checks} vérifications consignées par agent et par jour', 'Un rapport quotidien en PDF signé'], cta: 'Commencer gratuitement →' },
-    paid: { name: 'Agentics · {n} portefeuilles', money: '{n} $', unit: '/mois', items: ['{n} portefeuilles depuis lesquels vos agents paient, partagés entre eux', "Aucune limite d'agents ni d'adresses enregistrées", "Le même Vault et le même rapport quotidien signé qu'en gratuit", 'Achat en ligne, puis changement de taille ou résiliation sur la page de facturation de Stripe'], cta: 'Acheter en ligne →', ask: 'Demander par e-mail →' },
+    paid: { name: 'Agentics · {n} portefeuilles', money: '{n} $', unit: '/mois', items: ['{n} portefeuilles depuis lesquels vos agents paient, partagés entre eux', "Aucune limite d'agents ni d'adresses enregistrées", '{checks} vérifications consignées par agent et par jour, comme en gratuit', 'Un rapport quotidien en PDF signé', 'Achat en ligne, puis changement de taille ou résiliation sur la page de facturation de Stripe'], cta: 'Acheter en ligne →', ask: 'Demander par e-mail →' },
     docsLink: 'La vérification avant envoi et sa règle de décision',
   },
   receivables: {
