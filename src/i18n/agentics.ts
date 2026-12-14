@@ -291,7 +291,7 @@ export const enOpen: AgenticsCopy = {
       { text: 'API docs', button: 'Read the API docs', path: '/agentics/docs' },
     ],
     signoff: ['Donnie', 'Almstins'],
-    why: 'You are getting this because you created an Agentics account at almstins.com. We send a welcome like this once, and reports only if you turn them on.',
+    why: 'You are getting this because you created an Agentics account at almstins.com. We send a welcome like this once, and reports only if you turn them on. Alerts are always on: we email when a check your agent asks with its key is answered anything but proven, or when its wallet pays an address not on its list, at most once an hour for each agent and address.',
   },
 };
 
@@ -308,7 +308,7 @@ export const opening = {
     greeting: 'Hi,',
     paragraphs: [
       'You signed up for Almstins Agentics before the vault opened, and I said I would write once, when it did. It is open.',
-      `Your free plan covers ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. You add a bot, list the addresses it may pay (each is checked against sanctions lists, scam screening and domain proofs when you add it), link a key to it (you make a key by proving a domain), and have the bot send that key with its pre-send checks. Each check it asks with the key becomes a dated entry on the bot’s page. Once a day, and about once a minute while your Live page is open (one agent at a time, in turn, up to a daily limit), every transfer of the bot’s wallet is read from Ethereum, Polygon and Avalanche, and every token transfer from Base, marked with whether the other side was on your list, and tied to the check that came before it, and you can download a signed PDF report each day. Paid plans come later; there is nothing to buy today.`,
+      `Your free plan covers ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. You add a bot, list the addresses it may pay (each is checked against sanctions lists, scam screening and domain proofs when you add it), link a key to it (you make a key by proving a domain), and have the bot send that key with its pre-send checks. Each check it asks with the key becomes a dated entry on the bot’s page. Once a day, and about once a minute while your Live page is open (one agent at a time, in turn, up to a daily limit), every transfer of the bot’s wallet is read from Ethereum, Polygon and Avalanche, and every token transfer from Base, marked with whether the other side was on your list, and tied to the check that came before it, and you can download a signed PDF report each day. Larger plans are sold online: ${PAID_SIZES}.`,
       'If you run agents that move money, reply and tell me what they do and which chains they use. I read every reply, and it decides what I build first.',
     ],
     links: [

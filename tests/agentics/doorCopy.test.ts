@@ -243,8 +243,9 @@ describe('the open vault keeps the same wording rules', () => {
     }
   });
 
-  it('promises no email beyond the welcome and reports the account turns on', () => {
+  it('promises no email beyond the welcome, the reports the account turns on, and the alerts', () => {
     expect(enOpen.letter.why).toMatch(/We send a welcome like this once, and reports only if you turn them on/);
+    expect(enOpen.letter.why).toMatch(/Alerts are always on: we email when a check your agent asks with its key is answered anything but proven, or when its wallet pays an address not on its list, at most once an hour for each agent and address/);
     expect(opening.letter.why).toMatch(/the one email we said we would send when it did, and we will not email you about it again/);
   });
 });
