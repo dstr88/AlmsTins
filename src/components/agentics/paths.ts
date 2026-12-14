@@ -5,6 +5,7 @@
  */
 import { VAULT_CHAINS } from '@/lib/agentVault/addresses';
 import { explorerTxUrl } from '@/lib/explorerLinks';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 /** The Agentics home inside the app: the agents (and, for an account without the Vault, the welcome letter). */
 export const HOME_PATH = '/dashboard/agentics';
@@ -29,6 +30,9 @@ export function historyHref(base: string, year: number, agentId: string | null):
   if (agentId) q.set('agent', agentId);
   return `${base}?${q.toString()}`;
 }
+
+/** The Agentics Billing & Plan page, where a paid plan is bought: the link an at-limit notice gives. */
+export const BILLING_PATH = PLAN_PAGES.agentics;
 
 /** The account page: who is signed in, and deleting the account. For every account with a real session, with or without the Vault. */
 export const ACCOUNT_PATH = '/agentics/account';

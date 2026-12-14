@@ -77,7 +77,7 @@ const agenticsPaid = AGENTICS_PAID_ORDER.map((id) => {
     name: t.agentics.paid.name.replace('{n}', n),
     price: t.agentics.paid.money.replace('{n}', size.monthlyUsd.toLocaleString(t.lang)),
     yearly: t.agentics.paid.yearly.replace('{price}', t.agentics.paid.money.replace('{n}', size.yearlyUsd.toLocaleString(t.lang))),
-    items: t.agentics.paid.items.map((it) => it.replace('{n}', n)),
+    items: t.agentics.paid.items.map((it) => it.replace('{n}', n).replace('{checks}', FREE_LOGGED_CHECKS_PER_DAY.toLocaleString(t.lang))),
   };
 });
 ---

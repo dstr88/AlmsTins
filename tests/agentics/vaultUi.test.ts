@@ -178,7 +178,8 @@ describe('the home page', () => {
 
   it('at the agent limit the form is off and says why, calmly; an account with no limit is never held back', () => {
     const full = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 3, addresses: 9, wallets: 1 } } }) }));
-    expect(textOf(full)).toContain('You are at the most agents the free plan covers. Remove one to add another.');
+    expect(textOf(full)).toContain('You are at the most agents the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on agents. Upgrade your plan');
+    expect(full).toContain('href="/agentics/billing"');
     // Read-only and aria-disabled, never `disabled`: a field that goes disabled while it holds focus drops that focus to the page.
     expect(full).toMatch(/<input[^>]*\sreadonly=""[^>]*aria-disabled="true"|<input[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
@@ -449,7 +450,9 @@ describe('the registry', () => {
 
   it('at the limit the paste box and its button are off and the plan says why, calmly, with no price', () => {
     const full = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 15, wallets: 1 } });
-    expect(textOf(full)).toContain('You are at the most addresses the free plan covers. Remove one to add another.');
+    expect(textOf(full)).toContain('You are at the most addresses the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on addresses. Upgrade your plan');
+    expect(full).toContain('href="/agentics/billing"');
+    expect(textOf(full)).not.toMatch(/\$\d/);
     expect(full).toMatch(/<textarea[^>]*\sreadonly=""[^>]*aria-disabled="true"|<textarea[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(textarea|select)[^>]*\sdisabled=""/);
@@ -773,8 +776,13 @@ describe('the words on the screens', () => {
   });
 
   it('never name a price, a gain, a loss, a profit or a net figure, and never call an address safe outside a denial', () => {
+    // The one exception to "no billing, no upgrade" (owner decision, Dec 14, 2026): the free plan's agent and address
+    // limits send the account to Billing & Plan, since a paid plan has no limit on either. Still no price.
+    const upgradeWords = new Set([copy.plan.full.bots, copy.plan.full.addresses, copy.plan.upgrade]);
+    const isUpgradeWord = (s: string) => upgradeWords.has(s) || /^Your free plan covers .+ (agents|addresses)\. A paid plan has no limit on \1: upgrade on Billing & Plan, in the Account menu\.$/.test(s);
     for (const s of screens.flatMap((x) => strings(x))) {
-      expect(s, s).not.toMatch(/cost[ -]basis|capital gain|realized|unrealized|\bP\/L\b|\bprofit|\bloss\b|\bnet\b|\b8949\b|\$\d|\bprices?\b|\bpricing\b|\bbilling\b|\bupgrade/i);
+      expect(s, s).not.toMatch(/cost[ -]basis|capital gain|realized|unrealized|\bP\/L\b|\bprofit|\bloss\b|\bnet\b|\b8949\b|\$\d|\bprices?\b|\bpricing\b/i);
+      if (!isUpgradeWord(s)) expect(s, s).not.toMatch(/\bbilling\b|\bupgrade/i);
       if (/\bsafe\b/i.test(s)) expect(s, s).toMatch(/\b(never|not|no)\b/i);
     }
   });
