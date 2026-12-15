@@ -72,6 +72,17 @@ export const ADD_FINGERPRINT_DOC = 'ALTER TABLE receivables ADD COLUMN IF NOT EX
 export const ADD_TRANSPORT_DOC_OWNER = 'ALTER TABLE receivables ADD COLUMN IF NOT EXISTS transport_doc_owner TEXT';
 export const FINGERPRINT_COLUMN_ADDS: readonly string[] = [ADD_FINGERPRINT_REF, ADD_FINGERPRINT_INV, ADD_FINGERPRINT_KID, ADD_FINGERPRINT_DOC, ADD_TRANSPORT_DOC_OWNER];
 
+/**
+ * receivables.content_key: the SHA-256 of the record's manifest without its random salt, which is
+ * what a Receivable ID was before IDs got a random part (Dec 2026). A new ID can no longer be worked
+ * out from the invoice details, so this is how the same account recording the same details again is
+ * still recognized (the old idempotent answer, and the restore of a withdrawn record). Never shown
+ * and never compared across accounts. NULL on records made before it existed: for those the ID
+ * itself is the content key. Confirmed on its own (the registry's contentKeyReady); until then a
+ * repeat matches older records only, and a new record is written without it.
+ */
+export const ADD_RECEIVABLE_CONTENT_KEY = 'ALTER TABLE receivables ADD COLUMN IF NOT EXISTS content_key TEXT';
+
 /** New column adds, in order. They run after the registry's original column list. */
 /**
  * Which record an emailed request's answer created (receivables downloads, Part B). Set when the
@@ -111,6 +122,7 @@ export const RECEIVABLE_COLUMN_ADDS: readonly string[] = [
   ...FINGERPRINT_COLUMN_ADDS,
   ...INVITE_ANSWER_COLUMN_ADDS,
   ...EMAIL_TEMPLATE_COLUMN_ADDS,
+  ADD_RECEIVABLE_CONTENT_KEY,
 ];
 
 /**
@@ -128,8 +140,11 @@ export const CREATE_FP_REF_IDX = 'CREATE INDEX IF NOT EXISTS receivables_fp_ref 
 export const CREATE_FP_INV_IDX = 'CREATE INDEX IF NOT EXISTS receivables_fp_inv ON receivables (fingerprint_inv) WHERE fingerprint_inv IS NOT NULL';
 export const CREATE_FP_DOC_IDX = 'CREATE INDEX IF NOT EXISTS receivables_fp_doc ON receivables (fingerprint_doc) WHERE fingerprint_doc IS NOT NULL';
 
+/** The same account's repeat lookup on content_key (see ADD_RECEIVABLE_CONTENT_KEY). */
+export const CREATE_CONTENT_KEY_IDX = 'CREATE INDEX IF NOT EXISTS receivables_content_key ON receivables (tenant_id, content_key) WHERE content_key IS NOT NULL';
+
 /** New indexes on added columns, in order. They run after every column add. */
-export const RECEIVABLE_INDEX_CREATES: readonly string[] = [CREATE_FP_REF_IDX, CREATE_FP_INV_IDX, CREATE_FP_DOC_IDX];
+export const RECEIVABLE_INDEX_CREATES: readonly string[] = [CREATE_FP_REF_IDX, CREATE_FP_INV_IDX, CREATE_FP_DOC_IDX, CREATE_CONTENT_KEY_IDX];
 
 /**
  * Run before each column add and each index above, in the same transaction (one db.batch, which

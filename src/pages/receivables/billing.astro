@@ -10,6 +10,7 @@ import PlanFrame from '@/components/billing/PlanPage/PlanFrame.astro';
 import PlanPage from '@/components/billing/PlanPage/PlanPage.astro';
 import VisitorAccount from '@/components/account/VisitorAccount.astro';
 import { readVisitor } from '@/lib/visitor';
+import { ensureReceivablesTables } from '@/lib/receivablesRegistry';
 import { getPlanSummary } from '@/lib/receivables/server/entitlements';
 import { getBillingState } from '@/lib/receivables/server/billing';
 import { BLOCK_MONTHLY_USD } from '@/lib/receivables/billing';
@@ -25,6 +26,9 @@ export const prerender = false;
 const visitor = await readVisitor(Astro);
 if (!visitor.signedIn) return Astro.redirect(receivablesLogin(PLAN_PAGES.receivables), 302);
 
+// The plan line counts the account's claims, so the Receivables tables must exist first: on a new
+// database this page can be the first Receivables page anyone opens.
+await ensureReceivablesTables();
 const [summary, billing] = await Promise.all([
   getPlanSummary(visitor.tenantId),
   getBillingState(visitor.tenantId, false).catch(() => ({ available: false, manage: false })),

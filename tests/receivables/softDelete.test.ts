@@ -466,19 +466,23 @@ describe('same-tenant restore', () => {
 	});
 });
 
-describe('cross-tenant collision is permanent', () => {
-	it('another tenant gets id_collision before and after the original is withdrawn', async () => {
+describe('another tenant\'s identical details never touch the original', () => {
+	it('another tenant gets a record of its own, before and after the original is withdrawn', async () => {
 		const created = await reg.createReceivable(OWNER, INPUT);
 		const id = (created as { id: string }).id;
-		const collision = await reg.createReceivable(LENDER, INPUT);
-		expect(collision).toMatchObject({ ok: false, error: 'id_collision' });
+		const theirs = await reg.createReceivable(LENDER, INPUT);
+		expect(theirs).toMatchObject({ ok: true });
+		expect((theirs as { id: string }).id).not.toBe(id);
 
 		await reg.deleteReceivable(OWNER, id);
-		expect(await reg.createReceivable(LENDER, INPUT)).toEqual(collision);
+		// The lender's repeat is its own record again, never the withdrawn original restored for it.
+		const again = await reg.createReceivable(LENDER, INPUT);
+		expect((again as { id: string }).id).toBe((theirs as { id: string }).id);
+		expect(again).not.toHaveProperty('restored');
 		const stored = row('receivables', 'id', id);
 		expect(stored.tenant_id).toBe(OWNER);
 		expect(stored.deleted_at).toMatch(STAMP);
-		expect(fake.rows('receivables')).toHaveLength(1);
+		expect(fake.rows('receivables')).toHaveLength(2);
 	});
 });
 

@@ -36,7 +36,8 @@
  * route), gets the answer with no mark at all; a demo session still reads its own demo records whole.
  *
  * The public view: the same tenant-scoped read decides how much of the record a caller gets. The
- * account that recorded the receivable and a lender with a claim on it get all of it. Any other
+ * account that recorded the receivable gets all of it. A lender with a claim on it gets all of it
+ * except the payment instructions, which only the owner sees. Any other
  * caller, signed in or not, gets the public view (src/lib/receivables/publicView.ts): no payment
  * instructions, goods, dates, terms or added contract fields, and no name, role or initials of a
  * person who answered, except on an answer the caller's own account asked for. That answer carries
@@ -45,7 +46,7 @@
 import type { APIRoute } from 'astro';
 import { getReceivableStatus, ownTransportDocNumber, viewerOwnership } from '@/lib/receivablesRegistry';
 import { markYours, NO_OWNERSHIP } from '@/lib/receivables/ownerMarks';
-import { isInsider, outsiderView } from '@/lib/receivables/publicView';
+import { isInsider, viewFor } from '@/lib/receivables/publicView';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { transportDocAnswerOf } from '@/lib/receivables/transportDoc';
 import { kickFingerprintBackfill } from '@/lib/receivables/server/fingerprintBackfill';
@@ -75,10 +76,12 @@ export const GET: APIRoute = async ({ request, url }) => {
     if (!status) return publicJson({ ok: true, found: false, receivable: null });
     const session = await requireTenantSession(request).catch(() => null);
     const own = session?.tenantId ? await viewerOwnership(status.id, session.tenantId) : NO_OWNERSHIP;
-    // The whole record goes to the account that recorded it and to a lender with a claim on it.
-    // Everyone else holding the ID gets the public view (src/lib/receivables/publicView.ts).
-    // A demo session reads its own demo records whole, and is never marked: it cannot write.
-    const receivable = !isInsider(own) ? outsiderView(status, own) : session?.isDemo ? status : markYours(status, own);
+    // The whole record goes to the account that recorded it; a lender with a claim on it gets all
+    // of it but the payment instructions. Everyone else holding the ID gets the public view
+    // (src/lib/receivables/publicView.ts). A demo session reads its own demo records the same
+    // way, and is never marked: it cannot write.
+    const view = viewFor(status, own);
+    const receivable = !isInsider(own) || session?.isDemo ? view : markYours(view, own);
     if (transportDocAnswerOf(status.details) === 'number') {
       const own = await ownTransportDocNumber(status.id, session?.tenantId);
       if (own) return publicJson({ ok: true, found: true, receivable: { ...receivable, transportDocNumber: own } });

@@ -12,6 +12,8 @@ import {
 	ADD_RECEIVABLE_DELETED_AT,
 	ADD_TRANSPORT_DOC_OWNER,
 	CREATE_FP_DOC_IDX,
+	CREATE_CONTENT_KEY_IDX,
+	ADD_RECEIVABLE_CONTENT_KEY,
 	CREATE_FP_INV_IDX,
 	CREATE_FP_REF_IDX,
 	DDL_LOCK_TIMEOUT,
@@ -84,10 +86,17 @@ describe('schema.ts', () => {
 			expect(RECEIVABLE_COLUMN_ADDS).toContain(sql);
 			expect(sql).toMatch(/^ALTER TABLE receivables ADD COLUMN IF NOT EXISTS (fingerprint_(ref|inv|kid|doc)|transport_doc_owner) TEXT$/);
 		}
-		expect(RECEIVABLE_INDEX_CREATES).toEqual([CREATE_FP_REF_IDX, CREATE_FP_INV_IDX, CREATE_FP_DOC_IDX]);
-		for (const sql of RECEIVABLE_INDEX_CREATES) {
+		expect(RECEIVABLE_INDEX_CREATES.slice(0, 3)).toEqual([CREATE_FP_REF_IDX, CREATE_FP_INV_IDX, CREATE_FP_DOC_IDX]);
+		for (const sql of RECEIVABLE_INDEX_CREATES.slice(0, 3)) {
 			expect(sql).toMatch(/^CREATE INDEX IF NOT EXISTS receivables_fp_(ref|inv|doc) ON receivables \(fingerprint_(ref|inv|doc)\) WHERE fingerprint_\2 IS NOT NULL$/);
 		}
+	});
+
+	it('random IDs: a nullable content_key column, and a partial index for the same account\'s repeat', () => {
+		expect(RECEIVABLE_COLUMN_ADDS).toContain(ADD_RECEIVABLE_CONTENT_KEY);
+		expect(ADD_RECEIVABLE_CONTENT_KEY).toBe('ALTER TABLE receivables ADD COLUMN IF NOT EXISTS content_key TEXT');
+		expect(RECEIVABLE_INDEX_CREATES).toEqual([CREATE_FP_REF_IDX, CREATE_FP_INV_IDX, CREATE_FP_DOC_IDX, CREATE_CONTENT_KEY_IDX]);
+		expect(CREATE_CONTENT_KEY_IDX).toBe('CREATE INDEX IF NOT EXISTS receivables_content_key ON receivables (tenant_id, content_key) WHERE content_key IS NOT NULL');
 	});
 });
 

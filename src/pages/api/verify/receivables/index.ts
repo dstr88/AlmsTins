@@ -9,7 +9,7 @@
  * Duplicate check (S3): the answer carries duplicateCheck, whether another record at Almstins
  * matches this one. A verified account (verified email, or a Google or GitHub sign-in) gets the
  * full answer plus ownMatches, its own matching records; any other account gets { state } only.
- * The same tiering applies to the 409 id_collision. Creation is never refused because of a match.
+ * Creation is never refused because of a match.
  * Limits: 120 creates an hour per account and 300 an hour per client address (429, Retry-After).
  *
  * The transport document question is required (details.transportDoc): the number with its type,
@@ -89,9 +89,9 @@ export const POST: APIRoute = async ({ request }) => {
   });
 
   // A record this tenant withdrew comes back when it records the same details: 200 with
-  // restored: true. Another tenant's identical record answers id_collision even once withdrawn.
+  // restored: true. Another tenant's identical details get a record of their own, with the
+  // duplicate check warning of the match.
   if (result.ok) return json(tiered(result, await isVerifiedViewer(request)));
-  if (result.error === 'id_collision') return json(tiered(result, await isVerifiedViewer(request)), 409);
   if (result.error === 'transport_doc_unavailable') return json(result, 503);
   return json(result, 400);
 };

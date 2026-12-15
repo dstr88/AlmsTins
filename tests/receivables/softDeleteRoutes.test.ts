@@ -140,7 +140,7 @@ describe('POST /api/verify/receivables restores the same tenant\'s record', () =
 		details: { transportDoc: { answer: 'none' } },
 	};
 
-	it('200 with restored: true; another tenant gets 409 id_collision even after the withdrawal', async () => {
+	it('200 with restored: true; another tenant with the same details gets a record of its own', async () => {
 		as(OWNER);
 		const created = await call('index', 'POST', { body: INPUT });
 		expect(created.status).toBe(200);
@@ -149,13 +149,15 @@ describe('POST /api/verify/receivables restores the same tenant\'s record', () =
 		expect((await call('index', 'DELETE', { query: `?id=${id}` })).status).toBe(200);
 
 		as(LENDER);
-		const collision = await call('index', 'POST', { body: { ...INPUT, tenantId: OWNER } });
-		expect(collision.status).toBe(409);
-		expect(collision.body.error).toBe('id_collision');
+		const theirs = await call('index', 'POST', { body: { ...INPUT, tenantId: OWNER } });
+		expect(theirs.status).toBe(200);
+		expect(theirs.body.id).not.toBe(id);
+		expect(theirs.body).not.toHaveProperty('restored');
 
 		as(OWNER);
 		const back = await call('index', 'POST', { body: INPUT });
-		expect(back).toEqual({ status: 200, body: { ...created.body, restored: true } });
+		expect(back.status).toBe(200);
+		expect(back.body).toMatchObject({ ok: true, id, digest: created.body.digest, signed: created.body.signed, restored: true });
 		const list = await call('index', 'GET');
 		expect(list.body.receivables.map((r: any) => r.id)).toContain(id);
 	});

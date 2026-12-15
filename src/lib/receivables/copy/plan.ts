@@ -25,6 +25,8 @@ export const LANDING_PRICE = 'Free: one contract at a time. $95 a month for ten,
 
 // 409 plan_limit
 export const PLAN_LIMIT_FREE = 'This account holds one open contract. Release it, close it, or move to Standard to record another.';
+// 409 contract_busy: another request on this account was opening a contract and did not finish in time.
+export const CONTRACT_BUSY = 'Another contract on this account is being recorded right now. Try again in a moment.';
 // {limit} is the account's own Standard limit: twelve for each block it holds.
 export const PLAN_LIMIT_STANDARD = 'This account holds {limit} open contracts, its Standard limit. Release or close one, or add a block, to record another.';
 

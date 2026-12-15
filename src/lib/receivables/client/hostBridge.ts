@@ -7,8 +7,8 @@
  *                             when the host cleared its record view without hiding the container.
  *   emitBookLoaded(rows)      the signed-in account's list was just rendered (non-empty).
  *   emitCreateResult(answer)  the create form's POST answered (S4), with its parsed body as is,
- *                             ok or not: the duplicate check rides on a success and on an
- *                             id_collision alike. The entry module reads only duplicateCheck and
+ *                             ok or not: the duplicate check rides on a success. The entry
+ *                             module reads only duplicateCheck and
  *                             ownMatches from it.
  *
  * A listener added late is handed the last value at once, so the order of a page's <script>
