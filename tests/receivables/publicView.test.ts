@@ -265,7 +265,7 @@ describe('the fragments', () => {
 		expect(copy.THROUGH_A_LINK).toBe('through a single-use link');
 		expect(copy.ANSWERER_NOT_SHOWN).toBe('name and role not shown here');
 		expect(copy.NOT_IN_PUBLIC_VIEW).toBe('not shown in the public view');
-		expect(copy.LIMITED_VIEW_NOTE).toBe('This is the public view. It leaves out the payment instructions, other contract details and the names of the people who answered. The account that recorded this receivable and lenders with a claim on it see the whole record. Sign in if that is you.');
+		expect(copy.LIMITED_VIEW_NOTE).toBe('This is the public view. It leaves out the payment instructions, other contract details and the names of the people who answered. The account that recorded this receivable sees the whole record, and a lender with a claim on it sees all of it except the payment instructions. Sign in if that is you.');
 	});
 });
 

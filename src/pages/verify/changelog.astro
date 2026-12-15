@@ -34,7 +34,7 @@ const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
       { kind: 'fix', what: 'Two contracts sent at the same moment can no longer both pass the plan limit.',
         why: 'Sealing several projects at once, or sealing one while registering a claim, could leave a Free account holding two open contracts. Each account now opens one contract at a time, and the second request is counted against the first.' },
       { kind: 'new', what: 'A milestone download link can name the files it opens.',
-        why: 'Tick the files when you make the link. A link that names files opens only those, and a file added later is not on it. A link that names none opens every file in its scope, as before.' },
+        why: 'The desk ticks every file in the link’s scope and you untick the ones to leave out. The link opens only the ticked files, so a file added later needs a new link. A link made before today opens every file in its scope, as it did.' },
     ],
   },
   {
