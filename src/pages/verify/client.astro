@@ -19,6 +19,7 @@ import ProofDownloads from '@/components/receivables/ProofDownloads/ProofDownloa
 import UpdateRequest from '@/components/receivables/UpdateRequest/UpdateRequest.astro';
 import DuplicateFlag from '@/components/receivables/DuplicateFlag/DuplicateFlag.astro';
 import BuyerRefField from '@/components/receivables/BuyerRefField/BuyerRefField.astro';
+import TransportDocLater from '@/components/receivables/TransportDocLater/TransportDocLater.astro';
 import TransportDocField from '@/components/receivables/TransportDocField/TransportDocField.astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getAuthSession } from '@/lib/authSession';
@@ -225,6 +226,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
         <div id="t-testbanner" class="testbanner">TEST RECORD — a practice run, not a real receivable. No money is implied.</div>
         <WithdrawnNote variant="client" />
         <div id="t-facts" class="facts"></div>
+        <TransportDocLater variant="client" id="t-tdl" />
         <DuplicateFlag variant="client" name="record" />
         <div style="margin-top:1rem">
           <div class="bar"><div id="t-bar" class="bar__fill" style="width:0%"></div></div>
@@ -426,6 +428,7 @@ const prefillId = Astro.url.searchParams.get('id') ?? '';
     document.getElementById('f-test')?.addEventListener('change', (e) => {
       document.getElementById('rec-card')?.classList.toggle('is-test', (e.target as HTMLInputElement).checked);
     });
+    hostBridge.onRecordRefresh((id) => { track(id); loadMine(); });
     document.getElementById('t-go')?.addEventListener('click', () => track());
     $('t-id')?.addEventListener('keydown', (e: any) => { if (e.key === 'Enter') track(); });
     document.getElementById('copy-id')?.addEventListener('click', (e) => copyText(e.currentTarget as HTMLElement, lastId, { restoreMs: 1400 }));

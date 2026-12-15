@@ -1,0 +1,21 @@
+/* TransportDocLater — presentation only. Markup in TransportDocLater.astro, behavior in
+   transportDocLater.client.ts. Hints and labels keep normal case and weight, whatever the page's
+   own label styles are. The age line's caution tone marks a gap that is still open. */
+@import '../ui/tones.css';
+
+.tdl { margin-top: .9rem; }
+.tdl [hidden] { display: none; }
+.tdl .tdl__line, .tdl .tdl__own { margin: 0 0 .35rem; font-size: .88rem; line-height: 1.5; color: var(--text-secondary); }
+.tdl .tdl__line.tdl__line--open { color: var(--rcv-caution); }
+.tdl .tdl__own { overflow-wrap: anywhere; }
+.tdl .tdl__form { border: 1px solid var(--border-bright); border-radius: 10px; padding: .75rem .85rem .85rem; margin: .6rem 0 0; min-width: 0; }
+.tdl .tdl__legend { padding: 0 .35rem; font-size: .88rem; font-weight: 600; }
+.tdl .tdl__hint { margin: 0 0 .6rem; font-size: .8rem; font-weight: 400; letter-spacing: normal; text-transform: none; line-height: 1.5; color: var(--text-muted); }
+.tdl .tdl__row { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin-bottom: .75rem; }
+.tdl .tdl__sub { display: flex; flex-direction: column; gap: .25rem; min-width: 0; }
+.tdl .tdl__out { margin: .5rem 0 0; font-size: .88rem; line-height: 1.5; color: var(--text-primary); }
+.tdl .tdl__out:empty { display: none; }
+
+@media (max-width: 560px) {
+	.tdl .tdl__row { grid-template-columns: minmax(0, 1fr); }
+}

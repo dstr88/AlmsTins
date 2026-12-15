@@ -16,11 +16,16 @@
  * so the wording (duplicateView, client variant) allows that the match may be his financier's own
  * record of it. "Where it stands" shows the flag when another record matches, and "Your
  * receivables" tags a matching row.
+ *
+ * Transport document added later: "Where it stands" shows how long a "not known yet" answer has
+ * stood, and the client a form to add the number once, on a record this account made. On a record
+ * a lender made the form never shows, and the server would answer 404.
  */
-import { onBookLoaded, onCreateResult, onRecordLoaded } from '@/lib/receivables/client/hostBridge';
+import { onBookLoaded, onCreateResult, onRecordLoaded, requestRecordRefresh } from '@/lib/receivables/client/hostBridge';
 import { mountWithdrawnNote } from '@/components/receivables/WithdrawnNote/withdrawnNote.client';
 import { mountProofDownloads } from '@/components/receivables/ProofDownloads/proofDownloads.client';
 import { mountDuplicateFlag } from '@/components/receivables/DuplicateFlag/duplicateFlag.client';
+import { mountTransportDocLater } from '@/components/receivables/TransportDocLater/transportDocLater.client';
 import { readPrecheckFields, wirePrecheck } from '@/components/receivables/duplicatePrecheck.client';
 import { markClientMineDuplicates, markClientMineSameShipment } from '@/lib/receivables/client/withdrawnRows';
 import { bookDuplicateIds, bookSameShipmentIds } from '@/lib/receivables/duplicateView';
@@ -48,6 +53,12 @@ const recordFlagRoot = document.querySelector<HTMLElement>('[data-rcv-root="dup-
 if (recordFlagRoot) {
 	const flag = mountDuplicateFlag(recordFlagRoot, { variant: 'client' });
 	onRecordLoaded((rcv) => flag.update(rcv, 'record'));
+}
+
+const docLaterRoot = document.querySelector<HTMLElement>('[data-rcv-root="transport-doc-later"]');
+if (docLaterRoot) {
+	const later = mountTransportDocLater(docLaterRoot, { variant: 'client', refresh: requestRecordRefresh });
+	onRecordLoaded((rcv) => later.update(rcv));
 }
 
 const mine = document.querySelector<HTMLElement>('[data-rcv-root="mine"]');

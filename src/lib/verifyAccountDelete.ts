@@ -37,8 +37,8 @@
  * Milestone desk: the tenant's own open requests (cairn_invites.from_tenant) are revoked
  * for the same reason, and its download links (cairn_share_links.from_tenant) are revoked
  * the same way; its projects and attestations stay, like the receivable records.
- * Kept on purpose: receivables, claims, attestations, offers, access grants, documents and
- * re-verifications. Other parties' claims, confirmations and access hang off them, and
+ * Kept on purpose: receivables, claims, attestations, offers, access grants, documents,
+ * re-verifications and the dated events on them (claim status, transport document added later). Other parties' claims, confirmations and access hang off them, and
  * removing them would erase a financing record those parties rely on (and could let the
  * same invoice be financed twice). How long they are kept falls under the retention and
  * legal-hold terms of the privacy policy (sections 11 and 16), not under this module.

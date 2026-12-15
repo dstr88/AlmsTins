@@ -23,8 +23,12 @@
  *     away; its fields are emptied without input events), which clears the flag and starts over;
  *   - an opened record shows the flag under the decision banner when another record matches it;
  *   - "Your book" adds a "possible duplicate" tag to a matching row's State cell.
+ *
+ * Transport document added later: an opened record that said "not known yet" shows how long ago
+ * that was, and its owner a form to add the number once. "Your book" shows the same age under the
+ * State of a row that still waits.
  */
-import { onBookLoaded, onCreateResult, onRecordLoaded } from '@/lib/receivables/client/hostBridge';
+import { onBookLoaded, onCreateResult, onRecordLoaded, requestRecordRefresh } from '@/lib/receivables/client/hostBridge';
 import { closeAck } from '@/components/receivables/AckPrompt/ackPrompt.client';
 import { mountNoticeInbox } from '@/components/receivables/NoticeInbox/noticeInbox.client';
 import { mountPlanLine } from '@/components/receivables/PlanLine/planLine.client';
@@ -32,11 +36,13 @@ import { mountProofDownloads } from '@/components/receivables/ProofDownloads/pro
 import { mountWithdrawnNote } from '@/components/receivables/WithdrawnNote/withdrawnNote.client';
 import { mountDuplicateFlag } from '@/components/receivables/DuplicateFlag/duplicateFlag.client';
 import { mountTransportDocCheck } from '@/components/receivables/TransportDocCheck/transportDocCheck.client';
+import { mountTransportDocLater } from '@/components/receivables/TransportDocLater/transportDocLater.client';
 import { mountSeenBeforeForm } from '@/components/receivables/SeenBeforeForm/seenBeforeForm.client';
 import { readPrecheckFields, wirePrecheck } from '@/components/receivables/duplicatePrecheck.client';
-import { markDeskBook, markDeskBookDuplicates, markDeskBookSameShipment } from '@/lib/receivables/client/withdrawnRows';
+import { markDeskBook, markDeskBookDuplicates, markDeskBookSameShipment, markDeskBookTransportDocAges } from '@/lib/receivables/client/withdrawnRows';
 import { bookWithdrawnIds } from '@/lib/receivables/withdrawn';
 import { bookDuplicateIds, bookSameShipmentIds } from '@/lib/receivables/duplicateView';
+import { bookTransportDocAges } from '@/lib/receivables/transportDocView';
 import { mountUpdateRequest } from '@/components/receivables/UpdateRequest/updateRequest.client';
 
 const claimPrompt = document.querySelector<HTMLElement>('[data-rcv-root="ack-claim"]');
@@ -85,6 +91,12 @@ if (recordFlagRoot) {
 	onRecordLoaded((rcv) => flag.update(rcv, 'record'));
 }
 
+const docLaterRoot = document.querySelector<HTMLElement>('[data-rcv-root="transport-doc-later"]');
+if (docLaterRoot) {
+	const later = mountTransportDocLater(docLaterRoot, { variant: 'desk', refresh: requestRecordRefresh });
+	onRecordLoaded((rcv) => later.update(rcv));
+}
+
 // A number someone holds, checked against the opened record's keyed hash: yes or no.
 const docCheckRoot = document.querySelector<HTMLElement>('[data-rcv-root="transport-doc-check"]');
 if (docCheckRoot) {
@@ -97,8 +109,20 @@ if (book) {
 	let withdrawn: ReadonlySet<string> = new Set();
 	let duplicates: ReadonlySet<string> = new Set();
 	let sameShipment: ReadonlySet<string> = new Set();
-	const mark = () => { markDeskBook(book, withdrawn); markDeskBookDuplicates(book, duplicates); markDeskBookSameShipment(book, sameShipment); };
-	onBookLoaded((rows) => { withdrawn = bookWithdrawnIds(rows); duplicates = bookDuplicateIds(rows); sameShipment = bookSameShipmentIds(rows); mark(); });
+	let docAges: ReadonlyMap<string, string> = new Map();
+	const mark = () => {
+		markDeskBook(book, withdrawn);
+		markDeskBookDuplicates(book, duplicates);
+		markDeskBookSameShipment(book, sameShipment);
+		markDeskBookTransportDocAges(book, docAges);
+	};
+	onBookLoaded((rows) => {
+		withdrawn = bookWithdrawnIds(rows);
+		duplicates = bookDuplicateIds(rows);
+		sameShipment = bookSameShipmentIds(rows);
+		docAges = bookTransportDocAges(rows);
+		mark();
+	});
 	new MutationObserver(mark).observe(book, { childList: true });
 }
 

@@ -33,6 +33,7 @@ const COMPONENT_ROOTS: Record<string, RegExp> = {
 	'seen-before': /<SeenBeforeForm\b[^>]*\/>/,
 	'needs-update': /<NoticeInbox\b[^>]*\/>/,
 	'plan': /<PlanLine\b[^>]*\/>/,
+	'transport-doc-later': /<TransportDocLater\b[^>]*\/>/,
 	'transport-doc-check': /<TransportDocCheck\b[^>]*\/>/,
 	'proof-downloads': /<ProofDownloads\b[^>]*\/>/,
 	'update-request': /<UpdateRequest\b[^>]*\/>/,

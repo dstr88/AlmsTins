@@ -21,7 +21,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { normalizeTransportDoc } from '@/lib/receivables/transportDoc';
 import { TRANSPORT_DOC_REQUIRED } from '@/lib/receivables/copy/transportDoc';
 import { createReceivable, listReceivables, deleteReceivable } from '@/lib/receivablesRegistry';
-import { stateOnly, type DuplicateCheck } from '@/lib/receivables/duplicateCheck';
+import { tieredDuplicateAnswer } from '@/lib/receivables/duplicateCheck';
 import { isVerifiedViewer } from '@/lib/receivables/server/viewerTier';
 import { kickFingerprintBackfill } from '@/lib/receivables/server/fingerprintBackfill';
 import { createFixedWindowLimiter, clientIpKey } from '@/lib/rateLimit';
@@ -34,13 +34,6 @@ const HOUR_MS = 3_600_000;
 const tenantLimiter = createFixedWindowLimiter({ windowMs: HOUR_MS, max: 120 });
 const ipLimiter = createFixedWindowLimiter({ windowMs: HOUR_MS, max: 300 });
 const RATE_LIMITED = { body: { ok: false, error: 'rate_limited' }, retryAfterSeconds: HOUR_MS / 1000 };
-
-/** The duplicate facts an account may see: everything when verified, the state alone otherwise. */
-function tiered<T extends { duplicateCheck: DuplicateCheck; ownMatches?: unknown }>(result: T, verified: boolean) {
-  if (verified) return result;
-  const { ownMatches: _own, duplicateCheck, ...rest } = result;
-  return { ...rest, duplicateCheck: stateOnly(duplicateCheck) };
-}
 
 // List the receivables this tenant created (so they don't have to keep the IDs).
 // A signed-out visitor simply has no receivables to list, so return an empty list
@@ -91,7 +84,7 @@ export const POST: APIRoute = async ({ request }) => {
   // A record this tenant withdrew comes back when it records the same details: 200 with
   // restored: true. Another tenant's identical details get a record of their own, with the
   // duplicate check warning of the match.
-  if (result.ok) return json(tiered(result, await isVerifiedViewer(request)));
+  if (result.ok) return json(tieredDuplicateAnswer(result, await isVerifiedViewer(request)));
   if (result.error === 'transport_doc_unavailable') return json(result, 503);
   return json(result, 400);
 };

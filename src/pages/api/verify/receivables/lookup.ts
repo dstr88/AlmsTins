@@ -26,7 +26,9 @@
  * A record never holds its transport document number readable: its details carry a keyed
  * commitment. The record's owner (the caller's session, read here and never required) also gets
  * transportDocNumber, their own private copy. Nobody else ever gets the number; another lender
- * checks one they hold with POST /api/verify/receivables/transport-doc-check (yes or no).
+ * checks one they hold with POST /api/verify/receivables/transport-doc-check (yes or no). A number
+ * the owner added after recording "not known yet" reads the same way: every caller gets
+ * transportDocAdded (its type and date), and the owner their own copy.
  *
  * Owner marks: a signed-in caller also gets `yours: true` on the receivable when their account
  * recorded it, and on each claim their account registered (src/lib/receivables/ownerMarks.ts).
@@ -48,7 +50,7 @@ import { getReceivableStatus, ownTransportDocNumber, viewerOwnership } from '@/l
 import { markYours, NO_OWNERSHIP } from '@/lib/receivables/ownerMarks';
 import { isInsider, viewFor } from '@/lib/receivables/publicView';
 import { requireTenantSession } from '@/lib/requireTenantSession';
-import { transportDocAnswerOf } from '@/lib/receivables/transportDoc';
+import { transportDocHasNumber } from '@/lib/receivables/transportDoc';
 import { kickFingerprintBackfill } from '@/lib/receivables/server/fingerprintBackfill';
 import { createFixedWindowLimiter } from '@/lib/rateLimit';
 import { admitByIp, methodNotAllowed, publicJson } from '@/lib/http/publicApi';
@@ -82,7 +84,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     // way, and is never marked: it cannot write.
     const view = viewFor(status, own);
     const receivable = !isInsider(own) || session?.isDemo ? view : markYours(view, own);
-    if (transportDocAnswerOf(status.details) === 'number') {
+    if (transportDocHasNumber(status.details, status.transportDocAdded)) {
       const own = await ownTransportDocNumber(status.id, session?.tenantId);
       if (own) return publicJson({ ok: true, found: true, receivable: { ...receivable, transportDocNumber: own } });
     }

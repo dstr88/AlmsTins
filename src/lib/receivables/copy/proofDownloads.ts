@@ -20,6 +20,7 @@ export const PROOF_LABEL = {
 	status_event: 'Status update: {event}',
 	reverification: 'Verify now check: {verdict}',
 	email_statement: 'Email statement: {financier}, {amount}, as of {date}',
+	transport_doc_event: 'Transport document number added',
 } as const;
 
 /** Who gave an answer, by the role it was filed under. */
