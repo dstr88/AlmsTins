@@ -7,7 +7,8 @@
  *
  * MODEL — voluntary self-disclosure, exactly like the verified-publisher lookup:
  *   - A receivable is created by an authenticated tenant (supplier/originator). Its
- *     ID is the SHA-256 of its signed creation manifest — an unguessable capability.
+ *     ID is the SHA-256 of its signed creation manifest, which carries a random salt (Dec 2026): an
+ *     unguessable capability. Records made before the salt have IDs computable from their details.
  *     You expose a receivable only to counterparties you hand the ID to; nobody can
  *     enumerate the registry.
  *   - Any authenticated tenant holding the ID may register a financing CLAIM against
@@ -32,6 +33,7 @@
  */
 import { db } from '@/lib/db';
 import { randomUUID, randomBytes, createHash } from 'crypto';
+import { newIdSalt } from '@/lib/receivables/server/idSalt';
 import {
   canonicalManifestBytes,
   signManifestWithKey,
@@ -52,7 +54,7 @@ import {
   type Lifecycle,
 } from '@/lib/receivables/status';
 import { agingStateOf, effectivePromisedDate, lapseAtMs, type ClaimAgingState } from '@/lib/receivables/aging';
-import { gateNewContract, type ContractGateRefusal } from '@/lib/receivables/server/entitlements';
+import { gateNewContract, onContractTurn, type ContractBusy, type ContractGateRefusal } from '@/lib/receivables/server/entitlements';
 import type { NoticeKind, NoticeRole } from '@/lib/receivables/notices';
 import {
   isExtensionReasonCode,
@@ -78,6 +80,7 @@ import { NO_OWNERSHIP, type ViewerOwnership } from '@/lib/receivables/ownerMarks
 import { NOTICE_TEMPLATE_VERSION } from '@/lib/receivables/copy/notices';
 import {
   ADD_RECEIVABLE_DELETED_AT,
+  ADD_RECEIVABLE_CONTENT_KEY,
   CREATE_STATUS_EVENTS_CLAIM_IDX,
   CREATE_STATUS_EVENTS_LAPSED_IDX,
   CREATE_STATUS_EVENTS_RCV_IDX,
@@ -127,7 +130,6 @@ import {
   DUPLICATE_DETAIL_SAME_SHIPMENT,
   DUPLICATE_DETAIL_SHIPMENT_NOT_KNOWN,
   DUPLICATE_DETAIL_UNAVAILABLE,
-  ID_COLLISION_MESSAGE,
   POSSIBLE_DUPLICATE_MESSAGE,
   POSSIBLE_MATCH_MESSAGE,
   POSSIBLE_SAME_SHIPMENT_MESSAGE,
@@ -641,6 +643,9 @@ let inviteAnswerReady = false;
 // until all four exist, sends write their log rows the old way and statements read every version
 // as not recorded, so a failed ALTER elsewhere never makes a send or a statement fail.
 let emailTemplateReady = false;
+// receivables.content_key (random IDs, Dec 2026). Its own sticky flag: until it exists, a create
+// writes no content key and a repeat of the same details matches older records only.
+let contentKeyReady = false;
 // After a failed column add: the earliest time the whole (idempotent) ensure runs again.
 let columnsRetryAt = 0;
 // After a failed index (every column add succeeded): the earliest time the indexes alone run
@@ -751,6 +756,7 @@ async function runEnsureReceivablesTables(): Promise<void> {
     try {
       await ddlUnderLockTimeout(sql);
       if (sql === ADD_RECEIVABLE_DELETED_AT) deletedAtReady = true;
+      if (sql === ADD_RECEIVABLE_CONTENT_KEY) contentKeyReady = true;
       if (FINGERPRINT_COLUMN_ADDS.includes(sql)) fingerprintAdds++;
       if (INVITE_ANSWER_COLUMN_ADDS.includes(sql)) inviteAnswerAdds++;
       if (EMAIL_TEMPLATE_COLUMN_ADDS.includes(sql)) emailTemplateAdds++;
@@ -781,6 +787,12 @@ async function runEnsureReceivablesTables(): Promise<void> {
       await db.execute({ sql: `SELECT fingerprint_ref, fingerprint_inv, fingerprint_doc, fingerprint_kid, transport_doc_owner FROM receivables LIMIT 0`, args: [] });
       fingerprintColumnsReady = true;
     } catch { /* not there yet: the duplicate check reads unavailable until a later ensure adds them */ }
+  }
+  if (!contentKeyReady) {
+    try {
+      await db.execute({ sql: `SELECT content_key FROM receivables LIMIT 0`, args: [] });
+      contentKeyReady = true;
+    } catch { /* not there yet: repeats match older records only until a later ensure adds it */ }
   }
   if (!inviteAnswerReady) {
     try {
@@ -856,15 +868,12 @@ export type CreateReceivableResult =
   | { ok: false; error: 'invalid'; message: string }
   /** A transport document number was given but cannot be kept as a keyed hash right now (no key,
    *  no encryption key, or the columns are not confirmed). Nothing was written. */
-  | { ok: false; error: 'transport_doc_unavailable'; message: string }
-  /** The exact details are on record under another account. duplicateCheck covers the submitted
-   *  details, that record included, so the second filer learns whether it is recorded as financed. */
-  | { ok: false; error: 'id_collision'; message: string; duplicateCheck: DuplicateCheck; ownMatches?: OwnMatch[] };
+  | { ok: false; error: 'transport_doc_unavailable'; message: string };
 
 /**
- * Create + sign a receivable. Its ID is the SHA-256 of the signed creation manifest,
- * so identical inputs are deterministic but a real invoice+date+parties tuple is
- * effectively unique. tenant_id is recorded as private provenance and NEVER surfaced.
+ * Create + sign a receivable. Its ID is the SHA-256 of the signed creation manifest, which carries
+ * a random salt, so the ID cannot be worked out from the invoice details. tenant_id is recorded as
+ * private provenance and NEVER surfaced.
  */
 /** details_json, defensively. A malformed blob must not take the whole lookup down. */
 function parseDetails(raw: unknown): ReceivableDetails | null {
@@ -994,45 +1003,39 @@ export async function createReceivable(
   // In the manifest, so the ID differs from the same deal recorded for real and the flag
   // is covered by the signature. A test record cannot be laundered into a real one.
   if (isTest) receivable.isTest = true;
-  const manifest = { v: 1, kind: 'receivable', receivable };
-  const { signature, digest } = sign(manifest);
-  const id = sha256hex(canonicalManifestBytes(manifest));
+  // The content key is the hash of the manifest without its salt: what an ID was before IDs got a
+  // random part. It never leaves the server; it only lets this account's repeat find its record.
+  const contentKey = sha256hex(canonicalManifestBytes({ v: 1, kind: 'receivable', receivable }));
 
-  // Deterministic ID -> a re-create of the identical receivable, by the SAME tenant, is
-  // idempotent. Without this check, a DIFFERENT tenant submitting byte-identical fields
-  // would silently succeed against the first tenant's row instead: the INSERT is skipped
-  // (the id already exists), but the caller was told ok:true as if they had created it,
-  // while every later owner-gated action against "their" receivable would then fail.
-  //
-  // Soft delete (S2): a withdrawn row is never removed, so this collision is permanent. Another
-  // tenant gets id_collision whether or not the original was withdrawn. That is intentional:
-  // before S2 a hard delete let a second tenant re-create the identical record and shadow the
-  // first one's evidence (its claims and statements). The same tenant re-recording a record it
-  // withdrew brings it back (restored: true); its revoked requests and purged files stay closed.
-  //
   // Duplicate check (S3): the fingerprints are computed from these fields and stored with the row
   // (NULL without a key, and not at all until the fingerprint columns are confirmed). The manifest
   // and the ID never change for them.
   const fpInput: FingerprintInput = { ...fingerprintInputOf(fields), transportDocNumber: docNumber };
   const withDeleted = deletedAtReady;
   const withFp = fingerprintColumnsReady;
+  const withContentKey = contentKeyReady;
+
+  // The same account recording the same details again gets its own record back (idempotent), and a
+  // record it withdrew is restored (restored: true; its revoked requests and purged files stay
+  // closed). A record made before random IDs has its content key as its ID; a newer one carries it
+  // in content_key. A live record wins over a withdrawn one. Another account's identical details
+  // are never looked up here: that account gets a record of its own, and the duplicate check
+  // below warns it, as for any other match.
   const existing = await db.execute({
-    sql: `SELECT id, tenant_id${withDeleted ? ', deleted_at' : ''}${withFp ? ', fingerprint_kid' : ''} FROM receivables WHERE id = ? LIMIT 1`,
-    args: [id],
+    sql: `SELECT id, digest, signature_json${withDeleted ? ', deleted_at' : ''}${withFp ? ', fingerprint_kid' : ''} FROM receivables
+           WHERE tenant_id = ? AND (id = ?${withContentKey ? ' OR content_key = ?' : ''})
+           ORDER BY ${withDeleted ? '(deleted_at IS NULL) DESC, ' : ''}created_at DESC LIMIT 1`,
+    args: withContentKey ? [tenantId, contentKey, contentKey] : [tenantId, contentKey],
   });
   let restored = false;
+  let id: string;
+  let digest: string;
+  let signature: Signature | null = null;
   if (existing.rows.length) {
     const row = existing.rows[0] as any;
-    const existingTenant = String(row.tenant_id);
-    if (existingTenant !== tenantId) {
-      // The submitted details' duplicate check, that record included (excludeId null): the second
-      // filer learns whether it is recorded as financed, never whose it is.
-      const dup = await duplicateCheckFor(fpInput, null, tenantId);
-      return {
-        ok: false, error: 'id_collision', message: ID_COLLISION_MESSAGE,
-        duplicateCheck: dup.check, ...(dup.ownMatches.length ? { ownMatches: dup.ownMatches } : {}),
-      };
-    }
+    id = String(row.id);
+    digest = String(row.digest ?? row.id);
+    signature = row.signature_json ? JSON.parse(String(row.signature_json)) : null;
     if (withDeleted && row.deleted_at != null) {
       const back = await db.execute({
         sql: `UPDATE receivables SET deleted_at = NULL, updated_at = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NOT NULL`,
@@ -1044,16 +1047,25 @@ export async function createReceivable(
     // fingerprints now rather than waiting for the backfill.
     if (withFp) await refreshFingerprints(id, tenantId, fpInput, row.fingerprint_kid);
   } else {
+    // A new record's ID has a random part: 16 random bytes (the salt) go into the signed manifest,
+    // so the ID is still the SHA-256 of what was signed (anyone holding the proof file can check
+    // it), but nobody can work it out from the invoice details alone (B.10.11).
+    const manifest = { v: 1, kind: 'receivable', receivable, salt: newIdSalt() };
+    const signed = sign(manifest);
+    signature = signed.signature;
+    digest = signed.digest;
+    id = sha256hex(canonicalManifestBytes(manifest));
     const fp = withFp ? computeFingerprints(fpInput) : null;
     await db.execute({
       sql: `INSERT INTO receivables
-              (id, tenant_id, supplier, buyer, invoice_no, face, currency, terms, due_date, acknowledged_at, rtype, payment_method, details_json, is_test, manifest_json, signature_json, digest${withFp ? ', fingerprint_ref, fingerprint_inv, fingerprint_doc, fingerprint_kid, transport_doc_owner' : ''})
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${withFp ? ', ?, ?, ?, ?, ?' : ''})`,
+              (id, tenant_id, supplier, buyer, invoice_no, face, currency, terms, due_date, acknowledged_at, rtype, payment_method, details_json, is_test, manifest_json, signature_json, digest${withFp ? ', fingerprint_ref, fingerprint_inv, fingerprint_doc, fingerprint_kid, transport_doc_owner' : ''}${withContentKey ? ', content_key' : ''})
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${withFp ? ', ?, ?, ?, ?, ?' : ''}${withContentKey ? ', ?' : ''})`,
       args: [
         id, tenantId, supplier, buyer, invoiceNo, face, currency, terms, dueDate, acknowledgedAt, rtype, paymentMethod,
         details ? JSON.stringify(details) : null, isTest,
         JSON.stringify(manifest), signature ? JSON.stringify(signature) : null, digest,
         ...(withFp ? [fp?.ref ?? null, fp?.inv ?? null, fp?.doc ?? null, fp?.kid ?? null, ownerCopy] : []),
+        ...(withContentKey ? [contentKey] : []),
       ],
     });
   }
@@ -1503,7 +1515,7 @@ interface DuplicateResult {
 }
 
 /** The duplicate check for a record's fingerprint fields, leaving out `excludeId` (the record
- *  itself; null for a precheck or an id_collision, where nothing is excluded). `now` is the
+ *  itself; null for a precheck, where nothing is excluded). `now` is the
  *  aging clock for the twins' lapse filter (A3). */
 async function duplicateCheckFor(input: FingerprintInput, excludeId: string | null, viewerTenantId?: string | null, now: Date = new Date()): Promise<DuplicateResult> {
   const hasDebtorReference = fingerprintTuples(input).ref !== null;
@@ -1654,6 +1666,7 @@ export type AddClaimResult =
   /** The account holds its plan's contracts already (409 plan_limit), or its free plan is locked
    *  (409 free_plan_locked): see src/lib/receivables/server/entitlements.ts. Never for a test record. */
   | ContractGateRefusal
+  | ContractBusy
   /** Only for a caller that sent acceptsWarnings: true. The full duplicateCheck for a verified
    *  account, { state } alone for any other (owner decision 9). */
   | { ok: false; error: 'possible_duplicate'; message: string; warnings: ['possible_duplicate']; duplicateCheck: DuplicateCheck | { state: DuplicateState } }
@@ -1715,16 +1728,30 @@ async function hasDiligenceAcceptance(receivableId: string, tenantId: string): P
  * Signed with the Almstins key; the returned digest can be Bitcoin-anchored via
  * /api/verify/anchor. tenant_id is private provenance, never surfaced.
  */
+type AddClaimInput = {
+  financier: string; amount: number; currency?: string; date?: string; force?: boolean;
+  acceptsWarnings?: boolean; acknowledge?: unknown[];
+};
+type AddClaimOpts = { verifiedViewer?: boolean; now?: Date };
+
 export async function addClaim(
   tenantId: string,
   receivableId: string,
-  input: {
-    financier: string; amount: number; currency?: string; date?: string; force?: boolean;
-    acceptsWarnings?: boolean; acknowledge?: unknown[];
-  },
-  opts: { verifiedViewer?: boolean; now?: Date } = {},
+  input: AddClaimInput,
+  opts: AddClaimOpts = {},
 ): Promise<AddClaimResult> {
   await ensureReceivablesTables();
+  // On the account's turn (contractLease.ts): the plan check below and the claim's insert happen
+  // with no other claim or seal of this account in between, so two sent together can't both pass.
+  return onContractTurn(tenantId, () => addClaimOnTurn(tenantId, receivableId, input, opts));
+}
+
+async function addClaimOnTurn(
+  tenantId: string,
+  receivableId: string,
+  input: AddClaimInput,
+  opts: AddClaimOpts,
+): Promise<AddClaimResult> {
   const rid = String(receivableId || '').trim();
   const rcv = await getReceivableRow(rid);
   if (!rcv) return (await withdrawnError(rid)) ?? { ok: false, error: 'not_found', message: 'No receivable found for that ID.' };
@@ -3582,6 +3609,8 @@ export type AnswerProofRead =
  * receivable that answer is about, until six months after the due date (answerWindow.ts). The
  * link is the authority, as for the paperwork (readDocumentByToken): answering spends the right
  * to answer, not the right to read. Revoked closes it at once; a withdrawn receivable does not.
+ * The receivable comes back only on a link its owner sent (its signed record holds the payment
+ * instructions); on a link from a lender who is not the owner, `receivable` is null.
  */
 export async function readAnswerProofByToken(token: string, now: Date = new Date()): Promise<AnswerProofRead> {
   await ensureReceivablesTables();
@@ -3636,7 +3665,10 @@ export async function readAnswerProofByToken(token: string, now: Date = new Date
     readUntil: win.readUntil,
     basis: win.basis,
     answer: { kind, id: answerId },
-    receivable: rcvRow ? { id: receivableId, ownerTenant: String(rcvRow.tenant_id) } : null,
+    // The receivable's own signed record carries its payment instructions, which only its owner
+    // sees. A link the owner sent hands it back; a link another lender sent (a claim's
+    // counter-signature, whose token that lender also holds) hands back the answer alone.
+    receivable: rcvRow && String(rcvRow.tenant_id) === answerTenant ? { id: receivableId, ownerTenant: String(rcvRow.tenant_id) } : null,
     answerTenant,
   };
 }

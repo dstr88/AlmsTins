@@ -228,3 +228,39 @@ describe('sealProject under the contract limit', () => {
 		expect((await cairn.sealProject('tenant-owner', id)).ok).toBe(true);
 	});
 });
+
+describe('requests sent together take turns (the plan-limit race)', () => {
+	it('six seals at once on a Free account: exactly one goes through', async () => {
+		const ids: string[] = [];
+		for (let i = 0; i < 6; i++) ids.push(await draftProject(LENDER));
+		const results = await Promise.all(ids.map((id) => cairn.sealProject(LENDER, id)));
+		expect(results.filter((r) => r.ok)).toHaveLength(1);
+		expect(results.filter((r) => !r.ok).map((r) => (r as { error: string }).error)).toEqual(Array(5).fill('plan_limit'));
+		expect((await ent.countContracts(LENDER)).total).toBe(1);
+	});
+
+	it('a seal and a claim at once on a Free account: exactly one becomes the contract', async () => {
+		const id = await draftProject(LENDER);
+		const [sealed, claimed] = await Promise.all([
+			cairn.sealProject(LENDER, id),
+			reg.addClaim(LENDER, R1, { financier: 'Lender Co', amount: 100 }),
+		]);
+		expect([sealed.ok, claimed.ok].filter(Boolean)).toHaveLength(1);
+		expect((await ent.countContracts(LENDER)).total).toBe(1);
+	});
+
+	it('another account never waits on this one', async () => {
+		const mine = await draftProject(LENDER);
+		const theirs = await draftProject(OTHER);
+		const [a, b] = await Promise.all([cairn.sealProject(LENDER, mine), cairn.sealProject(OTHER, theirs)]);
+		expect(a.ok && b.ok).toBe(true);
+	});
+
+	it('the turn is given back after every request, refused ones included', async () => {
+		seedProject(LENDER);
+		const id = await draftProject(LENDER);
+		expect(await cairn.sealProject(LENDER, id)).toMatchObject({ ok: false, error: 'plan_limit' });
+		const lease = fake.rows('receivable_contract_leases').find((r) => r.tenant_id === LENDER);
+		expect(lease?.held_until).toBe('');
+	});
+});

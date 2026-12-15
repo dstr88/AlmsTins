@@ -65,6 +65,7 @@ export const POST: APIRoute = async ({ request }) => {
     : result.error === 'diligence_required' ? 409
     : result.error === 'plan_limit' ? 409
     : result.error === 'free_plan_locked' ? 409
+    : result.error === 'contract_busy' ? 409
     : result.error === 'possible_duplicate' ? 409
     : result.error === 'withdrawn' ? 410
     : 400;

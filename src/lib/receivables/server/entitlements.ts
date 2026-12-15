@@ -30,8 +30,9 @@
 import { db } from '@/lib/db';
 import { isOwner } from '@/lib/owner';
 import { ADD_SUBSCRIPTION_BLOCKS, CREATE_RECEIVABLES_SUBSCRIPTIONS } from '../schema';
+import { acquireContractLease } from './contractLease';
 import {
-  FREE_PLAN_LOCKED, PLAN_FREE_LABEL, PLAN_LIMIT_FREE, PLAN_LIMIT_STANDARD,
+  CONTRACT_BUSY, FREE_PLAN_LOCKED, PLAN_FREE_LABEL, PLAN_LIMIT_FREE, PLAN_LIMIT_STANDARD,
   PLAN_STANDARD_LABEL, PLAN_UNLIMITED_LABEL,
 } from '../copy/plan';
 
@@ -170,14 +171,23 @@ const isMissingColumn = (e: unknown): boolean => {
 };
 
 export async function countContracts(tenantId: string): Promise<ContractUse> {
-  const claimRows = await db.execute({
-    sql: `SELECT c.id AS id
-            FROM receivable_claims c
-            JOIN receivables r ON r.id = c.receivable_id
-           WHERE c.tenant_id = ? AND c.status = 'active'
-             AND (r.is_test IS NULL OR r.is_test = ?)`,
-    args: [tenantId, false],
-  });
+  // The registry creates its tables (this module cannot import it: it imports this). Before they
+  // exist the account holds no claims, so a read that comes first (the plan page on a new
+  // database) answers zero rather than failing. The pages call ensureReceivablesTables first too.
+  let claims = 0;
+  try {
+    const claimRows = await db.execute({
+      sql: `SELECT c.id AS id
+              FROM receivable_claims c
+              JOIN receivables r ON r.id = c.receivable_id
+             WHERE c.tenant_id = ? AND c.status = 'active'
+               AND (r.is_test IS NULL OR r.is_test = ?)`,
+      args: [tenantId, false],
+    });
+    claims = claimRows.rows.length;
+  } catch (e) {
+    if (!isMissingRelation(e)) throw e;
+  }
   let projects = 0;
   try {
     // A sealed project that has not been closed (T5). A draft (signed_at NULL) is not a contract
@@ -199,7 +209,6 @@ export async function countContracts(tenantId: string): Promise<ContractUse> {
       throw e;
     }
   }
-  const claims = claimRows.rows.length;
   return { claims, projects, total: claims + projects };
 }
 
@@ -236,6 +245,26 @@ export async function gateNewContract(tenantId: string): Promise<ContractGate> {
     };
   }
   return { ok: true, use, limit };
+}
+
+/** The answer when the account's turn did not come (contractLease.ts): nothing was written. */
+export type ContractBusy = { ok: false; error: 'contract_busy'; message: string };
+
+/**
+ * Run a write that may open a contract on its account's turn (contractLease.ts): the plan check
+ * and the write happen with no other request of that account in between, so two requests sent
+ * together can never both pass the limit. `write` decides whether to call the gate (a test record
+ * doesn't) and must finish its contract-opening write before returning; anything slow that can
+ * come after (a Bitcoin stamp) belongs outside it.
+ */
+export async function onContractTurn<T>(tenantId: string, write: () => Promise<T>): Promise<T | ContractBusy> {
+  const lease = await acquireContractLease(tenantId);
+  if (!lease) return { ok: false, error: 'contract_busy', message: CONTRACT_BUSY };
+  try {
+    return await write();
+  } finally {
+    await lease.release();
+  }
 }
 
 /** The slots left under a limit: `null` when there is no limit, never below zero. */

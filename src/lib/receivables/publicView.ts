@@ -2,8 +2,10 @@
  * The public view: what the lookup returns to a caller who holds a receivable's ID and nothing
  * else.
  *
- * Two kinds of caller get the whole record: the account that recorded the receivable, and a
- * lender whose account has a claim on it. The registry decides both with tenant-scoped reads
+ * Only the account that recorded the receivable gets the whole record. A lender whose account has
+ * a claim on it gets the whole record except the payment instructions (claimantView): a claim can
+ * be registered by anyone holding the ID, for any amount, so a claim alone must not open the
+ * owner's payment instructions. The registry decides both with tenant-scoped reads
  * (viewerOwnership), the same guard behind the owner marks. Everyone else, signed in or not,
  * gets what a lender needs to decide whether to advance, and no more:
  *
@@ -16,8 +18,11 @@
  *             whoever answered a request link (all three kept on an answer the caller's own
  *             account asked for).
  *
- * Nothing stored changes. The signed records keep every word, so a proof file an insider
- * downloads still verifies. A trimmed answer carries `limited: true`, and a statement with its
+ * Nothing stored changes. The signed records keep every word, so a proof file the owner
+ * downloads still verifies. Only the owner can download the receivable's own signed record (the
+ * proof-file route is scoped to the owning tenant, and an answered link hands it back only when
+ * the owner sent the link), so the payment instructions in it never reach a claimant either. A
+ * trimmed answer carries `limited: true`, and a statement with its
  * answerer left out carries `answererWithheld: true`, so a page never prints trimmed text as if
  * it were the signed wording and never prints "not stated" for a fact that was only left out.
  *
@@ -30,6 +35,35 @@ import { THROUGH_A_LINK } from './copy/publicView';
  *  that only asked for an answer is not an insider: it keeps the names on its own answers and
  *  gets the public view of the rest. */
 export const isInsider = (own: ViewerOwnership): boolean => own.receivable === true || own.claimIds.length > 0;
+
+type Rec = Record<string, unknown>;
+const isRec = (x: unknown): x is Rec => !!x && typeof x === 'object' && !Array.isArray(x);
+
+/** The details only the record's owner gets. A claimant keeps the rest of the details. */
+const OWNER_ONLY_DETAILS = ['paymentInstructions'] as const;
+
+/**
+ * The status as a lender with a claim (and not the record's owner) gets it: everything, except
+ * the payment instructions. Only keys the status already has are touched; nothing is added, so
+ * the screens read it as a whole record that simply has no payment instructions.
+ */
+export function claimantView<T extends object>(status: T): T {
+	const s = status as Rec;
+	if (!isRec(s.details)) return status;
+	const details: Rec = { ...s.details };
+	for (const key of OWNER_ONLY_DETAILS) delete details[key];
+	return { ...s, details } as T;
+}
+
+/**
+ * What one caller gets from the lookup: the owner the whole record, a lender with a claim the
+ * claimant view, anyone else the public view.
+ */
+export function viewFor<T extends object>(status: T, own: ViewerOwnership): T | (T & { limited: true }) {
+	if (own.receivable === true) return status;
+	if (own.claimIds.length > 0) return claimantView(status);
+	return outsiderView(status, own);
+}
 
 /** The details an outsider keeps. Everything else under `details` is left out. */
 const KEPT_DETAILS = ['buyerRef', 'transportDoc'] as const;
@@ -91,9 +125,6 @@ export function withholdAnswerer(statement: string, cls?: string): string | null
 	if (acceptance) return `${publicAcceptanceHead(s)} Accepted ${THROUGH_A_LINK}${tail}`;
 	return `${s.slice(0, m.index).replace(INITIALS, '')}${m[1]} ${THROUGH_A_LINK}${tail}`;
 }
-
-type Rec = Record<string, unknown>;
-const isRec = (x: unknown): x is Rec => !!x && typeof x === 'object' && !Array.isArray(x);
 
 /**
  * The status as an outsider gets it. Only keys the status already has are touched, so the shape

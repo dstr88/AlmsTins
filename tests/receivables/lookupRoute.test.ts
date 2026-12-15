@@ -217,13 +217,35 @@ describe('lookup: the public view (how much of the record a caller gets)', () =>
 		expect(body.receivable).not.toHaveProperty('limited');
 	});
 
-	it('a lender with a claim on it gets the whole record', async () => {
+	it('the account that recorded it still gets the payment instructions when it also holds a claim', async () => {
+		reg.session = { tenantId: 'tenant-client' };
+		reg.owns.mockResolvedValue({ receivable: true, claimIds: ['claim-a'] });
+		reg.status.mockResolvedValue(FULL);
+		const { body } = await call(ID);
+		expect(body.receivable.details.paymentInstructions).toBe('Pay to account 12345678');
+	});
+
+	it('a lender with a claim on it gets the whole record except the payment instructions', async () => {
 		reg.session = { tenantId: 'tenant-first-lender' };
 		reg.owns.mockResolvedValue({ receivable: false, claimIds: ['claim-a'] });
 		reg.status.mockResolvedValue(FULL);
 		const { body } = await call(ID);
-		expect(body.receivable).toEqual({ ...FULL, claims: [{ ...FULL.claims[0], yours: true }] });
+		const { paymentInstructions: _left, ...kept } = FULL.details;
+		expect(body.receivable).toEqual({ ...FULL, details: kept, claims: [{ ...FULL.claims[0], yours: true }] });
 		expect(body.receivable).not.toHaveProperty('limited');
+		expect(JSON.stringify(body)).not.toMatch(/12345678/);
+	});
+
+	it('a claim of any size never opens the payment instructions, demo sessions included', async () => {
+		for (const session of [{ tenantId: 'tenant-second-lender' }, { tenantId: 'demo-tenant', isDemo: true }]) {
+			reg.session = session;
+			reg.owns.mockResolvedValue({ receivable: false, claimIds: ['claim-tiny'], answerIds: ['a1'] });
+			reg.status.mockResolvedValue({ ...FULL, claims: [...FULL.claims, { id: 'claim-tiny', financier: 'Second Lender', amount: 1, status: 'active' }] });
+			const { body } = await call(ID);
+			expect(body.receivable.details).not.toHaveProperty('paymentInstructions');
+			expect(body.receivable.details.goods).toBe('400 bags of cocoa');
+			expect(JSON.stringify(body)).not.toMatch(/12345678/);
+		}
 	});
 
 	it('nobody but the recorder gets the transport document number, whichever view they get', async () => {

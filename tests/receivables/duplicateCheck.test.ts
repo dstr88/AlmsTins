@@ -68,9 +68,12 @@ describe('summarizeTwins (pure)', () => {
 		// A row that matched on the invoice key and the shipment counts as an invoice match.
 		expect(summarizeTwins([twin({ matchedInv: true, matchedDoc: true, encumbered: true }), invoice], { hasDebtorReference: false }).check)
 			.toMatchObject({ basis: 'invoice_number', encumbered: true });
-		// When the shipment is the strongest basis, its own rows' flags are the answer.
-		expect(summarizeTwins([financedShipment], { hasDebtorReference: false }).check)
-			.toMatchObject({ basis: 'same_shipment', encumbered: true, anySettled: true });
+		// When the shipment is the strongest basis, the answer still never says whether the other
+		// record is financed or settled (User Agreement B.10.5): both flags are false.
+		expect(summarizeTwins([financedShipment], { hasDebtorReference: false }).check).toEqual({
+			state: 'possible_duplicate', basis: 'same_shipment', encumbered: false, anySettled: false, hasDebtorReference: false,
+		});
+		expect(financedDuplicate(summarizeTwins([financedShipment, twin({ matchedInv: false, matchedDoc: true })], { hasDebtorReference: false }).check)).toBe(false);
 	});
 
 	it('a verified claim asks on every shipment-only match, financed or not', () => {
@@ -172,14 +175,20 @@ describe('createReceivable: the duplicate check', () => {
 		expect(JSON.stringify(row)).not.toMatch(/bigco\|/i);
 	});
 
-	it('the receivable ID does not change with the key: the manifest is untouched', async () => {
-		const keyed = await create(OWNER, INVOICE);
+	it('the key never enters the manifest: the content key is the same with or without it', async () => {
+		// IDs carry a random salt (Dec 2026), so two records never share one; the content key (the
+		// manifest's hash without the salt) is what must not depend on the fingerprint key.
+		await create(OWNER, INVOICE);
+		const keyedRow = fake.rows('receivables')[0];
 		vi.stubEnv('RECEIVABLES_FINGERPRINT_KEY', '');
 		await load();
-		const plain = await create(OWNER, INVOICE);
-		expect(plain.id).toBe(keyed.id);
-		expect(plain.digest).toBe(keyed.digest);
-		expect(JSON.parse(fake.rows('receivables')[0].manifest_json)).not.toHaveProperty('fingerprint');
+		await create(OWNER, INVOICE);
+		const plainRow = fake.rows('receivables')[0];
+		expect(plainRow.content_key).toBe(keyedRow.content_key);
+		const { salt: _a, ...keyedManifest } = JSON.parse(keyedRow.manifest_json);
+		const { salt: _b, ...plainManifest } = JSON.parse(plainRow.manifest_json);
+		expect(plainManifest).toEqual(keyedManifest);
+		expect(plainManifest).not.toHaveProperty('fingerprint');
 	});
 
 	it('same tenant, typed differently: possible_duplicate on the invoice number, listed in ownMatches', async () => {
@@ -222,16 +231,14 @@ describe('createReceivable: the duplicate check', () => {
 		expect(real.duplicateCheck.state).toBe('no_match');
 	});
 
-	it('id_collision carries the submitted details\' check, the original included', async () => {
+	it('another account\'s identical details get a record of their own, warned of the financed match', async () => {
 		const a = await create(OWNER, INVOICE);
 		seedClaim(a.id);
-		const r = await reg.createReceivable(RIVAL, INVOICE);
-		expect(r).toEqual({
-			ok: false, error: 'id_collision',
-			message: 'A receivable with these exact details is already on record at Almstins under another account.',
-			duplicateCheck: { state: 'possible_duplicate', basis: 'invoice_number', encumbered: true, anySettled: false, hasDebtorReference: false },
-		});
-		expect(fake.rows('receivables')).toHaveLength(1);
+		const r = await create(RIVAL, INVOICE);
+		expect(r.id).not.toBe(a.id);
+		expect(r.duplicateCheck).toEqual({ state: 'possible_duplicate', basis: 'invoice_number', encumbered: true, anySettled: false, hasDebtorReference: false });
+		expect(r).not.toHaveProperty('ownMatches');
+		expect(fake.rows('receivables')).toHaveLength(2);
 	});
 
 	it('a withdrawn record still counts, financed, when it is recorded again typed differently', async () => {

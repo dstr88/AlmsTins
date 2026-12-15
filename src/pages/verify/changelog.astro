@@ -20,6 +20,24 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-15',
+    label: 'Tuesday',
+    entries: [
+      { kind: 'change', what: 'A new receivable ID can no longer be worked out from the invoice details.',
+        why: 'An ID used to be a fingerprint of the invoice details alone, so anyone who knew them exactly could compute it and look the record up. A new ID adds a random part to what is signed, so its proof file still checks. An ID made before today works as it did.' },
+      { kind: 'change', what: 'Recording an invoice another account already recorded now gives you a record of your own.',
+        why: 'It used to be refused as already on record under another account. Now each account keeps its own record, and the duplicate check flags the match. Recording the same details again on your own account still brings back the record you have.' },
+      { kind: 'change', what: 'A lender with a claim on a receivable no longer sees its payment instructions.',
+        why: 'A claim of any amount opened the whole record, payment instructions included. Only the account that recorded the receivable sees them now. A lender with a claim still sees the rest of the record.' },
+      { kind: 'fix', what: 'A match on the shipment alone no longer says whether the other record is financed.',
+        why: 'The screens already left it out, as section B.10.5 of the User Agreement says, but the answer behind them still carried it.' },
+      { kind: 'fix', what: 'Two contracts sent at the same moment can no longer both pass the plan limit.',
+        why: 'Sealing several projects at once, or sealing one while registering a claim, could leave a Free account holding two open contracts. Each account now opens one contract at a time, and the second request is counted against the first.' },
+      { kind: 'new', what: 'A milestone download link can name the files it opens.',
+        why: 'Tick the files when you make the link. A link that names files opens only those, and a file added later is not on it. A link that names none opens every file in its scope, as before.' },
+    ],
+  },
+  {
     date: '2026-12-13',
     label: 'Sunday',
     entries: [

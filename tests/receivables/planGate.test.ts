@@ -235,6 +235,17 @@ describe('GET /plan', () => {
 		expect((await getPlan()).body).toMatchObject({ plan: 'standard', label: 'Standard', limits: { contracts: 12 } });
 	});
 
+	it('answers on a new database, before any Receivables table exists', async () => {
+		vi.resetModules();
+		fake = createReceivablesDbFake();
+		holder.db = fake;
+		const { status, body } = await getPlan();
+		expect(status).toBe(200);
+		expect(body).toMatchObject({ ok: true, plan: 'free', use: { claims: 0, projects: 0, total: 0 } });
+		// The route made the tables first, so the next write finds them.
+		expect(fake.statements(/CREATE TABLE IF NOT EXISTS receivable_claims/).length).toBeGreaterThan(0);
+	});
+
 	it('is a read: the demo sees the Free plan; no session is 401', async () => {
 		mem.session = { tenantId: 'tenant-demo', isDemo: true };
 		expect((await getPlan()).body).toMatchObject({ ok: true, plan: 'free' });

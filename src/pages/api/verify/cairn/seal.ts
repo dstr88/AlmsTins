@@ -27,7 +27,7 @@ export const POST: APIRoute = async ({ request }) => {
   // 409 plan_limit / free_plan_locked: the account holds its plan's open contracts already
   // (src/lib/receivables/server/entitlements.ts); a sealed project is one of them.
   const conflict = result.ok ? false
-    : result.error === 'already_sealed' || result.error === 'plan_limit' || result.error === 'free_plan_locked';
+    : result.error === 'already_sealed' || result.error === 'plan_limit' || result.error === 'free_plan_locked' || result.error === 'contract_busy';
   return result.ok ? json(result)
     : json(result, result.error === 'not_found' ? 404 : conflict ? 409 : 400);
 };

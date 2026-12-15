@@ -22,6 +22,10 @@ vi.mock('@/lib/db', () => ({
 	db: { execute: (s: any) => holder.db.execute(s), batch: (s: any) => holder.db.batch(s) },
 }));
 
+// New Receivable IDs carry a random salt (Dec 2026). Pinned here so the ID and signature stay fixed.
+const SALT = '0123456789abcdef0123456789abcdef';
+vi.mock('@/lib/receivables/server/idSalt', () => ({ newIdSalt: () => SALT }));
+
 type Registry = typeof import('../../src/lib/receivablesRegistry');
 let fake: ReceivablesDbFake;
 let reg: Registry;
@@ -34,9 +38,13 @@ const SEED_B = '1b2c3d4e5f60718293a4b5c6d7e8f9010203040506070809a0b0c0d0e0f01112
 const OWNER = 'tenant-owner';
 const LENDER = 'tenant-lender';
 const INPUT = { supplier: 'Acme Supplies Ltd', buyer: 'Bigco Plc', invoiceNo: 'INV-0042', face: 1000, currency: 'USD', dueDate: '2026-12-01' };
-const RID = '54f86f6f10eaebcd828ba5c571b86361fdd0d198823db730d20011abc498f0e1';
-
 const sha = (obj: unknown) => createHash('sha256').update(canonicalize(obj)!, 'utf8').digest('hex');
+/** The ID of INPUT's record: the hash of its signed manifest, salt included. Without the salt it is
+ *  the old deterministic ID, 54f86f6f…f0e1, now kept only as the record's content key. */
+const RID = sha({
+	v: 1, kind: 'receivable', salt: SALT,
+	receivable: { supplier: 'Acme Supplies Ltd', buyer: 'Bigco Plc', invoiceNo: 'INV-0042', face: 1000, currency: 'USD', terms: null, dueDate: '2026-12-01', acknowledgedAt: null, rtype: null, paymentMethod: null },
+});
 
 beforeEach(async () => {
 	vi.resetModules();
@@ -69,7 +77,7 @@ describe('sign(), through createReceivable (pinned)', () => {
 		const row = fake.rows('receivables')[0];
 		expect(JSON.parse(row.signature_json)).toEqual({
 			keyId: KID_A, alg: 'Ed25519',
-			signatureHex: 'c79b5ed33bcb9cc58ff48feb964622a10bcc7bb32e97bfafa5e8743d4e0981f195bfaff66bbee5e5c840ce419bca4d3044cac67bf13b8809afedd1532902f80e',
+			signatureHex: '8b278489c55a61cf5dfc437b0e0072bb7f7b4af5d784eae4baf2e42ee57dfa1e443eae05c89fd14995f007c9fbb94f2e2b98a520cd528a594dd74b42cd39bb07',
 			publicKeyHex: PUB_A,
 		});
 		expect(Object.keys(JSON.parse(row.signature_json))).toEqual(['keyId', 'alg', 'signatureHex', 'publicKeyHex']);

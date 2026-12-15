@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isInsider, outsiderView, withholdAnswerer } from '../../src/lib/receivables/publicView';
+import { claimantView, isInsider, outsiderView, viewFor, withholdAnswerer } from '../../src/lib/receivables/publicView';
 import { answerTextHtml, limitedNoteHtml } from '../../src/components/receivables/PublicView/publicView';
 import * as copy from '../../src/lib/receivables/copy/publicView';
 
@@ -213,6 +213,36 @@ describe('outsiderView', () => {
 		expect(outsiderView({ id: 'r1' })).toEqual({ id: 'r1', limited: true });
 		expect(outsiderView({ id: 'r1', details: null, claims: [], attestations: [] })).toEqual({ id: 'r1', details: null, claims: [], attestations: [], limited: true });
 		expect(outsiderView({ id: 'r1', details: { transportDoc: { answer: 'none' } } })).toEqual({ id: 'r1', details: { transportDoc: { answer: 'none' } }, limited: true });
+	});
+});
+
+describe('claimantView: a lender with a claim, not the record\'s owner', () => {
+	const mine = claimantView(STATUS) as any;
+
+	it('everything but the payment instructions, and the input never changes', () => {
+		const before = JSON.stringify(STATUS);
+		const { paymentInstructions: _left, ...kept } = STATUS.details;
+		expect(mine).toEqual({ ...STATUS, details: kept });
+		expect(JSON.stringify(mine)).not.toMatch(/12345678|"paymentInstructions"/);
+		expect(JSON.stringify(STATUS)).toBe(before);
+		expect(mine).not.toHaveProperty('limited');
+	});
+
+	it('a status with no details passes through', () => {
+		expect(claimantView({ id: 'r1' })).toEqual({ id: 'r1' });
+		expect(claimantView({ id: 'r1', details: null })).toEqual({ id: 'r1', details: null });
+	});
+});
+
+describe('viewFor', () => {
+	it('the owner gets the payment instructions; a claimant of any size and a stranger never do', () => {
+		expect(viewFor(STATUS, { receivable: true, claimIds: [] })).toBe(STATUS);
+		expect(viewFor(STATUS, { receivable: true, claimIds: ['claim-a'] })).toBe(STATUS);
+		expect(viewFor(STATUS, { receivable: false, claimIds: ['claim-b'] })).toEqual(claimantView(STATUS));
+		expect(viewFor(STATUS, { receivable: false, claimIds: [], answerIds: ['a1'] })).toEqual(outsiderView(STATUS, { answerIds: ['a1'] }));
+		for (const own of [{ receivable: false, claimIds: ['claim-b'] }, { receivable: false, claimIds: [] }]) {
+			expect(JSON.stringify(viewFor(STATUS, own))).not.toContain('12345678');
+		}
 	});
 });
 

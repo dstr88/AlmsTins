@@ -5,6 +5,8 @@
  * Pure and client-safe. The registry finds the matching rows (findFingerprintTwins) and this turns
  * them into the answer. The answer is the same whoever asks: state, basis and the financed/settled
  * booleans never depend on the viewer. Only ownMatches does, and it lists the viewer's own records.
+ * A same_shipment answer always carries both booleans false: a match on the transport document
+ * alone does not say whether the other record is financed (User Agreement B.10.5).
  * How much of it a caller sees is tiered (owner decision 9): the full answer for a verified
  * account, the state alone for any other account (stateOnly), and the state plus hasDebtorReference
  * on the public lookup (publicDuplicateCheck).
@@ -79,20 +81,21 @@ export function summarizeTwins(
 	opts: { viewerTenantId?: string | null; hasDebtorReference: boolean },
 ): { check: DuplicateCheck; ownMatches: OwnMatch[] } {
 	let basis: DuplicateBasis | null = null;
-	// Financed and settled are read from the rows that matched on the debtor reference or the
-	// invoice key, and from shipment-only rows only when nothing stronger matched: a financed record
-	// that shares only the shipment must never make a stronger match read "recorded as financed".
-	const strong = { encumbered: false, anySettled: false };
-	const shipment = { encumbered: false, anySettled: false };
+	// Financed and settled are read only from the rows that matched on the debtor reference or the
+	// invoice key. A shipment-only row never sets them: not on a stronger match (a financed record
+	// that shares only the shipment must never make it read "recorded as financed"), and not on a
+	// same_shipment answer either, which never says whether the other record is financed or settled
+	// (User Agreement B.10.5): both are false there, however the matching rows stand.
+	let encumbered = false;
+	let anySettled = false;
 	for (const t of rows) {
 		const b = basisOf(t);
 		if (!b) continue;
 		if (!basis || BASIS_RANK[b] > BASIS_RANK[basis]) basis = b;
-		const into = b === 'same_shipment' ? shipment : strong;
-		into.encumbered ||= t.encumbered;
-		into.anySettled ||= t.settled;
+		if (b === 'same_shipment') continue;
+		encumbered ||= t.encumbered;
+		anySettled ||= t.settled;
 	}
-	const { encumbered, anySettled } = basis === 'same_shipment' ? shipment : strong;
 	const viewer = opts.viewerTenantId ?? null;
 	const ownMatches: OwnMatch[] = viewer === null ? [] : rows
 		.filter((t) => basisOf(t) !== null && t.tenantId === viewer)

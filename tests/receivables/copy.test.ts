@@ -316,11 +316,11 @@ describe('S3 duplicate copy', () => {
 		});
 	}
 
-	it('the Verify now row and the collision answer read as planned', () => {
+	it('the Verify now row reads as planned, and the old collision answer is gone', () => {
 		expect(duplicateCopy.DUPLICATE_CHECK_LABEL).toBe('Duplicate check');
 		expect(duplicateCopy.DUPLICATE_DETAIL_FINANCED).toContain('recorded as financed');
-		expect(duplicateCopy.ID_COLLISION_MESSAGE).toBe('A receivable with these exact details is already on record at Almstins under another account.');
-		expect(duplicateCopy.ID_COLLISION_MESSAGE).not.toMatch(/change at least one field/i);
+		// IDs carry a random part (Dec 2026): identical details from another account get a record of their own.
+		expect(duplicateCopy).not.toHaveProperty('ID_COLLISION_MESSAGE');
 	});
 
 	it('the wording for an account that is not verified says nothing about financing or which details matched', () => {

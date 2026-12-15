@@ -97,7 +97,7 @@ describe('opening a link', () => {
 		const made = await cairn.createShareLink(OWNER, { projectId: 'p1', label: 'Funder' });
 		if (!made.ok) throw new Error('mint failed');
 		const opened = await cairn.readShareLink(made.token);
-		expect(opened).toEqual({ tenantId: OWNER, projectId: 'p1', label: 'Funder', milestoneId: null });
+		expect(opened).toEqual({ tenantId: OWNER, projectId: 'p1', label: 'Funder', milestoneId: null, documentIds: null });
 		const row = await fake.execute({ sql: 'SELECT last_used_at FROM cairn_share_links WHERE id = ?', args: [made.id] });
 		expect(row.rows[0].last_used_at).not.toBeNull();
 	});
@@ -204,5 +204,116 @@ describe('a link limited to one milestone', () => {
 		const list = await cairn.listShareLinks(OWNER, 'p1');
 		const byLabel = Object.fromEntries(list.map((l) => [l.label, l.milestoneTitle]));
 		expect(byLabel).toEqual({ Inspector: 'Foundation', Funder: null });
+	});
+});
+
+describe('a link that names its files', () => {
+	const milestone = (id: string, projectId: string, seq: number, title: string) => ({
+		id, project_id: projectId, tenant_id: OWNER, seq, title, description: null, tranche_amount: 100_000,
+		target_date: '2026-10-01', status: 'pending', manifest_json: '{}', signature_json: null,
+		digest: '0'.repeat(64), anchor_json: null, created_at: '2026-09-05 10:00:00', paid_at: null, paid_amount: null,
+	});
+
+	beforeEach(() => {
+		fake.seed('cairn_milestones', milestone('ms-a', 'p1', 1, 'Foundation'));
+		fake.seed('cairn_milestones', milestone('ms-b', 'p1', 2, 'Roof'));
+		fake.seed('cairn_milestones', milestone('ms-other', 'p2', 1, 'Elsewhere'));
+		seedDoc('d-a1', 'p1', OWNER, { milestone_id: 'ms-a' });
+		seedDoc('d-a2', 'p1', OWNER, { milestone_id: 'ms-a' });
+		seedDoc('d-b', 'p1', OWNER, { milestone_id: 'ms-b' });
+		seedDoc('d-p2', 'p2', OWNER, { milestone_id: 'ms-other' });
+		seedDoc('d-foreign', 'p-other', OTHER, { milestone_id: 'ms-foreign' });
+	});
+
+	async function open(input: Parameters<typeof cairn.createShareLink>[1]) {
+		const made = await cairn.createShareLink(OWNER, input);
+		if (!made.ok) throw new Error(`mint failed: ${made.error}`);
+		const link = await cairn.readShareLink(made.token);
+		if (!link) throw new Error('link did not open');
+		return { made, link };
+	}
+	const list = (link: NonNullable<Awaited<ReturnType<typeof cairn.readShareLink>>>) =>
+		cairn.listShareDocuments(link.tenantId, link.projectId, link.milestoneId, link.documentIds);
+	const read = (link: NonNullable<Awaited<ReturnType<typeof cairn.readShareLink>>>, id: string) =>
+		cairn.readShareDocument(link.tenantId, link.projectId, id, link.milestoneId, link.documentIds);
+
+	it('lists and reads only the files it names', async () => {
+		const { link } = await open({ projectId: 'p1', label: 'Funder', documentIds: ['d-a1', 'd-b'] });
+		expect(link.documentIds).toEqual(['d-a1', 'd-b']);
+		expect((await list(link)).map((d) => d.id).sort()).toEqual(['d-a1', 'd-b']);
+		expect((await read(link, 'd-a1'))?.data.toString('utf8')).toBe('hello');
+		expect(await read(link, 'd-a2')).toBeNull();
+	});
+
+	it('a file added later is not on the link', async () => {
+		const { link } = await open({ projectId: 'p1', documentIds: ['d-a1'] });
+		seedDoc('d-later', 'p1', OWNER, { milestone_id: 'ms-a', uploaded_at: '2026-09-07 10:00:00' });
+		expect((await list(link)).map((d) => d.id)).toEqual(['d-a1']);
+		expect(await read(link, 'd-later')).toBeNull();
+	});
+
+	it('within a milestone link, names only files of that milestone', async () => {
+		const { link } = await open({ projectId: 'p1', milestoneId: 'ms-a', documentIds: ['d-a2'] });
+		expect((await list(link)).map((d) => d.id)).toEqual(['d-a2']);
+		expect(await read(link, 'd-a1')).toBeNull();
+		expect(await cairn.createShareLink(OWNER, { projectId: 'p1', milestoneId: 'ms-a', documentIds: ['d-a1', 'd-b'] }))
+			.toMatchObject({ ok: false, error: 'document_not_found' });
+	});
+
+	it('refuses a file from another project, another account, or one purged or unknown', async () => {
+		seedDoc('d-purged', 'p1', OWNER, { milestone_id: 'ms-a', purged_at: '2026-10-01 00:00:00', data: null });
+		for (const bad of ['d-p2', 'd-foreign', 'd-purged', 'no-such-file']) {
+			const r = await cairn.createShareLink(OWNER, { projectId: 'p1', documentIds: ['d-a1', bad] });
+			expect(r).toMatchObject({ ok: false, error: 'document_not_found' });
+			if (!r.ok && 'message' in r) expect(r.message).toMatch(/not on this project/);
+		}
+		const minted = await fake.execute({ sql: 'SELECT id FROM cairn_share_links WHERE project_id = ?', args: ['p1'] });
+		expect(minted.rows).toHaveLength(0);
+	});
+
+	it('refuses an empty list, a malformed list, and more than the cap', async () => {
+		expect(await cairn.createShareLink(OWNER, { projectId: 'p1', documentIds: [] }))
+			.toMatchObject({ ok: false, error: 'invalid_documents' });
+		expect(await cairn.createShareLink(OWNER, { projectId: 'p1', documentIds: 'd-a1' }))
+			.toMatchObject({ ok: false, error: 'invalid_documents' });
+		expect(await cairn.createShareLink(OWNER, { projectId: 'p1', documentIds: ['d-a1', 7] }))
+			.toMatchObject({ ok: false, error: 'invalid_documents' });
+		const many = Array.from({ length: cairn.CAIRN_SHARE_MAX_FILES + 1 }, (_, i) => `d-${i}`);
+		expect(await cairn.createShareLink(OWNER, { projectId: 'p1', documentIds: many }))
+			.toMatchObject({ ok: false, error: 'invalid_documents' });
+	});
+
+	it('a named file that is purged later drops off the link', async () => {
+		const { link } = await open({ projectId: 'p1', documentIds: ['d-a1', 'd-b'] });
+		await fake.execute({ sql: 'UPDATE cairn_documents SET purged_at = ?, data = NULL WHERE id = ?', args: ['2026-10-01 00:00:00', 'd-b'] });
+		expect((await list(link)).map((d) => d.id)).toEqual(['d-a1']);
+		expect(await read(link, 'd-b')).toBeNull();
+	});
+
+	it('a link with no names (made before, or by scope) still opens every live file in its scope, later ones too', async () => {
+		const whole = await open({ projectId: 'p1', label: 'Old funder' });
+		const ms = await open({ projectId: 'p1', label: 'Old inspector', milestoneId: 'ms-a' });
+		expect(whole.link.documentIds).toBeNull();
+		seedDoc('d-later', 'p1', OWNER, { milestone_id: 'ms-a', uploaded_at: '2026-09-07 10:00:00' });
+		expect((await list(whole.link)).map((d) => d.id).sort()).toEqual(['d-a1', 'd-a2', 'd-b', 'd-later']);
+		expect((await list(ms.link)).map((d) => d.id).sort()).toEqual(['d-a1', 'd-a2', 'd-later']);
+		expect((await read(whole.link, 'd-later'))?.data.toString('utf8')).toBe('hello');
+	});
+
+	it('a stored list that does not read opens nothing, rather than everything', async () => {
+		const { made } = await open({ projectId: 'p1', documentIds: ['d-a1'] });
+		await fake.execute({ sql: 'UPDATE cairn_share_links SET document_ids = ? WHERE id = ?', args: ['not json', made.id] });
+		const link = await cairn.readShareLink(made.token);
+		expect(link?.documentIds).toEqual([]);
+		expect(await list(link!)).toEqual([]);
+		expect(await read(link!, 'd-a1')).toBeNull();
+	});
+
+	it('the owner’s list counts the files a link names, or null for every file', async () => {
+		await open({ projectId: 'p1', label: 'Funder', documentIds: ['d-a1', 'd-a2', 'd-a1'] });
+		await open({ projectId: 'p1', label: 'Contractor' });
+		const links = await cairn.listShareLinks(OWNER, 'p1');
+		const byLabel = Object.fromEntries(links.map((l) => [l.label, l.documentCount]));
+		expect(byLabel).toEqual({ Funder: 2, Contractor: null });
 	});
 });
