@@ -1,0 +1,41 @@
+---
+// TransportDocLater: on an opened record whose transport document was "not known yet", a line with
+// how long the number has been missing, or when it was added; and, for the account that recorded
+// it, a form that adds the number once. Markup only: transportDocLater.client.ts mounts it and the
+// page's entry module feeds it the record. The duplicate check's answer after adding shows in the
+// DuplicateFlag under the form. On the Client Portal the form says the number is the client's own
+// statement, and the owner reads their own number here, since that page's facts don't list it.
+import './TransportDocLater.css';
+import DuplicateFlag from '../DuplicateFlag/DuplicateFlag.astro';
+import {
+	TRANSPORT_DOC_ADD_BUTTON, TRANSPORT_DOC_ADD_CLIENT_NOTE, TRANSPORT_DOC_ADD_HINT, TRANSPORT_DOC_ADD_LEGEND,
+	TRANSPORT_DOC_NUMBER_LABEL, TRANSPORT_DOC_NUMBER_PLACEHOLDER, TRANSPORT_DOC_TYPE_LABEL, TRANSPORT_DOC_TYPE_NAMES,
+} from '@/lib/receivables/copy/transportDoc';
+import { TRANSPORT_DOC_NUMBER_MAX, TRANSPORT_DOC_TYPES } from '@/lib/receivables/transportDoc';
+
+interface Props { id: string; variant: 'desk' | 'client' }
+const { id, variant } = Astro.props;
+const hintId = `${id}-hint`;
+---
+<div class={`tdl tdl--${variant}`} data-rcv-root="transport-doc-later">
+	<p class="tdl__line" data-tdl-line hidden></p>
+	<p class="tdl__own" data-tdl-own hidden></p>
+	<fieldset class="tdl__form" data-tdl-form aria-describedby={hintId} hidden>
+		<legend class="tdl__legend">{TRANSPORT_DOC_ADD_LEGEND}</legend>
+		<p class="tdl__hint" id={hintId}>{TRANSPORT_DOC_ADD_HINT}</p>
+		{variant === 'client' && <p class="tdl__hint">{TRANSPORT_DOC_ADD_CLIENT_NOTE}</p>}
+		<div class="tdl__row">
+			<label class="tdl__sub" for={`${id}-type`}>{TRANSPORT_DOC_TYPE_LABEL}
+				<select id={`${id}-type`} data-tdl-type>
+					{TRANSPORT_DOC_TYPES.map((t) => <option value={t}>{TRANSPORT_DOC_TYPE_NAMES[t]}</option>)}
+				</select>
+			</label>
+			<label class="tdl__sub" for={`${id}-number`}>{TRANSPORT_DOC_NUMBER_LABEL}
+				<input id={`${id}-number`} type="text" data-tdl-number placeholder={TRANSPORT_DOC_NUMBER_PLACEHOLDER} autocomplete="off" maxlength={TRANSPORT_DOC_NUMBER_MAX} />
+			</label>
+		</div>
+		<button type="button" class="btn" data-tdl-go>{TRANSPORT_DOC_ADD_BUTTON}</button>
+	</fieldset>
+	<p class="tdl__out" data-tdl-out role="status" aria-live="polite"></p>
+	<DuplicateFlag variant={variant} name="transport-doc" />
+</div>

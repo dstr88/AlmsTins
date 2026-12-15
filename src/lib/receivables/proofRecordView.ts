@@ -49,6 +49,7 @@ export function proofRowLabel(row: ProofRow): string {
 				label: s(d.label, 'unnamed'),
 			});
 		case 'status_event': return fillCopy(PROOF_LABEL.status_event, { event: PROOF_STATUS_EVENT[s(d.event)] ?? s(d.event, 'update') });
+		case 'transport_doc_event': return PROOF_LABEL.transport_doc_event;
 		case 'reverification': return fillCopy(PROOF_LABEL.reverification, { verdict: s(d.verdict, 'done') });
 		case 'email_statement':
 			return fillCopy(PROOF_LABEL.email_statement, {

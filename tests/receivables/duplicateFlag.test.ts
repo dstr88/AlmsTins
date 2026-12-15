@@ -153,7 +153,7 @@ describe('DuplicateFlag.astro markup matches what the client looks for', () => {
 		}
 	});
 
-	it('props are the three pages and the two uses', () => {
-		expect(SRC).toContain("interface Props { variant: 'desk' | 'registry' | 'client'; name: 'create' | 'record' }");
+	it('props are the three pages and the three uses', () => {
+		expect(SRC).toContain("interface Props { variant: 'desk' | 'registry' | 'client'; name: 'create' | 'record' | 'transport-doc' }");
 	});
 });

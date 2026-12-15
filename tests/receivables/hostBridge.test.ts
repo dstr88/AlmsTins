@@ -141,6 +141,20 @@ describe('create channel (S4)', () => {
 	});
 });
 
+describe('refresh requests', () => {
+	it('reach the listener with the record ID, are never replayed, and stop on unsubscribe', async () => {
+		vi.resetModules();
+		const b = await import('../../src/lib/receivables/client/hostBridge');
+		const got: string[] = [];
+		b.requestRecordRefresh('early');
+		const off = b.onRecordRefresh((id) => got.push(id));
+		b.requestRecordRefresh('a1');
+		off();
+		b.requestRecordRefresh('late');
+		expect(got).toEqual(['a1']);
+	});
+});
+
 describe('channels and module copies', () => {
 	it('the record and book channels are independent', () => {
 		const onRec = vi.fn();

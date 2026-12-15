@@ -20,6 +20,16 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-16',
+    label: 'Wednesday',
+    entries: [
+      { kind: 'new', what: 'You can add the transport document number after the receivable is recorded.',
+        why: 'A record made before the shipping papers arrived said “Not known yet” for good, so the duplicate check never compared its shipment. Now whoever recorded it adds the number and its type, once: a lender on the financing desk, a client on the Client Portal for a receivable they recorded themselves. The duplicate check runs again at once and warns on a match. The first answer stays in the signed record, and the number is its own signed, dated entry with a Bitcoin timestamp.' },
+      { kind: 'new', what: 'A record shows how long its transport document number has been missing.',
+        why: 'For example, “Transport document not known yet, 21 days.” The line is on the record, and in your book on the desk. Once the number is in, the record shows the day it was recorded and the day the number was added.' },
+    ],
+  },
+  {
     date: '2026-12-15',
     label: 'Tuesday',
     entries: [

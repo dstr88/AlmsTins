@@ -1,6 +1,6 @@
 /**
- * TransportDocCheck behavior: shown only for an opened record whose transport document answer is a
- * number; sends the typed number in a POST body (never a URL) to the check route and shows a yes
+ * TransportDocCheck behavior: shown only for an opened record that has a transport document
+ * number, given when it was recorded or added later; sends the typed number in a POST body (never a URL) to the check route and shows a yes
  * or no. Text goes in with textContent only. Logic only, no CSS.
  */
 import {
@@ -17,7 +17,7 @@ export function transportDocCheckLine(status: number, body: any): string {
 	return TRANSPORT_DOC_CHECK_UNAVAILABLE;
 }
 
-export interface TransportDocCheckHandle { update(rcv: { id?: unknown; details?: unknown } | null | undefined): void }
+export interface TransportDocCheckHandle { update(rcv: { id?: unknown; details?: unknown; transportDocAdded?: unknown } | null | undefined): void }
 
 export function mountTransportDocCheck(root: HTMLElement, fetchImpl: typeof fetch = fetch): TransportDocCheckHandle {
 	const input = root.querySelector<HTMLInputElement>('[data-tdc-number]');
@@ -42,7 +42,7 @@ export function mountTransportDocCheck(root: HTMLElement, fetchImpl: typeof fetc
 	return {
 		update(rcv) {
 			id = typeof rcv?.id === 'string' ? rcv.id : '';
-			root.hidden = !id || !hasCheckableTransportDoc(rcv?.details);
+			root.hidden = !id || !hasCheckableTransportDoc(rcv?.details, rcv?.transportDocAdded);
 			if (input) input.value = '';
 			if (out) out.textContent = '';
 		},

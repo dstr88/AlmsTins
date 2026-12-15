@@ -640,6 +640,6 @@ describe('the transport document answer and the shipment key', () => {
 		const r = await createAs(OWNER, { ...INVOICE, details: { buyerRef: 'PO-77', transportDoc: { answer: 'not_known' } } });
 		const v = await call('reverify', 'POST', { body: { receivableId: r.id } });
 		const row = v.body.checks.find((c: any) => c.key === 'duplicate');
-		expect(row).toMatchObject({ state: 'warn', detail: 'The transport document was not known when this receivable was recorded, so the check could not compare the shipment.' });
+		expect(row).toMatchObject({ state: 'warn', detail: 'The transport document was not known when this receivable was recorded, and no number has been added since, so the check could not compare the shipment.' });
 	});
 });

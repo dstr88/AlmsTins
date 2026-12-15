@@ -126,10 +126,10 @@ describe('Terms of Service (findings B-A7, B-A8, B-A3, A-A1)', () => {
 		}
 	});
 
-	it('is version 1.25 (1.3 added Agentics and B.9; 1.4 keeps step with the policy; 1.5 rewrites B.5.4, Verify plans; 1.6, 1.7, 1.8, 1.9, 1.10 and 1.11 keep step with the policy again; 1.12 adds B.10, Receivables; 1.13 rewrites B.10.12(c), Standard bought online; 1.14 a removed block stays to the end of the period; 1.15, 1.16, 1.17 and 1.18; 1.19 rewrites one sentence of B.10.11, what another financier who checks sees keep step with the policy; 1.20 rewrites B.9.11; 1.21 adds to B.5.4 what happens when a Verify paid plan ends; 1.22 says in B.5.4 and B.9.11 that the Verify and Agentics paid plans are bought online; 1.23 says in B.9.11 that an Agentics paid plan has no limit on Agents or addresses; 1.24 says in the opening of B.9 that Agentics has a Free plan and paid plans, and gives the yearly prices in B.9.11; 1.25 brings B.10.9 and B.10.11 in line with the Receivables code), so readers can tell the wording changed; the date is held by agenticsPolicyV13.test.ts', () => {
-		expect(bodies.en).toMatch(/ &nbsp;·&nbsp; <strong>Version:<\/strong> 1\.25/);
-		expect(bodies.es).toMatch(/ &nbsp;·&nbsp; <strong>Versión:<\/strong> 1\.25/);
-		expect(bodies.fr).toMatch(/ &nbsp;·&nbsp; <strong>Version :<\/strong> 1\.25/);
+	it('is version 1.26 (1.3 added Agentics and B.9; 1.4 keeps step with the policy; 1.5 rewrites B.5.4, Verify plans; 1.6, 1.7, 1.8, 1.9, 1.10 and 1.11 keep step with the policy again; 1.12 adds B.10, Receivables; 1.13 rewrites B.10.12(c), Standard bought online; 1.14 a removed block stays to the end of the period; 1.15, 1.16, 1.17 and 1.18; 1.19 rewrites one sentence of B.10.11, what another financier who checks sees keep step with the policy; 1.20 rewrites B.9.11; 1.21 adds to B.5.4 what happens when a Verify paid plan ends; 1.22 says in B.5.4 and B.9.11 that the Verify and Agentics paid plans are bought online; 1.23 says in B.9.11 that an Agentics paid plan has no limit on Agents or addresses; 1.24 says in the opening of B.9 that Agentics has a Free plan and paid plans, and gives the yearly prices in B.9.11; 1.25 brings B.10.9 and B.10.11 in line with the Receivables code; 1.26 adds to B.10.5 the transport document number added later), so readers can tell the wording changed; the date is held by agenticsPolicyV13.test.ts', () => {
+		expect(bodies.en).toMatch(/ &nbsp;·&nbsp; <strong>Version:<\/strong> 1\.26/);
+		expect(bodies.es).toMatch(/ &nbsp;·&nbsp; <strong>Versión:<\/strong> 1\.26/);
+		expect(bodies.fr).toMatch(/ &nbsp;·&nbsp; <strong>Version :<\/strong> 1\.26/);
 	});
 });
 

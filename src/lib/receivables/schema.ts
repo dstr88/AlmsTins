@@ -410,6 +410,37 @@ export const CREATE_EMAIL_LOG_EPOCHS = `
   )
 `;
 
+/**
+ * receivable_transport_doc_events (approved 2026-12-15): the transport document number added after
+ * the receivable was recorded, as a dated, signed, append-only event by the record's own owner. A
+ * table of its own rather than a kind in receivable_status_events: those events belong to a claim
+ * (claim_id NOT NULL, and every reader groups by it to age the claim and count lapses), while the
+ * transport document belongs to the record, which often has no claim yet.
+ *
+ * doc_type and the keyed commitment (inside manifest_json, server/transportDocCommit.ts) are all a
+ * row says about the number; it is never here in readable form. The record's signed details keep
+ * the answer "not_known": this row is layered on top. Nothing is updated or deleted but the Bitcoin
+ * receipt (anchor_json), written through setRecordAnchor (ANCHOR_SPEC transport_doc_event).
+ *
+ * One row per receivable: the unique index is what makes the add happen once, however many
+ * requests race. A later correction event would replace that index.
+ */
+export const CREATE_TRANSPORT_DOC_EVENTS = `
+  CREATE TABLE IF NOT EXISTS receivable_transport_doc_events (
+    id             TEXT NOT NULL PRIMARY KEY,
+    tenant_id      TEXT NOT NULL,
+    receivable_id  TEXT NOT NULL,
+    doc_type       TEXT NOT NULL,
+    manifest_json  TEXT NOT NULL,
+    signature_json TEXT,
+    digest         TEXT NOT NULL,
+    anchor_json    TEXT,
+    created_at     TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'))
+  )
+`;
+export const CREATE_TRANSPORT_DOC_EVENTS_RCV_IDX =
+  `CREATE UNIQUE INDEX IF NOT EXISTS receivable_transport_doc_events_rcv ON receivable_transport_doc_events (receivable_id)`;
+
 /** New tables, in order. They run after the registry's own CREATEs and before any column add. */
 export const RECEIVABLE_TABLE_CREATES: readonly string[] = [
   CREATE_ANCHOR_ATTEMPTS,
@@ -423,4 +454,5 @@ export const RECEIVABLE_TABLE_CREATES: readonly string[] = [
   CREATE_UPDATE_SUMMARY_CLAIMS,
   CREATE_EMAIL_STATEMENTS,
   CREATE_EMAIL_LOG_EPOCHS,
+  CREATE_TRANSPORT_DOC_EVENTS,
 ];

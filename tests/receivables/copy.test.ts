@@ -41,6 +41,7 @@ const COPY_MODULES: Record<string, Record<string, unknown>> = {
 	confirmRetired: confirmRetiredCopy,
 	ownerActions: ownerActionsCopy,
 	publicView: publicViewCopy,
+	transportDoc: transportDocCopy,
 };
 
 /** Every string in a copy value, with its path. null (a "show nothing" slot) is skipped. */
@@ -111,7 +112,7 @@ describe('claim, status pill, withdrawn, duplicate and seen-before copy never re
 	// the pill. The anchor module is left out on purpose ("pending a block" is a Bitcoin block).
 	const CLAIM_BAN = /\b(refus|reject|block|den(y|ied))\w*/i;
 
-	for (const [path, value] of stringsOf(['claim', 'statusPill', 'withdrawn', 'duplicate', 'seenBefore', 'aging', 'notices'])) {
+	for (const [path, value] of stringsOf(['claim', 'statusPill', 'withdrawn', 'duplicate', 'seenBefore', 'aging', 'notices', 'transportDoc'])) {
 		it(path, () => {
 			expect(value.match(CLAIM_BAN)?.[0] ?? null).toBeNull();
 		});
@@ -355,6 +356,8 @@ describe('copy placeholders', () => {
 		// Tier T1: the plan line's figures and the lock's two dates. Figures, dates and the plan's
 		// name only; still no party-name placeholder anywhere.
 		'used', 'limit', 'plan', 'dates',
+		// Transport document added later: the day the number was added.
+		'added',
 	]);
 
 	for (const [path, value] of ALL_STRINGS) {

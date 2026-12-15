@@ -12,7 +12,7 @@
 export const TRANSPORT_DOC_LEGEND = 'Transport document';
 
 /** The hint under the legend. */
-export const TRANSPORT_DOC_HINT = 'Required. The bill of lading, eBL, air waybill or CMR note for the goods on this invoice. With its number, the duplicate check can tell when another invoice cites the same shipment. The record keeps the number only as a keyed hash: you can see what you typed, and another lender can check a number they hold against it, with a yes or no.';
+export const TRANSPORT_DOC_HINT = 'Required. The bill of lading, eBL, air waybill or CMR note for the goods on this invoice. With its number, the duplicate check can tell when another invoice cites the same shipment. The record keeps the number only as a keyed hash: you can see what you typed, and another lender can check a number they hold against it, with a yes or no. If you pick “Not known yet”, you can add the number later, once.';
 
 /** A create with a number when the number cannot be kept as a keyed hash right now. */
 export const TRANSPORT_DOC_UNAVAILABLE = 'The transport document number cannot be recorded right now. Pick “Not known yet”, or try again later.';
@@ -59,3 +59,41 @@ export const TRANSPORT_DOC_RECORD_NOT_ASKED = 'Recorded before this question was
 
 /** The Client Portal's line under the answers: the client's own statement. */
 export const TRANSPORT_DOC_CLIENT_NOTE = 'Your answer is recorded with your invoice, in your name.';
+
+// ── The number added later, once, to a record that said "not known yet" ──
+
+/** How long the number has been missing. {days} is whole UTC days since the record was made. */
+export const TRANSPORT_DOC_AGE_TODAY = 'Transport document not known yet, recorded today.';
+export const TRANSPORT_DOC_AGE_ONE_DAY = 'Transport document not known yet, 1 day.';
+export const TRANSPORT_DOC_AGE_DAYS = 'Transport document not known yet, {days} days.';
+
+/** The record's history once the number is in. */
+export const TRANSPORT_DOC_HISTORY = 'Recorded {recorded} with the transport document not known yet. Number added {added}.';
+/** The same, when a date can't be read. */
+export const TRANSPORT_DOC_HISTORY_UNDATED = 'Recorded with the transport document not known yet. The number was added later.';
+
+/** The form, shown only to the account that recorded the receivable. */
+export const TRANSPORT_DOC_ADD_LEGEND = 'Add the transport document number';
+export const TRANSPORT_DOC_ADD_HINT = 'You can add it once, so check it against the document first: it can’t be changed afterwards. It goes on the record as a signed, dated entry, and the record still shows that the number was not known when you made it. Almstins then runs the duplicate check again and warns you if another record matches.';
+/** The Client Portal's line under the form: the client's own statement. */
+export const TRANSPORT_DOC_ADD_CLIENT_NOTE = 'The number is recorded with your invoice, in your name.';
+export const TRANSPORT_DOC_ADD_BUTTON = 'Add the number';
+export const TRANSPORT_DOC_ADD_BUSY = 'Adding…';
+
+/** After it is added, by what the duplicate check then found. A match, a check that could not run
+ *  and a record with no debtor reference are explained by the flag under this line. */
+export const TRANSPORT_DOC_ADD_DONE = 'Number added.';
+export const TRANSPORT_DOC_ADD_DONE_NO_MATCH = 'Number added. The duplicate check ran again, and no other record at Almstins matches.';
+
+/** Why a number was not added. The route answers with these, and the form shows them. */
+export const TRANSPORT_DOC_ADD_NOT_FOUND = 'None of your own records has that ID. Only the account that recorded a receivable can add its transport document number.';
+export const TRANSPORT_DOC_ADD_INVALID = 'Pick the type and enter the number printed on the transport document.';
+export const TRANSPORT_DOC_ADD_ALREADY = 'This record already has its transport document number.';
+export const TRANSPORT_DOC_ADD_NONE_FINAL = 'This record says there is no transport document. That answer is final.';
+export const TRANSPORT_DOC_ADD_NOT_ASKED = 'This record was made before the transport document question was asked, so a number can’t be added to it.';
+export const TRANSPORT_DOC_ADD_UNAVAILABLE = 'The transport document number can’t be recorded right now. Nothing was saved. Try again later.';
+export const TRANSPORT_DOC_ADD_SESSION = 'Your session ended. Sign in again, then add the number.';
+export const TRANSPORT_DOC_ADD_DEMO = 'The demo account can’t add a number.';
+export const TRANSPORT_DOC_ADD_RATE_LIMITED = 'Too many tries for now. Wait an hour, then try again.';
+export const TRANSPORT_DOC_ADD_FAILED = 'The number was not added. Try again.';
+export const TRANSPORT_DOC_ADD_UNREACHABLE = 'Could not reach the registry. Reload the record to see whether the number was added.';

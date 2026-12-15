@@ -112,9 +112,9 @@ describe('Section 9 says what the browser keeps when you check an address on the
     expect(words).not.toMatch(/\b(safe|secure|protect|block|seguro|segura|proteg|bloque|sûr|sûre|protég|bloqu)\w*/i);
   });
 
-  it('each language is version 1.25, the version in effect (v1.9 to v1.25 leave this item unchanged)', () => {
-    expect(bodies.en).toContain('<strong>Effective Date:</strong> December 15, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.25');
-    expect(bodies.es).toContain('<strong>Fecha de Vigencia:</strong> 15 de diciembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.25');
-    expect(bodies.fr).toContain("<strong>Date d'entrée en vigueur :</strong> 15 décembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.25");
+  it('each language is version 1.26, the version in effect (v1.9 to v1.26 leave this item unchanged)', () => {
+    expect(bodies.en).toContain('<strong>Effective Date:</strong> December 16, 2026 &nbsp;&middot;&nbsp; <strong>Version:</strong> 1.26');
+    expect(bodies.es).toContain('<strong>Fecha de Vigencia:</strong> 16 de diciembre de 2026 &nbsp;&middot;&nbsp; <strong>Versión:</strong> 1.26');
+    expect(bodies.fr).toContain("<strong>Date d'entrée en vigueur :</strong> 16 décembre 2026 &nbsp;&middot;&nbsp; <strong>Version :</strong> 1.26");
   });
 });

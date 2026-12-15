@@ -85,6 +85,7 @@ import {
   CREATE_STATUS_EVENTS_LAPSED_IDX,
   CREATE_STATUS_EVENTS_RCV_IDX,
   CREATE_EMAIL_STATEMENTS_IDX,
+  CREATE_TRANSPORT_DOC_EVENTS_RCV_IDX,
   CREATE_UPDATE_REQUESTS_RCV_IDX,
   DDL_LOCK_TIMEOUT,
   EMAIL_TEMPLATE_COLUMN_ADDS,
@@ -101,9 +102,17 @@ import {
   type NoticeCode,
 } from '@/lib/receivables/acknowledgments';
 import { clampCurrency, fingerprintTuples, type FingerprintInput } from '@/lib/receivables/fingerprintNormalize';
-import { normalizeTransportDoc, readStoredTransportDoc, transportDocAnswerOf, transportDocNumberOf, type StoredTransportDoc, type TransportDocAnswer } from '@/lib/receivables/transportDoc';
-import { checkTransportDocNumber, commitTransportDocNumber, openOwnerCopy, sealOwnerCopy } from '@/lib/receivables/server/transportDocCommit';
-import { TRANSPORT_DOC_UNAVAILABLE } from '@/lib/receivables/copy/transportDoc';
+import {
+  normalizeTransportDoc, readStoredTransportDoc, transportDocAnswerOf, transportDocHasNumber, transportDocNumberOf, transportDocPending, transportDocTypeOf,
+  type StoredTransportDoc, type TransportDocAdded, type TransportDocAnswer, type TransportDocType,
+} from '@/lib/receivables/transportDoc';
+import {
+  checkTransportDocNumber, commitTransportDocNumber, openOwnerCopy, sealOwnerCopy, transportDocCommitAvailable, type CommitFields,
+} from '@/lib/receivables/server/transportDocCommit';
+import {
+  TRANSPORT_DOC_ADD_ALREADY, TRANSPORT_DOC_ADD_INVALID, TRANSPORT_DOC_ADD_NONE_FINAL, TRANSPORT_DOC_ADD_NOT_ASKED,
+  TRANSPORT_DOC_ADD_NOT_FOUND, TRANSPORT_DOC_ADD_UNAVAILABLE, TRANSPORT_DOC_UNAVAILABLE,
+} from '@/lib/receivables/copy/transportDoc';
 import { computeFingerprints, fingerprintKid, type Fingerprints } from '@/lib/receivables/server/fingerprint';
 import {
   claimRaisesDuplicate,
@@ -306,6 +315,9 @@ export interface ReceivableStatus {
   paymentMethod: string | null;
   /** The extended paperwork fields, when the record carries them. */
   details: ReceivableDetails | null;
+  /** The transport document number the owner added after recording "not known yet", as its type and
+   *  date (never the number); null when none was added. details keep the original answer. */
+  transportDocAdded: TransportDocAdded | null;
   /** How many documents are attached and still held. A count, never the files or names:
    *  a second financier needs to know whether paperwork exists, not what it says. */
   documentCount: number;
@@ -743,6 +755,7 @@ async function runEnsureReceivablesTables(): Promise<void> {
   await db.execute({ sql: CREATE_STATUS_EVENTS_LAPSED_IDX, args: [] });
   await db.execute({ sql: CREATE_UPDATE_REQUESTS_RCV_IDX, args: [] });
   await db.execute({ sql: CREATE_EMAIL_STATEMENTS_IDX, args: [] });
+  await db.execute({ sql: CREATE_TRANSPORT_DOC_EVENTS_RCV_IDX, args: [] });
   // Each column add runs under DDL_LOCK_TIMEOUT (see schema.ts). The first add that waits out the
   // timeout ends the list for this run: every later add would queue behind the same lock for
   // another three seconds while holding up that table's reads. The skipped adds are retried a
@@ -1022,7 +1035,7 @@ export async function createReceivable(
   // are never looked up here: that account gets a record of its own, and the duplicate check
   // below warns it, as for any other match.
   const existing = await db.execute({
-    sql: `SELECT id, digest, signature_json${withDeleted ? ', deleted_at' : ''}${withFp ? ', fingerprint_kid' : ''} FROM receivables
+    sql: `SELECT id, digest, signature_json${withDeleted ? ', deleted_at' : ''}${withFp ? ', fingerprint_kid, transport_doc_owner' : ''} FROM receivables
            WHERE tenant_id = ? AND (id = ?${withContentKey ? ' OR content_key = ?' : ''})
            ORDER BY ${withDeleted ? '(deleted_at IS NULL) DESC, ' : ''}created_at DESC LIMIT 1`,
     args: withContentKey ? [tenantId, contentKey, contentKey] : [tenantId, contentKey],
@@ -1043,6 +1056,10 @@ export async function createReceivable(
       });
       restored = back.rowsAffected > 0;
     }
+    // A number added after the record was made is on the row, not in this form, which still says
+    // "not known yet": read it back, or the refresh below would clear the shipment key and the
+    // answer would leave the shipment out.
+    if (withFp && docNumber === null) fpInput.transportDocNumber = openOwnerCopy(row.transport_doc_owner);
     // A repeat or a restore of a row fingerprinted under an older key (or never): store the current
     // fingerprints now rather than waiting for the backfill.
     if (withFp) await refreshFingerprints(id, tenantId, fpInput, row.fingerprint_kid);
@@ -1539,7 +1556,9 @@ async function duplicateCheckForRow(row: ReceivableRow, viewerTenantId?: string 
   // The shipment key needs the number, which only the owner's encrypted copy holds. Read here, for
   // this comparison only; it never joins the row the rest of the module passes around.
   let owner: unknown = null;
-  if (fingerprintColumnsReady && transportDocAnswerOf(parseDetails(row.details_json)) === 'number') {
+  // "not_known" is read too: its owner may have added the number since (addTransportDocLater).
+  const answer = transportDocAnswerOf(parseDetails(row.details_json));
+  if (fingerprintColumnsReady && (answer === 'number' || answer === 'not_known')) {
     try {
       const r = await db.execute({ sql: `SELECT transport_doc_owner FROM receivables WHERE id = ? LIMIT 1`, args: [row.id] });
       owner = (r.rows[0] as any)?.transport_doc_owner ?? null;
@@ -1943,9 +1962,10 @@ export type TransportDocCheckResult =
 
 /**
  * Whether a transport document number someone holds is the one committed in a record: a yes or a
- * no, never the number. "no_number" when the record's answer is not a number (or it predates the
- * question); "unavailable" when the commitment's key is neither current nor retired. Withdrawn
- * records answer too, like the public check.
+ * no, never the number. A number the owner added later counts: its commitment is on the added event.
+ * "no_number" when the record has none (it answered "none", or "not known yet" with nothing added
+ * since, or it predates the question); "unavailable" when the commitment's key is neither current
+ * nor retired. Withdrawn records answer too, like the public check.
  */
 export async function checkReceivableTransportDoc(receivableId: string, number: unknown): Promise<TransportDocCheckResult> {
   await ensureReceivablesTables();
@@ -1954,11 +1974,11 @@ export async function checkReceivableTransportDoc(receivableId: string, number: 
   const rcv = await getReceivableRow(String(receivableId || '').trim(), { includeDeleted: true });
   if (!rcv) return { ok: false, error: 'not_found' };
   const stored = readStoredTransportDoc(parseDetails(rcv.details_json)?.transportDoc);
-  if (!stored || stored.answer !== 'number') return { ok: false, error: 'no_number' };
-  const match = checkTransportDocNumber(
-    { supplier: rcv.supplier, buyer: rcv.buyer, invoiceNo: rcv.invoice_no, face: rcv.face, currency: rcv.currency, isTest: rcv.is_test },
-    stored.commitment, typed,
-  );
+  const commitment = stored?.answer === 'number' ? stored.commitment
+    : stored?.answer === 'not_known' ? await addedTransportDocCommitment(rcv.id)
+    : null;
+  if (!commitment) return { ok: false, error: 'no_number' };
+  const match = checkTransportDocNumber(commitFieldsOf(rcv), commitment, typed);
   return match === null ? { ok: false, error: 'unavailable' } : { ok: true, match };
 }
 
@@ -2068,6 +2088,8 @@ async function readReceivableStatus(receivableId: string, now: Date = new Date()
   // keeps the deal 'financed' rather than reading as 'released'.
   const rawActive = claims.filter((c) => c.status === 'active').reduce((s, c) => s + c.amount, 0);
   const lifecycle = lifecycleOf({ settled, claimed: rawActive, hadClaims: claims.length > 0 });
+  const details = parseDetails(rcv.details_json);
+  const transportDocAdded = transportDocAnswerOf(details) === 'not_known' ? await readTransportDocAdded(rcv.id) : null;
   // No viewer, so no own matches. The status carries only the public part.
   const { check: duplicate } = await duplicateCheckForRow(rcv, undefined, now);
 
@@ -2077,7 +2099,8 @@ async function readReceivableStatus(receivableId: string, now: Date = new Date()
     face: rcv.face, currency: rcv.currency, terms: rcv.terms,
     dueDate: rcv.due_date, acknowledgedAt: rcv.acknowledged_at,
     rtype: rcv.rtype, paymentMethod: rcv.payment_method,
-    details: parseDetails(rcv.details_json),
+    details,
+    transportDocAdded,
     documentCount: docCount,
     requestCount: reqCount,
     isTest: rcv.is_test === true,
@@ -2147,7 +2170,7 @@ export type ReverifyResult =
  * whether the match is recorded as financed and when it matched on the debtor's reference alone;
  * otherwise a match reads only as a match.
  */
-function duplicateReverifyCheck(dup: DuplicateCheck, detailed: boolean, details?: ReceivableDetails | null): ReverifyCheck {
+function duplicateReverifyCheck(dup: DuplicateCheck, detailed: boolean, details: ReceivableDetails | null, added: TransportDocAdded | null): ReverifyCheck {
   const row = (state: ReverifyState, detail: string): ReverifyCheck => ({ key: 'duplicate', label: DUPLICATE_CHECK_LABEL, state, detail });
   if (dup.state === 'unavailable') return row('warn', DUPLICATE_DETAIL_UNAVAILABLE);
   if (dup.state === 'possible_duplicate') {
@@ -2158,9 +2181,9 @@ function duplicateReverifyCheck(dup: DuplicateCheck, detailed: boolean, details?
     return row('warn', dup.basis === 'debtor_reference_only' ? `${lead} ${DUPLICATE_DETAIL_REFERENCE_ONLY}` : lead);
   }
   if (!dup.hasDebtorReference) return row('warn', DUPLICATE_DETAIL_NO_REFERENCE);
-  // The transport document was not known at intake, so the shipment could not be compared.
-  if (transportDocAnswerOf(details) === 'not_known') return row('warn', DUPLICATE_DETAIL_SHIPMENT_NOT_KNOWN);
-  return row('pass', transportDocAnswerOf(details) === 'number' ? DUPLICATE_DETAIL_PASS_WITH_SHIPMENT : DUPLICATE_DETAIL_PASS);
+  // Not known at intake and not added since, so the shipment could not be compared.
+  if (transportDocPending(details, added)) return row('warn', DUPLICATE_DETAIL_SHIPMENT_NOT_KNOWN);
+  return row('pass', transportDocHasNumber(details, added) ? DUPLICATE_DETAIL_PASS_WITH_SHIPMENT : DUPLICATE_DETAIL_PASS);
 }
 
 /**
@@ -2248,8 +2271,8 @@ export async function reverifyReceivable(
   // 2b. Duplicate check (S3) — does another record at Almstins match this invoice? Recomputed now
   //    from the record's own fields (see duplicateReverifyCheck). The plain row goes into the
   //    stored re-verification; a verified caller's answer carries the detailed one.
-  const storedDuplicate = duplicateReverifyCheck(read.duplicate, false, status.details);
-  const answeredDuplicate = duplicateReverifyCheck(read.duplicate, opts.verifiedViewer === true, status.details);
+  const storedDuplicate = duplicateReverifyCheck(read.duplicate, false, status.details, status.transportDocAdded);
+  const answeredDuplicate = duplicateReverifyCheck(read.duplicate, opts.verifiedViewer === true, status.details, status.transportDocAdded);
   checks.push(storedDuplicate);
 
   // 3. Debtor acknowledgment — a buyer attestation is what turns one firm's word into a debt the
@@ -2640,6 +2663,142 @@ export async function markUnpaid(
   return { ...written, ...(note ? { note } : {}) };
 }
 
+// ── Transport document added later (approved 2026-12-15) ─────────────────────
+//
+// A record made before the shipping papers arrived says "not known yet", and that answer is signed.
+// Its owner can add the number once, when the papers come: a dated, signed, append-only event
+// (receivable_transport_doc_events) with the type and the keyed commitment, the extension pattern
+// at the level of the record. The signed details are never rewritten, so the record still shows
+// what was known on the day it was made. The owner is whoever recorded it: a lender on the desk, a
+// client on the Client Portal. Nobody else can add one, and they read not_found, as for settling.
+//
+// Nobody is notified, because nobody is told when a new record matches theirs either: a match shows
+// on the matching owners' own books and records the next time they are read.
+
+export type AddTransportDocResult =
+  | {
+      ok: true; eventId: string; digest: string; signed: boolean; at: string; type: TransportDocType;
+      /** The check rerun with the number in place, the same answer a create gives. */
+      duplicateCheck: DuplicateCheck; ownMatches?: OwnMatch[];
+    }
+  | {
+      ok: false;
+      error: 'not_found' | 'invalid' | 'already_added' | 'answered_none' | 'not_asked' | 'transport_doc_unavailable';
+      message: string;
+    }
+  | WithdrawnError;
+
+/** The fields a record's transport document commitment is bound to, from its stored row. */
+function commitFieldsOf(rcv: ReceivableRow): CommitFields {
+  return { supplier: rcv.supplier, buyer: rcv.buyer, invoiceNo: rcv.invoice_no, face: rcv.face, currency: rcv.currency, isTest: rcv.is_test };
+}
+
+/** The added number as every reader of the record sees it: its type and date, never the number. */
+async function readTransportDocAdded(receivableId: string): Promise<TransportDocAdded | null> {
+  const r = await db.execute({
+    sql: `SELECT id, doc_type, signature_json, anchor_json, created_at FROM receivable_transport_doc_events WHERE receivable_id = ? LIMIT 1`,
+    args: [receivableId],
+  });
+  const row = r.rows[0] as any;
+  if (!row) return null;
+  return {
+    id: String(row.id), type: transportDocTypeOf(row.doc_type) ?? 'other', date: String(row.created_at),
+    signed: !!row.signature_json, anchored: !!row.anchor_json, anchoredAt: anchoredAtOf(row.anchor_json),
+  };
+}
+
+/** The added number's keyed commitment, from its signed event, for the yes-or-no check only. */
+async function addedTransportDocCommitment(receivableId: string): Promise<{ kid: string; mac: string } | null> {
+  const r = await db.execute({
+    sql: `SELECT manifest_json FROM receivable_transport_doc_events WHERE receivable_id = ? LIMIT 1`,
+    args: [receivableId],
+  });
+  if (!r.rows.length) return null;
+  try {
+    const m = JSON.parse(String((r.rows[0] as any).manifest_json));
+    const stored = readStoredTransportDoc({ answer: 'number', type: m?.type, commitment: m?.commitment });
+    return stored?.answer === 'number' ? stored.commitment : null;
+  } catch { return null; }
+}
+
+/**
+ * Add the transport document number to a record its owner recorded as "not known yet". Once:
+ * "none" is final, a number already there (given at the start, or added) is not replaced, and a
+ * record from before the question has no answer to complete. Everything lands in one transaction:
+ * the signed event, the owner's encrypted copy and the fingerprints (all of them, under the current
+ * key, so a backfill of an older row has nothing left to overwrite). Then the duplicate check runs
+ * again and its answer is returned; a match is a warning and the number stays recorded.
+ *
+ * Fails closed like a create: with no commitment key, no encryption key or unconfirmed columns,
+ * nothing is written. The number is never logged and never in the answer.
+ */
+export async function addTransportDocLater(
+  tenantId: string,
+  receivableId: string,
+  input: { type: unknown; number: unknown },
+  now: Date = new Date(),
+): Promise<AddTransportDocResult> {
+  await ensureReceivablesTables();
+  const refuse = (error: Exclude<Extract<AddTransportDocResult, { ok: false }>['error'], 'withdrawn'>, message: string) =>
+    ({ ok: false as const, error, message });
+  const rcv = await getReceivableRow(String(receivableId || '').trim(), { includeDeleted: true });
+  if (!rcv || rcv.tenant_id !== tenantId) return refuse('not_found', TRANSPORT_DOC_ADD_NOT_FOUND);
+  if (rcv.deleted_at != null) return withdrawnResult(rcv.deleted_at);
+
+  const answer = transportDocAnswerOf(parseDetails(rcv.details_json));
+  if (answer === null) return refuse('not_asked', TRANSPORT_DOC_ADD_NOT_ASKED);
+  if (answer === 'none') return refuse('answered_none', TRANSPORT_DOC_ADD_NONE_FINAL);
+  if (answer === 'number' || await readTransportDocAdded(rcv.id)) return refuse('already_added', TRANSPORT_DOC_ADD_ALREADY);
+
+  const doc = normalizeTransportDoc({ answer: 'number', type: input.type, number: input.number });
+  if (doc?.answer !== 'number') return refuse('invalid', TRANSPORT_DOC_ADD_INVALID);
+  if (!fingerprintColumnsReady || !transportDocCommitAvailable()) return refuse('transport_doc_unavailable', TRANSPORT_DOC_ADD_UNAVAILABLE);
+  // The keys are there, so no commitment means nothing is left of the number once normalized.
+  const commitment = commitTransportDocNumber(commitFieldsOf(rcv), doc.number);
+  if (!commitment) return refuse('invalid', TRANSPORT_DOC_ADD_INVALID);
+  const ownerCopy = sealOwnerCopy(doc.number);
+  const fpInput: FingerprintInput = { ...fingerprintInputFromRow(rcv), transportDocNumber: doc.number };
+  const fp = computeFingerprints(fpInput);
+  if (!ownerCopy || !fp) return refuse('transport_doc_unavailable', TRANSPORT_DOC_ADD_UNAVAILABLE);
+
+  const recordedAt = now.toISOString().replace('T', ' ').slice(0, 19);
+  const manifest = {
+    v: 1, kind: 'transport_doc_added', receivableId: rcv.id, addedBy: 'record_owner',
+    type: doc.type, commitment, date: recordedAt.slice(0, 10),
+  };
+  const { signature, digest } = sign(manifest);
+  const eventId = randomUUID();
+  // The unique index on receivable_id decides a race: the second insert waits for the first, then
+  // does nothing, and its update finds the owner copy already there.
+  const [inserted] = await db.batch([
+    {
+      sql: `INSERT INTO receivable_transport_doc_events
+              (id, tenant_id, receivable_id, doc_type, manifest_json, signature_json, digest, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (receivable_id) DO NOTHING`,
+      args: [
+        eventId, tenantId, rcv.id, doc.type, JSON.stringify(manifest),
+        signature ? JSON.stringify(signature) : null, digest, recordedAt,
+      ],
+    },
+    {
+      sql: `UPDATE receivables SET transport_doc_owner = ?, fingerprint_ref = ?, fingerprint_inv = ?, fingerprint_doc = ?, fingerprint_kid = ?
+            WHERE id = ? AND tenant_id = ? AND transport_doc_owner IS NULL`,
+      args: [ownerCopy, fp.ref, fp.inv, fp.doc, fp.kid, rcv.id, tenantId],
+    },
+  ], 'write');
+  if (!Number(inserted?.rowsAffected ?? 0)) return refuse('already_added', TRANSPORT_DOC_ADD_ALREADY);
+
+  // A lender with a claim on the record sees the change in their book; the owner just made it.
+  await touchReceivable(rcv.id);
+  await markReceivableSeen(tenantId, rcv.id);
+  const dup = await duplicateCheckFor(fpInput, rcv.id, tenantId, now);
+  return {
+    ok: true, eventId, digest, signed: !!signature, at: recordedAt, type: doc.type,
+    duplicateCheck: dup.check,
+    ...(dup.ownMatches.length ? { ownMatches: dup.ownMatches } : {}),
+  };
+}
+
 /** One of the claim owner's own status events, reasons included — the signed-in tier of D3. */
 export interface OwnStatusEvent {
   id: string;
@@ -3019,6 +3178,9 @@ export interface ReceivableSummary {
    *  is unavailable. The list route sends it only to a verified account (it tells which details
    *  matched), and any other account sees possibleDuplicate alone. */
   sameShipment: boolean | null;
+  /** True when the record still says "transport document not known yet" and no number was added
+   *  since. The book shows how long that has been, counted from createdAt. */
+  transportDocPending: boolean;
 }
 
 /** The receivables this tenant created, PLUS any receivable someone else created that this
@@ -3038,7 +3200,7 @@ export async function listReceivables(tenantId: string): Promise<ReceivableSumma
   const r = await db.execute(withDeleted
     ? {
         sql: `SELECT r.id, r.supplier, r.buyer, r.invoice_no, r.face, r.currency, r.settled_at,
-                     r.created_at, r.is_test, r.deleted_at,
+                     r.created_at, r.is_test, r.details_json, r.deleted_at,
                      COALESCE(r.updated_at, r.created_at) AS last_activity,
                      s.seen_at AS seen_at,
                      (r.tenant_id = ?) AS mine
@@ -3052,7 +3214,7 @@ export async function listReceivables(tenantId: string): Promise<ReceivableSumma
       }
     : {
         sql: `SELECT r.id, r.supplier, r.buyer, r.invoice_no, r.face, r.currency, r.settled_at,
-                     r.created_at, r.is_test,
+                     r.created_at, r.is_test, r.details_json,
                      COALESCE(r.updated_at, r.created_at) AS last_activity,
                      s.seen_at AS seen_at,
                      (r.tenant_id = ?) AS mine
@@ -3064,6 +3226,7 @@ export async function listReceivables(tenantId: string): Promise<ReceivableSumma
               LIMIT 200`,
         args: [tenantId, tenantId, tenantId, tenantId],
       });
+  const pendingDocs = await pendingTransportDocIds(r.rows as any[]);
   const matched = await matchedReceivableIds((r.rows as any[]).map((row) => String(row.id)));
   return (r.rows as any[]).map((row) => {
     const lastActivity = String(row.last_activity ?? row.created_at);
@@ -3084,8 +3247,22 @@ export async function listReceivables(tenantId: string): Promise<ReceivableSumma
       relation: mine ? 'owner' as const : 'claimant' as const,
       possibleDuplicate: matched ? matched.has(String(row.id)) : null,
       sameShipment: matched ? matched.get(String(row.id)) === false : null,
+      transportDocPending: pendingDocs.has(String(row.id)),
     };
   });
+}
+
+/** Which of these listed rows still wait for a transport document number: recorded "not known yet",
+ *  with no number added since. The rows come from the tenant's own listing. */
+async function pendingTransportDocIds(rows: any[]): Promise<Set<string>> {
+  const ids = rows.filter((row) => transportDocAnswerOf(parseDetails(row.details_json)) === 'not_known').map((row) => String(row.id));
+  if (!ids.length) return new Set();
+  const r = await db.execute({
+    sql: `SELECT receivable_id FROM receivable_transport_doc_events WHERE receivable_id IN (${ids.map(() => '?').join(', ')})`,
+    args: ids,
+  });
+  const added = new Set((r.rows as any[]).map((row) => String(row.receivable_id)));
+  return new Set(ids.filter((id) => !added.has(id)));
 }
 
 /**
@@ -3506,6 +3683,15 @@ export async function listOwnProofRecords(tenantId: string, receivableId: string
   });
   for (const e of events.rows as any[]) {
     out.push({ kind: 'status_event', id: String(e.id), at: str(e.created_at), detail: { event: str(e.kind) } });
+  }
+
+  const docAdds = await db.execute({
+    sql: `SELECT id, doc_type, created_at FROM receivable_transport_doc_events
+           WHERE receivable_id = ? AND tenant_id = ? ORDER BY created_at`,
+    args: [rid, tenantId],
+  });
+  for (const e of docAdds.rows as any[]) {
+    out.push({ kind: 'transport_doc_event', id: String(e.id), at: str(e.created_at), detail: { type: str(e.doc_type) } });
   }
 
   const checks = await db.execute({

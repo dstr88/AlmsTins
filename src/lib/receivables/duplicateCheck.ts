@@ -112,6 +112,15 @@ export function stateOnly(check: DuplicateCheck): { state: DuplicateState } {
 	return { state: check.state };
 }
 
+/** A write's answer with the duplicate facts an account may see: everything (with its own matching
+ *  records) when verified, the state alone otherwise. Shared by the create and by adding a transport
+ *  document number later, so the two can never differ in what they tell. */
+export function tieredDuplicateAnswer<T extends { duplicateCheck: DuplicateCheck; ownMatches?: unknown }>(result: T, verified: boolean) {
+	if (verified) return result;
+	const { ownMatches: _own, duplicateCheck, ...rest } = result;
+	return { ...rest, duplicateCheck: stateOnly(duplicateCheck) };
+}
+
 /**
  * What the public check (the lookup by receivable ID, open to anyone holding it) carries: the state
  * and whether this record itself has a debtor reference (already public there, in its details).
