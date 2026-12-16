@@ -54,9 +54,9 @@ describe('the label card for a wallet address', () => {
     expect(text(html)).toContain('Verified ✓');
     expect(html).toContain('Listed on joescoffee.com');
     expect(html).toContain(L.meanings.verified);
-    expect(html).toContain('Claimed since 2026-09-01');
-    expect(html).toContain('Last tested 2026-11-03');
-    expect(html).toContain('On joescoffee.com since 2026-10-01');
+    expect(text(html)).toContain('Claimed since 2026-09-01');
+    expect(text(html)).toContain('Last tested 2026-11-03');
+    expect(text(html)).toContain('On joescoffee.com since 2026-10-01');
     expect(html).not.toContain(SQUAT);
   });
 
@@ -66,7 +66,7 @@ describe('the label card for a wallet address', () => {
     expect(text(html)).toContain('Listed ≡');
     expect(html).toContain('Listed on joescoffee.com');
     expect(html).toContain('Wallet not tested');
-    expect(html).toContain('On joescoffee.com since 2026-10-01');
+    expect(text(html)).toContain('On joescoffee.com since 2026-10-01');
     expect(html).not.toMatch(/Claimed since|Last tested/);
   });
 
@@ -75,8 +75,8 @@ describe('the label card for a wallet address', () => {
     expect(html).toContain('vl-card--claimed');
     expect(text(html)).toContain('Claimed ◑');
     expect(html).toContain(L.meanings.claimed);
-    expect(html).toContain('Claimed since 2026-09-01');
-    expect(html).toContain('Last tested 2026-11-03');
+    expect(text(html)).toContain('Claimed since 2026-09-01');
+    expect(text(html)).toContain('Last tested 2026-11-03');
     expect(html).not.toContain(SQUAT);
     expect(html).not.toContain('coinbase.com');
     expect(html).not.toMatch(/verified Almstins member/i);
@@ -104,7 +104,7 @@ describe('the label card for a wallet address', () => {
     const html = walletCard(onSite('verified', { domain: 'acme.com', label: 'Acme', provingDomain: 'shop.acme.com' }), 'clean');
     expect(html).not.toContain('Listed by Acme on acme.com');
     expect(html).toContain('Acme. The same account proved it controls acme.com.');
-    expect(html).toContain('On shop.acme.com since 2026-10-01');
+    expect(text(html)).toContain('On shop.acme.com since 2026-10-01');
   });
 
   it('Disputed: nobody named, no date', () => {

@@ -28,6 +28,7 @@
   font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary); font-variant-numeric: tabular-nums;
 }
 .vl-dates li { margin: 0; overflow-wrap: anywhere; }
+.vl-dates__day { white-space: nowrap; }
 
 .vl-key {
   margin: 0 0 1.25rem; padding: 0.95rem 1.1rem; border-radius: 12px;

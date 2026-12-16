@@ -189,7 +189,7 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   return (
     <main className="vs">
       <h1 className="vs__title">Verify before you pay</h1>
-      <p className="vs__sub">Scan or paste the address from a sign, QR, or checkout. We confirm whether it’s a verified Almstins destination and screen it for scams — no account needed.</p>
+      <p className="vs__sub">Scan or paste the address from a sign, QR, or checkout. We show who stands behind it, if anyone has proven it with Almstins, and screen it for scams. No account needed.</p>
 
       <form className="vs__row" onSubmit={(e) => { e.preventDefault(); void check(); }}>
         <input ref={fieldRef} className="vs__input" value={value} onChange={(e) => setValue(e.target.value)}
@@ -218,7 +218,7 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
       {/* The key is about wallet addresses, so it steps aside for a payment link or code. */}
       {!(done && noun !== 'address') && <VerifyLabelKey lang={lang} />}
 
-      <p className="vs__foot">This confirms whether an address is a verified destination and screens it for known scams. It is not financial advice — always confirm the recipient yourself.</p>
+      <p className="vs__foot">This shows who stands behind an address and screens it for known scams. It is not financial advice, so always confirm the recipient yourself.</p>
     </main>
   );
 }

@@ -872,13 +872,13 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
         {!isDemo && (
           <button className="vd-row__del" onClick={del} disabled={busy} aria-label={t.removeAria}>✕</button>
         )}
+        {wallet && label && (
+          <WalletDates
+            label={label} claimedSince={wallet.claimedSince} lastTestedAt={wallet.lastTestedAt} lang={t.lang} className="vd-row__dates"
+            website={wallet.domain ? { domain: wallet.domain, since: wallet.listedSince } : null}
+          />
+        )}
       </div>
-      {wallet && label && (
-        <WalletDates
-          label={label} claimedSince={wallet.claimedSince} lastTestedAt={wallet.lastTestedAt} lang={t.lang} className="vd-row__dates"
-          website={wallet.domain ? { domain: wallet.domain, since: wallet.listedSince } : null}
-        />
-      )}
       {proving && canProve && (
         isDemo
           ? <div className="vd-prove"><p className="vd-prove__hint">{t.demoProveNote}</p></div>

@@ -112,7 +112,7 @@
 .vd-badge--proven { color: var(--gain); background: var(--gain-bg); border: 1px solid var(--gain-border); }
 .vd-badge--lapsed, .vd-badge--revoked { color: var(--loss); background: var(--loss-bg); border: 1px solid var(--loss-border); }
 .vd-row__badge { margin-left: auto; }
-.vl-dates.vd-row__dates { margin: 0; padding: 0 1rem 0.7rem; }
+.vl-dates.vd-row__dates { flex: 1 0 100%; margin: 0; }
 .vd-sec .vl-key { margin: 0.75rem 0 0; }
 .vd-row__del {
   background: none; border: none; color: var(--text-muted); cursor: pointer;

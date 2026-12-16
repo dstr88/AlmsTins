@@ -20,15 +20,20 @@ export function WalletDates({ label, claimedSince, lastTestedAt, website, lang =
   className?: string;
 }) {
   const t = verifyLabelsCopy[lang];
+  const dated = (key: string, template: string, stamp: string | null | undefined, slots: Record<string, string> = {}) =>
+    (stamp ? [{ key, template: fillTemplate(template, slots), date: day(stamp) }] : []);
   const lines = [
-    claimedSince && fillTemplate(t.claimedSince, { date: day(claimedSince) }),
-    label === 'listed' ? t.notTested : lastTestedAt && fillTemplate(t.lastTested, { date: day(lastTestedAt) }),
-    website?.since && fillTemplate(t.onWebsiteSince, { domain: website.domain, date: day(website.since) }),
-  ].filter((line): line is string => !!line);
+    ...dated('claimed', t.claimedSince, claimedSince),
+    ...(label === 'listed' ? [{ key: 'tested', template: t.notTested, date: '' }] : dated('tested', t.lastTested, lastTestedAt)),
+    ...dated('website', t.onWebsiteSince, website?.since, { domain: website?.domain ?? '' }),
+  ];
   if (!lines.length) return null;
   return (
     <ul className={`vl-dates${className ? ` ${className}` : ''}`}>
-      {lines.map((line) => <li key={line}>{line}</li>)}
+      {lines.map(({ key, template, date }) => {
+        const [before, after] = template.split('{date}');
+        return <li key={key}>{before}{date && <span className="vl-dates__day">{date}</span>}{after}</li>;
+      })}
     </ul>
   );
 }
