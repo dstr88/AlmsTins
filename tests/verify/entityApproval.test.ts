@@ -366,7 +366,7 @@ describe.each([
     expect(mem.mirror.map((m) => m.address)).toEqual([LIST_ADDR]);
 
     const hit = await lookupVerifiedAddress(LIST_ADDR);
-    expect(hit).toMatchObject({ source: 'entity', level: 'verified', domain: 'platform.example' });
+    expect(hit).toMatchObject({ source: 'entity', level: 'listed', domain: 'platform.example' });
     expect(JSON.stringify(hit)).not.toContain(tenant); // never exposes the tenant
   });
 });

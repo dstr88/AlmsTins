@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -74,7 +75,7 @@ const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(2)> & \'quo
 const FREE: PlanSummary = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 1 } };
 const UNLIMITED: PlanSummary = { plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, wallets: null }, use: { bots: 4, addresses: 17, wallets: 6 } };
 const readout = (over: Partial<TrustReadout> = {}): TrustReadout => ({
-  v: 1, checkedAt: '2026-10-17T09:30:00.000Z', result: 'pass', hits: [], limits: [], sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, communityReports: null, ...over,
+  v: 1, checkedAt: '2026-10-17T09:30:00.000Z', result: 'pass', hits: [], limits: [], sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, tested: null, communityReports: null, ...over,
 });
 const dest = (n: number, over: Partial<Destination> = {}): Destination => ({
   id: `d${n}`, tinId: 'tin-1', chain: 'ethereum', address: addr(n), label: `Label ${n}`, trustStatus: 'trusted', trustCheckedAt: '2026-10-17 09:30:00', trust: readout(), createdAt: '2026-10-01 00:00:00', ...over,
@@ -273,9 +274,9 @@ describe('one agent', () => {
     expect(t).toContain('1 of 5 wallets used on this account');
   });
 
-  it('gives every control a label, every class to Agentics, and every link a real destination', () => {
+  it('gives every control a label, every class to Agentics or the shared label key, and every link a real destination', () => {
     expect(unlabelled(html)).toEqual([]);
-    for (const c of classes(html)) expect(c, c).toMatch(/^ag-/);
+    for (const c of classes(html)) expect(c, c).toMatch(/^(ag|vl)-/);
     for (const h of hrefs(html)) {
       expect(h, h).toMatch(/^(\/dashboard\/agentics|\/dashboard\/agentics\/wallets|\/verify\/agent-keys|\/verify-record|https:\/\/(etherscan\.io|polygonscan\.com|snowtrace\.io)\/tx\/0x[0-9a-f]{64})$/);
     }
@@ -400,7 +401,7 @@ describe('the registry', () => {
     const t = textOf(open);
     expect(t).toContain('Sanctions lists Flagged');
     expect(t).toContain('Security screening Could not run');
-    expect(t).toContain('Verify registry Proven by a domain proof on pay.example.test');
+    expect(t).toContain('Verify registry pay.example.test listed this address when it was last checked.');
     expect(t).toContain('On a sanctions list');
     expect(t).toContain('Mixer activity');
     expect(t).toContain('3 community scam reports on file. Shown for context; it is not part of the result.');
@@ -413,10 +414,17 @@ describe('the registry', () => {
   });
 
   it('words every way a check can come back, and a hit it has no words for as a plain hit', () => {
-    for (const verify of ['proven', 'claimed', 'unknown', 'unavailable'] as const) {
-      const t = textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout({ verify, provenBy: verify === 'proven' ? 'a.example.test' : null }) } })));
-      expect(t).toMatch(/Verify registry [A-Z]/);
-    }
+    const said = (over: Parameters<typeof readout>[0]) => textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout(over) } })));
+    const { names, meanings } = verifyLabelsCopy.en;
+    const provenBy = 'a.example.test';
+    expect(said({ verify: 'proven', provenBy, tested: true })).toContain(`Verify registry ${names.verified}: ${meanings.verified} Listed on ${provenBy}.`);
+    expect(said({ verify: 'proven', provenBy, tested: false })).toContain(`Verify registry ${names.listed}: ${meanings.listed} Listed on ${provenBy}.`);
+    expect(said({ verify: 'claimed', provenBy: null })).toContain(`Verify registry ${names.claimed}: ${meanings.claimed}`);
+    expect(said({ verify: 'disputed', provenBy: null })).toContain(`Verify registry ${names.disputed}: ${meanings.disputed}`);
+    expect(said({ verify: 'unknown', provenBy: null })).toContain(`Verify registry ${names.none}: ${meanings.none}`);
+    expect(said({ verify: 'unavailable', provenBy: null })).toContain('Verify registry Could not run');
+    // A readout stored before the two were told apart says only what that check established.
+    expect(said({ verify: 'proven', provenBy })).toContain(`Verify registry ${provenBy} listed this address when it was last checked.`);
     const odd = textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout({ hits: ['something new' as never] }) } })));
     expect(odd).toContain('Flagged');
     expect(odd).not.toContain('something new');

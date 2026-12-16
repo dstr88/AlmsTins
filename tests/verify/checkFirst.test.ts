@@ -5,6 +5,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { copy, type VerifyCopy } from '../../src/i18n/verify';
 import { verifyScanCopy } from '../../src/i18n/verifyScan';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
+import { VERIFY_LABEL_MARKS, type VerifyLabel } from '../../src/lib/verifyLabels';
 import { en as dashEn, getVerifyDashboard } from '../../src/i18n/dashboard/verify';
 import { verifyWelcomeLocales } from '../../src/i18n/emails/verifyWelcome';
 import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
@@ -51,7 +53,7 @@ const LINK = 'https://buy.example.com/test_made_up_123';
 const PIX = '00020126580014br.gov.bcb.pix0136made-up-key-for-a-test5204000053039865802BR6304ABCD';
 
 const lookup = (over: Partial<ScanLookup> = {}): ScanLookup => ({
-  verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null, ...over,
+  verified: false, level: null, since: null, claimedSince: null, lastTestedAt: null, source: null, domain: null, provingDomain: null, label: null, ...over,
 });
 const result = (over: Partial<ScanCheckResult> = {}): ScanCheckResult => ({
   lookup: lookup(), lookupAnswered: true, safety: 'clean', goplus: false, ...over,
@@ -61,7 +63,10 @@ const VERIFIED = lookup({
   verified: true, level: 'verified', since: '2026-09-01', source: 'merchant',
   domain: 'acme-coffee.example', provingDomain: 'acme-coffee.example',
 });
+const LISTED = lookup({ ...VERIFIED, level: 'listed' });
 const DISPUTED = lookup({ level: 'disputed' });
+/** A label as the card prints it: the word and its mark. */
+const badge = (label: VerifyLabel, lang: Lang = 'en') => `${verifyLabelsCopy[lang].names[label]} ${VERIFY_LABEL_MARKS[label]}`;
 
 let Result: (p: any) => React.ReactElement;
 let Field: (p: any) => React.ReactElement;
@@ -79,7 +84,7 @@ beforeAll(async () => {
 /** The answer a visitor sees for a finished check, as markup. */
 const answer = (checked: string, res: ScanCheckResult, lang: Lang = 'en') =>
   renderToStaticMarkup(React.createElement(Result, {
-    answer: { checked, result: res }, t: T[lang], scan: verifyScanCopy[lang], onProve: () => {},
+    answer: { checked, result: res }, t: T[lang], scan: verifyScanCopy[lang], lang, onProve: () => {},
   }));
 /** Text as a person reads it: tags dropped, entities decoded. */
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ')
@@ -131,11 +136,11 @@ describe('one check: the field runs the public scanner’s own', () => {
     }
   });
 
-  it('both render the same two cards, with the scanner’s words', () => {
+  it('both render the same two answers, with the scanner’s words', () => {
     const field = read('src/components/verify/VerifyCheckFirst.tsx');
-    expect(field).toContain("import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';");
+    expect(field).toContain("import { ScanVerifyAnswer, SafetyCard, safetySentence } from './ScanResultCards';");
     expect(field).toContain("from '../../i18n/verifyScan'");
-    expect(read('src/components/verify/VerifyScan.tsx')).toContain("import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';");
+    expect(read('src/components/verify/VerifyScan.tsx')).toMatch(/import \{ ScanVerifyAnswer, [^}]*\} from '\.\/ScanResultCards';/);
   });
 
   it('the field does not load the camera QR reader', () => {
@@ -194,7 +199,7 @@ describe('when the page may offer the action', () => {
   });
 
   it.each([
-    ['claimed', CLAIMED], ['verified', VERIFIED], ['disputed', DISPUTED],
+    ['claimed', CLAIMED], ['listed', LISTED], ['verified', VERIFIED], ['disputed', DISPUTED],
   ] as const)('never for a %s value', (_name, l) => {
     expect(ownerNextStep(result({ lookup: l }))).toBe('none');
   });
@@ -208,8 +213,8 @@ describe('an address nobody has proven: said plainly, with one action', () => {
   it('shows the scanner’s own answer for it', () => {
     const shown = text(answer(ADDRESS, result()));
     expect(shown).toContain(T.en.resultLabel);
-    expect(shown).toContain(verifyScanCopy.en.notVerifiedTitle);
-    expect(shown).toContain(verifyScanCopy.en.notVerifiedBody.address);
+    expect(shown).toContain(badge('none'));
+    expect(shown).toContain(verifyLabelsCopy.en.meanings.none);
     expect(shown).toContain(verifyScanCopy.en.safetyClean.address);
   });
 
@@ -235,12 +240,12 @@ describe('an address nobody has proven: said plainly, with one action', () => {
     }
   });
 
-  it('says what proving takes and what a payer then sees, in the scanner’s own titles', () => {
+  it('says what proving takes and what a payer then sees, in the label card’s own words', () => {
     const shown = text(answer(ADDRESS, result()));
     expect(shown).toContain('the satoshi test (a self-send)');
     expect(shown).toContain('you pay only the normal network fee, with no wallet connection and no signature');
-    expect(shown).toContain(`A payer then sees “${verifyScanCopy.en.claimedTitle.address}”.`);
-    expect(shown).toContain(`a payer sees “${verifyScanCopy.en.verifiedTitle}”, with your domain beside it.`);
+    expect(shown).toContain(`A payer then sees “${verifyLabelsCopy.en.names.claimed}”.`);
+    expect(shown).toContain(`a payer sees “${verifyLabelsCopy.en.names.verified}”, with your domain beside it.`);
     expect(shown).not.toMatch(/\{\w+\}/);
   });
 
@@ -269,7 +274,7 @@ describe('an address nobody has proven: said plainly, with one action', () => {
 
   it('when the safety screen flagged it, the warning leads and proving is not said to remove it', () => {
     const html = answer(ADDRESS, result({ safety: 'danger' }));
-    expect(html.indexOf(verifyScanCopy.en.safetyTitle)).toBeLessThan(html.indexOf(verifyScanCopy.en.notVerifiedTitle));
+    expect(html.indexOf(verifyScanCopy.en.safetyTitle)).toBeLessThan(html.indexOf(verifyLabelsCopy.en.meanings.none));
     expect(text(html)).toContain(T.en.proveFlagged);
     expect(text(answer(ADDRESS, result()))).not.toContain(T.en.proveFlagged);
   });
@@ -277,9 +282,10 @@ describe('an address nobody has proven: said plainly, with one action', () => {
 
 describe('a value an account already holds: the scanner’s normal answer, and no invitation', () => {
   const cases = [
-    ['claimed', CLAIMED, verifyScanCopy.en.claimedTitle.address],
-    ['verified', VERIFIED, verifyScanCopy.en.verifiedTitle],
-    ['disputed', DISPUTED, verifyScanCopy.en.disputedTitle.address],
+    ['claimed', CLAIMED, badge('claimed')],
+    ['listed', LISTED, badge('listed')],
+    ['verified', VERIFIED, badge('verified')],
+    ['disputed', DISPUTED, badge('disputed')],
   ] as const;
 
   it.each(cases)('%s: shows the scanner’s card', (_name, l, title) => {
@@ -299,7 +305,7 @@ describe('a value an account already holds: the scanner’s normal answer, and n
   });
 
   it('a verified value names the website that lists it, as on the scanner', () => {
-    expect(text(answer(ADDRESS, result({ lookup: VERIFIED })))).toContain('Listed on acme-coffee.example.');
+    expect(text(answer(ADDRESS, result({ lookup: VERIFIED })))).toContain('Listed on acme-coffee.example');
   });
 
   it('a claimed value is not invited even when the safety screen flagged it', () => {
@@ -711,18 +717,20 @@ describe('the words, in English, Spanish and French', () => {
     const shown = text(html);
     const scan = verifyScanCopy[lang];
     expect(shown).toContain(T[lang].resultLabel);
-    expect(shown).toContain(scan.notVerifiedTitle);
-    expect(shown).toContain(scan.notVerifiedBody.address);
+    const { names, meanings } = verifyLabelsCopy[lang];
+    expect(shown).toContain(badge('none', lang));
+    expect(shown).toContain(meanings.none);
+    expect(shown).toContain(scan.safetyClean.address);
     expect(shown).toContain(T[lang].unproven.address);
     expect(html).toContain(`<a class="vcf__prove" href="${VERIFY_SIGNIN_HREF}">${T[lang].proveCta}</a>`);
-    expect(shown).toContain(fill(T[lang].proveHow.address, { claimed: scan.claimedTitle.address, verified: scan.verifiedTitle }));
+    expect(shown).toContain(fill(T[lang].proveHow.address, { claimed: names.claimed, verified: names.verified }));
     expect(shown).toContain(fill(T[lang].freePlan, { addresses: '2', qr: '1' }));
     expect(shown).toContain(T[lang].carryNote);
   });
 
   it.each(LANGS)('%s: a claimed value gets no invitation in that language either', (lang) => {
     const html = answer(ADDRESS, result({ lookup: CLAIMED }), lang);
-    expect(text(html)).toContain(verifyScanCopy[lang].claimedTitle.address);
+    expect(text(html)).toContain(badge('claimed', lang));
     expect(html).not.toContain('vcf__next');
     expect(html).not.toContain('<a');
   });

@@ -1,15 +1,15 @@
 /**
- * What a PUBLIC Verify card (wallet-checker, /verify/scan) may say about a lookup hit.
- * Pure: no DB, no Node APIs, safe in the browser.
+ * What a PUBLIC Verify card may say about a lookup hit. Pure: no DB, no Node APIs, safe in the
+ * browser. publicVerifyCard() is the card for a payment link or a payment code; a wallet address
+ * has labels of its own (src/lib/verifyLabels.ts), which read the publisher rules here.
  *
  * Rules:
  *  - A freeform label is never shown. It is whatever the account typed ("Coinbase
  *    Support" goes through), so printing it as the publisher lets anyone impersonate a
  *    brand, and it can be a person's name.
- *  - A Claimed result shows no name and no domain at all. Its copy must hold for every
- *    row the lookup reports as Claimed: a self-send, a domain listing that went stale,
- *    or an older claim, so it says the address was claimed, not that control was proven.
- *  - A Verified result (anchored to a proven domain and re-confirmed within the freshness
+ *  - A Claimed result shows no name and no domain at all. For a link it says that it was
+ *    registered, not that anyone proved it is theirs.
+ *  - A Verified or Listed result (anchored to a proven domain and re-confirmed within the freshness
  *    window) names a domain, plus a business name only when that name derives from the
  *    domain under the same DNS-arbitrated rule the registry uses to reserve a verified
  *    business name (nameMatchesDomain), is written in plain characters, and the domain is
@@ -28,8 +28,11 @@ import { nameMatchesDomain } from './verifyNameMatch';
 /** The fields of GET /api/verify/lookup a public card reads. */
 export interface PublicVerifyLookup {
   /** 'disputed': two accounts stand behind the destination and the answer names neither. */
-  level: 'verified' | 'claimed' | 'disputed' | null;
+  level: 'verified' | 'claimed' | 'listed' | 'disputed' | null;
   since: string | null;
+  /** The oldest and newest satoshi test passed on a wallet. Absent for a payment link. */
+  claimedSince?: string | null;
+  lastTestedAt?: string | null;
   domain: string | null;
   /** The domain that actually vouches for this destination, or null — see check.ts /
    *  verifyEntities.ts VerifiedAddressHit for the full contract. Used only to decide
@@ -113,9 +116,9 @@ export function displayableName(label: string | null | undefined, domain: string
   return nameMatchesDomain(name, domain) ? name : null;
 }
 
-/** The publisher a Verified card may show. Null for Claimed, and for a hit with no domain. */
+/** The publisher a Verified or Listed card may show. Null for Claimed, and for a hit with no domain. */
 export function publicPublisher(lookup: PublicVerifyLookup | null | undefined): PublicPublisher | null {
-  if (!lookup || lookup.level !== 'verified') return null;
+  if (!lookup || (lookup.level !== 'verified' && lookup.level !== 'listed')) return null;
   const domain = clean(lookup.domain);
   if (!domain) return null;
   // "Listed on" when the shown domain is also the one that actually vouches for this
@@ -129,7 +132,7 @@ export function publicPublisher(lookup: PublicVerifyLookup | null | undefined): 
 }
 
 /**
- * The card to render for a lookup hit, given the safety verdict for the same value
+ * The card to render for a payment link or code, given the safety verdict for the same value
  * ('clean' | 'caution' | 'danger' | 'unclear' | …). Null when there is no Verify hit.
  */
 export function publicVerifyCard(

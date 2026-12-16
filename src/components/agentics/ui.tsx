@@ -13,6 +13,8 @@ import { shortenAddress } from '@/lib/addressDisplay';
 import type { Destination } from '@/lib/agentVault/store';
 import { formatUtc } from '@/lib/agentVault/reportFormat';
 import { copy } from './copy';
+import { verifyLabelsCopy } from '@/i18n/verifyLabels';
+import type { VerifyLabel } from '@/lib/verifyLabels';
 
 // ── Status lines ─────────────────────────────────────────────────────────────
 
@@ -66,6 +68,21 @@ export function TrustPill({ kind }: { kind: PillKind }) {
 
 // ── The readout behind the pill ──────────────────────────────────────────────
 
+/** What the Verify registry said, in the words every screen uses for the wallet labels. */
+function verifyReadout(t: NonNullable<Destination['trust']>): string {
+  const words = copy.readout.verify;
+  const said = (label: VerifyLabel) => words.label(verifyLabelsCopy.en.names[label], verifyLabelsCopy.en.meanings[label]);
+  switch (t.verify) {
+    case 'proven':
+      if (typeof t.tested !== 'boolean') return words.provenBefore(t.provenBy);
+      return [said(t.tested ? 'verified' : 'listed'), t.provenBy ? words.website(t.provenBy) : ''].filter(Boolean).join(' ');
+    case 'claimed': return said('claimed');
+    case 'unknown': return said('none');
+    case 'disputed': return `${said('disputed')} ${words.disputedPending}`;
+    default: return words.unavailable;
+  }
+}
+
 /** Each check that ran for an address and what it said, as a list: the sanctions lists, the security screening and the Verify registry. */
 export function Readout({ id, d }: { id: string; d: Pick<Destination, 'trust'> }) {
   const t = d.trust;
@@ -76,16 +93,7 @@ export function Readout({ id, d }: { id: string; d: Pick<Destination, 'trust'> }
       </div>
     );
   }
-  const verify =
-    t.verify === 'proven'
-      ? copy.readout.verify.proven(t.provenBy)
-      : t.verify === 'claimed'
-        ? copy.readout.verify.claimed
-        : t.verify === 'unknown'
-          ? copy.readout.verify.unknown
-          : t.verify === 'disputed'
-            ? copy.readout.verify.disputed
-            : copy.readout.verify.unavailable;
+  const verify = verifyReadout(t);
   return (
     <div className="ag-readout" id={id}>
       <dl className="ag-dl ag-dl--tight">

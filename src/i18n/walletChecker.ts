@@ -189,37 +189,6 @@ export interface WalletCheckerLocale {
     multisigWhat: string;
     multisigWarning: string;
     multisigEvmOnly: string;
-    verifiedTitle: string;
-    // Detail line when {domain} itself publishes the address (an entity's own list).
-    verifiedBody: string;
-    // Detail line when {domain} is a domain the account proved, not necessarily the one
-    // listing this address (merchant hits). Must stay true in both cases.
-    verifiedViaBody: string;
-    // Publisher line on a Verified card. {name} is shown only when it is a business name
-    // derived from {domain}; a freeform label is never shown (see src/lib/verifyPublicCard.ts).
-    // "Listed" only when {domain} publishes the address; otherwise "verified via".
-    verifiedListedBy: string;
-    verifiedListedOn: string;
-    verifiedViaBy: string;
-    verifiedViaOn: string;
-    verifiedSub: string;
-    // Claimed tier — not domain-anchored right now. Shown as caution, not a green "safe"
-    // badge. The copy must hold for every Claimed row (a self-send, a stale domain
-    // listing, an older claim), so it says "claimed", never "control proven", and no name.
-    claimedTitle: string;
-    claimedBody: string;
-    claimedSub: string;
-    // Disputed: two accounts stand behind the address (a platform's list and a merchant's proof,
-    // or two lists). The card names neither and vouches for nothing until one withdraws.
-    disputedTitle: string;
-    disputedBody: string;
-    disputedSub: string;
-    accountableDomainTip: string;
-    verifiedSince: string;
-    claimedSince: string;
-    // Shown on the Verify card (in a neutral style, after the warning) when the safety
-    // screen flagged the address. Warns; never tells the payer a payment is blocked.
-    verifyFlaggedNote: string;
   };
 }
 
@@ -516,24 +485,6 @@ export const en: WalletCheckerLocale = {
     multisigWhat: ' A multi-sig wallet requires multiple private keys to approve transactions. While legitimate protocols use them, scammers sometimes use multi-sig setups to create the illusion that funds are secure — while they control all the keys.',
     multisigWarning: '⚠️ Legitimate investments never ask you to deposit into their wallet. If someone is asking you to send tokens to any address — multi-sig or not — it is very likely a scam.',
     multisigEvmOnly: 'Multi-sig detection only available for EVM addresses.',
-    verifiedTitle: 'Verified publisher',
-    verifiedBody: '{domain} proved control of its domain and lists this as one of its own receiving addresses.',
-    verifiedViaBody: 'The account that registered this address proved it controls {domain}, and this address is listed on a website that account proved it controls. That listing was re-confirmed in the last 24 hours.',
-    verifiedListedBy: 'Listed by {name} on {domain}',
-    verifiedListedOn: 'Listed on {domain}',
-    verifiedViaBy: '{name}, verified via {domain}',
-    verifiedViaOn: 'Verified via {domain}',
-    verifiedSub: 'This confirms who published the address — not that any payment is safe. Still confirm the amount and that you meant to pay this business.',
-    claimedTitle: 'Claimed by an Almstins account',
-    claimedBody: 'An Almstins account has claimed this address. No website vouches for it right now: no [[accountable domain]] has confirmed it recently, so a swapped address couldn’t be caught here.',
-    claimedSub: 'A claim isn’t proof it’s safe: anyone can claim their own address. Confirm the recipient another way before you pay.',
-    disputedTitle: 'Published by two parties',
-    disputedBody: 'Two Almstins accounts stand behind this address: a platform’s published list and another account’s proof, or two platforms’ lists. Until one of them withdraws, Almstins shows neither and vouches for nothing.',
-    disputedSub: 'Treat it as unverified. Confirm the recipient another way before you pay.',
-    accountableDomainTip: 'A website whose owner listed this address in a file on that site, or in an encrypted list the site points to. It ties the address to a public, accountable website, so a swapped address on a fake page would fail the check. A claimed address has no recent confirmation from such a domain.',
-    verifiedSince: 'Verified since {date}',
-    claimedSince: 'Claimed since {date}',
-    verifyFlaggedNote: 'The safety screen flagged this address, and Almstins Verify doesn’t cancel that warning. Read it before you decide to pay.',
   },
 };
 
@@ -830,24 +781,6 @@ export const es: WalletCheckerLocale = {
     multisigWhat: ' Una billetera multi-firma requiere varias claves privadas para aprobar transacciones. Aunque los protocolos legítimos las usan, los estafadores a veces usan configuraciones multi-firma para crear la ilusión de que los fondos están seguros — mientras ellos controlan todas las claves.',
     multisigWarning: '⚠️ Las inversiones legítimas nunca te piden depositar en su billetera. Si alguien te pide enviar tokens a cualquier dirección — multi-firma o no — es muy probable que sea una estafa.',
     multisigEvmOnly: 'La detección de multi-firma solo está disponible para direcciones EVM.',
-    verifiedTitle: 'Comercio verificado',
-    verifiedBody: '{domain} demostró el control de su dominio y figura esta como una de sus propias direcciones de cobro.',
-    verifiedViaBody: 'La cuenta que registró esta dirección demostró que controla {domain}, y esta dirección figura en un sitio web que esa cuenta demostró controlar. Esa publicación se reconfirmó en las últimas 24 horas.',
-    verifiedListedBy: 'Publicada por {name} en {domain}',
-    verifiedListedOn: 'Publicada en {domain}',
-    verifiedViaBy: '{name}, verificada mediante {domain}',
-    verifiedViaOn: 'Verificada mediante {domain}',
-    verifiedSub: 'Esto confirma quién publicó la dirección — no que un pago sea seguro. Confirma igualmente el importe y que querías pagar a este negocio.',
-    claimedTitle: 'Reclamada por una cuenta de Almstins',
-    claimedBody: 'Una cuenta de Almstins reclamó esta dirección. Ahora mismo ningún sitio web la respalda: ningún [[dominio responsable]] la ha confirmado recientemente, así que aquí no podría detectarse una dirección sustituida.',
-    claimedSub: 'Un reclamo no prueba que sea segura: cualquiera puede reclamar su propia dirección. Confirma al destinatario por otra vía antes de pagar.',
-    disputedTitle: 'Publicada por dos partes',
-    disputedBody: 'Dos cuentas de Almstins respaldan esta dirección: la lista publicada de una plataforma y la prueba de otra cuenta, o las listas de dos plataformas. Hasta que una de ellas la retire, Almstins no muestra ninguna y no responde por nada.',
-    disputedSub: 'Trátala como no verificada. Confirma al destinatario por otra vía antes de pagar.',
-    accountableDomainTip: 'Un sitio web cuyo propietario incluyó esta dirección en un archivo de ese sitio, o en una lista cifrada a la que el sitio apunta. Vincula la dirección a un sitio web público y responsable, de modo que una dirección sustituida en una página falsa no pasaría la comprobación. Una dirección reclamada no tiene una confirmación reciente de un dominio así.',
-    verifiedSince: 'Verificado desde {date}',
-    claimedSince: 'Reclamado desde {date}',
-    verifyFlaggedNote: 'La revisión de seguridad marcó esta dirección, y Almstins Verify no anula esa advertencia. Léela antes de decidir si pagas.',
   },
 };
 
@@ -1144,23 +1077,5 @@ export const fr: WalletCheckerLocale = {
     multisigWhat: ' Un portefeuille multi-signature exige plusieurs clés privées pour approuver les transactions. Bien que les protocoles légitimes les utilisent, les arnaqueurs s’en servent parfois pour donner l’illusion que les fonds sont sécurisés — alors qu’ils contrôlent toutes les clés.',
     multisigWarning: '⚠️ Les investissements légitimes ne vous demandent jamais de déposer dans leur portefeuille. Si quelqu’un vous demande d’envoyer des tokens à une adresse — multi-signature ou non — c’est très probablement une arnaque.',
     multisigEvmOnly: 'La détection multi-signature n’est disponible que pour les adresses EVM.',
-    verifiedTitle: 'Émetteur vérifié',
-    verifiedBody: '{domain} a prouvé le contrôle de son domaine et inscrit celle-ci comme l’une de ses propres adresses de réception.',
-    verifiedViaBody: 'Le compte qui a enregistré cette adresse a prouvé qu’il contrôle {domain}, et cette adresse figure sur un site web dont ce compte a prouvé le contrôle. Cette publication a été reconfirmée au cours des dernières 24 heures.',
-    verifiedListedBy: 'Publiée par {name} sur {domain}',
-    verifiedListedOn: 'Publiée sur {domain}',
-    verifiedViaBy: '{name}, vérifiée via {domain}',
-    verifiedViaOn: 'Vérifiée via {domain}',
-    verifiedSub: 'Cela confirme qui a publié l’adresse — pas qu’un paiement soit sûr. Vérifiez tout de même le montant et que vous vouliez bien payer cette entreprise.',
-    claimedTitle: 'Revendiquée par un compte Almstins',
-    claimedBody: 'Un compte Almstins a revendiqué cette adresse. Pour l’instant, aucun site web ne s’en porte garant : aucun [[domaine responsable]] ne l’a confirmée récemment, donc une adresse substituée ne serait pas détectée ici.',
-    claimedSub: 'Une revendication ne prouve pas qu’elle est sûre : n’importe qui peut revendiquer sa propre adresse. Confirmez le destinataire autrement avant de payer.',
-    disputedTitle: 'Publiée par deux parties',
-    disputedBody: 'Deux comptes Almstins se portent garants de cette adresse : la liste publiée d’une plateforme et la preuve d’un autre compte, ou les listes de deux plateformes. Tant que l’un d’eux ne se retire pas, Almstins n’en montre aucun et ne garantit rien.',
-    disputedSub: 'Considérez-la comme non vérifiée. Confirmez le destinataire autrement avant de payer.',
-    accountableDomainTip: 'Un site web dont le propriétaire a inscrit cette adresse dans un fichier de ce site, ou dans une liste chiffrée vers laquelle le site renvoie. Il relie l’adresse à un site web public et responsable, de sorte qu’une adresse remplacée sur une fausse page échouerait à la vérification. Une adresse revendiquée n’a pas de confirmation récente d’un tel domaine.',
-    verifiedSince: 'Vérifié depuis {date}',
-    claimedSince: 'Revendiqué depuis {date}',
-    verifyFlaggedNote: 'Le contrôle de sécurité a signalé cette adresse, et Almstins Verify n’annule pas cet avertissement. Lisez-le avant de décider de payer.',
   },
 };

@@ -28,6 +28,8 @@ export interface CheckWarningInput {
   expect: string | null;
   /** The answer's `since` (YYYY-MM-DD), or null. */
   since: string | null;
+  /** The answer's level is 'listed': a website lists the address and nobody tested the wallet. */
+  listedOnly?: boolean;
   /** True for a payment link or a QR payload (UPI, EMV); false for a crypto address. */
   isQrValue: boolean;
   /** The answer's `addressFormat` (src/lib/segwitAddress.ts): a bc1…/ltc1… address's own format. */
@@ -36,6 +38,9 @@ export interface CheckWarningInput {
 
 /** Hold-and-confirm, the one action every unproven answer asks for. */
 const HOLD = 'Hold the payment and confirm it with the payee out of band.';
+
+/** Added to a proven answer that rests on the website's list alone (level 'listed'). */
+export const NOT_TESTED = 'Nobody has tested who controls the wallet.';
 
 /** Ask again, the action for an address whose own format is wrong. */
 const ASK_AGAIN = 'Hold the payment and ask the payee for the address again, copied from their wallet.';
@@ -65,7 +70,7 @@ function statusWarning(a: CheckWarningInput): string {
   if (a.status === 'proven') {
     const by = a.domain ? ` by ${a.domain}` : '';
     const since = a.since ? ` since ${a.since}` : '';
-    const base = `Proven${by}${since}. This shows who published the ${noun}. It doesn't show that this payment is the right one.`;
+    const base = `Proven${by}${since}. This shows who published the ${noun}. It doesn't show that this payment is the right one.${a.listedOnly ? ` ${NOT_TESTED}` : ''}`;
     return a.expect ? base : `${base} Check that this is the business you mean to pay.`;
   }
 

@@ -24,7 +24,8 @@ export const TRUST_STATUSES: readonly TrustStatus[] = ['trusted', 'flagged', 'pe
 /** The pill. */
 export type TrustResult = 'pass' | 'fail' | 'limited';
 export type CheckState = 'clear' | 'hit' | 'unavailable';
-/** What the Verify registry knows about the address: domain-anchored, control-only, nothing, two accounts
+/** What the Verify registry knows about the address: a website lists it (proven: the Verified and Listed
+ *  labels both, told apart by TrustReadout.tested), control-only (Claimed), nothing, two accounts
  *  standing behind it (disputed: pending, never trusted, until one withdraws), or the lookup failed. */
 export type VerifyState = 'proven' | 'claimed' | 'unknown' | 'disputed' | 'unavailable';
 
@@ -41,6 +42,7 @@ const HIT_CODES: ReadonlySet<string> = new Set(['sanctioned', ...SECURITY_FLAGS,
 const LIMIT_CODES: ReadonlySet<string> = new Set(['sanctions', 'screening', 'verify']);
 const RESULTS: ReadonlySet<string> = new Set(['pass', 'fail', 'limited']);
 const CHECK_STATES: ReadonlySet<string> = new Set(['clear', 'hit', 'unavailable']);
+const VERIFY_LEVELS: ReadonlySet<string> = new Set(['verified', 'listed', 'claimed', 'disputed']);
 const VERIFY_STATES: ReadonlySet<string> = new Set(['proven', 'claimed', 'unknown', 'disputed', 'unavailable']);
 
 /** The full readout behind a pill: which sources were asked, what each said, and what could not run. */
@@ -61,16 +63,20 @@ export interface TrustReadout {
   verify: VerifyState;
   /** The domain that vouches for the address, only when verify is 'proven' (domain-anchored). */
   provenBy: string | null;
+  /** When verify is 'proven': did the owner also pass the satoshi test (the label is Verified), or not
+   *  (Listed)? Null for any other state, and for a readout stored before the two were told apart. */
+  tested: boolean | null;
   /** Community scam reports on file (shown, never part of the pill, as in the public checker). */
   communityReports: number | null;
 }
 
 /** What the Verify registry says about an address, from the lookups the pre-send check already uses. */
 export interface VerifyLookup {
-  /** 'verified': anchored to a proven domain. 'claimed': control proven, no domain behind it. 'disputed': two
+  /** 'verified': a proven domain lists it and its owner passed the satoshi test. 'listed': the domain only.
+   *  'claimed': the test only, no domain behind it. 'disputed': two
    *  accounts stand behind it and the registry answers for neither. null: no record. */
-  level: 'verified' | 'claimed' | 'disputed' | null;
-  /** The domain that vouches for the address (set only when level is 'verified'). */
+  level: 'verified' | 'listed' | 'claimed' | 'disputed' | null;
+  /** The domain that vouches for the address (set only when level is 'verified' or 'listed'). */
   domain: string | null;
   /** Another account holds this address as a proven destination (isClaimedElsewhere). */
   claimedElsewhere: boolean;
@@ -91,7 +97,7 @@ export interface SummarizeInput {
  *               Chainalysis, when asked, did not fail; otherwise unavailable.
  *   Screening   hit if any security flag fired (even in a partial answer: a hit is never
  *               cleared); clear only if the screening source ran; otherwise unavailable.
- *   Verify      proven (domain-anchored), claimed (control only), unknown, or unavailable. It is
+ *   Verify      proven (a website lists it: Verified, or Listed when nobody tested the wallet), claimed (control only), unknown, or unavailable. It is
  *               a hit only for "claimedElsewhere": another account proved control of this
  *               address and no domain stands behind it. Verify itself calls control without a
  *               domain a caution, not an endorsement, because a scammer can prove control of
@@ -123,10 +129,13 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
 
   let verifyState: VerifyState = 'unavailable';
   let provenBy: string | null = null;
+  let tested: boolean | null = null;
   // An answer that is not the shape the lookup returns is an answer we cannot use: unavailable.
-  if (verify && typeof verify.claimedElsewhere === 'boolean' && (verify.level === null || verify.level === 'verified' || verify.level === 'claimed' || verify.level === 'disputed')) {
-    if (verify.level === 'verified') {
+  if (verify && typeof verify.claimedElsewhere === 'boolean' && (verify.level === null || VERIFY_LEVELS.has(verify.level))) {
+    const vouched = verify.level === 'verified' || verify.level === 'listed';
+    if (vouched) {
       verifyState = 'proven';
+      tested = verify.level === 'verified';
       provenBy = verify.domain ?? null;
     } else if (verify.level === 'disputed') {
       // Two accounts stand behind the address. Not a hit (nobody is accused) and not a pass: the
@@ -135,7 +144,7 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
     } else {
       verifyState = verify.level === 'claimed' ? 'claimed' : 'unknown';
     }
-    if (verify.claimedElsewhere && verify.level !== 'verified' && verify.level !== 'disputed') hits.push('claimedElsewhere');
+    if (verify.claimedElsewhere && !vouched && verify.level !== 'disputed') hits.push('claimedElsewhere');
   }
 
   const limits: TrustLimit[] = [];
@@ -153,6 +162,7 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
     screening,
     verify: verifyState,
     provenBy,
+    tested,
     communityReports: typeof wallet?.chainabuseReports === 'number' ? wallet.chainabuseReports : null,
   };
 }
@@ -214,6 +224,7 @@ export function parseReadout(raw: unknown): TrustReadout | null {
     screening: value.screening,
     verify: value.verify,
     provenBy: typeof value.provenBy === 'string' ? value.provenBy : null,
+    tested: typeof value.tested === 'boolean' ? value.tested : null,
     communityReports: typeof value.communityReports === 'number' ? value.communityReports : null,
   };
 }

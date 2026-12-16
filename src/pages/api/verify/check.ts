@@ -4,23 +4,29 @@
  * PUBLIC, login-free — the machine-readable pre-send destination check for payment
  * agents. Same proof registry as /api/verify/lookup, but with an agent-grade contract:
  *
- *   status: 'proven'     — level is 'verified' (a fresh domain anchor exists), and (no
- *                          `expect` given, or the anchoring domain matches it)
- *           'mismatch'   — level is 'verified', but the anchoring domain is DIFFERENT
+ *   status: 'proven'     — a website lists the address now (level 'verified' or 'listed'), and
+ *                          (no `expect` given, or that domain matches it)
+ *           'mismatch'   — a website lists it, but the domain is DIFFERENT
  *                          from `expect`. The loudest signal here: the invoice says one
  *                          business, the address belongs to another. Never soft-pedaled.
- *           'unanchored' — the destination HAS a proof on record (a self-send, a lapsed
- *                          listing, or a payment link registered to an account), but no
+ *           'unanchored' — the destination HAS a proof on record (a passed satoshi test, or a
+ *                          payment link registered to an account), but no
  *                          domain currently vouches for it. Not a fraud signal — treat it
  *                          the way `unknown` is treated: hold and confirm out of band.
  *           'unknown'    — no proof on record at all (registered-but-unproven is never
  *                          surfaced as positive, same rule as /lookup)
  *
+ * `level` says which facts stand behind the status: 'verified' (a website lists the address AND
+ * its owner passed the satoshi test), 'listed' (the website only: nobody tested the wallet) or
+ * 'claimed' (the test only). `claimedSince` and `lastTestedAt` are the oldest and newest test
+ * passed on the wallet, null when nobody tested it and for a payment link. `since` is the date
+ * behind the level, as before.
+ *
  * C5/S7b (this contract, replacing the earlier domain-match-only one): `status` used to
  * come from the domain match alone, so a stale anchor, or a self-send wallet whose
  * account merely HELD a business name, both answered `proven`; a self-send wallet with no
  * name answered `mismatch` whenever `expect` was passed. Gating on `level` first closes
- * both: only a currently-verified answer can be `proven` or `mismatch`, and `domain`
+ * both: only a domain that vouches now can make an answer `proven` or `mismatch`, and `domain`
  * below is now always the domain that actually anchors THIS destination (provingDomain),
  * never the account's business name — see VerifiedAddressHit in verifyEntities.ts.
  *
@@ -159,8 +165,8 @@ export const GET: APIRoute = async ({ request, url }) => {
   }
 
   // The domain that actually vouches for this destination right now, never the account's
-  // business-name domain (VerifiedAddressHit.provingDomain — null whenever level isn't
-  // 'verified', so this branch never runs on a stale or control-only hit).
+  // business-name domain (VerifiedAddressHit.provingDomain — null unless the level is 'verified'
+  // or 'listed', so this branch never runs on a stale or control-only hit).
   const provingDomain = normDomain(hit?.provingDomain);
   // Two accounts stand behind the destination (a platform list and a merchant's proof, or two
   // lists): nothing vouches for it until one withdraws, so it reads unknown, with reason
@@ -168,12 +174,13 @@ export const GET: APIRoute = async ({ request, url }) => {
   const disputed = hit?.level === 'disputed';
   const status =
     !hit || disputed ? 'unknown'
-    : hit.level !== 'verified' ? 'unanchored'
+    : hit.level !== 'verified' && hit.level !== 'listed' ? 'unanchored'
     : expect ? (provingDomain && domainMatches(provingDomain, expect) ? 'proven' : 'mismatch')
     : 'proven';
   const anchored = status === 'proven' || status === 'mismatch';
 
-  const since = hit?.since ? String(hit.since).slice(0, 10) : null;
+  const day = (v: string | null | undefined): string | null => (v ? String(v).slice(0, 10) : null);
+  const since = day(hit?.since);
   const proofAgeDays = since
     ? Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 86_400_000))
     : null;
@@ -194,6 +201,7 @@ export const GET: APIRoute = async ({ request, url }) => {
     domain: anchored ? provingDomain : null,
     expect,
     since,
+    listedOnly: hit?.level === 'listed',
     isQrValue,
     addressFormat,
   });
@@ -236,6 +244,8 @@ export const GET: APIRoute = async ({ request, url }) => {
     chain: hit?.chain ?? null,
     since,
     proofAgeDays,
+    claimedSince: day(hit?.claimedSince),
+    lastTestedAt: day(hit?.lastTestedAt),
     checkedAt: checkedAt.toISOString(),
     reason: disputed ? 'disputed' : null,
     addressFormat,

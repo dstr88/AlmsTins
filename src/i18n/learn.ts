@@ -188,7 +188,8 @@ export const en: LearnCopy = {
         what: 'A business registers the receiving addresses and payment links it publishes and proves they are really its own, so a customer can check a QR code or address before paying and spot one that was swapped or faked.',
         points: [
           'Prove control with a tiny payment from the address to itself (on Tron, to a second address of yours), a file on your domain, or an encrypted address list your domain points to (a DNS record proves the domain itself)',
-          'Two public levels: Claimed, and Verified when backed by your own domain',
+          'Public labels for a wallet address: Claimed when you pass the test, Listed when your website lists it, and Verified with both',
+          'Dates on every label: first claimed, last tested, and how long your website has listed it. Test a wallet again whenever you like',
           '“Scan before you pay” page: customers check any sign or QR, no account needed',
           'On the Verify page, paste the address you ask people to pay and see what a payer sees today, no account needed',
           'Printable QR code for tables, registers and invoices that customers scan to check the address',
@@ -444,7 +445,8 @@ export const es: LearnCopy = {
         what: 'Un negocio registra las direcciones de cobro y los enlaces de pago que publica y demuestra que son realmente suyos, para que un cliente pueda comprobar un código QR o una dirección antes de pagar y detectar uno sustituido o falsificado.',
         points: [
           'Demuestra el control con un pago mínimo de la dirección a sí misma (en Tron, a una segunda dirección tuya), un archivo en tu dominio, o una lista de direcciones cifrada a la que apunta tu dominio (un registro DNS demuestra el dominio en sí)',
-          'Dos niveles públicos: Reclamado, y Verificado cuando lo respalda tu propio dominio',
+          'Etiquetas públicas para una dirección de billetera: Reclamada cuando pasas la prueba, Publicada cuando tu sitio web la publica y Verificada con las dos cosas',
+          'Fechas en cada etiqueta: cuándo se reclamó, cuándo se probó por última vez y desde cuándo la publica tu sitio web. Puedes volver a probar una billetera cuando quieras',
           'Página “Escanea antes de pagar”: los clientes comprueban cualquier letrero o QR sin cuenta',
           'En la página de Verify, pega la dirección a la que pides que te paguen y mira lo que ve hoy quien paga, sin cuenta',
           'Código QR imprimible para mesas, cajas y facturas que los clientes escanean para comprobar la dirección',
@@ -693,7 +695,8 @@ export const fr: LearnCopy = {
         what: 'Une entreprise enregistre les adresses de réception et les liens de paiement qu’elle publie et prouve qu’ils sont bien les siens, pour qu’un client puisse vérifier un code QR ou une adresse avant de payer et repérer celui qui a été remplacé ou falsifié.',
         points: [
           'Prouvez le contrôle par un paiement minime de l’adresse vers elle-même (sur Tron, vers une deuxième adresse à vous), un fichier sur votre domaine, ou une liste d’adresses chiffrée vers laquelle votre domaine renvoie (un enregistrement DNS prouve le domaine lui-même)',
-          'Deux niveaux publics : Revendiqué, et Vérifié lorsque votre propre domaine le garantit',
+          'Des étiquettes publiques pour une adresse de portefeuille : Revendiquée quand vous réussissez le test, Publiée quand votre site web la publie, et Vérifiée avec les deux',
+          'Des dates sur chaque étiquette : première revendication, dernier test, et depuis quand votre site web la publie. Testez à nouveau un portefeuille quand vous voulez',
           'Page « Scannez avant de payer » : les clients vérifient n’importe quel affichage ou QR, sans compte',
           'Sur la page Verify, collez l’adresse à laquelle vous demandez d’être payé et voyez ce qu’un payeur voit aujourd’hui, sans compte',
           'Code QR imprimable pour les tables, les caisses et les factures, que les clients scannent pour vérifier l’adresse',

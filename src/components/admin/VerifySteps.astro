@@ -3,7 +3,7 @@
  * VerifySteps.astro: the Verify steps table on /admin.
  *
  * For each account that signed up through Verify, or holds any Verify destination: how many
- * wallet addresses it has registered, claimed and verified, with totals above. It is how the
+ * wallet addresses it has registered, claimed, listed and verified, with totals above. It is how the
  * owner sees where Verify sign-ups stop.
  *
  * Rendered on the server. Nothing is stored for it: the counts are read from the destinations
@@ -33,6 +33,7 @@ const stats = view
 		{ label: copy.statAccounts, value: view.totals.accounts, sub: copy.statAccountsSub },
 		{ label: copy.statRegistered, value: view.totals.registered, sub: addresses(view.totals.addresses.registered) },
 		{ label: copy.statClaimed, value: view.totals.claimed, sub: addresses(view.totals.addresses.claimed) },
+		{ label: copy.statListed, value: view.totals.listed, sub: addresses(view.totals.addresses.listed) },
 		{ label: copy.statVerified, value: view.totals.verified, sub: addresses(view.totals.addresses.verified) },
 	]
 	: [];
@@ -69,6 +70,7 @@ const stats = view
 						<th>{copy.colProduct}</th>
 						<th class="adm-num">{copy.colRegistered}</th>
 						<th class="adm-num">{copy.colClaimed}</th>
+						<th class="adm-num">{copy.colListed}</th>
 						<th class="adm-num">{copy.colVerified}</th>
 						<th class="adm-num">{copy.colQrs}</th>
 					</tr>
@@ -79,13 +81,13 @@ const stats = view
 							<td class="adm-email">{row.email ?? <span class="adm-muted">{copy.noEmail}</span>}</td>
 							<td><AdminTime value={row.createdAt} empty={copy.noSignUpTime} /></td>
 							<td>{serviceLabelForId(row.signupService)}</td>
-							{[row.counts.registered, row.counts.claimed, row.counts.verified, row.counts.qrs].map((n) => (
+							{[row.counts.registered, row.counts.claimed, row.counts.listed, row.counts.verified, row.counts.qrs].map((n) => (
 								<td class:list={['adm-num', 'vsteps__count', { 'adm-zero': n === 0 }]}>{n}</td>
 							))}
 						</tr>
 					))}
 					{view.rows.length === 0 && (
-						<tr><td class="adm-empty-row" colspan="7">{copy.empty}</td></tr>
+						<tr><td class="adm-empty-row" colspan="8">{copy.empty}</td></tr>
 					)}
 				</tbody>
 			</table>

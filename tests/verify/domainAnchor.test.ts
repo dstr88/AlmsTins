@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  decideAnchor, decideAnchorLoss, anchoredSince, hasAnchor, merchantAddressAssurance,
+  decideAnchor, decideAnchorLoss, anchoredSince, hasAnchor, walletStanding,
   type AnchorCandidate, type MerchantAddressRow,
 } from '../../src/lib/verifyAnchor';
 
@@ -8,7 +8,8 @@ import {
  * Control (proven_at, proof_method) and the domain anchor (proof_domain, domain_anchored_at)
  * are separate facts. These pin the decisions that keep them separate: a domain proof may
  * attach a domain to a self-send-proven address but never move it between domains, losing the
- * anchor never destroys a self-send control proof, and "verified since" is the anchor's age.
+ * anchor never destroys a self-send control proof, and a listing is never older than its anchor.
+ * The labels themselves are in walletLabels.test.ts.
  * A claim made under the old, unbound self-send rule (legacy_unbound) is never anchored.
  */
 /** A self-send address; a proof_domain gets a real anchor date unless `o` says otherwise. */
@@ -84,8 +85,9 @@ describe('decideAnchor (what a successful domain proof does to a destination)', 
 });
 
 describe('decideAnchorLoss (the watchman sees the domain stop vouching)', () => {
-  it('lapses only an address whose control was proven by the file itself', () => {
+  it('lapses only an address a website\'s list is all there was for: the plain file or the encrypted one', () => {
     expect(decideAnchorLoss('well_known')).toBe('lapse');
+    expect(decideAnchorLoss('roster_encrypted')).toBe('lapse');
   });
 
   it('keeps a self-send control proof and only drops the anchor', () => {
@@ -99,7 +101,7 @@ describe('decideAnchorLoss (the watchman sees the domain stop vouching)', () => 
 const CUTOFF = '2026-09-22 12:00:00'; // 24h before "now" in these cases
 const row = (o: Partial<MerchantAddressRow>): MerchantAddressRow => ({
   proofMethod: 'micro_deposit', proofDomain: null, provenAt: '2026-01-01 00:00:00',
-  domainAnchoredAt: null, lastConfirmedAt: null, ...o,
+  domainAnchoredAt: null, lastConfirmedAt: null, lastTestedAt: '2026-01-01 00:00:00', ...o,
 });
 
 describe('hasAnchor (one rule for the proof, the lookup and the dashboard)', () => {
@@ -128,41 +130,44 @@ describe('anchoredSince', () => {
   });
 });
 
-describe('merchantAddressAssurance (public level + since)', () => {
-  it('self-send only → claimed, since = control proof date', () => {
-    expect(merchantAddressAssurance(row({}), CUTOFF)).toEqual({ level: 'claimed', since: '2026-01-01 00:00:00' });
+describe('walletStanding on one row: the anchor and the test keep their own dates', () => {
+  const standing = (o: Partial<MerchantAddressRow>) => walletStanding([row(o)], CUTOFF);
+  const TEST = '2026-01-01 00:00:00';
+
+  it('test only → claimed, with the date of the test', () => {
+    expect(standing({})).toEqual({ level: 'claimed', claimedSince: TEST, lastTestedAt: TEST, domain: null, listedSince: null });
   });
 
-  it('self-send + fresh domain anchor → verified, since = anchor date (not the older self-send)', () => {
-    const r = row({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-22 20:00:00', lastConfirmedAt: '2026-09-22 20:00:00' });
-    expect(merchantAddressAssurance(r, CUTOFF)).toEqual({ level: 'verified', since: '2026-09-22 20:00:00' });
+  it('test + fresh domain anchor → verified, listed since the anchor date (not the older test)', () => {
+    expect(standing({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-22 20:00:00', lastConfirmedAt: '2026-09-22 20:00:00' }))
+      .toEqual({ level: 'verified', claimedSince: TEST, lastTestedAt: TEST, domain: 'shop.com', listedSince: '2026-09-22 20:00:00' });
   });
 
-  it('a stale anchor degrades to claimed and reports the control date', () => {
-    const r = row({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-01 00:00:00', lastConfirmedAt: '2026-09-10 00:00:00' });
-    expect(merchantAddressAssurance(r, CUTOFF)).toEqual({ level: 'claimed', since: '2026-01-01 00:00:00' });
+  it('a stale anchor degrades to claimed: no website, the same test dates', () => {
+    expect(standing({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-01 00:00:00', lastConfirmedAt: '2026-09-10 00:00:00' }))
+      .toEqual({ level: 'claimed', claimedSince: TEST, lastTestedAt: TEST, domain: null, listedSince: null });
   });
 
-  it('freshness falls back to the anchor date, never to an old self-send date', () => {
-    // Anchored but never confirmed since: the self-send date (Jan) must not count as a confirm.
-    expect(merchantAddressAssurance(row({ proofDomain: 'shop.com' }), CUTOFF).level).toBe('claimed');
-    const fresh = row({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-23 01:00:00' });
-    expect(merchantAddressAssurance(fresh, CUTOFF)).toEqual({ level: 'verified', since: '2026-09-23 01:00:00' });
+  it('freshness falls back to the anchor date, never to an old test date', () => {
+    // Anchored but never confirmed since: the test date (Jan) must not count as a confirm.
+    expect(standing({ proofDomain: 'shop.com' }).level).toBe('claimed');
+    expect(standing({ proofDomain: 'shop.com', domainAnchoredAt: '2026-09-23 01:00:00' }))
+      .toMatchObject({ level: 'verified', listedSince: '2026-09-23 01:00:00' });
   });
 
-  it('legacy file-proven row keeps its behavior: verified since proven_at while fresh', () => {
-    const r = row({ proofMethod: 'well_known', proofDomain: 'shop.com', provenAt: '2026-05-01 12:00:00', lastConfirmedAt: '2026-09-23 00:00:00' });
-    expect(merchantAddressAssurance(r, CUTOFF)).toEqual({ level: 'verified', since: '2026-05-01 12:00:00' });
+  it('an old file-proven row is listed since proven_at while fresh, and nothing once stale', () => {
+    const old = { proofMethod: 'well_known', proofDomain: 'shop.com', provenAt: '2026-05-01 12:00:00', lastTestedAt: null };
+    expect(standing({ ...old, lastConfirmedAt: '2026-09-23 00:00:00' }))
+      .toEqual({ level: 'listed', claimedSince: null, lastTestedAt: null, domain: 'shop.com', listedSince: '2026-05-01 12:00:00' });
+    expect(standing({ ...old, lastConfirmedAt: '2026-09-10 00:00:00' }).level).toBeNull();
   });
 
-  it('a leftover self-send domain with no known anchor date is not verified, even if confirmed', () => {
+  it('a leftover domain with no known anchor date is not verified, even if confirmed', () => {
     // Pre-fix, a self-send re-prove of a lapsed file-proven row kept the old proof_domain.
-    const r = row({ proofDomain: 'shop.com', lastConfirmedAt: '2026-09-23 00:00:00' });
-    expect(merchantAddressAssurance(r, CUTOFF)).toEqual({ level: 'claimed', since: '2026-01-01 00:00:00' });
+    expect(standing({ proofDomain: 'shop.com', lastConfirmedAt: '2026-09-23 00:00:00' })).toMatchObject({ level: 'claimed', domain: null });
   });
 
   it('a cleared anchor is claimed even if a published-page check was fresh', () => {
-    const r = row({ proofDomain: null, lastConfirmedAt: '2026-09-23 00:00:00' });
-    expect(merchantAddressAssurance(r, CUTOFF).level).toBe('claimed');
+    expect(standing({ proofDomain: null, lastConfirmedAt: '2026-09-23 00:00:00' }).level).toBe('claimed');
   });
 });

@@ -67,7 +67,7 @@ export const ACCOUNTS_BY_COUNTRY_COPY = {
 
 export const VERIFY_STEPS_COPY = {
 	title: 'Verify steps',
-	intro: 'Every account that signed up through Verify or holds a Verify destination. Claimed is an address whose control is proven. Verified is a claimed address that a proven domain lists, confirmed in the last 24 hours. Each step counts the ones after it.',
+	intro: 'Every account that signed up through Verify or holds a Verify destination. Claimed is an address whose owner passed the Satoshi test. Verified is a claimed address that a proven domain also lists, confirmed in the last 24 hours, so Claimed counts the Verified ones too. Listed is an address a proven domain lists that nobody has tested.',
 	failed: 'The table could not be loaded. The reason is in the server log.',
 	empty: 'No Verify accounts yet',
 	shown: 'Showing the newest {n} of {total} accounts. The totals cover all of them.',
@@ -76,6 +76,7 @@ export const VERIFY_STEPS_COPY = {
 	statAccountsSub: 'signed up through Verify, or hold a destination',
 	statRegistered: 'Registered an address',
 	statClaimed: 'Claimed an address',
+	statListed: 'Listed an address',
 	statVerified: 'Verified an address',
 	/** Under each step's account count. */
 	statAddresses: '{n} addresses in all',
@@ -86,6 +87,7 @@ export const VERIFY_STEPS_COPY = {
 	colProduct: 'Signed up for',
 	colRegistered: 'Addresses registered',
 	colClaimed: 'Claimed',
+	colListed: 'Listed',
 	colVerified: 'Verified',
 	colQrs: 'Payment QRs',
 

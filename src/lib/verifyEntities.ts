@@ -29,7 +29,7 @@ import {
 import { encryptSecret, decryptSecret, encryptionAvailable } from './verifyCrypto';
 import { normalizeDestinationValue, addressKey, ensureVerifyTables, NOT_PAUSED } from './verifyRegistry';
 import { canPublishEntities, publishingTenantIds, ENTITY_NOT_APPROVED } from './verifyEntityAccess';
-import { merchantAddressAssurance, staleCutoffUtc } from './verifyAnchor';
+import { restsOnListing, staleCutoffUtc, walletStanding, type MerchantAddressRow } from './verifyAnchor';
 import { classifyPulledList, markMerchantsListed, type Classified } from './verifyMirrorGuard';
 
 const nowUtc = (): string => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -374,20 +374,27 @@ export interface VerifiedAddressHit {
    *  and the answer names neither (verifyMirrorGuard.ts, G3). */
   source: 'entity' | 'merchant' | 'conflict';
   /**
-   * Assurance level (the customer-facing grade):
-   *  - 'verified' — the destination is anchored to a PROVEN DOMAIN that would catch a
-   *    swap: an entity's domain-published mirror, or a merchant address proven via its
-   *    own domain (proof_domain). This is the strong signal.
-   *  - 'claimed' — CONTROL was proven (e.g. micro-deposit) but the address is NOT tied
-   *    to an accountable domain. Control alone is not a safety signal — a scammer can
-   *    prove control of their own address — so this is shown as caution, not endorsement.
+   * The public label (the customer-facing grade). For an address (verifyAnchor.ts walletStanding):
+   *  - 'verified' — both: a proven domain's own list carries the address, so a swap would show,
+   *    AND its owner passed the satoshi test.
+   *  - 'claimed' — the test was passed, but no website's list carries the address. Control alone
+   *    is not a safety signal: a scammer can prove control of their own address.
+   *  - 'listed' — a website's list carries the address (its own file or encrypted list, or an
+   *    approved platform's published list), but nobody has tested who controls the wallet.
    *  - 'disputed' — two accounts stand behind the address (source 'conflict'). Nothing
    *    vouches for it until one withdraws: no domain, no name, no date.
+   * A payment link is 'verified' or 'claimed' (lookupVerifiedUrl): the test is for wallets.
    */
-  level: 'claimed' | 'verified' | 'disputed';
-  /** ISO datetime (UTC) behind the level — the "verified/claimed since" date. For 'verified' it is
-   *  when the domain anchor was attached; for 'claimed', when control was proven. Null if unknown. */
+  level: 'claimed' | 'verified' | 'listed' | 'disputed';
+  /** ISO datetime (UTC) behind the level. For 'verified' and 'listed' it is when the domain's
+   *  listing was attached (an entity's: when it proved its domain); for 'claimed', the same as
+   *  claimedSince. Null if unknown. */
   since: string | null;
+  /** The oldest satoshi test this account passed on the wallet and still holds, on any network.
+   *  Null when nobody tested it, for a claim made under the old rule, and for a payment link. */
+  claimedSince: string | null;
+  /** The newest satoshi test passed on the wallet, on any network. Null as above. */
+  lastTestedAt: string | null;
   /** DISPLAY domain: an entity's publishing domain, or (merchant path) the account's
    *  domain-verified business name's domain if it has one, else the domain that actually
    *  anchors THIS destination. Prefers the business name for a nicer badge, so it can
@@ -395,7 +402,7 @@ export interface VerifiedAddressHit {
   domain: string | null;
   /** MACHINE domain: the domain that actually vouches for this exact destination right
    *  now — an entity's own list, or (merchant path) the destination's own proof_domain,
-   *  never the account's business-name domain. Null whenever level isn't 'verified', so
+   *  never the account's business-name domain. Null unless level is 'verified' or 'listed', so
    *  it is always safe to compare directly against an agent's `expect` (check.ts) or to
    *  decide "Listed on" vs "verified via" (verifyPublicCard.ts) — domain above is not. */
   provingDomain: string | null;
@@ -456,10 +463,17 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
     // destination with the same claim identity makes this a dispute, answered as nobody (G3).
     // The platform's own account may prove and list the same address: that is one party.
     if (await provenByAnotherAccount(key, String(r.tenant_id))) return disputedHit(r.chain);
-    // Entity mirror = domain-published by definition → Verified. "Since" = when the
-    // entity proved its domain (verified_entities.proven_at).
+    // Entity mirror = domain-published by definition → Listed: a platform's list says whose the
+    // address is, not that anyone tested the wallet. If the platform's own account also passed
+    // the test on it, both facts stand → Verified. "Since" = when the entity proved its domain
+    // (verified_entities.proven_at): the mirror keeps no date per address.
+    const own = walletStanding(
+      (await provenAddressRows(key)).filter((d) => String(d.tenant_id) === String(r.tenant_id)).map(anchorRow),
+      staleCutoffUtc(),
+    );
     return {
-      source: 'entity', level: 'verified', since: r.proven_at ? String(r.proven_at) : null,
+      source: 'entity', level: own.lastTestedAt ? 'verified' : 'listed', since: r.proven_at ? String(r.proven_at) : null,
+      claimedSince: own.claimedSince, lastTestedAt: own.lastTestedAt,
       domain: String(r.entity_domain), provingDomain: String(r.entity_domain),
       label: null, chain: r.chain ? String(r.chain) : null,
     };
@@ -474,14 +488,7 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
   //    finds every case spelling (lower(value) = key) and the key compare in code decides.
   //    A paused destination (its account's plan ended, verifyPlanEnd.ts) is left out: it answers
   //    like one nobody registered, never as a warning.
-  await ensureVerifyTables();
-  const dest = await db.execute({
-    sql: `SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at FROM verify_destinations
-          WHERE kind = 'address' AND proof_status = 'proven' AND ${NOT_PAUSED} AND (value = ? OR lower(value) = ?)
-          ORDER BY proven_at ASC, id ASC`,
-    args: [key, key],
-  });
-  const matches = (dest.rows as any[]).filter((r) => addressKey(String(r.value)) === key);
+  const matches = await provenAddressRows(key);
   if (matches.length) {
     // The guard's other direction: a fresh list of an approved platform, another account's,
     // carries this address (as verified before its next pull, or already marked a conflict by
@@ -489,56 +496,50 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
     // is withdrawn or the proof released. A stale list stops answering anything, as always.
     const holder = String(matches[0].tenant_id);
     if (await listedByAnotherPlatform(normalized, holder)) return disputedHit(String(matches[0].rail));
-    // Fail-closed freshness: 'verified' also requires the anchor to have been POSITIVELY
-    // re-confirmed by a domain proof within the max-stale window (Pass B still finds it in the
-    // domain's file, or the owner proved the domain again; a published-page check never counts
-    // for an address, see recordMonitorResult). If it has gone stale (file unreachable or
-    // gone, or the monitor cron stalled), degrade verified→claimed: keep the proven-control
-    // fact, drop the current-confirmation claim.
-    // Under-claim, never over-claim — the same rule the entity mirror already enforces.
-    // "Since" follows the level: a 'verified' address is as old as its domain anchor, never
-    // its (possibly older) self-send proof — see merchantAddressAssurance.
-    const str = (v: unknown): string | null => (v ? String(v) : null);
-    const cutoff = staleCutoffUtc();
-    const rate = (r: any) => merchantAddressAssurance({
-      proofMethod: String(r.proof_method ?? ''),
-      proofDomain: str(r.proof_domain),
-      provenAt: str(r.proven_at),
-      domainAnchoredAt: str(r.domain_anchored_at),
-      lastConfirmedAt: str(r.last_confirmed_at),
-    }, cutoff);
     // The answer is the earliest-proven account's (the claim-once holder), in a fixed order so
     // identical calls give identical answers. Within that account, its own rows for the same
-    // wallet (another rail, case or URI wrapping) are all its claim: a Verified one answers.
+    // wallet (another rail, case or URI wrapping) are facts about one wallet, rated together
+    // (walletStanding): the test passed on one network and the listing on another is Verified.
+    //
+    // Fail-closed freshness: a listing counts only if it was POSITIVELY re-confirmed by a domain
+    // proof within the max-stale window (Pass B still finds it in the domain's file, or the owner
+    // proved the domain again; a published-page check never counts for an address, see
+    // recordMonitorResult). Once it goes stale (file unreachable or gone, or the monitor cron
+    // stalled), Verified reads Claimed, and Listed, which had nothing else, reads as no record.
+    // Under-claim, never over-claim — the same rule the entity mirror already enforces.
+    const cutoff = staleCutoffUtc();
+    const own = matches.filter((r) => String(r.tenant_id) === holder);
+    const standing = walletStanding(own.map(anchorRow), cutoff);
+    const dates = { claimedSince: standing.claimedSince, lastTestedAt: standing.lastTestedAt };
     // Rows from two accounts are a claim the guard would not allow today (proven before it
     // existed): nothing can say whose domain stands behind the wallet, so no row lifts it to
-    // Verified and no listing domain is shown.
+    // Verified or Listed and no listing domain is shown. A test someone passed still reads
+    // Claimed; two accounts with a website each and no test is a dispute like any other.
     const ambiguous = matches.some((r) => String(r.tenant_id) !== holder);
-    const own = matches.filter((r) => String(r.tenant_id) === holder);
-    const hit = ambiguous ? own[0] : (own.find((r) => rate(r).level === 'verified') ?? own[0]);
-    const { level, since } = ambiguous
-      ? { level: 'claimed' as const, since: str(hit.proven_at) }
-      : rate(hit);
+    if (ambiguous && matches.every((r) => restsOnListing(String(r.proof_method ?? '')))) {
+      return disputedHit(String(own[0].rail));
+    }
+    const level = ambiguous ? 'claimed' as const : standing.level;
+    if (!level) return null;
+    const listed = level === 'claimed' ? null : standing.domain;
+    // The row the answer takes its rail from: the one the label rests on, else the earliest.
+    const hit = (listed ? own.find((r) => String(r.proof_domain ?? '') === listed) : null) ?? own[0];
     // The tenant's domain-verified business name (+ its anchor domain), if any. It is the
     // only name this answer carries: a freeform label can be a person's name. We expose only
     // the public name + domain — never tenant_id or any key.
     const vn = await verifiedNameForTenant(holder);
-    // Verified iff THIS address is anchored to a proven domain (proof_domain set) — a
-    // swapped address on a spoofed page would then fail the comparison. Control-only
-    // proof (micro-deposit, no proof_domain) is Claimed, even if the operating business
-    // is otherwise domain-known: the address itself isn't published anywhere to swap-check.
-    const publishedDomain = !ambiguous && hit.proof_domain ? String(hit.proof_domain) : null;
-    // C5: the domain that actually vouches for THIS wallet, never the account's business
-    // name. Set only when the answer is truly 'verified' (fresh + anchored to
-    // publishedDomain) — an agent (check.ts) or a public card (verifyPublicCard.ts) can
-    // then compare against it directly without knowing any of the levels above.
-    const provingDomain = level === 'verified' ? publishedDomain : null;
     return {
       source: 'merchant',
       level,
-      since,
-      domain: vn?.domain ?? publishedDomain,
-      provingDomain,
+      // "Since" follows the level: a listing is as old as its own anchor, never the wallet's
+      // (possibly older) test.
+      since: listed ? standing.listedSince : dates.claimedSince,
+      ...dates,
+      domain: vn?.domain ?? listed,
+      // C5: the domain that actually vouches for THIS wallet, never the account's business
+      // name. Set only while its own list carries the address and is fresh — an agent (check.ts)
+      // or a public card (verifyPublicCard.ts) can compare against it directly.
+      provingDomain: listed,
       label: vn?.name ?? null,
       chain: String(hit.rail),
     };
@@ -546,9 +547,37 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
   return null;
 }
 
+/**
+ * Every proven destination row for one wallet (addressKey), whichever account holds it, earliest
+ * first. A paused one is left out: no public read shows it. Internal: tenant_id never leaves.
+ */
+async function provenAddressRows(key: string): Promise<any[]> {
+  await ensureVerifyTables();
+  const dest = await db.execute({
+    sql: `SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at, last_tested_at FROM verify_destinations
+          WHERE kind = 'address' AND proof_status = 'proven' AND ${NOT_PAUSED} AND (value = ? OR lower(value) = ?)
+          ORDER BY proven_at ASC, id ASC`,
+    args: [key, key],
+  });
+  return (dest.rows as any[]).filter((r) => addressKey(String(r.value)) === key);
+}
+
+/** The columns walletStanding rates, from a raw row. */
+function anchorRow(r: any): MerchantAddressRow {
+  const str = (v: unknown): string | null => (v ? String(v) : null);
+  return {
+    proofMethod: String(r.proof_method ?? ''),
+    proofDomain: str(r.proof_domain),
+    provenAt: str(r.proven_at),
+    domainAnchoredAt: str(r.domain_anchored_at),
+    lastConfirmedAt: str(r.last_confirmed_at),
+    lastTestedAt: str(r.last_tested_at),
+  };
+}
+
 /** The answer for an address two accounts stand behind: nothing vouches, nobody is named. */
 function disputedHit(chain: unknown): VerifiedAddressHit {
-  return { source: 'conflict', level: 'disputed', since: null, domain: null, provingDomain: null, label: null, chain: chain ? String(chain) : null };
+  return { source: 'conflict', level: 'disputed', since: null, claimedSince: null, lastTestedAt: null, domain: null, provingDomain: null, label: null, chain: chain ? String(chain) : null };
 }
 
 /**
@@ -634,6 +663,7 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   return {
     source: 'merchant', level,
     since: hit.proven_at ? String(hit.proven_at) : null,
+    claimedSince: null, lastTestedAt: null, // the satoshi test is for wallets
     domain: vn?.domain ?? null, provingDomain: level === 'verified' ? (vn?.domain ?? null) : null,
     label: vn?.name ?? null, chain: 'url',
   };

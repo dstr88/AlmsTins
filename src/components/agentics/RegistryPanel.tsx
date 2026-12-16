@@ -20,6 +20,7 @@ import { describePaste, PASTE_MAX_LINES, planPaste, runPaste, type PasteOutcome 
 import { BILLING_PATH } from './paths';
 import { ConfirmRemove, VaultCopyButton, pillOf, Readout, shouldTakeFocus, Status, TrustPill } from './ui';
 import { DestinationQrButton } from './WalletQr';
+import { VerifyLabelKey } from '@/components/verify/labels/VerifyLabelKey';
 
 /** What the registry says for the codes it knows better than the general words do: a wait is about checks here. */
 const REGISTRY_ERRORS: Readonly<Record<string, string>> = { rate_limited: copy.registry.rateLimited };
@@ -306,6 +307,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
 
       <p className="ag-hint">{copy.registry.pillLegend}</p>
       <p className="ag-hint">{copy.registry.flaggedNote}</p>
+      <VerifyLabelKey folded />
 
       {list.length === 0 ? (
         <p className="ag-empty">{copy.registry.empty}</p>

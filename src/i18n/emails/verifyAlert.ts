@@ -7,8 +7,8 @@
 //   - unreachable    : an entity's verified endpoint can't be reached — the public
 //                      badge will lapse within the max-stale TTL (fail-safe, not stale).
 //   - proof_changed  : a merchant's .well-known proof no longer validates — its
-//                      addresses no longer show as verified (file-proven ones lapse;
-//                      self-send-proven ones drop back to claimed) until re-verified.
+//                      addresses lose the website's side of their label until re-verified
+//                      (Verified goes back to Claimed; Listed stops showing).
 //   - destination_swap: the public page a merchant asked us to watch is no longer
 //                      showing the destination they registered — a different value
 //                      has replaced it (a likely QR/address swap on their own page).
@@ -49,15 +49,16 @@ export const en: VerifyAlertEmailLocale = {
     const manage = `${appBase}/dashboard/verify`;
     if (kind === 'revoked') {
       return {
-        subject: `⚠️ A verified address was removed — ${domain}`,
+        subject: `⚠️ An address was removed from your published list: ${domain}`,
         text: [
-          `One or more addresses are no longer in the verified list published for ${domain},`,
-          `so they have stopped showing as verified to the public.`,
+          `One or more addresses are no longer in the list published for ${domain}, so people`,
+          `who check them no longer see that your website lists them. An address you also passed`,
+          `the satoshi test for shows as Claimed. Any other shows No record.`,
           ...bullets(items),
           `If you removed them, no action is needed. If you didn't, check whether your`,
           `published list was changed without your knowledge.`,
           ``,
-          `Manage your verified addresses:`,
+          `Manage your addresses:`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -66,15 +67,15 @@ export const en: VerifyAlertEmailLocale = {
     }
     if (kind === 'unreachable') {
       return {
-        subject: `⚠️ We couldn't re-verify your addresses — ${domain}`,
+        subject: `⚠️ We couldn't re-check your published list: ${domain}`,
         text: [
-          `We couldn't reach the verified address endpoint for ${domain}.`,
-          `Your published addresses will stop showing as verified within 24 hours if we`,
-          `still can't reach it — we never show a stale "verified" we can't confirm.`,
+          `We couldn't reach the address endpoint for ${domain}.`,
+          `If we still can't reach it, your published addresses will stop showing as listed by`,
+          `you within 24 hours. We don't show a listing we can't confirm.`,
           ``,
           `Check that your endpoint is reachable and the API key you issued us is still valid.`,
           ``,
-          `Manage your verified endpoint:`,
+          `Manage your endpoint:`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -139,7 +140,8 @@ export const en: VerifyAlertEmailLocale = {
       subject: `⚠️ Your address verification needs attention — ${domain}`,
       text: [
         `We could no longer validate the verification file published at ${domain},`,
-        `so the addresses it vouched for no longer show as verified.`,
+        `so people who check the addresses it listed no longer see that your website lists them.`,
+        `An address you also passed the satoshi test for shows as Claimed. Any other shows No record.`,
         ...bullets(items),
         `If you changed your published addresses, just re-verify in your dashboard.`,
         `If you didn't, your published proof may have been altered — worth a look.`,
@@ -159,15 +161,16 @@ export const es: VerifyAlertEmailLocale = {
     const manage = `${appBase}/dashboard/verify`;
     if (kind === 'revoked') {
       return {
-        subject: `⚠️ Se eliminó una dirección verificada — ${domain}`,
+        subject: `⚠️ Se quitó una dirección de tu lista publicada: ${domain}`,
         text: [
-          `Una o más direcciones ya no están en la lista verificada publicada para ${domain},`,
-          `por lo que han dejado de mostrarse como verificadas al público.`,
+          `Una o más direcciones ya no están en la lista publicada para ${domain}, así que quien`,
+          `las compruebe ya no ve que tu sitio web las publica. Una dirección con la que también`,
+          `pasaste la prueba del satoshi aparece como Reclamada. Las demás aparecen como Sin registro.`,
           ...bullets(items),
           `Si las eliminaste tú, no hace falta hacer nada. Si no fuiste tú, revisa si tu`,
           `lista publicada se cambió sin tu conocimiento.`,
           ``,
-          `Gestiona tus direcciones verificadas:`,
+          `Gestiona tus direcciones:`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -176,15 +179,15 @@ export const es: VerifyAlertEmailLocale = {
     }
     if (kind === 'unreachable') {
       return {
-        subject: `⚠️ No pudimos volver a verificar tus direcciones — ${domain}`,
+        subject: `⚠️ No pudimos volver a comprobar tu lista publicada: ${domain}`,
         text: [
-          `No pudimos conectar con el endpoint de direcciones verificadas de ${domain}.`,
-          `Tus direcciones publicadas dejarán de mostrarse como verificadas dentro de 24 horas`,
-          `si seguimos sin poder conectar — nunca mostramos un "verificado" caducado que no podamos confirmar.`,
+          `No pudimos conectar con el endpoint de direcciones de ${domain}.`,
+          `Si seguimos sin poder conectar, en 24 horas tus direcciones dejarán de mostrarse como`,
+          `publicadas por ti. No mostramos una publicación que no podemos confirmar.`,
           ``,
           `Comprueba que tu endpoint sea accesible y que la clave de API que nos diste siga siendo válida.`,
           ``,
-          `Gestiona tu endpoint verificado:`,
+          `Gestiona tu endpoint:`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -249,7 +252,8 @@ export const es: VerifyAlertEmailLocale = {
       subject: `⚠️ Tu verificación de direcciones necesita atención — ${domain}`,
       text: [
         `Ya no pudimos validar el archivo de verificación publicado en ${domain},`,
-        `por lo que las direcciones que respaldaba ya no se muestran como verificadas.`,
+        `así que quien compruebe las direcciones que incluía ya no ve que tu sitio web las publica.`,
+        `Una dirección con la que también pasaste la prueba del satoshi aparece como Reclamada. Las demás aparecen como Sin registro.`,
         ...bullets(items),
         `Si cambiaste tus direcciones publicadas, simplemente vuelve a verificar en tu panel.`,
         `Si no fuiste tú, tu prueba publicada podría haber sido alterada — conviene revisarlo.`,
@@ -269,15 +273,16 @@ export const fr: VerifyAlertEmailLocale = {
     const manage = `${appBase}/dashboard/verify`;
     if (kind === 'revoked') {
       return {
-        subject: `⚠️ Une adresse vérifiée a été retirée — ${domain}`,
+        subject: `⚠️ Une adresse a été retirée de votre liste publiée : ${domain}`,
         text: [
-          `Une ou plusieurs adresses ne figurent plus dans la liste vérifiée publiée pour ${domain},`,
-          `elles ont donc cessé d'apparaître comme vérifiées auprès du public.`,
+          `Une ou plusieurs adresses ne figurent plus dans la liste publiée pour ${domain} : ceux`,
+          `qui les vérifient ne voient donc plus que votre site web les publie. Une adresse pour laquelle`,
+          `vous avez aussi réussi le test du satoshi apparaît comme Revendiquée. Les autres affichent Aucun enregistrement.`,
           ...bullets(items),
           `Si vous les avez retirées, aucune action n'est nécessaire. Sinon, vérifiez si votre`,
           `liste publiée a été modifiée à votre insu.`,
           ``,
-          `Gérez vos adresses vérifiées :`,
+          `Gérez vos adresses :`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -286,15 +291,15 @@ export const fr: VerifyAlertEmailLocale = {
     }
     if (kind === 'unreachable') {
       return {
-        subject: `⚠️ Nous n'avons pas pu revérifier vos adresses — ${domain}`,
+        subject: `⚠️ Nous n'avons pas pu revérifier votre liste publiée : ${domain}`,
         text: [
-          `Nous n'avons pas pu joindre le point d'accès des adresses vérifiées de ${domain}.`,
-          `Vos adresses publiées cesseront d'apparaître comme vérifiées sous 24 heures si nous`,
-          `ne parvenons toujours pas à le joindre — nous n'affichons jamais un « vérifié » périmé que nous ne pouvons confirmer.`,
+          `Nous n'avons pas pu joindre le point d'accès des adresses de ${domain}.`,
+          `Si nous ne parvenons toujours pas à le joindre, vos adresses cesseront sous 24 heures`,
+          `d'apparaître comme publiées par vous. Nous n'affichons pas une publication que nous ne pouvons pas confirmer.`,
           ``,
           `Vérifiez que votre point d'accès est joignable et que la clé API que vous nous avez fournie est toujours valide.`,
           ``,
-          `Gérez votre point d'accès vérifié :`,
+          `Gérez votre point d'accès :`,
           `${manage}`,
           ``,
           `— Almstins Verify`,
@@ -359,7 +364,8 @@ export const fr: VerifyAlertEmailLocale = {
       subject: `⚠️ Votre vérification d'adresses nécessite votre attention — ${domain}`,
       text: [
         `Nous n'avons plus pu valider le fichier de vérification publié sur ${domain},`,
-        `les adresses qu'il attestait n'apparaissent donc plus comme vérifiées.`,
+        `ceux qui vérifient les adresses qu'il contenait ne voient donc plus que votre site web les publie.`,
+        `Une adresse pour laquelle vous avez aussi réussi le test du satoshi apparaît comme Revendiquée. Les autres affichent Aucun enregistrement.`,
         ...bullets(items),
         `Si vous avez modifié vos adresses publiées, il vous suffit de revérifier dans votre tableau de bord.`,
         `Sinon, votre preuve publiée a peut-être été altérée — cela mérite un coup d'œil.`,
@@ -380,4 +386,4 @@ export function getVerifyAlert(lang: Lang): VerifyAlertEmailLocale {
 }
 
 /** The version each sent alert is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
-export const VERIFY_ALERT_TEMPLATE_VERSION = 'verify-alert/1';
+export const VERIFY_ALERT_TEMPLATE_VERSION = 'verify-alert/2';

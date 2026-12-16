@@ -552,7 +552,7 @@ describe('each keyed check is screened, with the warm-address cache in front (de
     const s = fakeScreening();
     await askScreened(s);
     const [dest] = rowsOf('agent_destinations');
-    await store.recordTrust(A, dest.id, { status: 'flagged', readout: { v: 1, checkedAt: NOW.toISOString(), result: 'fail', hits: ['mixer'], limits: [], sanctions: 'clear', screening: 'hit', verify: 'unknown', provenBy: null, communityReports: null }, checkedAt: '2026-10-18 12:00:30' });
+    await store.recordTrust(A, dest.id, { status: 'flagged', readout: { v: 1, checkedAt: NOW.toISOString(), result: 'fail', hits: ['mixer'], limits: [], sanctions: 'clear', screening: 'hit', verify: 'unknown', provenBy: null, tested: null, communityReports: null }, checkedAt: '2026-10-18 12:00:30' });
     expect(await askScreened(s, { now: at(MIN) })).toMatchObject({ answer: 'flagged', registry: 'flagged', screening: { cached: true } });
     expect(s.calls.evict).toEqual([addr(1)]);
     expect((await askScreened(s, { now: at(2 * MIN) }))?.screening?.cached).toBe(false);

@@ -13,11 +13,13 @@ type Row = {
   /** Stands in for "a bound_v1 satoshi test for this row proved" (verify_deposit_challenges).
    *  With legacy_unbound it decides the live legacy rule (legacyClaimSql). */
   bound_test_proven: boolean;
+  /** The newest satoshi test passed ("Last tested"); null until the backfill or a pass writes it. */
+  last_tested_at: string | null;
 };
 const GUARD_SQL = vi.hoisted(() => "SELECT value FROM verify_destinations WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?");
 /** The live legacy rule, as the SQL spells it for a table alias (legacyClaimSql). */
 const LEGACY_SQL = vi.hoisted(() => (t: string) =>
-  `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND NOT EXISTS ( SELECT 1 FROM verify_deposit_challenges c WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id AND c.rule = 'bound_v1' AND c.status = 'proven')))`);
+  `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND ${t}.last_tested_at IS NULL AND NOT EXISTS ( SELECT 1 FROM verify_deposit_challenges c WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id AND c.rule = 'bound_v1' AND c.status = 'proven')))`);
 const store = vi.hoisted(() => ({
   rows: [] as Row[],
   calls: [] as { sql: string; args: unknown[] }[],
@@ -40,7 +42,7 @@ vi.mock('@/lib/db', () => {
     ...r, display_hint: null, registered_at: '2026-09-01 00:00:00',
     monitor_url: null, monitor_status: null, monitor_checked_at: null,
   });
-  const isLegacy = (r: Row) => r.legacy_unbound || (r.proof_method === 'micro_deposit' && !r.bound_test_proven);
+  const isLegacy = (r: Row) => r.legacy_unbound || (r.proof_method === 'micro_deposit' && r.last_tested_at === null && !r.bound_test_proven);
   const execute = async (stmt: { sql: string; args?: unknown[] }) => {
     const sql = flat(stmt.sql);
     const args = stmt.args ?? [];
@@ -49,6 +51,8 @@ vi.mock('@/lib/db', () => {
     if (/^(CREATE|ALTER) /.test(sql)
       || sql.startsWith('UPDATE verify_destinations d SET legacy_unbound')
       || sql.startsWith('UPDATE verify_destinations SET domain_anchored_at = proven_at WHERE')
+      || sql.startsWith('UPDATE verify_destinations SET last_tested_at = COALESCE(c.proven_at,')
+      || sql.startsWith("UPDATE verify_destinations SET proof_status = 'lapsed' WHERE kind = 'address' AND proof_method = 'roster_encrypted'")
       || sql.startsWith('UPDATE verify_destinations SET proof_domain = NULL, last_confirmed_at = NULL WHERE')) {
       return { rows: [] };
     }
@@ -112,7 +116,7 @@ vi.mock('@/lib/db', () => {
       const [id, tenant_id, kind, rail, value, label, , proof_method, proof_status, proven_at] = args as any[];
       store.rows.push({
         id, tenant_id, kind, rail, value, label, proof_method, proof_status, proven_at,
-        proof_domain: null, domain_anchored_at: null, last_confirmed_at: null, legacy_unbound: false, bound_test_proven: false,
+        proof_domain: null, domain_anchored_at: null, last_confirmed_at: null, legacy_unbound: false, bound_test_proven: false, last_tested_at: null,
       });
       return { rows: [] };
     }
@@ -149,15 +153,15 @@ vi.mock('@/lib/db', () => {
       return { rows: store.rows.filter((r) => r.tenant_id === args[0] && r.proof_domain === args[1]
         && r.proof_status === 'proven' && r.kind === 'address').map(out) };
     }
-    if (sql === "UPDATE verify_destinations SET proof_status = 'lapsed', updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_method = 'well_known' AND proof_domain = ?") {
+    if (sql === "UPDATE verify_destinations SET proof_status = 'lapsed', updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_method IN ('well_known', 'roster_encrypted') AND proof_domain = ?") {
       const [, id, tenantId, domain] = args as string[];
-      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && r.proof_method === 'well_known' && r.proof_domain === domain);
+      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && ['well_known', 'roster_encrypted'].includes(r.proof_method) && r.proof_domain === domain);
       if (row) row.proof_status = 'lapsed';
       return { rows: [], rowsAffected: row ? 1 : 0 };
     }
-    if (sql === "UPDATE verify_destinations SET proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL, updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_method <> 'well_known' AND proof_domain = ?") {
+    if (sql === "UPDATE verify_destinations SET proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL, updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_method NOT IN ('well_known', 'roster_encrypted') AND proof_domain = ?") {
       const [, id, tenantId, domain] = args as string[];
-      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && r.proof_method !== 'well_known' && r.proof_domain === domain);
+      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && !['well_known', 'roster_encrypted'].includes(r.proof_method) && r.proof_domain === domain);
       if (row) Object.assign(row, { proof_domain: null, domain_anchored_at: null, last_confirmed_at: null });
       return { rows: [], rowsAffected: row ? 1 : 0 };
     }
@@ -169,6 +173,37 @@ vi.mock('@/lib/db', () => {
     }
     if (/FROM verify_destinations WHERE id = \? AND tenant_id = \?$/.test(sql)) {
       return { rows: store.rows.filter((r) => r.id === args[0] && r.tenant_id === args[1]).map(out) };
+    }
+    // A pass on an address only a website's list stood behind (PASS_LISTED): the claim starts now,
+    // the website keeps its own date.
+    if (sql.startsWith('UPDATE verify_destinations SET domain_anchored_at = CASE WHEN proof_domain IS NULL')) {
+      const [provenAt, testedAt, , id, tenantId] = args as string[];
+      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && r.proof_status === 'proven'
+        && ['well_known', 'roster_encrypted'].includes(r.proof_method));
+      if (!row) return { rows: [], rowsAffected: 0 };
+      Object.assign(row, {
+        domain_anchored_at: row.proof_domain === null ? null : row.domain_anchored_at ?? row.proven_at,
+        proof_method: 'micro_deposit', proven_at: provenAt, last_tested_at: testedAt, legacy_unbound: false, bound_test_proven: true,
+      });
+      return { rows: [], rowsAffected: 1 };
+    }
+    // "Test again" passed (PASS_AGAIN): only the last test's date moves.
+    if (sql.startsWith('UPDATE verify_destinations SET last_tested_at = ?, updated_at = ? WHERE id = ?')) {
+      const [testedAt, , id, tenantId] = args as string[];
+      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && r.proof_status === 'proven'
+        && !['well_known', 'roster_encrypted'].includes(r.proof_method) && r.last_tested_at !== null && !r.legacy_unbound);
+      if (!row) return { rows: [], rowsAffected: 0 };
+      row.last_tested_at = testedAt;
+      return { rows: [], rowsAffected: 1 };
+    }
+    // The bound pass a row never recorded, kept before its one challenge row is replaced (keepEarlierPass).
+    if (sql.startsWith('UPDATE verify_destinations SET last_tested_at = proven_at WHERE id = ?')) {
+      const [id, tenantId] = args as string[];
+      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId && r.proof_status === 'proven'
+        && r.proof_method === 'micro_deposit' && r.last_tested_at === null && r.proven_at !== null && !isLegacy(r));
+      if (!row) return { rows: [], rowsAffected: 0 };
+      row.last_tested_at = row.proven_at;
+      return { rows: [], rowsAffected: 1 };
     }
     // The two flips: the file (well_known) and the self-send (micro_deposit). The self-send
     // WHERE also admits a proven legacy claim taking the test again in place.
@@ -191,7 +226,7 @@ vi.mock('@/lib/db', () => {
       row.domain_anchored_at = wellKnown ? String(args[2]) : null;
       row.last_confirmed_at = wellKnown ? String(args[3]) : null;
       if (sql.includes('legacy_unbound = false,')) row.legacy_unbound = false;
-      if (!wellKnown) row.bound_test_proven = true; // its bound test is marked proven next
+      if (!wellKnown) { row.last_tested_at = String(args[1]); row.bound_test_proven = true; } // its bound test is marked proven next
       return { rows: [], rowsAffected: 1 };
     }
     // A NEW domain anchor on an already-proven address. Keeps the WHERE: proven, not a legacy
@@ -249,6 +284,8 @@ vi.mock('@/lib/db', () => {
         out.push({ rows: [], rowsAffected: 1 });
         continue;
       }
+      // A passed test: the challenge is marked proven and its amount is spent, in one go.
+      if (/^UPDATE verify_deposit_(challenges|amount_log) /.test(sql)) { store.calls.push({ sql, args }); out.push({ rows: [], rowsAffected: 1 }); continue; }
       throw new Error(`fake db: batch statement not supported: ${sql}`);
     }
     return out;
@@ -271,7 +308,7 @@ import {
   listDestinationsForOwner, recordMonitorResult, addressKey, compareToDestinations,
   getProvenAddressDestinations, recheckDomainListing,
 } from '../../src/lib/verifyRegistry';
-import { merchantAddressAssurance } from '../../src/lib/verifyAnchor';
+import { walletStanding } from '../../src/lib/verifyAnchor';
 import { lookupVerifiedAddress } from '../../src/lib/verifyEntities';
 import { tronAddressFromHex } from '../../src/lib/tron/address';
 
@@ -288,10 +325,13 @@ const OTHER_RAILS_FOR_BTC = ['litecoin', 'solana', 'ethereum', 'polygon', 'avala
 
 /** A row; a proven self-send row counts as bound (bound_test_proven) unless it says otherwise. */
 function row(p: Partial<Row> & Pick<Row, 'id' | 'tenant_id' | 'rail' | 'value'>): Row {
+  const boundPass = p.proof_status === 'proven' && p.proof_method === 'micro_deposit'
+    && p.legacy_unbound !== true && p.bound_test_proven !== false;
   return {
     kind: 'address', label: null, proof_status: 'unproven', proof_method: 'none', proof_domain: null,
     proven_at: p.proof_status === 'proven' ? '2026-08-01 00:00:00' : null,
-    domain_anchored_at: null, last_confirmed_at: null, legacy_unbound: false, bound_test_proven: true, ...p,
+    domain_anchored_at: null, last_confirmed_at: null, legacy_unbound: false, bound_test_proven: true,
+    last_tested_at: boundPass ? p.proven_at ?? '2026-08-01 00:00:00' : null, ...p,
   };
 }
 const guardCalls = () => store.calls.filter((c) => c.sql.startsWith(GUARD_SQL));
@@ -782,11 +822,15 @@ describe('a legacy claim takes the satoshi test again in place', () => {
     expect(await recordProofResult('merchant', 'merchant.example', [CHECKSUM])).toEqual(proof({ flipped: ['legacy'] }));
   });
 
-  it('a bound claim is not offered the test again', async () => {
-    store.rows = [legacyRow({ legacy_unbound: false, bound_test_proven: true })];
-    expect(await issueDepositChallenge('merchant', 'legacy')).toEqual({ ok: false, error: 'already_proven' });
-    expect(await verifyMicroDeposit('merchant', 'legacy')).toEqual({ outcome: 'already_proven' });
-    expect(await getDepositChallenge('merchant', 'legacy')).toEqual({ ok: true, challenge: null });
+  it('a bound claim may be tested again; the new test changes nothing on the row until it passes', async () => {
+    store.rows = [legacyRow({ legacy_unbound: false, bound_test_proven: true, last_tested_at: '2026-08-01 00:00:00' })];
+    const before = { ...store.rows[0] };
+    expect(await issueDepositChallenge('merchant', 'legacy')).toMatchObject({ ok: true });
+    expect(store.rows[0]).toEqual(before);
+    expect(await verifyMicroDeposit('merchant', 'legacy')).toEqual({ outcome: 'proven', ref: '0xtxref' });
+    expect(store.rows[0]).toEqual({ ...before, last_tested_at: store.rows[0].last_tested_at });
+    expect(store.rows[0].last_tested_at! > before.last_tested_at!).toBe(true);
+    expect(flipCalls()).toHaveLength(0);
   });
 
   it('still runs the claim guard: a canonical twin another account proved holds it out, and the row stays as it was', async () => {
@@ -801,10 +845,11 @@ describe('a legacy claim takes the satoshi test again in place', () => {
 
 describe('a published-page check never keeps an address anchor fresh (Pass C)', () => {
   const CUTOFF = '2026-09-23 00:00:00';
-  const assurance = (r: Row) => merchantAddressAssurance({
+  const assurance = (r: Row) => walletStanding([{
     proofMethod: r.proof_method, proofDomain: r.proof_domain, provenAt: r.proven_at,
     domainAnchoredAt: r.domain_anchored_at, lastConfirmedAt: r.last_confirmed_at,
-  }, CUTOFF);
+    lastTestedAt: r.last_tested_at,
+  }], CUTOFF);
 
   it('a stale anchor plus a "present" page check stays Claimed', async () => {
     store.rows = [row({
@@ -1056,20 +1101,20 @@ describe('segwit letter case: BC1Q… and bc1q… are one wallet', () => {
       proof_method: 'well_known', proven_at: NOW, ...anchored('merchant.example'),
     })];
     for (const q of [BTC, BTC_UP, `bitcoin:${BTC_UP}`]) {
-      expect(await lookupVerifiedAddress(q), q).toMatchObject({ source: 'merchant', level: 'verified', domain: 'merchant.example' });
+      expect(await lookupVerifiedAddress(q), q).toMatchObject({ source: 'merchant', level: 'listed', domain: 'merchant.example' });
     }
     const call = store.calls.filter((c) => c.sql.includes('(value = ? OR lower(value) = ?)')).at(-1)!;
     expect(call.args).toEqual([BTC, BTC]);
     expect(call.sql).toMatch(/ORDER BY proven_at ASC, id ASC$/);
   });
 
-  it('an EVM wallet proven on Ethereum answers Verified when an agent pays it on Base', async () => {
+  it('an EVM wallet tested and listed on Ethereum answers Verified when an agent pays it on Base', async () => {
     // One key controls a 0x address on every EVM chain, and the lookup takes no chain: the
     // question an agent asks before paying on Base (Agentics reads Base since v1.9) is the
     // same question, so the business's domain proof answers it.
     store.rows = [row({
       id: 'shop', tenant_id: 'merchant', rail: 'ethereum', value: LOWER, proof_status: 'proven',
-      proof_method: 'well_known', proven_at: NOW, ...anchored('merchant.example'),
+      proof_method: 'micro_deposit', proven_at: NOW, ...anchored('merchant.example'),
     })];
     for (const q of [CHECKSUM, LOWER]) {
       expect(await lookupVerifiedAddress(q), q).toMatchObject({
@@ -1092,6 +1137,7 @@ describe('segwit letter case: BC1Q… and bc1q… are one wallet', () => {
     for (const q of [BTC, BTC_UP]) {
       expect(await lookupVerifiedAddress(q), q).toEqual({
         source: 'merchant', level: 'claimed', since: '2026-08-01 00:00:00',
+        claimedSince: '2026-08-01 00:00:00', lastTestedAt: '2026-08-01 00:00:00',
         domain: null, provingDomain: null, label: null, chain: 'bitcoin',
       });
     }
@@ -1223,6 +1269,6 @@ describe('Tron (added December 2026): registered, proven by the domain file, ans
       id: 'real', tenant_id: 'merchant', rail: 'tron', value: TRON, proof_status: 'proven',
       proof_method: 'well_known', proven_at: NOW, ...anchored('merchant.example'),
     })];
-    expect(await lookupVerifiedAddress(TRON)).toMatchObject({ source: 'merchant', level: 'verified', domain: 'merchant.example' });
+    expect(await lookupVerifiedAddress(TRON)).toMatchObject({ source: 'merchant', level: 'listed', domain: 'merchant.example' });
   });
 });

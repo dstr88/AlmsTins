@@ -112,10 +112,7 @@ export interface AddressDetailsLocale {
   // Verify
   verifyIntro: string;
   verifyChecking: string;
-  verifyVerified: (domain: string, since: string | null) => string;
   verifyCard: string;
-  verifyClaimed: (since: string | null) => string;
-  verifyNotClaimed: string;
   verifyFailed: string;
 
   // Your history
@@ -234,10 +231,7 @@ export const en: AddressLabelsLocale = {
 
     verifyIntro: 'Whether the owner of this address has proven it with Almstins Verify. It never shows who the owner is.',
     verifyChecking: 'Checking…',
-    verifyVerified: (domain, since) => (since ? `Verified by ${domain} since ${since}` : `Verified by ${domain}`),
     verifyCard: 'See the public card',
-    verifyClaimed: (since) => (since ? `Claimed since ${since}` : 'Claimed'),
-    verifyNotClaimed: 'Not claimed with Almstins Verify.',
     verifyFailed: 'Couldn’t check right now.',
 
     historyIntro: 'Only your own records with this address.',
@@ -353,10 +347,7 @@ export const es: AddressLabelsLocale = {
 
     verifyIntro: "Si el dueño de esta dirección la ha demostrado con Almstins Verify. Nunca muestra quién es el dueño.",
     verifyChecking: "Comprobando…",
-    verifyVerified: (domain, since) => (since ? `Verificada por ${domain} desde ${since}` : `Verificada por ${domain}`),
     verifyCard: "Ver la ficha pública",
-    verifyClaimed: (since) => (since ? `Reclamada desde ${since}` : "Reclamada"),
-    verifyNotClaimed: "No reclamada con Almstins Verify.",
     verifyFailed: "No se pudo comprobar ahora.",
 
     historyIntro: "Solo tus propios registros con esta dirección.",
@@ -472,10 +463,7 @@ export const fr: AddressLabelsLocale = {
 
     verifyIntro: "Si le propriétaire de cette adresse l'a prouvée avec Almstins Verify. Cela n'indique jamais qui est le propriétaire.",
     verifyChecking: "Vérification…",
-    verifyVerified: (domain, since) => (since ? `Vérifiée par ${domain} depuis le ${since}` : `Vérifiée par ${domain}`),
     verifyCard: "Voir la fiche publique",
-    verifyClaimed: (since) => (since ? `Revendiquée depuis le ${since}` : "Revendiquée"),
-    verifyNotClaimed: "Non revendiquée avec Almstins Verify.",
     verifyFailed: "Vérification impossible pour le moment.",
 
     historyIntro: "Uniquement vos propres enregistrements avec cette adresse.",

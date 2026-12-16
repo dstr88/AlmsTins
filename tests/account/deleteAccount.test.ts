@@ -58,7 +58,9 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   // Lazy schema (ensure*Tables), its idempotent legacy tag, and the idempotent domain-anchor
   // backfills (anchor date, leftover proof_domain): no data removed.
   if (/^(CREATE|ALTER) /.test(sql) || /^UPDATE verify_destinations d SET legacy_unbound/.test(sql)
-    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE /.test(sql)) return none;
+    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE /.test(sql)
+    || /^UPDATE verify_destinations SET last_tested_at = COALESCE\(c\.proven_at/.test(sql)
+    || /^UPDATE verify_destinations SET proof_status = 'lapsed' WHERE kind = 'address' AND proof_method = 'roster_encrypted'/.test(sql)) return none;
 
   // Catalog: which tables exist (verifyAccountDelete's one-query check).
   if (/^SELECT to_regclass\(\?\) AS t0(, to_regclass\(\?\) AS t\d+)*$/.test(sql)) {

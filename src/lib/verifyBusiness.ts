@@ -25,7 +25,8 @@ import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { VERIFY_PLANS, type VerifyPaidPlanId, type VerifyPlanId } from '@/lib/verifyPlans';
 import { WELL_KNOWN_PATH } from '@/lib/verifyProof';
 import { testAmountSpec } from '@/lib/verifyTestAmount';
-import { verifyScanCopy, type ScanLang } from '@/i18n/verifyScan';
+import type { ScanLang } from '@/i18n/verifyScan';
+import type { VerifyLabel } from '@/lib/verifyLabels';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
 import { verifyBusinessCopy, type CheckAnswer, type ProofStepCopy, type ReaderCopy, type VerifyBusinessCopy } from '@/i18n/verifyBusiness';
 
@@ -104,7 +105,8 @@ function fillDeep<T>(value: T, vars: Record<string, string>): T {
 
 export interface ReaderCard extends ReaderCopy { href: string }
 export interface ProofStep extends ProofStepCopy { note?: string }
-export interface ScanResult { id: 'verified' | 'claimed' | 'unproven'; tone: 'good' | 'warn' | 'plain'; title: string; body: string }
+/** What the scanner shows for an address: its label, and this page's sentence on it. */
+export interface ScanResult { id: 'verified' | 'claimed' | 'listed' | 'unproven'; label: VerifyLabel; body: string }
 export interface AnswerCard { code: CheckAnswer; cls: 'good' | 'bad' | 'warn'; h: string; p: string }
 export interface PlanCard {
   id: VerifyPlanId;
@@ -153,7 +155,7 @@ export interface VerifyBusinessPageModel {
   canonical: string;
   readers: ReaderCard[];
   steps: ProofStep[];
-  /** The scanner's own titles, in the language the scanner renders in, with this page's explanation. */
+  /** The labels, in the language the scanner renders in, with this page's explanation. */
   scan: { titleLang: ScanLang; results: ScanResult[] };
   answers: AnswerCard[];
   plans: PlanCard[];
@@ -164,7 +166,6 @@ export interface VerifyBusinessPageModel {
 export function verifyBusinessPage(lang: Lang): VerifyBusinessPageModel {
   const t = fillDeep(verifyBusinessCopy[lang], verifyBusinessFacts());
   const here = VERIFY_BUSINESS_LANGS.find((l) => l.code === lang) ?? VERIFY_BUSINESS_LANGS[0];
-  const scanner = verifyScanCopy[SCANNER_RENDERS_IN];
   return {
     t,
     canonical: canonicalUrl(here.href),
@@ -173,9 +174,10 @@ export function verifyBusinessPage(lang: Lang): VerifyBusinessPageModel {
     scan: {
       titleLang: SCANNER_RENDERS_IN,
       results: [
-        { id: 'verified', tone: 'good', title: scanner.verifiedTitle, body: t.payer.results.verified },
-        { id: 'claimed', tone: 'warn', title: scanner.claimedTitle.address, body: t.payer.results.claimed },
-        { id: 'unproven', tone: 'plain', title: scanner.notVerifiedTitle, body: t.payer.results.unproven },
+        { id: 'verified', label: 'verified', body: t.payer.results.verified },
+        { id: 'claimed', label: 'claimed', body: t.payer.results.claimed },
+        { id: 'listed', label: 'listed', body: t.payer.results.listed },
+        { id: 'unproven', label: 'none', body: t.payer.results.unproven },
       ],
     },
     answers: CHECK_ANSWERS.map(({ code, cls }) => ({ code, cls, ...t.agent.answers[code] })),

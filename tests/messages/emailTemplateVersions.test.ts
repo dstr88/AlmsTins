@@ -114,7 +114,7 @@ describe('account message template versions move with their wording', () => {
 			'health-alert/1': '7172e0d6e34031c4',
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
-			'verify-alert/1': 'bae3925992d33023',
+			'verify-alert/2': '06174c26e3feaa5f',
 			'verify-plan-notice/2': '7baf217618c4138b',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',
@@ -123,7 +123,7 @@ describe('account message template versions move with their wording', () => {
 			'subscription-welcome/1': 'acab76c760930814',
 			'drip-onboarding/1': '2b441a942080bdc6',
 			'drip-business/1': '758f4bf0b2bbfd35',
-			'drip-verify-welcome/1': 'fcf14f0ca15d36f8',
+			'drip-verify-welcome/2': 'be5f250dca102ef4',
 		});
 	});
 });

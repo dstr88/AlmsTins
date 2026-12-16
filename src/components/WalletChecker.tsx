@@ -7,13 +7,16 @@ import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
 import type { WalletActivity } from '@/lib/walletActivity';
 import type { WalletCheckerLocale } from '@/i18n/walletChecker';
-import { publicVerifyCard, publisherText, fillTemplate, type PublicVerifyCard, type PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import type { PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import { labelForLevel, walletLabelView } from '@/lib/verifyLabels';
 import { addressResultScreen } from '@/lib/safetyScreen';
 import { goplusRanForAddress } from '@/lib/goplusCredit';
 import PoweredByGoPlus from './PoweredByGoPlus';
 import WalletActivityPanel from './WalletActivityPanel';
 import { findEvmAddress } from '@/lib/addressFormats';
 import { Modal } from '@/components/ui/Modal';
+import { WalletLabelCard } from '@/components/verify/labels/WalletLabelCard';
+import { VerifyLabelKey } from '@/components/verify/labels/VerifyLabelKey';
 import { useEarlyText } from '@/components/ui/useEarlyText';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -34,20 +37,6 @@ function chainLabel(chain: string, c: CheckerStrings): string {
     litecoin: c.chains.litecoin,
     tron:     c.chains.tron,
   }[chain] ?? c.chains.unknown;
-}
-
-// Renders a string that marks a term with [[double brackets]], turning that term into a
-// hover-explained span (dotted underline + native tooltip). No marker → the plain string.
-function withTip(text: string, tip: string) {
-  const m = text.match(/^([\s\S]*?)\[\[([\s\S]+?)\]\]([\s\S]*)$/);
-  if (!m) return text;
-  return (
-    <>
-      {m[1]}
-      <span title={tip} style={{ textDecoration: 'underline dotted', textUnderlineOffset: '2px', cursor: 'help' }}>{m[2]}</span>
-      {m[3]}
-    </>
-  );
 }
 
 // Extracts a blockchain address from a scanned QR payload.
@@ -437,109 +426,6 @@ export function TabContent({ tab, result, activityLoad, c }: {
   return null;
 }
 
-// Verify result for the checked address (src/lib/verifyPublicCard.ts decides what it may
-// say). Never a freeform label; Claimed shows no name or domain; Verified names the domain
-// and a business name only when it derives from that domain. "Listed on" only when that
-// domain publishes the address, else "verified via". When the safety screen flagged the
-// address, the card is neutral and renders after the warning (never green).
-export function VerifyCard({ card, c }: { card: PublicVerifyCard; c: CheckerStrings }) {
-  const isVerified = card.level === 'verified';
-  const isDisputed = card.level === 'disputed';
-  const publisher = isVerified ? card.publisher : null;
-  const publisherLine = publisherText(publisher, {
-    listedBy: c.verifiedListedBy, listedOn: c.verifiedListedOn, viaBy: c.verifiedViaBy, viaOn: c.verifiedViaOn,
-  });
-  const detail = isVerified
-    ? (publisher ? fillTemplate(publisher.listed ? c.verifiedBody : c.verifiedViaBody, { domain: publisher.domain }) : null)
-    : isDisputed ? c.disputedBody
-    : withTip(c.claimedBody, c.accountableDomainTip);
-  const sinceText = card.since
-    ? fillTemplate(isVerified ? c.verifiedSince : c.claimedSince, { date: card.since })
-    : null;
-
-  const body = (
-    <div>
-      <div style={{
-        fontWeight: 700, fontSize: '0.95rem',
-        color: card.tone === 'positive' ? 'var(--gain)' : card.tone === 'caution' ? 'var(--warning)' : 'var(--text-primary)',
-      }}>
-        {isVerified ? c.verifiedTitle : isDisputed ? c.disputedTitle : c.claimedTitle}
-      </div>
-      {publisherLine && (
-        <p style={{ margin: '0.3rem 0 0', color: 'var(--text-primary)', fontSize: '0.9rem', fontWeight: 600, lineHeight: 1.45 }}>
-          {publisherLine}
-        </p>
-      )}
-      {detail && (
-        <p style={{ margin: '0.3rem 0 0', color: 'var(--text-secondary)', fontSize: '0.85rem', lineHeight: 1.5 }}>
-          {detail}
-        </p>
-      )}
-      {card.afterSafety && (
-        <p style={{ margin: '0.4rem 0 0', color: 'var(--text-primary)', fontSize: '0.85rem', lineHeight: 1.5 }}>
-          {c.verifyFlaggedNote}
-        </p>
-      )}
-      <p style={{ margin: '0.4rem 0 0', color: 'var(--text-muted)', fontSize: '0.78rem', lineHeight: 1.45 }}>
-        {isVerified ? c.verifiedSub : isDisputed ? c.disputedSub : c.claimedSub}
-      </p>
-      {sinceText && (
-        <p style={{
-          margin: '0.35rem 0 0', fontSize: '0.8rem', fontWeight: 600,
-          color: card.tone === 'positive' ? 'var(--gain)' : 'var(--text-secondary)',
-        }}>
-          {sinceText}
-        </p>
-      )}
-    </div>
-  );
-
-  // Verified, not flagged: the green card.
-  if (card.tone === 'positive') {
-    return (
-      <div style={{
-        marginBottom: '1.25rem', padding: '0.85rem 1rem', borderRadius: '12px',
-        background: 'var(--gain-bg)', border: '1px solid var(--gain-border)',
-        display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
-      }}>
-        <span aria-hidden="true" style={{ fontSize: '1.1rem', lineHeight: 1.3 }}>✓</span>
-        {body}
-      </div>
-    );
-  }
-
-  // Claimed, not flagged: caution-tape frame. A green/amber crosswalk stripe reads as
-  // "proceed with awareness", not the solid-amber "danger" the old fill looked like.
-  if (card.tone === 'caution') {
-    return (
-      <div style={{
-        marginBottom: '1.25rem', borderRadius: '12px', padding: '3px',
-        background: 'repeating-linear-gradient(45deg, var(--warning) 0 9px, var(--gain) 9px 18px)',
-      }}>
-        <div style={{
-          padding: '0.85rem 1rem', borderRadius: '9px', background: 'var(--surface-card)',
-          display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
-        }}>
-          <span aria-hidden="true" style={{ fontSize: '1.1rem', lineHeight: 1.3 }}>◑</span>
-          {body}
-        </div>
-      </div>
-    );
-  }
-
-  // Flagged by the safety screen: neutral, no green, after the warning.
-  return (
-    <div style={{
-      marginBottom: '1.25rem', padding: '0.85rem 1rem', borderRadius: '12px',
-      background: 'var(--surface-card)', border: '1px solid var(--border-bright)',
-      display: 'flex', gap: '0.75rem', alignItems: 'flex-start',
-    }}>
-      <span aria-hidden="true" style={{ fontSize: '1.1rem', lineHeight: 1.3, color: 'var(--text-muted)' }}>ⓘ</span>
-      {body}
-    </div>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface Props {
@@ -555,9 +441,9 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
   const [error, setError]         = useState<string | null>(null);
   const [result, setResult]       = useState<WalletCheckResult | null>(null);
   const [activityLoad, setActivityLoad] = useState<ActivityLoad | null>(null);
-  // Holds a Verify hit — either 'verified' (domain-anchored) or 'claimed' (control only).
-  // The label is kept only for publicVerifyCard(), which never shows it as freeform text.
-  const [verifiedPublisher, setVerifiedPublisher] = useState<PublicVerifyLookup | null>(null);
+  // The Verify registry's answer for the address, or null while there is none. The account's name is
+  // kept only for walletLabelView(), which never shows it as freeform text.
+  const [verifyAnswer, setVerifyAnswer] = useState<PublicVerifyLookup | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('safety');
   const [cached, setCached]       = useState(false);
   // The address last checked, for the signed-in look-alike comparison (done in the browser).
@@ -598,7 +484,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
     setError(null);
     setResult(null);
     setActivityLoad(null);
-    setVerifiedPublisher(null);
+    setVerifyAnswer(null);
 
     try {
       // Independent, non-fatal: is this a domain-verified published address? Runs
@@ -609,12 +495,15 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
       })
         .then(r => r.json())
         .then((d: any) => {
-          // Surface the assurance level: 'verified' (domain-anchored) or 'claimed'
-          // (control only). Registered/unproven returns no hit and shows nothing.
-          if (d?.ok && (d.level === 'verified' || d.level === 'claimed')) {
-            setVerifiedPublisher({
-              level: d.level,
+          // An answer with no level is No record. No answer at all (`unavailable`, a refusal, a
+          // failed request) shows nothing: it says nothing about the address.
+          if (d?.ok && !d.unavailable) {
+            const level = labelForLevel(d.level);
+            setVerifyAnswer({
+              level: level === 'none' ? null : level,
               since: typeof d.since === 'string' ? d.since : null,
+              claimedSince: typeof d.claimedSince === 'string' ? d.claimedSince : null,
+              lastTestedAt: typeof d.lastTestedAt === 'string' ? d.lastTestedAt : null,
               domain: typeof d.domain === 'string' ? d.domain : null,
               provingDomain: typeof d.provingDomain === 'string' ? d.provingDomain : null,
               label: typeof d.label === 'string' ? d.label : null,
@@ -788,9 +677,16 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
     : [];
   // The verdict the scanner and the Verify dashboard give for this answer (lib/safetyScreen.ts).
   // Community reports count as a flag: a green Verified never sits above a red report badge.
-  const verifyCard = result
-    ? publicVerifyCard(verifiedPublisher, addressResultScreen(result))
-    : null;
+  const labelView = result ? walletLabelView(verifyAnswer, addressResultScreen(result)) : null;
+  // A label leads only when there is something to say and the safety check did not flag the
+  // address. No record, which most addresses get, comes after the safety result.
+  const labelLeads = !!labelView && !labelView.afterSafety && labelView.label !== 'none';
+  const labelBlock = labelView && (
+    <>
+      <WalletLabelCard view={labelView} lang={lang} />
+      <VerifyLabelKey lang={lang} folded />
+    </>
+  );
 
   return (
     <div style={{ width: '100%', maxWidth: '680px', margin: '0 auto', fontFamily: 'Inter, system-ui, sans-serif' }}>
@@ -913,8 +809,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
       {result && (
         <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '1.5rem' }}>
 
-          {/* Verify result leads only when the safety screen did not flag the address. */}
-          {verifyCard && !verifyCard.afterSafety && <VerifyCard card={verifyCard} c={c} />}
+          {labelLeads && labelBlock}
 
           {/* Chain + ENS + cache badges */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: result.ensName ? '0.5rem' : '1.25rem', flexWrap: 'wrap', gap: '0.5rem' }}>
@@ -980,8 +875,8 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
             </div>
           )}
 
-          {/* Flagged: the warning above leads; the Verify fact follows in a neutral style. */}
-          {verifyCard && verifyCard.afterSafety && <VerifyCard card={verifyCard} c={c} />}
+          {/* Flagged: the warning above leads, and the label follows in gray. */}
+          {!labelLeads && labelBlock}
 
           {/* Disclaimer */}
           <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.3)', lineHeight: 1.6, marginBottom: '1.5rem' }}>

@@ -106,9 +106,10 @@ describe('/agentics/docs: the safe-reading rule', () => {
     expect(docsText).toContain('The rule: proceed only when all three hold');
   });
 
-  it('explains that status already implies level, and checking level is belt-and-suspenders, not a hedge', () => {
-    expect(docsText).toContain('proven and mismatch already only ever');
-    expect(docsText).toMatch(/come back with level <b>verified<\/b>[^.]*protects your\s*agent against a future bug/);
+  it('says why level is checked too: a proven answer can rest on a website alone', () => {
+    expect(docsText).toContain('A proven answer can come back with level <b>listed</b>');
+    expect(docsText).toContain('nobody has tested who controls the wallet. The sample above checks level, so it holds on that answer.');
+    expect(docsText).toContain('accept <b>listed</b> there on purpose');
   });
 
   it('defines expect as coming from your own records, never from the invoice', () => {
@@ -122,7 +123,7 @@ describe('/agentics/docs: the safe-reading rule', () => {
   it('treats unanchored as not verified for payments, distinct from mismatch', () => {
     expect(docsText).toContain("code: 'unanchored'");
     expect(docsText).toMatch(/unanchored[\s\S]{0,20}Something is on record, but no domain currently vouches for it/);
-    expect(docsText).toContain('Not fraud: a payee who has not reached Level 2');
+    expect(docsText).toMatch(/code: 'unanchored'[\s\S]{0,600}Not fraud: /);
   });
 
   it('holds and escalates a verified mismatch as a discrepancy, without calling it confirmed fraud', () => {
@@ -131,16 +132,15 @@ describe('/agentics/docs: the safe-reading rule', () => {
     expect(docs).not.toMatch(/is the swapped-invoice attack/i);
   });
 
-  it('points payees at Level 2 through the address file, and says what DNS alone does not do', () => {
-    const payee = section('If you are the one being paid');
-    expect(payee).toContain('Level 2, domain-verified');
-    expect(payee).toContain('The file is what makes an address verified.');
+  it('tells payees that verified takes both proofs, and what each one answers on its own', () => {
+    const payee = section('If you are the one being paid').replace(/\s+/g, ' ');
+    expect(payee).toContain('verified takes two things');
+    expect(payee).toContain('The satoshi test (a self-send) shows you control an address; on its own it answers <b>unanchored</b>');
+    expect(payee).toContain('on its own it answers proven with level <b>listed</b>, which those agents hold too');
+    expect(payee).toContain('Do both, in either order, and the address is verified.');
     expect(payee).toMatch(/DNS record also proves your domain[^.]*but it lists no addresses/);
-    // A self-send-proven address listed in the file is anchored to the domain (verified), and
-    // drops back to claimed, keeping its self-send, when the file stops listing it.
-    expect(payee).toContain('already proved by a self-send becomes verified once you list it in the file and verify the domain, and goes back to claimed if the file stops listing it.');
-    expect(payee).toContain('it answers <b>unanchored</b>');
-    expect(payee).not.toMatch(/it answers <b>claimed<\/b>/);
+    expect(payee).toContain('goes back to claimed if the file stops listing it');
+    expect(payee).not.toMatch(/it answers <b>claimed<\/b>|Level [12]\b/);
   });
 
   it('says the check is proof-only and screens nothing', () => {
@@ -156,37 +156,44 @@ describe('/agentics/docs: the safe-reading rule', () => {
   });
 });
 
-describe('/agentics/docs: what verified covers today', () => {
+describe('/agentics/docs: what each level covers today', () => {
   it('domain is always what actually anchors the destination, never the business name alone', () => {
     const domain = field('domain');
     expect(domain).toContain('The domain that actually vouches for this destination right now');
     expect(domain).toContain("Never the payee's business name on its own");
     expect(domain).not.toContain('can differ from the domain that lists the destination');
     expect(domain).not.toContain('not re-checked today');
-    const covers = section('What verified covers today');
+    const covers = section('What each level covers today');
     expect(covers).toContain('Always the domain that actually anchors the destination');
   });
 
+  it('says a website or a platform list alone is listed, and that the test makes it verified', () => {
+    const covers = section('What each level covers today');
+    expect(covers).toContain('level is verified when the payee also passed the satoshi test (a self-send) on that wallet, in either order, and listed when they have not.');
+    expect(covers).toContain('level is listed, because a list shows whose address it is and not that anyone tested the wallet.');
+    expect(covers).toContain('<VerifyLabelKey />');
+  });
+
   it('discloses that a payment link is proven on registration, weaker than an address, no link-specific ownership proof', () => {
-    const covers = section('What verified covers today');
+    const covers = section('What each level covers today');
     expect(covers).toContain('Weaker today');
     expect(covers).toContain('not a proof that this exact link belongs to them');
     expect(field('level')).toContain('no ownership proof specific to the link, and no freshness check unless the link is monitored');
   });
 
   it('says which lapses read unanchored and which read unknown', () => {
-    // An address removed from its listing keeps a self-send proof (unanchored) if it had
-    // one; if the listing was its only proof, it lapses (unknown). decideAnchorLoss.
-    const covers = section('What verified covers today');
-    expect(covers).toContain('reads unanchored if a self-send also proved it, and unknown if the file was its only proof');
+    // An address removed from its listing keeps a passed test (unanchored) if it had one; if the
+    // listing was its only proof, nothing is left (unknown). decideAnchorLoss, walletStanding.
+    const covers = section('What each level covers today');
+    expect(covers).toContain('a tested address reads unanchored and an untested one reads unknown');
     expect(covers).toContain('A list that goes stale reads unknown, not unanchored.');
-    expect(docsText).toMatch(/code: 'unknown'[\s\S]*?never proven, or the listing that was its only proof lapsed or was withdrawn/);
+    expect(docsText).toMatch(/code: 'unknown'[\s\S]*?never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 24 hours/);
   });
 
-  it('says since follows level: a verified address dates from its listing, not an older self-send', () => {
-    // merchantAddressAssurance: verified → domain_anchored_at; claimed → proven_at.
+  it('says since follows level: a verified or listed address dates from its listing, not an older test', () => {
+    // walletStanding: verified and listed → domain_anchored_at; claimed → the first passed test.
     const since = field('since');
-    expect(since).toContain('For a verified crypto address, the date its listing on a proven domain was first confirmed, never an older self-send date; for a claimed one, the date control was proven.');
+    expect(since).toContain('For a verified or listed crypto address, the date its listing on a proven domain was first confirmed, never an older test date; for a claimed one, the date control was first proven.');
     expect(since).toContain('It follows level');
     expect(field('proofAgeDays')).toContain('proofAgeDays can jump when level changes');
     expect(since).not.toMatch(/^The date the destination was proven/);
@@ -204,18 +211,18 @@ describe('/agentics/docs: the documented fields match check.ts', () => {
     }
   });
 
-  it('documents every status check.ts can return, and both levels, with the pairing stated', () => {
+  it('documents every status check.ts can return, and the three levels, with the pairing stated', () => {
     const statusExpr = check.match(/const status =([\s\S]*?);/);
     expect(statusExpr, 'status expression not found in check.ts').not.toBeNull();
-    // 'verified' also appears in this expression (a level comparison, not a status), so
-    // it and its 'claimed' counterpart are excluded from the status set on purpose.
+    // 'verified' and 'listed' also appear in this expression (level comparisons, not statuses),
+    // so the levels are excluded from the status set on purpose.
     const statuses = [...new Set([...statusExpr![1].matchAll(/'(\w+)'/g)].map((s) => s[1]))]
-      .filter((s) => s !== 'verified' && s !== 'claimed');
+      .filter((s) => !['verified', 'listed', 'claimed'].includes(s));
     expect(statuses.sort()).toEqual(['mismatch', 'proven', 'unanchored', 'unknown']);
     for (const s of statuses) expect(docs).toContain(`code: '${s}'`);
-    for (const level of ['verified', 'claimed']) expect(docs).toContain(`level ${level}`);
+    for (const level of ['verified', 'listed', 'claimed']) expect(field('level')).toContain(`${level} when `);
     // The pairing itself, not just that both words appear somewhere.
-    expect(field('status')).toContain('proven and mismatch always come with level verified');
+    expect(field('status')).toContain('proven and mismatch come with level verified or listed');
     expect(field('status')).toContain('unanchored always comes with level claimed');
     expect(field('status')).toContain('unknown always with level null');
   });
@@ -228,7 +235,7 @@ describe('/agentics/docs: the documented fields match check.ts', () => {
   it('check.ts gates status on level before matching domain — the actual C5 fix', () => {
     // Guards against the exact bug this rewrite closed: status coming from the domain
     // match alone, so a stale/claimed hit could still read 'proven'.
-    expect(check).toMatch(/hit\.level !== 'verified' \? 'unanchored'/);
+    expect(check).toMatch(/hit\.level !== 'verified' && hit\.level !== 'listed' \? 'unanchored'/);
     expect(check).toContain("domain: anchored ? provingDomain : null");
   });
 

@@ -23,6 +23,8 @@ export interface ScanLookup {
   verified: boolean;
   level: PublicVerifyLookup['level'];
   since: string | null;
+  claimedSince: string | null;
+  lastTestedAt: string | null;
   source: 'entity' | 'merchant' | null;
   domain: string | null;
   provingDomain: string | null;
@@ -46,9 +48,9 @@ export interface ScanCheckResult {
   lookup: ScanLookup;
   /**
    * True only when the lookup itself answered. False when the value was refused (not a valid
-   * address), the caller was rate limited, or the request failed. The scanner shows "not a
-   * verified destination" either way; a caller that acts on "nobody has proven this" must read
-   * this first, because an unanswered lookup says nothing about who holds the value.
+   * address), the caller was rate limited, the registry could not be read, or the request failed.
+   * Anything that says "nobody has proven this" must read this first, because an unanswered
+   * lookup says nothing about who holds the value.
    */
   lookupAnswered: boolean;
   safety: ScanSafety;
@@ -57,7 +59,7 @@ export interface ScanCheckResult {
 }
 
 const NO_HIT: ScanLookup = {
-  verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null,
+  verified: false, level: null, since: null, claimedSince: null, lastTestedAt: null, source: null, domain: null, provingDomain: null, label: null,
 };
 
 /** What kind of value this is: a payment link, a PIX or UPI payment code, or a wallet address. */
@@ -90,10 +92,12 @@ export async function runScanCheck(value: string, fetchImpl: typeof fetch = fetc
       fetchImpl(`/api/verify/lookup?address=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => null),
       safetyFetch,
     ]);
-    const lookupAnswered = !!(lk && lk.ok);
+    // `unavailable`: the endpoint is up and the registry behind it could not be read.
+    const lookupAnswered = !!(lk && lk.ok && !lk.unavailable);
     const lookup: ScanLookup = lookupAnswered
       ? {
-          verified: !!lk.verified, level: lk.level ?? null, since: lk.since ?? null, source: lk.source ?? null,
+          verified: !!lk.verified, level: lk.level ?? null, since: lk.since ?? null,
+          claimedSince: lk.claimedSince ?? null, lastTestedAt: lk.lastTestedAt ?? null, source: lk.source ?? null,
           domain: lk.domain ?? null, provingDomain: lk.provingDomain ?? null, label: lk.label ?? null,
         }
       : { ...NO_HIT };
