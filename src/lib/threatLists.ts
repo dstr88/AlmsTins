@@ -18,21 +18,29 @@
  */
 import crypto from 'node:crypto';
 import { db } from '@/lib/db';
-import { EVM_ADDRESS_LOWER } from '@/lib/addressFormats';
+import { EVM_ADDRESS_ANY_PREFIX } from '@/lib/addressFormats';
 
 const METAMASK_URL    = 'https://raw.githubusercontent.com/MetaMask/eth-phishing-detect/main/src/config.json';
 const SCAMSNIFFER_URL = 'https://raw.githubusercontent.com/scamsniffer/scam-database/main/blacklist/domains.json';
-// OFAC SDN sanctioned addresses per chain (community mirror of the official list, one address per
-// line). Mirrored locally so the wallet-checker's `sanctioned` flag survives a GoPlus outage with
-// zero live dependency — an indexed lookup that can't be "down". Each chain is an INDEPENDENT
-// source so one flaky fetch never drops another chain's coverage. All share kind='sanctioned' so
-// the lookup is chain-agnostic; EVM addresses are stored lowercased, other chains as published.
-const OFAC_BASE = 'https://raw.githubusercontent.com/0xB10C/ofac-sanctioned-digital-currency-addresses/lists';
-const OFAC_CHAINS: Array<{ code: string; evm: boolean }> = [
-	{ code: 'ETH', evm: true },  { code: 'ARB', evm: true },  { code: 'BSC', evm: true },  { code: 'ETC', evm: true },
-	{ code: 'XBT', evm: false }, { code: 'LTC', evm: false }, { code: 'SOL', evm: false }, { code: 'TRX', evm: false },
+// OFAC SDN sanctioned addresses (community mirror of the official list, one address per line).
+// Mirrored locally so the wallet-checker's `sanctioned` flag survives a GoPlus outage with zero
+// live dependency — an indexed lookup that can't be "down". The mirror publishes one file per
+// currency name OFAC uses, and the name is NOT the chain: the USDT file holds Tron, EVM and
+// Bitcoin addresses, most of them in no other file. So every file is loaded, and the format is
+// read per line (ofacEntries), never assumed from the file's name. Each file is an INDEPENDENT
+// source so one flaky fetch never drops another's coverage. All share kind='sanctioned' so the
+// lookup is chain-agnostic.
+const OFAC_REPO = '0xB10C/ofac-sanctioned-digital-currency-addresses';
+const OFAC_BASE = `https://raw.githubusercontent.com/${OFAC_REPO}/lists`;
+const OFAC_LISTING_URL = `https://api.github.com/repos/${OFAC_REPO}/contents?ref=lists`;
+/** Every currency file the mirror publishes. unloadedOfacFiles reports one that is missing here. */
+export const OFAC_CODES: readonly string[] = [
+	'ARB', 'BCH', 'BSC', 'BSV', 'BTG', 'DASH', 'ETC', 'ETH', 'LTC',
+	'SOL', 'TRX', 'USDC', 'USDT', 'XBT', 'XMR', 'XRP', 'XVG', 'ZEC',
 ];
-const OFAC_SOURCES = OFAC_CHAINS.map((s) => ({ ...s, url: `${OFAC_BASE}/sanctioned_addresses_${s.code}.txt` }));
+const ofacFile = (code: string): string => `sanctioned_addresses_${code}.txt`;
+/** The threat_meta source of one file. warmCache.ts reads refreshed_at for every `ofac_` source. */
+const ofacSource = (code: string): string => `ofac_${code}`;
 const FETCH_TIMEOUT_MS = 45_000;
 const STALE_MS         = 6 * 60 * 60 * 1000; // refresh a source once its mirror is older than 6h
 const INSERT_CHUNK     = 1000;               // rows per multi-row INSERT (×3 params, well under PG's limit)
@@ -125,6 +133,36 @@ async function replaceSource(source: string, entries: Array<{ kind: string; valu
 export type ThreatRefreshResult = Record<string, number | 'unchanged' | 'error'>;
 
 /**
+ * The addresses in one OFAC file. The format is decided per line: an EVM address, in any letter
+ * case, is stored lowercased; anything else is case-sensitive and kept exactly as published, with
+ * a loose sanity filter. Blank lines and comments are skipped.
+ */
+export function ofacEntries(text: string): Array<{ kind: string; value: string }> {
+	const entries: Array<{ kind: string; value: string }> = [];
+	for (const line of text.split('\n')) {
+		const raw = line.trim();
+		if (!raw || raw.startsWith('#')) continue;
+		if (EVM_ADDRESS_ANY_PREFIX.test(raw)) entries.push({ kind: 'sanctioned', value: raw.toLowerCase() });
+		else if (!/\s/.test(raw) && raw.length >= 16 && raw.length <= 128) entries.push({ kind: 'sanctioned', value: raw });
+	}
+	return entries;
+}
+
+/**
+ * The currency files the mirror publishes that OFAC_CODES does not load; empty when none are
+ * missing. OFAC can start using a new currency name at any time, and its addresses would
+ * otherwise be missing here with nothing to show for it. Throws when the listing cannot be read
+ * or holds no list files, so "could not look" is never read as "nothing missing".
+ */
+export async function unloadedOfacFiles(): Promise<string[]> {
+	const files = JSON.parse(await fetchText(OFAC_LISTING_URL)) as Array<{ name?: unknown }>;
+	const published = files.map((f) => String(f?.name ?? '')).filter((n) => /^sanctioned_addresses_.+\.txt$/.test(n));
+	if (published.length === 0) throw new Error('the listing holds no list files');
+	const loaded = new Set(OFAC_CODES.map(ofacFile));
+	return published.filter((n) => !loaded.has(n));
+}
+
+/**
  * Fetch each source and reload it ONLY if its content changed since last time
  * (hash-gated), so the expensive 500K-row reload happens at the list's real
  * change cadence, not on every cron tick. Never throws — per-source failures are
@@ -172,31 +210,19 @@ export async function refreshThreatLists(opts?: { force?: boolean }): Promise<Th
 		out.scamsniffer = 'error';
 	}
 
-	// OFAC — one independent source per chain (kind='sanctioned'). A per-chain fetch failure is
-	// isolated: it keeps that chain's prior rows (never shrinks the list on a transient blip) and
-	// never touches the others. EVM addresses are lowercased + shape-validated; other chains are
-	// stored as published (case-sensitive) with a loose sanity filter. Redundant, always-on
-	// backstop for the GoPlus `sanctioned` flag.
-	for (const src of OFAC_SOURCES) {
-		const key = `ofac_${src.code}`;
+	// OFAC — one independent source per file (kind='sanctioned'). A per-file fetch failure is
+	// isolated: it keeps that file's prior rows (never shrinks the list on a transient blip) and
+	// never touches the others. Redundant, always-on backstop for the GoPlus `sanctioned` flag.
+	for (const code of OFAC_CODES) {
+		const key = ofacSource(code);
 		try {
-			const text = await fetchText(src.url);
+			const text = await fetchText(`${OFAC_BASE}/${ofacFile(code)}`);
 			const hash = sha256(text);
 			const meta = await getMeta(key);
 			if (!opts?.force && meta?.content_hash === hash) {
 				out[key] = 'unchanged';
 			} else {
-				const entries: Array<{ kind: string; value: string }> = [];
-				for (const line of text.split('\n')) {
-					const raw = line.trim();
-					if (!raw || raw.startsWith('#')) continue;
-					if (src.evm) {
-						const v = raw.toLowerCase();
-						if (EVM_ADDRESS_LOWER.test(v)) entries.push({ kind: 'sanctioned', value: v });
-					} else if (!/\s/.test(raw) && raw.length >= 16 && raw.length <= 128) {
-						entries.push({ kind: 'sanctioned', value: raw });
-					}
-				}
+				const entries = ofacEntries(text);
 				await replaceSource(key, entries, hash);
 				out[key] = entries.length;
 			}
@@ -214,6 +240,8 @@ export async function refreshThreatLists(opts?: { force?: boolean }): Promise<Th
 // depending on an external cron being scheduled — but the cron endpoint can
 // still drive it. Persisted meta means a normal redeploy (mirror already fresh)
 // does NOT re-download; only a genuinely stale/empty mirror triggers a fetch.
+// Nothing calls this today (December 2026): the refresh-threat-lists cron is the only driver, and
+// it loads a newly added OFAC file on its next run.
 const STALE_CHECK_DEBOUNCE_MS = 30 * 60 * 1000;
 let staleCheckInFlight = false;
 let lastStaleCheckAt = 0;
@@ -225,10 +253,13 @@ export function refreshThreatListsIfStale(): void {
 	void (async () => {
 		try {
 			await ensureTables();
-			const [mm, ss, of] = await Promise.all([getMeta('metamask'), getMeta('scamsniffer'), getMeta('ofac_ETH')]);
+			const [mm, ss, of] = await Promise.all([getMeta('metamask'), getMeta('scamsniffer'), getMeta(ofacSource('ETH'))]);
+			// A file added to OFAC_CODES has no row until it first loads, however fresh the others are.
+			const ofac = await Promise.all(OFAC_CODES.map((code) => getMeta(ofacSource(code))));
+			const ofacMissing = ofac.some((m) => m === null);
 			const isStale = (m: { refreshed_at: string | null } | null) =>
 				!m?.refreshed_at || Date.now() - Date.parse(m.refreshed_at) > STALE_MS;
-			if (isStale(mm) || isStale(of) || isStale(ss)) {
+			if (isStale(mm) || isStale(of) || isStale(ss) || ofacMissing) {
 				await refreshThreatLists();
 			} else {
 				populated = true;
@@ -251,7 +282,7 @@ export type DomainThreatLookup = {
 /**
  * Is this address on the locally-mirrored OFAC sanctions list? One indexed lookup.
  * A redundant, always-on backstop for the wallet-checker's `sanctioned` flag: even if GoPlus is
- * down, sanctions screening still works with zero live dependency. Covers every OFAC chain source
+ * down, sanctions screening still works with zero live dependency. Covers every file the mirror publishes
  * (EVM matched lowercased, other chains matched exact).
  *
  * true = on the list, false = looked up and not on it, null = NOT CHECKED: the database could
@@ -266,7 +297,7 @@ export async function lookupSanctionedAddress(address: string): Promise<boolean 
 			if (probe.rows.length === 0) return null;
 			sanctionsPopulated = true;
 		}
-		// kind='sanctioned' spans every OFAC chain source. Match the exact value (case-sensitive
+		// kind='sanctioned' spans every OFAC file. Match the exact value (case-sensitive
 		// chains: BTC/LTC/SOL/TRX…) and the lowercased value (EVM, stored lowercased) in one lookup.
 		const r = await db.execute({
 			sql: `SELECT 1 FROM threat_entries WHERE kind = 'sanctioned' AND value IN (?, ?) LIMIT 1`,
