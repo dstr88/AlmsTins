@@ -8,6 +8,7 @@ import { VerifyLabelKey } from './labels/VerifyLabelKey';
 import './VerifyScan.css';
 import { findEvmAddress } from '@/lib/addressFormats';
 import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
+import { useEarlyText } from '../ui/useEarlyText';
 
 /**
  * Public customer-scan. A customer scans (or pastes) the address from a merchant's
@@ -51,9 +52,12 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   const [isPaymentQr, setIsPaymentQr] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [scanError, setScanError] = useState('');
+  const fieldRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+
+  useEarlyText(fieldRef, setValue);
 
   // Live camera QR scan — opens the webcam on desktop AND the camera on mobile (unlike a
   // file <input capture>, which silently falls back to the file picker on desktop). Runs
@@ -188,7 +192,7 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
       <p className="vs__sub">Scan or paste the address from a sign, QR, or checkout. We confirm whether it’s a verified Almstins destination and screen it for scams — no account needed.</p>
 
       <form className="vs__row" onSubmit={(e) => { e.preventDefault(); void check(); }}>
-        <input className="vs__input" value={value} onChange={(e) => setValue(e.target.value)}
+        <input ref={fieldRef} className="vs__input" value={value} onChange={(e) => setValue(e.target.value)}
           placeholder="Paste an address or payment link" spellCheck={false} autoComplete="off" />
         <button type="button" className="vs__scan" onClick={() => { setScanError(''); setCameraOn((o) => !o); }}>
           {cameraOn ? '✕ Stop' : '📷 Camera'}
