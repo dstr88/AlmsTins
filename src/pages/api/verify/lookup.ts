@@ -6,7 +6,7 @@
  *   - a crypto ADDRESS → an entity's domain-published address, or a merchant's proven
  *     self-listing (the `address` param name is kept for back-compat)
  *   - an http(s) URL / payment LINK → a merchant's proven QR (account_claim)
- * Returns ONLY the grade, date and rail, plus, for a Verified hit, the vouching domain
+ * Returns ONLY the label, its dates and rail, plus, for a Verified or Listed hit, the vouching domain
  * and a business name derived from it. Never the freeform label an account typed (it can
  * be a person's name), never tenant_id, the managing account, or any legal identity (the
  * no-attribution boundary). A Claimed hit carries no name and no domain, the same rule
@@ -54,34 +54,45 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   try {
     const hit = isQrValue ? await lookupVerifiedUrl(query) : await lookupVerifiedAddress(query);
-    // Name and domain go out only for a Verified hit, and the name only when it derives
-    // from that domain: exactly what a public card can show, so the raw JSON says no more.
-    const verified = hit?.level === 'verified';
-    const domain = verified ? (hit?.domain ?? null) : null;
+    // Name and domain go out only while a website vouches (Verified or Listed), and the name
+    // only when it derives from that domain: exactly what a public card can show, so the raw
+    // JSON says no more.
+    const vouched = hit?.level === 'verified' || hit?.level === 'listed';
+    const domain = vouched ? (hit?.domain ?? null) : null;
+    const day = (v: string | null | undefined): string | null => (v ? String(v).slice(0, 10) : null);
     return json({
       ok: true,
       verified: !!hit && hit.level !== 'disputed',
-      // Three-tier grade: 'verified' (domain-anchored) or 'claimed' (control only).
+      // The label: 'verified' (a website lists it and its owner passed the satoshi test),
+      // 'claimed' (the test only), 'listed' (the website only) or 'disputed' (two accounts).
       // null when there's no hit (registered/unproven is never surfaced as positive).
       level: hit?.level ?? null,
-      // Date the destination/entity was proven ("verified/claimed since"), as YYYY-MM-DD.
-      since: hit?.since ? String(hit.since).slice(0, 10) : null,
+      // The date behind the label, as YYYY-MM-DD: the website's own ("on {domain} since") for
+      // Verified and Listed, the claim's for Claimed.
+      since: day(hit?.since),
+      // The oldest and the newest satoshi test passed on the wallet. Additive fields.
+      claimedSince: day(hit?.claimedSince),
+      lastTestedAt: day(hit?.lastTestedAt),
       source: hit?.source ?? null,
       domain,
       // C5/S7b: the domain that actually vouches for this destination (never the
       // account's business-name domain) — verifyPublicCard.ts uses it to decide "Listed
       // on {domain}" vs "verified via {domain}". Additive field; an older client that
-      // hasn't read it yet still gets `domain` for a Verified hit.
-      // Verified only, like `domain`: a Claimed answer names no domain at all.
-      provingDomain: verified ? (hit?.provingDomain ?? null) : null,
+      // hasn't read it yet still gets `domain`.
+      // Sent with the same labels as `domain`: a Claimed answer names no domain at all.
+      provingDomain: vouched ? (hit?.provingDomain ?? null) : null,
       label: domain ? displayableName(hit?.label ?? null, domain) : null,
       chain: hit?.chain ?? null,
       addressFormat,
     });
   } catch (err) {
     console.error('[verify-lookup] error:', err instanceof Error ? err.message : err);
-    // Fail closed: never block the page — just report "not verified" (no badge).
-    return json({ ok: true, verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null, chain: null, addressFormat });
+    // Fail closed: never block the page — just report "not verified" (no badge). `unavailable`
+    // tells a page not to say "No record": nobody looked.
+    return json({
+      ok: true, verified: false, unavailable: true, level: null, since: null, claimedSince: null, lastTestedAt: null,
+      source: null, domain: null, provingDomain: null, label: null, chain: null, addressFormat,
+    });
   }
 };
 

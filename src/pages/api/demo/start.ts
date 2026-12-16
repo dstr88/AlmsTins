@@ -697,10 +697,10 @@ ON CONFLICT (tenant_id, address) DO UPDATE SET verdict = excluded.verdict, revie
 
 	// ── Seed Verify (vendor) sample destinations for demo tenant ────────────
 	// Mirrors the wallet-watcher demo: a populated /dashboard/verify in demo mode.
-	// A proven BTC address + a proven Stripe payment link, plus one unproven ETH
+	// A claimed BTC address (it passed the satoshi test), a Stripe payment link, plus one unproven ETH
 	// address to show the "prove it" step. Self-contained (own DELETE), fire-and-forget.
-	const VD_DOMAIN = 'demo-coffee.shop';
 	const VD_PROVEN_AT = '2026-05-01 12:00:00';
+	const VD_TESTED_AT = '2026-09-14 09:30:00';
 	const VD_STRIPE = 'https://buy.stripe.com/demo_vendor_checkout';
 	const VD_ETH = '0x9a000000000000000000000000000000000000a9';
 	await db.batch([
@@ -712,12 +712,13 @@ ON CONFLICT (tenant_id, address) DO UPDATE SET verdict = excluded.verdict, revie
 			proven_at TEXT,
 			created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')),
 			updated_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')))`, args: [] },
+		{ sql: `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS last_tested_at TEXT`, args: [] },
 		{ sql: `DELETE FROM verify_destinations WHERE tenant_id = ?`, args: [DEMO_TENANT_ID] },
 	]).catch(() => {});
 	await db.batch([
-		{ sql: `INSERT INTO verify_destinations (id, tenant_id, kind, rail, value, label, proof_method, proof_status, proof_domain, proven_at)
-			VALUES (?, ?, 'address', 'bitcoin', ?, 'Storefront BTC', 'well_known', 'proven', ?, ?)`,
-			args: [randomUUID(), DEMO_TENANT_ID, ADDR_BTC, VD_DOMAIN, VD_PROVEN_AT] },
+		{ sql: `INSERT INTO verify_destinations (id, tenant_id, kind, rail, value, label, proof_method, proof_status, proven_at, last_tested_at)
+			VALUES (?, ?, 'address', 'bitcoin', ?, 'Storefront BTC', 'micro_deposit', 'proven', ?, ?)`,
+			args: [randomUUID(), DEMO_TENANT_ID, ADDR_BTC, VD_PROVEN_AT, VD_TESTED_AT] },
 		// QR/payment-link destinations aren't domain-proven in the live product (proof is
 		// address-only); its value is confirmed by scanning it in "Verify a sign". Seed it
 		// unproven so the demo matches reality — no "Verified" badge it couldn't really earn.

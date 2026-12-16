@@ -414,8 +414,11 @@ describe('the durable mirror', () => {
 
   it('both public lookups carry the not-paused condition', () => {
     const src = readFileSync(path.join(ROOT, 'src/lib/verifyEntities.ts'), 'utf8');
-    const body = (name: string) => src.slice(src.indexOf(`export async function ${name}(`), src.indexOf('\n}\n', src.indexOf(`export async function ${name}(`)));
-    for (const name of ['lookupVerifiedAddress', 'lookupVerifiedUrl']) {
+    const body = (name: string) => src.slice(src.indexOf(`async function ${name}(`), src.indexOf('\n}\n', src.indexOf(`async function ${name}(`)));
+    // The address lookup reads the registry through provenAddressRows and nowhere else.
+    expect(body('lookupVerifiedAddress')).not.toContain('FROM verify_destinations');
+    expect(body('lookupVerifiedAddress')).toContain('provenAddressRows(key)');
+    for (const name of ['provenAddressRows', 'lookupVerifiedUrl']) {
       expect(body(name).match(/FROM verify_destinations[\s\S]*?`/g)?.every((q) => q.includes('${NOT_PAUSED}')), name).toBe(true);
     }
   });

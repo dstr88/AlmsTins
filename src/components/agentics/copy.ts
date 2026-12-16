@@ -351,10 +351,12 @@ export const copy = {
     rows: { sanctions: 'Sanctions lists', screening: 'Security screening', verify: 'Verify registry' },
     state: { clear: 'Clear', hit: 'Flagged', unavailable: 'Could not run' } as Record<string, string>,
     verify: {
-      proven: (domain: string | null) => (domain ? `Proven by a domain proof on ${domain}` : 'Proven by a domain proof'),
-      claimed: 'Control proven, with no domain behind it',
-      unknown: 'No record',
-      disputed: 'Disputed: two accounts stand behind it, so the registry answers for neither. Pending until one withdraws.',
+      /** A label and what it means, in the shared words (src/i18n/verifyLabels.ts). */
+      label: (name: string, meaning: string) => `${name}: ${meaning}`,
+      website: (domain: string) => `Listed on ${domain}.`,
+      /** Checked before Verified and Listed were told apart: what that check established. */
+      provenBefore: (domain: string | null) => `${domain ? `${domain} listed` : 'A website listed'} this address when it was last checked.`,
+      disputedPending: 'Pending until then.',
       unavailable: 'Could not run',
     },
     hits: {
@@ -369,7 +371,7 @@ export const copy = {
       financialCrime: 'Tied to financial crime',
       blackmail: 'Tied to blackmail',
       mixer: 'Mixer activity',
-      claimedElsewhere: 'Another account proved control of it, with no domain behind it',
+      claimedElsewhere: 'Claimed by another account: someone else has shown they control this wallet, and no website says who they are.',
     } as Record<string, string>,
     community: (n: number) => `${n} community scam ${n === 1 ? 'report' : 'reports'} on file. Shown for context; it is not part of the result.`,
   },

@@ -1,7 +1,7 @@
 /**
  * The demos on /verify's tool tiles (VerifyTools.astro). Neither makes a network call.
  *
- * Store owners: a mocked "claimed" answer, shown half a second after the button, to show what
+ * Store owners: a mocked Claimed answer, shown half a second after the button, to show what
  * claiming a wallet will look like. A real check here would suggest that pasting any address
  * proves something.
  *

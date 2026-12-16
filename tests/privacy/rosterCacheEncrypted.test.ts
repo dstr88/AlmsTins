@@ -210,9 +210,9 @@ describe('an old plain cache is sealed when read; anything else unsealed reads a
     await recordRosterProofResult('merchant', DOMAIN, ENTRIES);
     mem.proofs[0].roster_cache_json = 'not json'; // a damaged cache
     expect(await getCachedRoster('merchant', DOMAIN)).toBeNull();
-    // Verified for the domain, and the roster label stays out of the public answer.
+    // Listed on the domain, and the roster label stays out of the public answer.
     expect(await lookupVerifiedAddress(WALLET)).toMatchObject({
-      source: 'merchant', level: 'verified', domain: DOMAIN, provingDomain: DOMAIN, label: null,
+      source: 'merchant', level: 'listed', domain: DOMAIN, provingDomain: DOMAIN, label: null,
     });
   });
 });

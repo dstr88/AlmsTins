@@ -16,7 +16,7 @@
  * (S5a claim guard); the other account is never named.
  * reprove_required: the file lists this wallet, but this account holds it only through a
  * claim made under the old, unbound self-send rule (legacy_unbound); it stays as it was until
- * the owner takes the satoshi test again on that wallet (in place, see needsSelfSend).
+ * the owner takes the satoshi test again on that wallet (in place, see issueDepositChallenge).
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';

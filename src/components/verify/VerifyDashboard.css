@@ -111,6 +111,9 @@
 .vd-badge--unproven { color: var(--warning); background: var(--warning-bg); border: 1px solid var(--warning-border); }
 .vd-badge--proven { color: var(--gain); background: var(--gain-bg); border: 1px solid var(--gain-border); }
 .vd-badge--lapsed, .vd-badge--revoked { color: var(--loss); background: var(--loss-bg); border: 1px solid var(--loss-border); }
+.vd-row__badge { margin-left: auto; }
+.vl-dates.vd-row__dates { margin: 0; padding: 0 1rem 0.7rem; }
+.vd-sec .vl-key { margin: 0.75rem 0 0; }
 .vd-row__del {
   background: none; border: none; color: var(--text-muted); cursor: pointer;
   font-size: 0.9rem; line-height: 1; padding: 0.25rem 0.4rem; border-radius: 5px;

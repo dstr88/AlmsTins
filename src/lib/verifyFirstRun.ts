@@ -46,9 +46,8 @@ export function isPlatformAccount(input: { approved: boolean; listCount: number 
 /** The fields of a destination row that say how far its proof has come. */
 export interface ProveGuideInput {
 	kind: 'address' | 'qr';
-	proofStatus: string;
-	/** The row's public answer is Verified today (VerifyDashboard's isCurrentlyVerified). */
-	verified: boolean;
+	/** The label a payer gets for the row today (VerifyDashboard's rowLabel), or null. */
+	label: string | null;
 }
 
 export type ProveStepState = 'next' | 'open' | 'done';
@@ -63,17 +62,14 @@ export type ProveGuide =
  * What the guide shows for the destination an account has just registered, or null once there is
  * nothing left to do on it.
  *
- * A wallet address has two steps. The satoshi test (a self-send) proves control: Claimed. A file
- * on the owner's website that lists the address anchors it to a domain: Verified. The file can
- * also do both at once for an address that never took the test (verifyAnchor's 'flip'), so step 2
- * is open from the start. Once an address is Verified the test is no longer offered on its row,
- * which is why the steps are numbered in this order.
+ * A wallet address has two steps, and Verified needs both. The satoshi test (a self-send) shows
+ * who controls the wallet: Claimed. A file on the owner's website that lists the address says
+ * whose it is: Listed. Either can come first, so step 2 is open from the start.
  */
 export function proveGuideFor(d: ProveGuideInput): ProveGuide | null {
 	if (d.kind === 'qr') return { kind: 'qr' };
-	if (d.verified) return null;
-	const claimed = d.proofStatus === 'proven';
-	return claimed
-		? { kind: 'address', claim: 'done', list: 'next' }
-		: { kind: 'address', claim: 'next', list: 'open' };
+	if (d.label === 'verified') return null;
+	if (d.label === 'claimed') return { kind: 'address', claim: 'done', list: 'next' };
+	if (d.label === 'listed') return { kind: 'address', claim: 'next', list: 'done' };
+	return { kind: 'address', claim: 'next', list: 'open' };
 }

@@ -15,7 +15,7 @@ import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
 import { WELL_KNOWN_PATH } from '../../src/lib/verifyProof';
 import { testAmountSpec } from '../../src/lib/verifyTestAmount';
 import { VERIFY_ADDRESS_RAILS } from '../../src/lib/chains';
-import { verifyScanCopy } from '../../src/i18n/verifyScan';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import { getVerifyDashboard } from '../../src/i18n/dashboard/verify';
 import { isPublicPath } from '../../src/middleware/auth';
 import { sitemapFilter } from '../../src/lib/seo/sitemapFilter.mjs';
@@ -149,7 +149,7 @@ describe('the page renders in three languages', () => {
 		const p = page(lang);
 		expect(p.readers).toHaveLength(3);
 		expect(p.steps).toHaveLength(2);
-		expect(p.scan.results).toHaveLength(3);
+		expect(p.scan.results).toHaveLength(4);
 		expect(p.answers).toHaveLength(4);
 		expect(p.plans).toHaveLength(3);
 		expect(p.t.problem.body.length).toBeGreaterThanOrEqual(2);
@@ -287,7 +287,7 @@ describe("the words keep to the product's rules", () => {
 			expect(s.match(/ [:;?!»]|« /)?.[0] ?? null, s).toBeNull();
 		}
 		const all = strings(copy('fr')).join(' ');
-		expect(all).toContain('«\u00a0Vérifié\u00a0»');
+		expect(all).toContain('«\u00a0Vérifiée\u00a0»');
 		expect(all).toContain('\u00a0:');
 	});
 
@@ -388,37 +388,37 @@ describe('every number comes from the code that enforces it', () => {
 		for (const lang of LANGS) expect(page(lang).answers.map((a) => a.code), lang).toEqual(codes);
 	});
 
-	it('the rule is the published one: proven, with the expected domain passed, and everything else held for a person', () => {
+	it('the rule is the published one: proven and verified, with the expected domain passed, and everything else held for a person', () => {
 		const docs = read('src/pages/agentics/docs.astro');
 		expect(docs).toContain('Hold everything else for a human.');
 		expect(docs).toContain('The API ignores an empty expect');
 		const en = page('en').t.agent;
-		expect(en.rule.body).toMatch(/^Proceed only when the answer is proven and you passed the domain you expected, taken from your own records and never from the invoice\./);
+		expect(en.rule.body).toMatch(/^Proceed only when the answer is proven, its level is verified, and you passed the domain you expected, taken from your own records and never from the invoice\./);
 		expect(en.rule.body).toContain('Hold everything else for a person.');
-		expect(en.answers.proven.p).toContain('the only answer to proceed on');
+		expect(en.answers.proven.p).toContain('The published rule asks for verified.');
 		for (const code of ['mismatch', 'unanchored', 'unknown'] as const) expect(en.answers[code].p, code).toMatch(/\bHold\b/);
-		for (const lang of ['es', 'fr'] as const) expect(page(lang).t.agent.rule.body, lang).toContain('proven');
+		for (const lang of ['es', 'fr'] as const) {
+			expect(page(lang).t.agent.rule.body, lang).toContain('proven');
+			expect(page(lang).t.agent.rule.body, lang).toContain('verified');
+		}
 	});
 
-	it("what a payer sees carries the scanner's own titles, in the language the scanner renders in", () => {
+	it("what a payer sees carries the scanner's own labels, in the language the scanner renders in", () => {
 		expect(SCANNER_RENDERS_IN).toBe('en');
 		const scanPage = read('src/pages/verify/scan.astro');
 		expect(scanPage).toContain('<html lang="en">');
 		expect(scanPage).toContain('<VerifyScan client:load initialAddress={initialAddress} />');
-		const scanner = verifyScanCopy[SCANNER_RENDERS_IN];
 		for (const lang of LANGS) {
 			const { titleLang, results } = page(lang).scan;
 			expect(titleLang).toBe('en');
-			expect(results.map((r) => [r.id, r.tone, r.title])).toEqual([
-				['verified', 'good', scanner.verifiedTitle],
-				['claimed', 'warn', scanner.claimedTitle.address],
-				['unproven', 'plain', scanner.notVerifiedTitle],
+			expect(results.map((r) => [r.id, r.label])).toEqual([
+				['verified', 'verified'], ['claimed', 'claimed'], ['listed', 'listed'], ['unproven', 'none'],
 			]);
 		}
 		// The Spanish and French pages say that the result is shown in English for now.
 		expect(page('es').t.payer.lede).toContain('en inglés');
 		expect(page('fr').t.payer.lede).toContain('en anglais');
-		expect(read(`${COMPONENT_DIR}/ScanResults.astro`)).toContain('lang={titleLang}');
+		expect(read(`${COMPONENT_DIR}/ScanResults.astro`)).toContain('<VerifyLabelBadge label={result.label} lang={titleLang} />');
 	});
 
 	it("the steps use the dashboard's own words for the test and the two marks", () => {
@@ -427,9 +427,10 @@ describe('every number comes from the code that enforces it', () => {
 		expect(en.steps[0].earns).toContain(`reads ${getVerifyDashboard('en').statusClaimed}`);
 		expect(en.steps[1].earns).toContain(`reads ${getVerifyDashboard('en').statusProven}`);
 		for (const lang of ['es', 'fr'] as const) {
-			const d = getVerifyDashboard(lang);
-			expect(page(lang).steps[0].earns, lang).toContain(d.statusClaimed);
-			expect(page(lang).steps[1].earns, lang).toContain(d.statusProven);
+			const { names } = verifyLabelsCopy[lang];
+			expect(page(lang).steps[0].earns, lang).toContain(names.claimed);
+			expect(page(lang).steps[1].earns, lang).toContain(names.verified);
+			expect(page(lang).steps[1].earns, lang).toContain(names.listed);
 		}
 		expect(page('es').steps[0].title).toContain('la prueba del satoshi (un autoenvío)');
 		expect(page('fr').steps[0].title).toContain('le test du satoshi (un auto-envoi)');
@@ -437,7 +438,7 @@ describe('every number comes from the code that enforces it', () => {
 
 	it('a DNS record is described as proving the domain and the name, never as listing addresses', () => {
 		expect(read('src/lib/verifyProof.ts')).toContain('a TXT record carries NO address list');
-		expect(page('en').t.prove.more[1].body).toBe('A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so the file or the roster is what earns Verified.');
+		expect(page('en').t.prove.more[1].body).toBe('A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so you still need the file or the roster for an address to read Verified.');
 	});
 });
 

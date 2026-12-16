@@ -1,0 +1,46 @@
+/* verifyLabels.css: the look of a wallet's label, everywhere it appears: the badge, the card for a
+   checked address, its dates, and the key "What the labels mean".
+   Green (--gain) means the owner passed the satoshi test; blue (--listed) means a website lists the
+   address. Claimed has green letters and a blue border, Listed the reverse, and Verified, which
+   needs both, is solid green. Yellow is for warnings only and is never used here.
+   All colors come from src/styles/tokens.css. */
+
+.vl-badge {
+  display: inline-block; padding: 0.14rem 0.6rem; border-radius: 999px; border: 1.5px solid var(--border-bright);
+  font-size: 0.85rem; font-weight: 700; line-height: 1.45; white-space: nowrap; color: var(--text-secondary);
+}
+.vl-badge--verified { background: var(--gain); border-color: var(--gain); color: var(--surface-bg); }
+.vl-badge--claimed { color: var(--gain); border-color: var(--listed); }
+.vl-badge--listed { color: var(--listed); border-color: var(--gain); }
+
+.vl-card {
+  margin: 0 0 1.25rem; padding: 0.95rem 1.1rem; border-radius: 12px;
+  background: var(--surface-card); border: 1px solid var(--border-bright);
+}
+.vl-card--verified, .vl-card--listed { border-color: var(--gain); }
+.vl-card--claimed { border-color: var(--listed); }
+.vl-card p { margin: 0.5rem 0 0; font-size: 0.95rem; line-height: 1.55; color: var(--text-secondary); }
+.vl-card .vl-card__who { font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.vl-card .vl-card__note { color: var(--text-primary); }
+
+.vl-dates {
+  display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin: 0.6rem 0 0; padding: 0; list-style: none;
+  font-size: 0.85rem; line-height: 1.5; color: var(--text-secondary); font-variant-numeric: tabular-nums;
+}
+.vl-dates li { margin: 0; overflow-wrap: anywhere; }
+
+.vl-key {
+  margin: 0 0 1.25rem; padding: 0.95rem 1.1rem; border-radius: 12px;
+  background: var(--surface-card); border: 1px solid var(--border-subtle);
+}
+.vl-key .vl-key__title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+.vl-key summary { cursor: pointer; }
+.vl-key .vl-key__list { margin: 0.75rem 0 0; display: grid; gap: 0.6rem; }
+.vl-key .vl-key__row { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.25rem 0.9rem; align-items: start; }
+.vl-key dt, .vl-key dd { margin: 0; }
+.vl-key dd { font-size: 0.9rem; line-height: 1.55; color: var(--text-secondary); }
+.vl-key .vl-key__foot { margin: 0.75rem 0 0; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); }
+
+@media (max-width: 480px) {
+  .vl-key .vl-key__row { grid-template-columns: 1fr; }
+}

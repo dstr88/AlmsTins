@@ -1,5 +1,6 @@
 import type { VerifyDashboardLocale } from '../../i18n/dashboard/verify';
 import { fillTemplate } from '@/lib/verifyPublicCard';
+import { verifyLabelsCopy } from '../../i18n/verifyLabels';
 import type { ProveGuide as Guide, ProveStepState } from '@/lib/verifyFirstRun';
 import './ProveGuide.css';
 
@@ -8,16 +9,15 @@ import './ProveGuide.css';
  * run, Part C). src/lib/verifyFirstRun.ts (proveGuideFor) decides what there is to say.
  *
  * A wallet address: the two proving steps, numbered, each with one line on what it costs and what
- * it earns. Step 1, the satoshi test, earns the row's Claimed badge. Step 2, a file on the owner's
- * website, earns Verified. The file can also prove an address that skipped step 1, so step 2 is
- * open from the start and a note says what skipping costs. Each button opens that proof on the
- * address's own row (`onStart`); the guide runs no proof of its own.
+ * it earns. Step 1, the satoshi test, earns Claimed on its own; step 2, a file on the owner's
+ * website, earns Listed on its own; whichever comes second earns Verified. A note says so while
+ * neither is done. Each button opens that proof on the address's own row (`onStart`); the guide
+ * runs no proof of its own.
  *
  * A payment link or QR: it has no proving step of its own. The guide says what the account can do
  * with it now and what a payer sees until the account has proven a domain.
  *
- * Presentation only: the words are the dashboard locale's (the two marks are its own badge
- * labels), the look is ProveGuide.css, the buttons are the dashboard's (VerifyDashboard.css).
+ * Presentation only: the words are the dashboard locale's (the labels are verifyLabels.ts's), the look is ProveGuide.css, the buttons are the dashboard's (VerifyDashboard.css).
  */
 export type ProveMethod = 'selfsend' | 'domain';
 
@@ -66,24 +66,25 @@ export function ProveGuide({ t, guide, rail, onStart }: {
       </section>
     );
   }
+  const labels = verifyLabelsCopy[t.lang].names;
   return (
     <section className="vpg" aria-labelledby="vpg-title">
       <h1 id="vpg-title" className="vpg__title">{t.guideAddressTitle}</h1>
       <ol className="vpg__steps">
         <Step
           n={1} state={guide.claim} title={t.guideClaimTitle} body={t.guideClaimBody}
-          cost={t.guideClaimCost} earns={fillTemplate(t.guideClaimEarns, { status: t.statusClaimed })}
+          cost={t.guideClaimCost} earns={fillTemplate(t.guideClaimEarns, { status: guide.list === 'done' ? labels.verified : labels.claimed })}
           button={t.guideClaimBtn} doneWord={t.guideStepDone} onStart={() => onStart('selfsend')}
         />
         <Step
           n={2} state={guide.list} title={t.guideListTitle} body={t.guideListBody}
-          cost={t.guideListCost} earns={fillTemplate(t.guideListEarns, { status: t.statusProven })}
+          cost={t.guideListCost} earns={fillTemplate(t.guideListEarns, { status: guide.claim === 'done' ? labels.verified : labels.listed })}
           button={t.guideListBtn} doneWord={t.guideStepDone} onStart={() => onStart('domain')}
         />
       </ol>
-      {guide.claim !== 'done' && (
+      {guide.claim !== 'done' && guide.list !== 'done' && (
         <p className="vpg__note">
-          {fillTemplate(t.guideOrderNote, { verified: t.statusProven, claimed: t.statusClaimed, lapsed: t.statusLapsed })}
+          {fillTemplate(t.guideOrderNote, { claimed: labels.claimed, listed: labels.listed, verified: labels.verified })}
         </p>
       )}
     </section>

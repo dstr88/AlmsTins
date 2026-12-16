@@ -145,7 +145,7 @@ export const defaultTrustDeps: TrustDeps = {
     ]);
     return {
       level: hit ? hit.level : null,
-      domain: hit && hit.level === 'verified' ? hit.provingDomain : null,
+      domain: hit?.provingDomain ?? null, // set only while a website vouches: Verified or Listed
       claimedElsewhere,
     };
   },

@@ -208,17 +208,16 @@ describe('right after the first address: how to prove it, as two ordered steps',
     expect(shown).toContain('No wallet connection and no signature.');
   });
 
-  it('step 2 is the file on your own website: free, needs a website, and Verified with the domain shown', () => {
+  it('step 2 is the file on your own website: free, needs a website, and Listed with the domain shown', () => {
     const shown = text(html());
     expect(shown).toContain('List it in a file on your own website');
     expect(shown).toContain('Costs: nothing from Almstins. You need a website you control.');
-    expect(shown).toContain('Earns: Verified, with your domain shown beside the address.');
+    expect(shown).toContain('Earns: Listed, with your domain shown beside the address.');
   });
 
-  it('says the file can be used without the test, and what skipping it costs', () => {
+  it('says either can come first, what each earns alone, and that Verified takes both', () => {
     const shown = text(html());
-    expect(shown).toContain('You can skip step 1: the file alone takes a registered address to Verified.');
-    expect(shown).toContain('goes back to Claimed, and one that skipped it shows as Lapsed.');
+    expect(shown).toContain('You can do these in either order. The satoshi test alone earns Claimed. The file alone earns Listed. With both, the address shows as Verified.');
     expect(shown).not.toMatch(/\{\w+\}/);
   });
 

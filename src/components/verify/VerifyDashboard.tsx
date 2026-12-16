@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { decodeQrFromImageData, decodeQrFromImageFile } from '../../lib/qrScan';
-import { hasAnchor, merchantAddressAssurance, staleCutoffUtc } from '../../lib/verifyAnchor';
+import { hasAnchor, hasPassedTest, listedNow, staleCutoffUtc, walletStanding, type WalletStanding } from '../../lib/verifyAnchor';
+import type { VerifyLabel } from '../../lib/verifyLabels';
+import { VerifyLabelBadge } from './labels/VerifyLabelBadge';
+import { VerifyLabelKey } from './labels/VerifyLabelKey';
+import { WalletDates } from './labels/WalletDates';
 import type { VerifyDashboardLocale } from '../../i18n/dashboard/verify';
 import { screenSignValue } from '../../lib/verifySignScreen';
 import PoweredByGoPlus from '../PoweredByGoPlus';
@@ -11,6 +15,7 @@ import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
 import { ListedPill } from './ListedPill';
+import { listedPillFor } from './listedPillRule';
 import { ConflictList } from './ConflictList';
 import type { EntityConflictView } from './conflictWords';
 import type { Lang } from '@/lib/i18n/locale';
@@ -40,6 +45,11 @@ interface Destination {
   domainAnchoredAt: string | null;
   lastConfirmedAt: string | null;
   provenAt: string | null;
+  /** The newest satoshi test this row passed, or null (verifyAnchor.ts hasPassedTest). */
+  lastTestedAt: string | null;
+  /** The whole wallet's label and dates, over every row the account holds for it
+   *  (verifyRegistry.ts listDestinationsForOwner). */
+  wallet?: WalletStanding;
   registeredAt: string;
   monitorUrl: string | null;
   monitorStatus: string | null;
@@ -80,26 +90,36 @@ function railLabel(rail: string, t: VerifyDashboardLocale): string {
   return rail === 'url' ? t.railUrl : (CHAIN_LABEL[rail] ?? rail);
 }
 
-// Localized three-tier badge label. The raw status still drives the CSS class.
-// Registered (unproven) → Claimed (proven, control only) → Verified (proven, anchored to a
-// domain, AND re-confirmed within the last 24h — `fresh`, from merchantAddressAssurance,
-// the exact rule the public lookup uses (F12: the owner's own badge must never claim
-// Verified a moment longer than a customer's scan would).
-export function statusLabel(s: ProofStatus, fresh: boolean, t: VerifyDashboardLocale): string {
+/**
+ * A row's own status, in the dashboard's words, when it has no label a payer could see: an address
+ * nobody has proven (Registered), one whose proof is gone (Lapsed, Revoked), and every payment link
+ * or QR, which keep the words they always had. A proven address has a label instead (rowLabel).
+ */
+export function statusLabel(s: ProofStatus, t: VerifyDashboardLocale): string {
   if (s === 'lapsed') return t.statusLapsed;
   if (s === 'revoked') return t.statusRevoked;
-  if (s === 'proven') return fresh ? t.statusProven : t.statusClaimed;
+  if (s === 'proven') return t.statusClaimed; // a payment link: registered to the account
   return t.statusRegistered; // unproven = asserted, no proof yet
 }
 
-/** Whether THIS row's public answer is currently 'verified' — same rule as the badge, the
- *  lookup and the check API, given here so a stale anchor never shows Verified anywhere. */
-export function isCurrentlyVerified(d: Destination): boolean {
-  if (d.kind !== 'address' || d.proofStatus !== 'proven') return false;
-  return merchantAddressAssurance(
-    { proofMethod: d.proofMethod, proofDomain: d.proofDomain, provenAt: d.provenAt, domainAnchoredAt: d.domainAnchoredAt, lastConfirmedAt: d.lastConfirmedAt },
-    staleCutoffUtc(),
-  ).level === 'verified';
+/**
+ * What a payer's check says about this row's wallet today, by the one rule the public lookup uses
+ * (verifyAnchor.ts walletStanding): the label and the dates, over every row the account holds for
+ * the wallet. The server works it out with the list; a row without it (one just registered in this
+ * visit) is rated on its own. Null for a payment link and for an address that is not proven.
+ */
+export function walletOf(d: Destination): WalletStanding | null {
+  if (d.kind !== 'address' || d.proofStatus !== 'proven') return null;
+  return d.wallet ?? walletStanding([d], staleCutoffUtc());
+}
+
+/** The label on a proven address's row, or null when the row has only a status (statusLabel). It is
+ *  the one a payer gets: Disputed while a platform's list also carries the address, and No record
+ *  for an address whose listing could not be re-confirmed and whose wallet was never tested. */
+export function rowLabel(d: Destination): VerifyLabel | null {
+  if (listedPillFor(d)) return 'disputed';
+  const wallet = walletOf(d);
+  return wallet ? wallet.level ?? 'none' : null;
 }
 
 /** "3h ago" / "2d ago" / "just now" for a stored 'YYYY-MM-DD HH:MM:SS' UTC stamp. */
@@ -278,7 +298,7 @@ export function VerifyDashboardView({
     ? { notice, all: destinations, limits, busy: keepBusy, onKeep }
     : null;
   const guide = first
-    ? proveGuideFor({ kind: first.kind, proofStatus: first.proofStatus, verified: isCurrentlyVerified(first) })
+    ? proveGuideFor({ kind: first.kind, label: rowLabel(first) })
     : null;
 
   return (
@@ -673,6 +693,7 @@ function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, 
         )}
         {loading && items.length === 0 && <p className="vd-sec__empty">{t.loading}</p>}
       </div>
+      {kind === 'address' && items.length > 0 && <VerifyLabelKey lang={t.lang} owner />}
       {/* Live add-form is hidden in the demo — registering is a real-account action. */}
       {!isDemo && (atLimit
         ? <p className="vd-sec__limit">{limitText}{upgradeHref && <> <a className="vd-sec__upgrade" href={upgradeHref}>{t.upgradeLink}</a></>}</p>
@@ -742,11 +763,14 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
 }) {
   const [busy, setBusy] = useState(false);
   const [proving, setProving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
-  // A press in the proving guide opens this row's proof and brings it into view.
+  // A press in the proving guide opens this row's proof and brings it into view. On a proven
+  // address the satoshi test has a panel of its own.
   useEffect(() => {
     if (!proveRequest) return;
-    setProving(true);
+    if (proveRequest.method === 'selfsend' && d.proofStatus === 'proven' && !d.needsReproof) setTesting(true);
+    else setProving(true);
     wrap.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [proveRequest?.n]);
   const [showBadge, setShowBadge] = useState(false);
@@ -758,10 +782,17 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
   // claim was made under the old self-send check: then it takes the satoshi test again first,
   // on this same row (it stays Claimed meanwhile).
   const anchored = hasAnchor(d);
-  const fresh = isCurrentlyVerified(d);
+  const fresh = listedNow(d, staleCutoffUtc());
+  const wallet = walletOf(d);
+  const label = rowLabel(d);
   const reprove = d.kind === 'address' && d.proofStatus === 'proven' && !!d.needsReproof;
-  const canAnchor = d.kind === 'address' && d.proofStatus === 'proven' && !anchored && !reprove;
-  const canProve = d.kind === 'address' && (d.proofStatus !== 'proven' || !anchored);
+  const proven = d.kind === 'address' && d.proofStatus === 'proven';
+  const canAnchor = proven && !anchored && !reprove;
+  // The satoshi test on a proven row: the first one, for an address only a website's list stands
+  // behind (Listed becomes Verified), or another one, whenever the owner likes ("Test again").
+  const tested = proven && (hasPassedTest(d) || !!wallet?.lastTestedAt);
+  const canTest = proven && !reprove;
+  const canProve = d.kind === 'address' && (!proven || reprove || canAnchor);
   const proveMode: ProveMode = reprove ? 'reprove' : canAnchor ? 'anchor' : 'prove';
   // A proven address can show its shareable QR badge.
   const canBadge = d.kind === 'address' && d.proofStatus === 'proven';
@@ -799,10 +830,9 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
             </svg>
           }
         />
-        <span
-          className={`vd-badge vd-badge--${d.proofStatus}`}
-          title={fresh && d.proofDomain ? t.provenBy.replace('{domain}', d.proofDomain) : undefined}
-        >{statusLabel(d.proofStatus, fresh, t)}</span>
+        {label
+          ? <VerifyLabelBadge label={label} lang={t.lang} className="vd-row__badge" />
+          : <span className={`vd-badge vd-badge--${d.proofStatus}`}>{statusLabel(d.proofStatus, t)}</span>}
         <ListedPill d={d} t={t} />
         {anchored && (
           <span className="vd-row__confirmed">
@@ -814,6 +844,11 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
         {canProve && (
           <button className="vd-row__prove" onClick={() => setProving(p => !p)} aria-expanded={proving}>
             {proveMode === 'reprove' ? t.reproveBtn : proveMode === 'anchor' ? t.anchorBtn : t.proveBtn}
+          </button>
+        )}
+        {canTest && (
+          <button className="vd-row__prove" onClick={() => setTesting(p => !p)} aria-expanded={testing}>
+            {tested ? t.testAgainBtn : t.testFirstBtn}
           </button>
         )}
         {canPayQr && (
@@ -838,10 +873,26 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
           <button className="vd-row__del" onClick={del} disabled={busy} aria-label={t.removeAria}>✕</button>
         )}
       </div>
+      {wallet && label && (
+        <WalletDates
+          label={label} claimedSince={wallet.claimedSince} lastTestedAt={wallet.lastTestedAt} lang={t.lang} className="vd-row__dates"
+          website={wallet.domain ? { domain: wallet.domain, since: wallet.listedSince } : null}
+        />
+      )}
       {proving && canProve && (
         isDemo
           ? <div className="vd-prove"><p className="vd-prove__hint">{t.demoProveNote}</p></div>
           : <ProvePanel d={d} t={t} mode={proveMode} requested={proveRequest} onProven={() => { setProving(false); onChange(); }} />
+      )}
+      {testing && canTest && (
+        isDemo
+          ? <div className="vd-prove"><p className="vd-prove__hint">{t.demoProveNote}</p></div>
+          : (
+            <div className="vd-prove">
+              <p className="vd-prove__hint">{tested ? t.testAgainHint : t.testFirstHint}</p>
+              <SelfSendProof d={d} t={t} again={tested} onProven={() => { setTesting(false); onChange(); }} />
+            </div>
+          )
       )}
       {showPay && canPayQr && <PaymentQr d={d} t={t} />}
       {showBadge && canBadge && <QrBadge d={d} t={t} />}
@@ -943,7 +994,7 @@ const SS_FINAL = new Set(['proven', 'already_proven', 'expired', 'no_challenge',
 // "I'm ready to send" errors, as panel codes. 'unavailable' here means we couldn't set the
 // test up, not that a test in progress couldn't be checked, so it gets its own code.
 const SS_ISSUE_ERRORS: Record<string, string> = {
-  unsupported_rail: 'unsupported_rail', already_proven: 'already_proven',
+  unsupported_rail: 'unsupported_rail',
   rate_limited: 'rate_limited', unavailable: 'issue_unavailable', busy: 'busy',
   receiver_required: 'receiver_required', invalid_receiver: 'invalid_receiver', receiver_is_self: 'receiver_is_self',
 };
@@ -966,7 +1017,11 @@ function localTime(iso: string, lang: Lang, timeOnly = false): string {
   return timeOnly ? formatTime(iso, lang, { seconds: true }) : formatDateTime(iso, lang);
 }
 
-function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardLocale; onProven: () => void }) {
+function SelfSendProof({ d, t, again = false, onProven }: {
+  d: Destination; t: VerifyDashboardLocale; onProven: () => void;
+  /** The wallet has passed the test before: the same test, and only "Last tested" moves. */
+  again?: boolean;
+}) {
   const [challenge, setChallenge] = useState<SelfSendChallenge | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -1064,7 +1119,7 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
   const message = ((): string | null => {
     switch (outcome) {
       case null: case 'no_challenge': case 'checking_late': return null; // the late panel says it
-      case 'proven': case 'already_proven': return t.ssProven;
+      case 'proven': case 'already_proven': return again ? t.ssProvenAgain : rowLabel(d) === 'listed' ? t.ssProvenListed : t.ssProven;
       case 'not_yet': return fill(t.ssNotYet, { chain, last });
       case 'expired': return t.ssExpired;
       case 'wrong_amount':
@@ -1094,7 +1149,7 @@ function SelfSendProof({ d, t, onProven }: { d: Destination; t: VerifyDashboardL
   if (!challenge) {
     return (
       <>
-        <p className="vd-prove__hint">{toReceiver ? t.ssTronIntro : t.ssIntro}</p>
+        <p className="vd-prove__hint">{toReceiver ? (again ? t.ssTronIntroAgain : t.ssTronIntro) : (again ? t.ssIntroAgain : t.ssIntro)}</p>
         {toReceiver && (
           <label className="vd-ss__receiver">
             <span className="vd-ss__amount-label">{t.ssTronReceiverLabel}</span>

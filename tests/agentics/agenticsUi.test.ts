@@ -453,8 +453,8 @@ describe('the stylesheet', () => {
   const tokens = stripCss(read('src/styles/tokens.css'));
   const defined = new Set([...tokens.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
 
-  it('uses only the product\'s 22 tokens: no hard-coded color, no variable of its own', () => {
-    expect(defined.size).toBe(22);
+  it('uses only the product\'s 23 tokens: no hard-coded color, no variable of its own', () => {
+    expect(defined.size).toBe(23);
     const used = [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]);
     expect(used.length).toBeGreaterThan(40);
     expect(used.filter((v) => !defined.has(v))).toEqual([]);

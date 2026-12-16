@@ -71,7 +71,7 @@ async function register(tenant: string, tinId: string, n: number, status: 'trust
   const r = await store.insertDestination(tenant, { tinId, chain: 'ethereum', address: addr(n), label: null, at: '2026-10-01 00:00:00' });
   if (r.kind !== 'inserted') throw new Error('setup');
   if (status !== 'pending') {
-    const readout = { v: 1 as const, checkedAt: '2026-10-01T00:00:00.000Z', result: status === 'trusted' ? ('pass' as const) : ('fail' as const), hits: [], limits: [], sanctions: 'clear' as const, screening: 'clear' as const, verify: 'unknown' as const, provenBy: null, communityReports: null };
+    const readout = { v: 1 as const, checkedAt: '2026-10-01T00:00:00.000Z', result: status === 'trusted' ? ('pass' as const) : ('fail' as const), hits: [], limits: [], sanctions: 'clear' as const, screening: 'clear' as const, verify: 'unknown' as const, provenBy: null, tested: null, communityReports: null };
     await store.recordTrust(tenant, r.destination.id, { status, readout, checkedAt: '2026-10-01 00:00:00' });
   }
   return r.destination;

@@ -4,7 +4,8 @@
  *
  *   1. Details: the label row as stored, the full address, copy, explorer links.
  *   2. Verify (on-chain addresses only): GET /api/verify/lookup, the public read-only lookup.
- *      It answers a grade, a date and, for a Verified hit, the vouching domain; never a name.
+ *      It answers the address's label, its dates and, for Verified or Listed, the website that
+ *      lists it. Shown with the public checkers' own label components; never a name.
  *   3. Your history: GET /api/address-history, only the user's own records with this address.
  *   4. QR code (on-chain addresses only): the bare address, drawn in the browser. Not shown for an
  *      address marked "Do not send", which gets a red banner at the top instead.
@@ -24,6 +25,11 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
 import { Modal } from '@/components/ui/Modal';
 import { formatUsd, toFiniteNumber } from '@/lib/format';
+import { walletLabelView, type WalletLabelView } from '@/lib/verifyLabels';
+import type { PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import { verifyLabelsCopy, type VerifyLabelsLang } from '@/i18n/verifyLabels';
+import { VerifyLabelBadge } from '@/components/verify/labels/VerifyLabelBadge';
+import { WalletDates } from '@/components/verify/labels/WalletDates';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
 import './doNotSend.css';
 
@@ -147,31 +153,18 @@ function ExplorerLinks({ label, network, t }: { label: AddressLabel; network: Ad
 
 type VerifyState =
 	| { kind: 'loading' }
-	| { kind: 'verified'; domain: string; since: string | null }
-	| { kind: 'claimed'; since: string | null }
-	| { kind: 'none' }
+	| { kind: 'answered'; view: WalletLabelView }
 	| { kind: 'failed' };
 
-type LookupAnswer = {
-	ok?: boolean;
-	verified?: boolean;
-	level?: string | null;
-	since?: string | null;
-	domain?: string | null;
-	provingDomain?: string | null;
-};
-
-function readLookup(data: LookupAnswer): VerifyState {
-	if (data.ok !== true) return { kind: 'failed' };
-	if (!data.verified) return { kind: 'none' };
-	const since = typeof data.since === 'string' && data.since ? data.since : null;
-	const domain = data.provingDomain || data.domain;
-	if (data.level === 'verified' && domain) return { kind: 'verified', domain, since };
-	if (data.level === 'claimed' || data.level === 'verified') return { kind: 'claimed', since };
-	return { kind: 'none' };
+/** The label for the address, as the public checkers show it (src/lib/verifyLabels.ts). */
+function readLookup(data: Partial<PublicVerifyLookup> & { ok?: boolean; unavailable?: boolean }): VerifyState {
+	// `unavailable`: the registry could not be read, which says nothing about the address.
+	if (data.ok !== true || data.unavailable) return { kind: 'failed' };
+	const view = walletLabelView({ ...data, level: data.level ?? null, since: data.since ?? null, domain: data.domain ?? null, label: data.label ?? null }, null);
+	return view ? { kind: 'answered', view } : { kind: 'failed' };
 }
 
-function VerifySection({ address, t }: { address: string; t: AddressLabelsLocale['details'] }) {
+function VerifySection({ address, t, lang }: { address: string; t: AddressLabelsLocale['details']; lang: VerifyLabelsLang }) {
 	const [state, setState] = useState<VerifyState>({ kind: 'loading' });
 	useEffect(() => {
 		let alive = true;
@@ -180,7 +173,7 @@ function VerifySection({ address, t }: { address: string; t: AddressLabelsLocale
 			try {
 				const res = await fetch(`/api/verify/lookup?address=${encodeURIComponent(address)}`);
 				// A 429 (rate limit) or any other refusal is "couldn't check", never "not claimed".
-				const next = res.ok ? readLookup((await res.json()) as LookupAnswer) : ({ kind: 'failed' } as const);
+				const next = res.ok ? readLookup(await res.json()) : ({ kind: 'failed' } as const);
 				if (alive) setState(next);
 			} catch {
 				if (alive) setState({ kind: 'failed' });
@@ -194,16 +187,18 @@ function VerifySection({ address, t }: { address: string; t: AddressLabelsLocale
 			<p style={mutedText}>{t.verifyIntro}</p>
 			<div aria-live="polite">
 				{state.kind === 'loading' && <p style={mutedText}>{t.verifyChecking}</p>}
-				{state.kind === 'verified' && (
-					<div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
-						<p style={{ ...bodyText, color: 'var(--gain)', fontWeight: 600 }}>✓ {t.verifyVerified(state.domain, state.since)}</p>
-						<a href={`/verify/scan?address=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>
-							{t.verifyCard} ↗
-						</a>
-					</div>
+				{state.kind === 'answered' && (
+					<>
+						<div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
+							<VerifyLabelBadge label={state.view.label} lang={lang} />
+							<a href={`/verify/scan?address=${encodeURIComponent(address)}`} target="_blank" rel="noopener noreferrer" style={linkStyle}>
+								{t.verifyCard} ↗
+							</a>
+						</div>
+						<p style={{ ...bodyText, marginTop: '0.5rem' }}>{verifyLabelsCopy[lang].meanings[state.view.label]}</p>
+						<WalletDates label={state.view.label} claimedSince={state.view.claimedSince} lastTestedAt={state.view.lastTestedAt} website={state.view.website} lang={lang} />
+					</>
 				)}
-				{state.kind === 'claimed' && <p style={{ ...bodyText, fontWeight: 600 }}>{t.verifyClaimed(state.since)}</p>}
-				{state.kind === 'none' && <p style={bodyText}>{t.verifyNotClaimed}</p>}
 				{state.kind === 'failed' && <p style={mutedText}>{t.verifyFailed}</p>}
 			</div>
 		</Section>
@@ -484,7 +479,7 @@ export function AddressDetailsModal({ label, onClose }: Props) {
 			</section>
 
 			{/* 2. Verify: only a real on-chain address can be claimed. */}
-			{onchain && <VerifySection address={label.address} t={t} />}
+			{onchain && <VerifySection address={label.address} t={t} lang={getClientLang()} />}
 
 			{/* 3. Your history */}
 			<HistorySection address={label.address} onchain={onchain} notOnchainText={notOnchainText} t={t} />

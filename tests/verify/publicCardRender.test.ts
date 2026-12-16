@@ -1,196 +1,189 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { publicVerifyCard, addressSafetyVerdict, type PublicVerifyLookup } from '../../src/lib/verifyPublicCard';
-import { en as wcEn } from '../../src/i18n/walletChecker';
-import { verifyScanCopy } from '../../src/i18n/verifyScan';
+import { addressSafetyVerdict, type PublicVerifyLookup } from '../../src/lib/verifyPublicCard';
+import { walletLabelView } from '../../src/lib/verifyLabels';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
+import { verifyScanCopy, type ScanNoun } from '../../src/i18n/verifyScan';
 
 /**
- * Renders the two public Verify cards (wallet-checker and /verify/scan) to markup and
- * checks what a payer actually sees: never a freeform label, no name on Claimed, and no
- * green next to a flagged safety verdict.
+ * Renders what a payer sees for a checked value: a wallet's label card (the wallet checker, the
+ * scanner and the public Verify page share it) and the card a payment link or code keeps. Never a
+ * freeform label, no name on Claimed, and no color next to a flagged safety verdict.
  *
  * The unit config compiles JSX with the classic runtime (React.createElement), so React
  * is provided as a global before the components are imported. No DOM or network needed.
  */
 type Components = {
-  VerifyCard: (p: { card: any; c: any }) => React.ReactElement;
-  ScanVerifyCard: (p: { card: any; noun: any; t: any }) => React.ReactElement;
+  WalletLabelCard: (p: any) => React.ReactElement;
+  ScanVerifyAnswer: (p: any) => React.ReactElement;
 };
 let C: Components;
 
 beforeAll(async () => {
   (globalThis as any).React = React;
-  const wc = await import('../../src/components/WalletChecker');
-  const scan = await import('../../src/components/verify/VerifyScan');
-  C = { VerifyCard: wc.VerifyCard as any, ScanVerifyCard: scan.ScanVerifyCard as any };
+  const card = await import('../../src/components/verify/labels/WalletLabelCard');
+  const scan = await import('../../src/components/verify/ScanResultCards');
+  C = { WalletLabelCard: card.WalletLabelCard, ScanVerifyAnswer: scan.ScanVerifyAnswer };
 });
 
 const SQUAT = 'Coinbase Support';
+const L = verifyLabelsCopy.en;
 const lookup = (over: Partial<PublicVerifyLookup>): PublicVerifyLookup => ({
-  level: 'claimed', since: '2026-09-01', domain: null, label: SQUAT, source: 'merchant', ...over,
+  level: 'claimed', since: '2026-09-01 08:00:00', claimedSince: '2026-09-01 08:00:00', lastTestedAt: '2026-11-03 09:30:00',
+  domain: null, label: SQUAT, source: 'merchant', ...over,
 });
-// Words that claim control was proven. A Claimed row can be a domain listing that went
-// stale and never proved control, so no Claimed card may say this.
-const CONTROL_PROVEN = /proved (it )?control|proved it controls|control confirmed/i;
-const walletCard = (l: PublicVerifyLookup, safety: string) =>
-  renderToStaticMarkup(React.createElement(C.VerifyCard, { card: publicVerifyCard(l, safety), c: wcEn.checker }));
-const scanCard = (l: PublicVerifyLookup | null, safety: string, noun: 'address' | 'link' | 'code' = 'address') =>
-  renderToStaticMarkup(React.createElement(C.ScanVerifyCard, { card: publicVerifyCard(l, safety), noun, t: verifyScanCopy.en }));
+/** A merchant's hit whose own list carries the address. */
+const onSite = (level: 'verified' | 'listed', over: Partial<PublicVerifyLookup> = {}) => lookup({
+  level, since: '2026-10-01 00:00:00', domain: 'joescoffee.com', provingDomain: 'joescoffee.com',
+  ...(level === 'listed' ? { claimedSince: null, lastTestedAt: null } : {}), ...over,
+});
+const walletCard = (l: PublicVerifyLookup, safety: string | null) =>
+  renderToStaticMarkup(React.createElement(C.WalletLabelCard, { view: walletLabelView(l, safety) }));
+const answer = (l: PublicVerifyLookup | null, safety: string, noun: ScanNoun = 'address', lookupAnswered = true) =>
+  renderToStaticMarkup(React.createElement(C.ScanVerifyAnswer, {
+    result: { lookup: l ?? lookup({ level: null, label: null, since: null, claimedSince: null, lastTestedAt: null }), lookupAnswered, safety },
+    noun, t: verifyScanCopy.en,
+  }));
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/\s+/g, ' ').trim();
 
-describe('wallet-checker Verify card', () => {
-  it('Claimed: no freeform label, no domain, no "verified member"', () => {
+describe('the label card for a wallet address', () => {
+  it('Verified: the label, who listed it, what it means, and all three dates', () => {
+    const html = walletCard(onSite('verified'), 'clean');
+    expect(html).toContain('vl-card--verified');
+    expect(text(html)).toContain('Verified ✓');
+    expect(html).toContain('Listed on joescoffee.com');
+    expect(html).toContain(L.meanings.verified);
+    expect(html).toContain('Claimed since 2026-09-01');
+    expect(html).toContain('Last tested 2026-11-03');
+    expect(html).toContain('On joescoffee.com since 2026-10-01');
+    expect(html).not.toContain(SQUAT);
+  });
+
+  it('Listed: the website and its date, and that the wallet was not tested', () => {
+    const html = walletCard(onSite('listed'), 'clean');
+    expect(html).toContain('vl-card--listed');
+    expect(text(html)).toContain('Listed ≡');
+    expect(html).toContain('Listed on joescoffee.com');
+    expect(html).toContain('Wallet not tested');
+    expect(html).toContain('On joescoffee.com since 2026-10-01');
+    expect(html).not.toMatch(/Claimed since|Last tested/);
+  });
+
+  it('Claimed: its dates, and no freeform label and no domain whatever the lookup carried', () => {
     const html = walletCard(lookup({ domain: 'coinbase.com' }), 'clean');
+    expect(html).toContain('vl-card--claimed');
+    expect(text(html)).toContain('Claimed ◑');
+    expect(html).toContain(L.meanings.claimed);
+    expect(html).toContain('Claimed since 2026-09-01');
+    expect(html).toContain('Last tested 2026-11-03');
     expect(html).not.toContain(SQUAT);
     expect(html).not.toContain('coinbase.com');
     expect(html).not.toMatch(/verified Almstins member/i);
-    expect(html).toContain('Claimed by an Almstins account');
-    expect(html).toContain('An Almstins account has claimed this address.');
-    expect(html).toContain('Claimed since 2026-09-01');
   });
 
-  it('Claimed from a domain listing that went stale: says claimed, never "proved control"', () => {
-    // The row was flipped by a domain file listing (no self-send) and its anchor lapsed,
-    // so the lookup answers level 'claimed' with the account's domain still attached.
-    const html = walletCard(lookup({ level: 'claimed', label: 'Acme', domain: 'acme.com' }), 'clean');
-    expect(html).not.toMatch(CONTROL_PROVEN);
-    expect(html).not.toContain('acme.com');
-    expect(html).not.toContain('Acme');
-    expect(html).toContain('No website vouches for it right now');
+  it('a Claimed wallet with no dates (a claim made under the old rule) shows none, and guesses none', () => {
+    const html = walletCard(lookup({ since: null, claimedSince: null, lastTestedAt: null }), 'clean');
+    expect(html).not.toContain('vl-dates');
+    expect(html).not.toMatch(/since|Last tested|null|undefined/);
   });
 
-  it('Verified merchant, freeform label not derived from the domain: "Verified via {domain}" only', () => {
-    const html = walletCard(lookup({ level: 'verified', domain: 'joescoffee.com' }), 'clean');
-    expect(html).not.toContain(SQUAT);
-    expect(html).toContain('Verified via joescoffee.com');
-    expect(html).not.toContain('Listed');
-    // The detail line must not say that domain lists the address: it may be another of
-    // the account's proven domains.
-    expect(html).not.toContain('joescoffee.com proved control of its domain and lists this');
-    expect(html).toContain('proved it controls joescoffee.com');
-    expect(html).toContain('var(--gain)');
-  });
-
-  it('Verified merchant with a domain-derived business name: "{name}, verified via {domain}"', () => {
-    const html = walletCard(lookup({ level: 'verified', label: 'Joes Coffee', domain: 'joescoffee.com' }), 'clean');
-    expect(html).toContain('Joes Coffee, verified via joescoffee.com');
-  });
-
-  it('Verified entity (the domain publishes its own list): "Listed on {domain}"', () => {
-    const html = walletCard(lookup({ level: 'verified', source: 'entity', label: null, domain: 'exchange.example' }), 'clean');
+  it('a platform\'s published list: Listed, with the platform\'s domain and no date for the address', () => {
+    const html = walletCard(onSite('listed', { source: 'entity', label: null, domain: 'exchange.example', provingDomain: 'exchange.example' }), 'clean');
     expect(html).toContain('Listed on exchange.example');
-    expect(html).toContain('exchange.example proved control of its domain and lists this as one of its own receiving addresses.');
+    expect(html).toContain('Wallet not tested');
+    expect(html).not.toContain('On exchange.example since');
   });
 
-  it('a lookalike or decorated name is never rendered', () => {
-    const html = walletCard(lookup({ level: 'verified', label: 'Acme \u2705', domain: 'acme.com' }), 'clean');
-    expect(html).not.toContain('\u2705');
-    expect(html).toContain('Verified via acme.com');
+  it('a business name shows only when it derives from the domain', () => {
+    expect(walletCard(onSite('verified', { label: 'Joes Coffee' }), 'clean')).toContain('Listed by Joes Coffee on joescoffee.com');
+    expect(walletCard(onSite('verified', { label: 'Joes \u2705 Coffee' }), 'clean')).not.toContain('\u2705');
   });
 
-  it('Verified but flagged danger: neutral (no green), with the warning note', () => {
-    const html = walletCard(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), 'danger');
-    expect(html).not.toContain('var(--gain)');
-    expect(html).toContain('Acme, verified via acme.com');
-    expect(html).toContain('The safety screen flagged this address');
+  it('never says a domain lists the address when the list is on another domain of the account', () => {
+    const html = walletCard(onSite('verified', { domain: 'acme.com', label: 'Acme', provingDomain: 'shop.acme.com' }), 'clean');
+    expect(html).not.toContain('Listed by Acme on acme.com');
+    expect(html).toContain('Acme. The same account proved it controls acme.com.');
+    expect(html).toContain('On shop.acme.com since 2026-10-01');
   });
 
-  it('Verified with community reports on a clean scan: neutral, not green', () => {
-    const html = walletCard(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), addressSafetyVerdict('clean', 3) as string);
-    expect(html).not.toContain('var(--gain)');
-    expect(html).toContain('The safety screen flagged this address');
+  it('Disputed: nobody named, no date', () => {
+    const html = walletCard(lookup({ level: 'disputed', domain: 'acme.com', source: 'conflict' as never }), 'clean');
+    expect(text(html)).toContain('Disputed ⇄');
+    expect(html).toContain(L.meanings.disputed);
+    for (const secret of [SQUAT, 'acme.com', '2026-09-01', '2026-11-03']) expect(html).not.toContain(secret);
   });
 
-  it('Claimed but flagged: no caution-tape (it has green stripes), neutral card', () => {
-    const html = walletCard(lookup({}), 'caution');
-    expect(html).not.toContain('var(--gain)');
-    expect(html).not.toContain(SQUAT);
+  it('No record: says nothing against the address', () => {
+    const html = answer(null, 'clean');
+    expect(text(html)).toContain('No record –');
+    expect(html).toContain('That says nothing against it.');
+    expect(html).not.toContain('vs__card--warn');
   });
+
+  it.each(['danger', 'caution', addressSafetyVerdict('clean', 3) as string])(
+    'flagged (%s): every label is neutral, with no mark and the note about the warning', (safety) => {
+      for (const l of [onSite('verified'), onSite('listed'), lookup({}), lookup({ level: 'disputed' })]) {
+        const html = walletCard(l, safety);
+        expect(html).toContain('vl-card--neutral');
+        expect(html).toContain('vl-badge--neutral');
+        expect(html).not.toMatch(/[✓◑≡⇄]/);
+        expect(html).not.toMatch(/vl-(card|badge)--(verified|claimed|listed|disputed)/);
+        expect(html).toContain(L.flaggedNote);
+      }
+    });
 });
 
-describe('/verify/scan Verify card', () => {
-  it('Claimed address: no name, neutral wording, no control claim', () => {
-    const html = scanCard(lookup({ domain: 'coinbase.com' }), 'clean');
-    expect(html).not.toContain(SQUAT);
-    expect(html).not.toContain('coinbase.com');
-    expect(html).not.toMatch(CONTROL_PROVEN);
-    expect(html).toContain('Claimed by an Almstins account');
-    expect(html).toContain('An Almstins account has claimed this address.');
-    expect(html).toContain('No website vouches for it right now');
+describe('/verify/scan: one card for a wallet, another for a payment link or code', () => {
+  it('a wallet address gets the wallet checker\'s own card', () => {
+    for (const l of [onSite('verified'), onSite('listed'), lookup({})]) {
+      expect(answer(l, 'clean')).toBe(walletCard(l, 'clean'));
+    }
+  });
+
+  it('a lookup that never answered is not No record', () => {
+    const html = answer(null, 'clean', 'address', false);
+    expect(html).toContain(verifyScanCopy.en.addressNotChecked);
+    expect(html).not.toContain('No record');
   });
 
   it('Claimed payment link: says registered, not proven, and no name', () => {
-    const html = scanCard(lookup({ domain: 'buy.stripe.com' }), 'clean', 'link');
+    const html = answer(lookup({ domain: 'buy.stripe.com' }), 'clean', 'link');
     expect(html).not.toContain(SQUAT);
     expect(html).toContain('An Almstins account registered this link.');
-  });
-
-  it('Verified merchant address: green, "Verified via {domain}", never the freeform label', () => {
-    const html = scanCard(lookup({ level: 'verified', domain: 'joescoffee.com' }), 'clean');
-    expect(html).toContain('vs__card--ok');
-    expect(html).toContain('Verified via joescoffee.com.');
-    expect(html).not.toContain('Listed');
-    expect(html).not.toContain(SQUAT);
-  });
-
-  it('Verified entity address: "Listed on {domain}"', () => {
-    const html = scanCard(lookup({ level: 'verified', source: 'entity', label: null, domain: 'exchange.example' }), 'clean');
-    expect(html).toContain('Listed on exchange.example.');
+    expect(html).not.toContain('vl-card');
   });
 
   it('Verified payment link: registered by the verified owner of the domain', () => {
-    const html = scanCard(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), 'clean', 'link');
+    const html = answer(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), 'clean', 'link');
+    expect(html).toContain('vs__card--ok');
     expect(html).toContain('Registered by Acme, the verified owner of acme.com.');
   });
 
-  it('Verified but flagged danger: not green, and the flagged note is shown', () => {
-    const html = scanCard(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), 'danger');
+  it('Verified link but flagged danger: not green, and the flagged note is shown', () => {
+    const html = answer(lookup({ level: 'verified', label: 'Acme', domain: 'acme.com' }), 'danger', 'link');
     expect(html).not.toContain('vs__card--ok');
     expect(html).not.toContain('✓');
-    expect(html).toContain('Acme, verified via acme.com.');
-    expect(html).toContain('The safety screen flagged this address');
+    expect(html).toContain(verifyScanCopy.en.flaggedNote.link);
   });
 
-  it('no hit: the not-verified card', () => {
-    const html = scanCard(null, 'clean');
-    expect(html).toContain('Not a verified destination');
-  });
-});
-
-describe('a disputed destination (two accounts stand behind it): nobody is named', () => {
-  const disputed = lookup({ level: 'disputed', label: SQUAT, domain: 'acme.com', source: 'conflict' as never, since: '2026-09-01' });
-
-  it('wallet checker: caution card, "two" parties, no label, no domain, no date, no control claim', () => {
-    const html = walletCard(disputed, 'clean');
-    expect(html).toContain('Published by two parties');
-    expect(html).toContain('Treat it as unverified');
-    expect(html).not.toContain(SQUAT);
-    expect(html).not.toContain('acme.com');
-    expect(html).not.toContain('2026-09-01');
-    expect(html).not.toMatch(CONTROL_PROVEN);
-    // The caution-tape frame carries green stripes by design; the title itself is never green.
-    expect(html).toContain('color:var(--warning)');
-    expect(html).not.toContain('color:var(--gain)');
+  it('no hit on a link or code: the not-verified card, as before', () => {
+    for (const noun of ['link', 'code'] as const) expect(answer(null, 'clean', noun)).toContain('Not a verified destination');
   });
 
-  it('wallet checker, flagged: neutral, with the warning note, still nobody named', () => {
-    const html = walletCard(disputed, 'danger');
-    expect(html).toContain(wcEn.checker.verifyFlaggedNote);
-    expect(html).not.toContain(SQUAT);
-    expect(html).not.toContain('acme.com');
-  });
-
-  it('scan page: the warn card for each noun, no name, no domain, no date', () => {
-    for (const noun of ['address', 'link', 'code'] as const) {
-      const html = scanCard(disputed, 'clean', noun);
+  it('a disputed link or code: the warn card, no name, no domain, no date', () => {
+    const disputed = lookup({ level: 'disputed', domain: 'acme.com', source: 'conflict' as never });
+    for (const noun of ['link', 'code'] as const) {
+      const html = answer(disputed, 'clean', noun);
       expect(html).toContain('vs__card--warn');
       expect(html).toContain(verifyScanCopy.en.disputedTitle[noun]);
       expect(html).toContain('two parties');
-      expect(html).not.toContain(SQUAT);
-      expect(html).not.toContain('acme.com');
-      expect(html).not.toContain('2026-09-01');
-      expect(html).not.toContain('style=');
+      for (const secret of [SQUAT, 'acme.com', '2026-09-01']) expect(html).not.toContain(secret);
+      expect(answer(disputed, 'danger', noun)).toContain(verifyScanCopy.en.flaggedNote[noun]);
     }
-    expect(scanCard(disputed, 'danger')).toContain(verifyScanCopy.en.flaggedNote.address);
+  });
+
+  it('no yellow tape frame is left on a Claimed card of any kind', () => {
+    for (const noun of ['address', 'link', 'code'] as const) expect(answer(lookup({}), 'clean', noun)).not.toContain('vs__tape');
   });
 });

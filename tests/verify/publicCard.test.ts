@@ -14,6 +14,7 @@ import {
 import { en as wcEn, es as wcEs, fr as wcFr } from '../../src/i18n/walletChecker';
 import { en as dashEn, es as dashEs, fr as dashFr } from '../../src/i18n/dashboard/verify';
 import { verifyScanCopy, type ScanNoun } from '../../src/i18n/verifyScan';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 
 /**
  * Public Verify cards (wallet-checker and /verify/scan).
@@ -186,12 +187,11 @@ describe('templates', () => {
   });
 
   it('publisherText uses the right template per case', () => {
-    const c = wcEn.checker;
-    const t = { listedBy: c.verifiedListedBy, listedOn: c.verifiedListedOn, viaBy: c.verifiedViaBy, viaOn: c.verifiedViaOn };
+    const t = verifyLabelsCopy.en;
     expect(publisherText({ name: 'Acme', domain: 'acme.com', listed: true }, t)).toBe('Listed by Acme on acme.com');
     expect(publisherText({ name: null, domain: 'acme.com', listed: true }, t)).toBe('Listed on acme.com');
-    expect(publisherText({ name: 'Acme', domain: 'acme.com', listed: false }, t)).toBe('Acme, verified via acme.com');
-    expect(publisherText({ name: null, domain: 'acme.com', listed: false }, t)).toBe('Verified via acme.com');
+    expect(publisherText({ name: 'Acme', domain: 'acme.com', listed: false }, t)).toBe('Acme. The same account proved it controls acme.com.');
+    expect(publisherText({ name: null, domain: 'acme.com', listed: false }, t)).toBe('The account behind it proved it controls acme.com.');
     expect(publisherText(null, t)).toBeNull();
   });
 
@@ -203,6 +203,7 @@ describe('templates', () => {
 
 describe('copy guards (en/es/fr)', () => {
   const NOUNS: ScanNoun[] = ['address', 'link', 'code'];
+  const LINK_NOUNS = ['link', 'code'] as const;
   const MEMBER = /verified almstins member|miembro verificado|membre vérifié/i;
   // Verify warns and flags; it never tells a payer a payment is blocked or stopped.
   const CONTROL = /do not pay|don['’]t pay|no pagues|ne payez pas|\bblock|\bstop\b|bloque|arrête|arrêt|detiene/i;
@@ -211,46 +212,34 @@ describe('copy guards (en/es/fr)', () => {
   const CONTROL_PROVEN = /proved (it )?control|proved it controls|control confirmed|demostró (el control|que controla)|control confirmado|prouvé (le contrôle|qu’il contrôle)|contrôle confirmé/i;
   const SKIPPED = /skip this step|omiten este paso|sautent cette étape/i;
 
-  it.each([['en', wcEn], ['es', wcEs], ['fr', wcFr]] as const)('wallet-checker %s', (_lang, loc) => {
-    const c = loc.checker;
-    expect(c.verifiedListedBy).toContain('{name}');
-    expect(c.verifiedListedBy).toContain('{domain}');
-    expect(c.verifiedListedOn).toContain('{domain}');
-    expect(c.verifiedListedOn).not.toContain('{name}');
-    expect(c.verifiedViaBy).toContain('{name}');
-    expect(c.verifiedViaBy).toContain('{domain}');
-    expect(c.verifiedViaOn).toContain('{domain}');
-    expect(c.verifiedViaOn).not.toContain('{name}');
-    expect(c.verifiedViaBody).toContain('{domain}');
-    for (const v of [c.verifiedViaBy, c.verifiedViaOn, c.verifiedViaBody]) {
-      expect(v).not.toMatch(/listed (by|on) \{domain\}|publicada (por|en) \{domain\}|publiée (par|sur) \{domain\}/i);
+  it.each(['en', 'es', 'fr'] as const)('wallet labels %s', (lang) => {
+    const t = verifyLabelsCopy[lang];
+    for (const v of [t.listedBy, t.viaBy]) { expect(v).toContain('{name}'); expect(v).toContain('{domain}'); }
+    for (const v of [t.listedOn, t.viaOn]) { expect(v).not.toContain('{name}'); expect(v).toContain('{domain}'); }
+    // "via" is another domain of the same account: never that it lists this address.
+    for (const v of [t.viaBy, t.viaOn]) {
+      expect(v).not.toMatch(/listed (by|on) |publicada (por|en) |publiée (par|sur) /i);
     }
-    for (const v of [c.claimedTitle, c.claimedBody, c.claimedSub]) {
-      expect(v).not.toMatch(CONTROL_PROVEN);
+    for (const label of ['claimed', 'disputed', 'none'] as const) {
+      expect(t.meanings[label]).not.toMatch(/\{\w+\}/);
+      expect(t.advice[label]).not.toMatch(/\{\w+\}/);
     }
-    // The tip explains a domain proof (true as worded); it must not say every Claimed row
-    // skipped it: a stale listing did not.
-    expect(c.accountableDomainTip).not.toMatch(SKIPPED);
-    expect(c.claimedBody).not.toMatch(/\{name\}|\{label\}|\{domain\}/);
-    expect(splitTip(c.claimedBody)).not.toBeNull();
-    expect(c.chains.tron).toBeTruthy();
-    for (const v of [c.verifiedTitle, c.verifiedBody, c.verifiedSub, c.claimedTitle, c.claimedBody, c.claimedSub, c.verifyFlaggedNote, c.disputedTitle, c.disputedBody, c.disputedSub]) {
+    for (const v of [...Object.values(t.meanings), ...Object.values(t.advice), ...t.foot, t.claimedOwner, t.flaggedNote]) {
       expect(v).not.toMatch(MEMBER);
       expect(v).not.toMatch(CONTROL);
     }
-    // A disputed card names nobody: no slot for a name or a domain, and no claim of proof.
-    for (const v of [c.disputedTitle, c.disputedBody, c.disputedSub]) {
-      expect(v).not.toMatch(/\{name\}|\{label\}|\{domain\}/);
-      expect(v).not.toMatch(CONTROL_PROVEN);
-    }
-    expect(c).not.toHaveProperty('verifiedMerchant');
-    expect(c).not.toHaveProperty('verifiedVia');
+  });
+
+  it.each([['en', wcEn], ['es', wcEs], ['fr', wcFr]] as const)('wallet-checker %s keeps no label words of its own', (_lang, loc) => {
+    expect(loc.checker.chains.tron).toBeTruthy();
+    expect(Object.keys(loc.checker).filter((k) => /^(verified|claimed|disputed)/.test(k))).toEqual([]);
   });
 
   it.each(['en', 'es', 'fr'] as const)('scan %s', (lang) => {
     const t = verifyScanCopy[lang];
     expect(Object.keys(t).sort()).toEqual(Object.keys(verifyScanCopy.en).sort());
-    for (const n of NOUNS) {
+    // An address has no words here: its label card is src/i18n/verifyLabels.ts.
+    for (const n of LINK_NOUNS) {
       expect(t.listedBy[n]).toContain('{name}');
       expect(t.listedBy[n]).toContain('{domain}');
       expect(t.listedOn[n]).toContain('{domain}');
@@ -272,6 +261,10 @@ describe('copy guards (en/es/fr)', () => {
         expect(v).not.toMatch(CONTROL_PROVEN);
       }
     }
+    for (const n of NOUNS) {
+      for (const v of [t.safetyDanger[n], t.safetyCaution[n], t.safetyUnclear[n]]) expect(v).not.toMatch(CONTROL);
+    }
+    expect(t.addressNotChecked).not.toMatch(CONTROL);
     expect(t.accountableDomainTip).not.toMatch(SKIPPED);
   });
 

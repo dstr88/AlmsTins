@@ -260,7 +260,7 @@ describe('the account\'s copy of each step (account_messages)', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       tenant_id: 't-verify', user_id: 'u-verify', kind: 'campaign_drip', ref: 'verify-welcome:1', lang: 'en',
-      template_version: 'drip-verify-welcome/1', sent_to: 'verify@example.test', status: 'sent', error: null,
+      template_version: 'drip-verify-welcome/2', sent_to: 'verify@example.test', status: 'sent', error: null,
       subject: welcome.en.emails[0].subject,
     });
     expect(String(rows[0].body_text)).toBe(sent[0].body.text);

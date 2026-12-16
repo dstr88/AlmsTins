@@ -28,6 +28,15 @@ const t = getChangelog(lang);
 
       <div class="entries">
         <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>Checking a wallet address with Almstins Verify now gives one of five labels, and each says what is behind it. Verified means both: the owner passed the satoshi test, and their website lists the address. Claimed means someone passed the test, and no website says who they are. Listed is new. It means a website lists the address, and nobody has tested who controls the wallet. Disputed means two accounts say the address is theirs, and No record means nobody has proven it with Almstins. Until now an address could read Verified on its website's list alone. Those addresses, and the addresses on platforms' published lists, now read Listed until the wallet is tested.</p>
+            <p>Each label has its dates: when the wallet was first claimed, when it was last tested, and since when the website has listed it. From the Verify dashboard, an owner can test a wallet again at any time. A pass updates the last test's date, and a test that isn't finished changes nothing. A key, "What the labels mean", sits beside the labels on the wallet checker, the scanner, the Verify dashboard and Agentics. Payment links read as they did.</p>
+            <p>For agents, the check's level can now be listed, and its answer adds claimedSince and lastTestedAt. Nothing was renamed or removed. The published rule still proceeds only on verified, so an agent that follows it will hold on an address whose wallet nobody has tested. The User Agreement (B.5.7, B.5.8 and B.8.6) and the Privacy Policy (sections 1, 5 and 6) describe the labels and move to version 1.27.</p>
+          </div>
+        </article>
+
+        <article class="entry">
           <time class="entry-date">December 16, 2026</time>
           <div class="entry-body">
             <p>The sanctions check was missing some addresses, and now has them. The U.S. Treasury's OFAC list files each crypto address under a currency name, and the public copy Almstins uses keeps one file per name. We loaded 8 of its 18 files, which left out 117 addresses. Most were Tron addresses listed under USDT. A check of one of those Tron addresses came back as a limited check with no sanctions match, when it should have been marked sanctioned. All 18 files now load, and the check reads each address by its own format instead of by the file it came from. This applies wherever Almstins checks sanctions: the Wallet &amp; Site Checker, Scan before you pay, the Verify dashboard and Agentics. If you checked a Tron address before today, check it again. Three addresses on the Treasury list, two Dogecoin and one BNB, aren't in the public copy and still can't be found, and the checker doesn't accept Monero addresses, so the 11 on the list can't be looked up there.</p>

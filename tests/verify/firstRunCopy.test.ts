@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { en, es, fr, getVerifyDashboard, type VerifyDashboardLocale } from '../../src/i18n/dashboard/verify';
 import { verifyWelcomeLocales } from '../../src/i18n/emails/verifyWelcome';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import { verifyScanCopy } from '../../src/i18n/verifyScan';
 import { brightLineViolations } from '../helpers/brightLineWording';
 
@@ -151,7 +152,7 @@ describe('the screen describes what is live, in the dashboard’s own words', ()
     expect(said).toContain('No wallet connection and no signature.');
     expect(en.guideClaimBody).toContain('No wallet connection and no signature.');
     expect(said).toContain('The address then shows as Claimed.');
-    expect(said).toContain('shows as Verified, with your domain beside it.');
+    expect(said).toContain('On its own, the address shows as Listed, with your domain beside it. With both, it shows as Verified.');
     expect(en.statusClaimed).toBe('Claimed');
     expect(en.statusProven).toBe('Verified');
     expect(said).toContain('the address you ask people to pay');
@@ -169,8 +170,7 @@ describe('the how-to line no longer says a self-send makes an address Verified',
   });
 
   it.each(LANGS)('%s: it names the dashboard’s own Claimed badge, not the Verified one', (lang) => {
-    const t = LOCALES[lang];
-    expect(line(lang)).toContain(t.statusClaimed);
+    expect(line(lang)).toContain(verifyLabelsCopy[lang].names.claimed);
     expect(line(lang)).not.toMatch(/Verified|Verificad|Vérifié/);
     expect(line(lang)).not.toMatch(/flips to|pasa a|passe à/);
     expect(line(lang)).not.toMatch(/[—–]/);
@@ -178,11 +178,11 @@ describe('the how-to line no longer says a self-send makes an address Verified',
 
   it.each(LANGS)('%s: the demo’s prove note says the same', (lang) => {
     const t = LOCALES[lang];
-    expect(t.demoProveNote).toContain(t.statusClaimed);
+    expect(t.demoProveNote).toContain(verifyLabelsCopy[lang].names.claimed);
     expect(t.demoProveNote).not.toMatch(/is Verified|queda Verificada|est Vérifiée/);
   });
 
-  it('the Spanish word for Claimed is left as it was on the dashboard', () => {
+  it('a payment link keeps its own word for Claimed on the Spanish and French dashboards', () => {
     expect(es.statusClaimed).toBe('Control confirmado');
     expect(fr.statusClaimed).toBe('Contrôle confirmé');
   });

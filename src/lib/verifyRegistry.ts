@@ -26,7 +26,9 @@ import {
 } from './verifyTestAmount';
 import { isEmvPayload, parseEmv, parseUpi, paymentFormat } from './paymentQr';
 import { normalizeName, registrableLabel, nameMatchesDomain } from './verifyNameMatch';
-import { decideAnchor, decideAnchorLoss, staleCutoffUtc } from './verifyAnchor';
+import {
+  decideAnchor, decideAnchorLoss, hasPassedTest, LISTING_METHODS_SQL, restsOnListing, staleCutoffUtc, walletStanding, type WalletStanding,
+} from './verifyAnchor';
 import { publishingTenantIds } from './verifyEntityAccess';
 import { detectChain } from './walletChecker';
 import { encryptRosterPayload, decryptRosterDocument, getDecryptablePublicJwk } from './verifyEncryption';
@@ -104,10 +106,15 @@ export interface Destination {
   /** When proof_domain was attached (see verifyAnchor.ts anchoredSince / hasAnchor). */
   domainAnchoredAt: string | null;
   /** When the anchor was last positively re-confirmed (an owner's domain proof, or the
-   *  watchman's Pass B) — the input to verifyAnchor.ts merchantAddressAssurance, so the
-   *  owner's own dashboard badge follows the same 24h freshness rule the public answer does. */
+   *  watchman's Pass B) — the input to verifyAnchor.ts walletStanding, so the owner's own
+   *  dashboard badge follows the same 24h freshness rule the public answer does. */
   lastConfirmedAt: string | null;
+  /** The newest satoshi test this row passed, or null. Only a pass of the bound test writes it
+   *  (verifyMicroDeposit), so null on a proven self-send row means a claim under the old rule. */
+  lastTestedAt: string | null;
   registeredAt: string;
+  /** When the row was first proven: the first passed test, or for a row only a website's list
+   *  stands behind, when the list claimed it. A later test never moves it. */
   provenAt: string | null;
   /** Phase 5 — the public page (if any) we watch for a swap of this destination. */
   monitorUrl: string | null;
@@ -127,12 +134,15 @@ export interface Destination {
    *  unbound self-send rule and needs the satoshi test again before a domain can anchor it.
    *  Never on a public answer. */
   needsReproof?: boolean;
+  /** Owner's dashboard only (listDestinationsForOwner): the label and dates of the whole wallet,
+   *  over every row this account holds for it, by the same rule a payer's check reads. */
+  wallet?: WalletStanding;
 }
 
 /** The columns mapRow reads. */
 const DEST_COLS = `id, kind, rail, value, label, display_hint, proof_method, proof_status, proof_domain,
   domain_anchored_at, last_confirmed_at, registered_at, proven_at, monitor_url, monitor_status, monitor_checked_at,
-  platform_listed_at, paused_at, keep_at`;
+  platform_listed_at, paused_at, keep_at, last_tested_at`;
 
 const ENSURE_SQL = `
   CREATE TABLE IF NOT EXISTS verify_destinations (
@@ -292,10 +302,12 @@ const BACKFILL_LEGACY_UNBOUND = `UPDATE verify_destinations d SET legacy_unbound
  * backfill has not reached (it failed, or has not run yet on this instance) still counts,
  * and nothing that reads this fails open. 'proven' rather than any bound_v1 row: a legacy
  * row taking the test again in place has a PENDING bound_v1 test, and must still count until
- * it proves. Pair it with proof_status = 'proven'.
+ * it proves. A row with a last_tested_at has passed the bound test, whatever its one challenge
+ * row says now: testing again turns that row back to 'pending', and an unfinished test must
+ * change nothing. Pair it with proof_status = 'proven'.
  */
 function legacyClaimSql(t: string): string {
-  return `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND NOT EXISTS (
+  return `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND ${t}.last_tested_at IS NULL AND NOT EXISTS (
       SELECT 1 FROM verify_deposit_challenges c
       WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id
         AND c.rule = 'bound_v1' AND c.status = 'proven')))`;
@@ -315,6 +327,31 @@ const BACKFILL_ANCHOR_DATE = `UPDATE verify_destinations SET domain_anchored_at 
 const CLEAR_LEFTOVER_DOMAIN = `UPDATE verify_destinations SET proof_domain = NULL, last_confirmed_at = NULL
   WHERE kind = 'address' AND proof_method <> 'well_known'
     AND proof_domain IS NOT NULL AND domain_anchored_at IS NULL`;
+
+// The newest satoshi test a row passed ("Last tested"). proven_at stays the first pass, so testing
+// again never moves "Claimed since". Lazy here, with its two data steps; durable in
+// migrations-pg/0090_verify_last_tested.sql, the two kept identical by
+// tests/verify/walletLabels.test.ts. Every step is idempotent.
+export const LAST_TESTED_DDL: readonly string[] = [
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS last_tested_at TEXT`,
+];
+export const LAST_TESTED_DATA: readonly string[] = [
+  // 1. Rows that passed the bound test before the column existed: the day they passed. A claim
+  //    made under the old rule has no passed bound test, so it gets no date (and stays Claimed).
+  `UPDATE verify_destinations SET last_tested_at = COALESCE(c.proven_at, verify_destinations.proven_at)
+  FROM verify_deposit_challenges c
+  WHERE c.destination_id = verify_destinations.id AND c.tenant_id = verify_destinations.tenant_id
+    AND c.rule = 'bound_v1' AND c.status = 'proven'
+    AND verify_destinations.kind = 'address' AND verify_destinations.proof_status = 'proven'
+    AND verify_destinations.proof_method = 'micro_deposit' AND verify_destinations.legacy_unbound = false
+    AND verify_destinations.last_tested_at IS NULL`,
+  // 2. Addresses claimed by an encrypted list that has since dropped them. Releasing them used to
+  //    clear only the domain, which left a proven row with nothing behind it; they lapse now, as
+  //    an address dropped from a plain file always has (decideAnchorLoss).
+  `UPDATE verify_destinations SET proof_status = 'lapsed'
+  WHERE kind = 'address' AND proof_method = 'roster_encrypted' AND proof_status = 'proven'
+    AND proof_domain IS NULL`,
+];
 
 // Global business-name registry. A business name is claimed like an email handle:
 // the normalized name is the PRIMARY KEY, so it belongs to exactly one tenant —
@@ -406,6 +443,10 @@ export async function ensureVerifyTables(): Promise<void> {
     try { await db.execute({ sql, args: [] }); }
     catch (e) { console.error('[verify] plan-end column not applied:', e); }
   }
+  for (const sql of LAST_TESTED_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] last_tested_at column not applied:', e); }
+  }
   // Caches the last successfully decrypted + challenge-matched roster (addresses + labels),
   // encrypted to the roster key exactly like the published file (sealRosterCache), never as
   // plain JSON. The durable record of what the domain currently publishes, independent of
@@ -444,6 +485,11 @@ export async function ensureVerifyTables(): Promise<void> {
     await db.execute({ sql: ENSURE_LEGACY_UNBOUND_COL, args: [] });
     await db.execute({ sql: BACKFILL_LEGACY_UNBOUND, args: [] });
   } catch (e) { console.error('[verify] legacy_unbound tag not applied:', e); }
+  // After the legacy tag: a claim made under the old rule must never be given a test date.
+  for (const sql of LAST_TESTED_DATA) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] last_tested_at backfill not applied:', e); }
+  }
   ensured = true;
 }
 
@@ -468,6 +514,7 @@ function mapRow(r: any): Destination {
     platformListedAt: r.platform_listed_at ? String(r.platform_listed_at) : null,
     pausedAt: r.paused_at ? String(r.paused_at) : null,
     keepAt: r.keep_at ? String(r.keep_at) : null,
+    lastTestedAt: r.last_tested_at ? String(r.last_tested_at) : null,
   };
 }
 
@@ -512,14 +559,36 @@ async function isLegacyClaim(tenantId: string, id: string): Promise<boolean> {
 }
 
 /**
- * The account's own destinations for its dashboard, each with needsReproof: a claim made under
- * the old, unbound self-send rule, so the dashboard offers the satoshi test again (in place;
- * the row stays Claimed meanwhile) instead of "Verify domain". Owner-only, never on a public
- * answer. If the flags can't be read the list still loads without them: the domain proof reads
- * them again itself and fails closed.
+ * The label and dates of each wallet these rows cover, keyed by addressKey, the key the public
+ * lookup matches on. One account's rows only. Only proven addresses count, and not paused ones:
+ * no public read shows those. Pure, apart from the clock.
+ */
+export function walletStandings(dests: readonly Destination[]): Map<string, WalletStanding> {
+  const rows = new Map<string, Destination[]>();
+  for (const d of dests) {
+    if (d.kind !== 'address' || d.proofStatus !== 'proven' || d.pausedAt) continue;
+    const key = addressKey(d.value);
+    rows.set(key, [...(rows.get(key) ?? []), d]);
+  }
+  const cutoff = staleCutoffUtc();
+  return new Map([...rows].map(([key, list]) => [key, walletStanding(list, cutoff)]));
+}
+
+/**
+ * The account's own destinations for its dashboard, each with needsReproof (a claim made under
+ * the old, unbound self-send rule, so the dashboard offers the satoshi test again, in place,
+ * instead of "Verify domain") and, on a proven address, `wallet`: the label and dates a payer's
+ * check shows for it. Owner-only, never on a public answer. If the flags can't be read the list
+ * still loads without them: the domain proof reads them again itself and fails closed.
  */
 export async function listDestinationsForOwner(tenantId: string): Promise<Destination[]> {
-  const dests = await listDestinations(tenantId);
+  const listed = await listDestinations(tenantId);
+  const wallets = walletStandings(listed);
+  const dests = listed.map((d) => {
+    const wallet = d.kind === 'address' && d.proofStatus === 'proven' && !d.pausedAt
+      ? wallets.get(addressKey(d.value)) : undefined;
+    return wallet ? { ...d, wallet } : d;
+  });
   try {
     const legacy = new Set((await legacyClaims(tenantId)).map((c) => c.id));
     return dests.map((d) => ({ ...d, needsReproof: legacy.has(d.id) }));
@@ -1695,8 +1764,9 @@ export async function getProvenAddressDestinations(tenantId: string, domain: str
  * A proven domain no longer vouches for these destinations (its file stopped validating, or
  * stopped listing them). What that costs each one depends on how CONTROL was proven
  * (decideAnchorLoss):
- *  - well_known → 'lapsed': the file WAS the control proof. The dashboard prompts a re-prove,
- *    and flipping it OUT of 'proven' also dedups the alert (next run excludes it).
+ *  - the list was all there was (the plain file, or the encrypted one: LISTING_METHODS) →
+ *    'lapsed': a Listed address stops showing. The dashboard prompts a re-prove, and flipping
+ *    it OUT of 'proven' also dedups the alert (next run excludes it).
  *  - otherwise (self-send) → the domain anchor (and its confirmation) is cleared and control
  *    stays proven, so the public level drops verified → claimed and the claim-once index
  *    keeps holding the address.
@@ -1715,14 +1785,14 @@ export async function releaseDomainAnchor(
     if (decideAnchorLoss(d.proofMethod) === 'lapse') {
       await db.execute({
         sql: `UPDATE verify_destinations SET proof_status = 'lapsed', updated_at = ?
-              WHERE id = ? AND tenant_id = ? AND proof_method = 'well_known' AND proof_domain = ?`,
+              WHERE id = ? AND tenant_id = ? AND proof_method IN (${LISTING_METHODS_SQL}) AND proof_domain = ?`,
         args: [now, d.id, tenantId, domain],
       });
     } else {
       await db.execute({
         sql: `UPDATE verify_destinations
               SET proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL, updated_at = ?
-              WHERE id = ? AND tenant_id = ? AND proof_method <> 'well_known' AND proof_domain = ?`,
+              WHERE id = ? AND tenant_id = ? AND proof_method NOT IN (${LISTING_METHODS_SQL}) AND proof_domain = ?`,
         args: [now, d.id, tenantId, domain],
       });
     }
@@ -1734,7 +1804,7 @@ export async function releaseDomainAnchor(
  * proof still vouches them (Pass B). Together with the owner's own proof (recordProofResult)
  * and, for payment links only, the 'present' path in recordMonitorResult (Pass C), this is the
  * ONLY writer of last_confirmed_at. A destination the watchman could not confirm keeps its old
- * timestamp and lapses 'verified'→'claimed' via the public max-stale TTL.
+ * timestamp and lapses via the public max-stale TTL: Verified → Claimed, Listed → no record.
  */
 export async function markDestinationsConfirmed(tenantId: string, ids: string[]): Promise<void> {
   if (!ids.length) return;
@@ -1772,7 +1842,7 @@ export interface ListingRecheck {
  *  - Listed and standing on a proof of its own → re-confirmed (markDestinationsConfirmed).
  * Matched on addressKey, as recordProofResult matched them. The legacy claims are read before
  * anything is written: if they can't be read this throws, nothing is released or re-confirmed,
- * and the anchors lapse to Claimed at the max-stale TTL (fail closed). Tenant-scoped.
+ * and the listings lapse at the max-stale TTL (fail closed). Tenant-scoped.
  */
 export async function recheckDomainListing(
   tenantId: string,
@@ -1864,7 +1934,7 @@ export interface DepositChallengeView {
 
 export type DepositChallengeResult =
   | { ok: true; challenge: DepositChallengeView }
-  | { ok: false; error: 'not_found' | 'not_address' | 'already_proven' | 'unsupported_rail' | 'unavailable' | 'busy' }
+  | { ok: false; error: 'not_found' | 'not_address' | 'unsupported_rail' | 'unavailable' | 'busy' }
   /** Tron: no receiver given, or not a valid Tron address, or the registered address itself. */
   | { ok: false; error: 'receiver_required' | 'invalid_receiver' | 'receiver_is_self' }
   | { ok: false; error: 'rate_limited'; retryAt: string };
@@ -1972,19 +2042,35 @@ function isUniqueViolation(e: unknown): boolean {
   return err?.code === '23505' || /unique|duplicate key/i.test(String(err?.message ?? ''));
 }
 
+/** Has this address passed the satoshi test? Then a new one is "Test again": whatever becomes of
+ *  it, only a pass changes anything, and only "Last tested". */
+const isTested = (dest: Destination): boolean =>
+  dest.proofStatus === 'proven' && hasPassedTest(dest);
+
 /**
- * Does this destination still need a satoshi test? An unproven one does, and so does a
- * proven legacy unbound claim (legacyClaimSql): its owner takes the test again IN PLACE, so
- * the row keeps its claim-once hold (and shows Claimed) the whole time. Removing it and
- * adding it back would release the hold, and a re-added row could be claimed by a domain
- * file before the test lands. Throws on a DB error (the caller fails closed).
+ * Before a new test replaces a destination's one challenge row: make sure the row itself says it
+ * passed. A proven self-send row with no last_tested_at has only that challenge to show for its
+ * bound pass (the backfill has not reached it), and reissuing turns it back to 'pending', which
+ * legacyClaimSql would read as a claim made under the old rule. Writes the date of that pass, or
+ * returns false, and then no test may be issued. A claim that IS legacy takes its first bound
+ * test in place, with nothing to keep. Throws on a DB error (the caller fails closed).
  */
-async function needsSelfSend(tenantId: string, dest: Destination): Promise<boolean> {
-  return dest.proofStatus !== 'proven' || await isLegacyClaim(tenantId, dest.id);
+async function keepEarlierPass(tenantId: string, dest: Destination): Promise<boolean> {
+  if (dest.proofStatus !== 'proven' || dest.proofMethod !== 'micro_deposit' || dest.lastTestedAt) return true;
+  if (await isLegacyClaim(tenantId, dest.id)) return true;
+  const res = await db.execute({
+    sql: `UPDATE verify_destinations SET last_tested_at = proven_at
+          WHERE id = ? AND tenant_id = ? AND proof_status = 'proven' AND proof_method = 'micro_deposit'
+            AND last_tested_at IS NULL AND proven_at IS NOT NULL AND NOT ${legacyClaimSql('verify_destinations')}`,
+    args: [dest.id, tenantId],
+  });
+  return (res.rowsAffected ?? 0) > 0;
 }
 
 /**
- * The destination's current satoshi test, if it has a bound one that hasn't proven.
+ * The destination's current satoshi test, if it has a bound one that hasn't proven. On an address
+ * that has passed before, a finished one (proven or expired) is history: null, so "Test again"
+ * starts clean.
  * Read-only: opening the panel never issues an amount. Tenant-scoped.
  */
 export async function getDepositChallenge(tenantId: string, destinationId: string): Promise<DepositChallengeLookup> {
@@ -1992,10 +2078,10 @@ export async function getDepositChallenge(tenantId: string, destinationId: strin
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { ok: false, error: 'not_found' };
   if (dest.kind !== 'address') return { ok: false, error: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { ok: true, challenge: null };
   const row = await readDepositChallenge(tenantId, destinationId);
   if (!isBound(row, dest.rail) || row.status === 'proven') return { ok: true, challenge: null };
-  return { ok: true, challenge: challengeView(dest.rail, row, Date.now()) };
+  const view = challengeView(dest.rail, row, Date.now());
+  return { ok: true, challenge: view?.expired && isTested(dest) ? null : view };
 }
 
 type WriteResult = 'written' | 'lost_race' | 'taken';
@@ -2064,9 +2150,12 @@ async function writeChallenge(
 }
 
 /**
- * Issue the satoshi test for an address destination that still needs one (needsSelfSend:
- * unproven, or a legacy unbound claim taking it again in place). Called only on the
- * merchant's explicit "I'm ready to send", never when the panel opens. An unexpired pending test
+ * Issue the satoshi test for an address destination: one not proven yet, one only a website's
+ * list stands behind, a legacy unbound claim taking it again in place, or one that has passed
+ * before ("Test again", any time). The destination itself is not touched, so the row keeps its
+ * claim-once hold, its label and its dates throughout: removing it and adding it back would
+ * release the hold. Called only on the merchant's explicit "I'm ready to send", never when the
+ * panel opens. An unexpired pending test
  * is returned unchanged, so a second tap shows the same amount; an expired one is
  * replaced by a NEW amount. Tenant-scoped, and the result never contains an address to
  * send to.
@@ -2095,7 +2184,6 @@ export async function issueDepositChallenge(
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { ok: false, error: 'not_found' };
   if (dest.kind !== 'address') return { ok: false, error: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { ok: false, error: 'already_proven' };
   const spec = testAmountSpec(dest.rail);
   if (!spec) return { ok: false, error: 'unsupported_rail' };
 
@@ -2105,6 +2193,8 @@ export async function issueDepositChallenge(
     const view = challengeView(dest.rail, current, nowMs);
     if (view) return { ok: true, challenge: view };
   }
+
+  if (!(await keepEarlierPass(tenantId, dest))) return { ok: false, error: 'unavailable' };
 
   const canonical = canonicalAddress(dest.rail, dest.value);
   const needsBaseline = railNeedsBaseline(dest.rail);
@@ -2152,6 +2242,9 @@ export async function issueDepositChallenge(
     return draw;
   });
   const held = new Set((heldRes.rows as any[]).map((r) => String(r.expected_amount)));
+  // The amount that passed last time is spent: handed out again inside its window, the send that
+  // passed it would pass it a second time, and "Last tested" would move with nothing sent.
+  if (current?.status === 'proven' && current.expectedAmount) held.add(current.expectedAmount);
   const plan = planIssue({
     own,
     tenantDraws: (dayRes.rows as any[]).map((r) => stampMs(r.issued_at)),
@@ -2275,10 +2368,53 @@ async function provenByAnotherTenant(tenantId: string, rail: string, value: stri
 }
 
 /**
+ * What a pass writes on the destination, by what the row stood on before. Each WHERE re-checks
+ * that, so a row that changed meanwhile is left for the next statement:
+ *  - 'again' — it has passed before. Only "Last tested" moves: the label, the domain, the claim
+ *              and its date are not touched.
+ *  - 'listed' — only a website's list stood behind it. Control is shown now, so the claim and its
+ *              date start here; the domain keeps its own date and confirmation (Listed → Verified).
+ *  - 'flip'  — not proven yet, or a claim made under the old rule. A self-send proves control
+ *              only, so any domain left over from an earlier, lapsed file proof is cleared: only
+ *              a fresh domain proof re-anchors it.
+ */
+const PASS_AGAIN = `UPDATE verify_destinations SET last_tested_at = ?, updated_at = ?
+            WHERE id = ? AND tenant_id = ? AND proof_status = 'proven'
+              AND proof_method NOT IN (${LISTING_METHODS_SQL}) AND last_tested_at IS NOT NULL AND legacy_unbound = false`;
+const PASS_LISTED = `UPDATE verify_destinations
+            SET domain_anchored_at = CASE WHEN proof_domain IS NULL THEN NULL ELSE COALESCE(domain_anchored_at, proven_at) END,
+                proof_method = 'micro_deposit', proven_at = ?, last_tested_at = ?, legacy_unbound = false, updated_at = ?
+            WHERE id = ? AND tenant_id = ? AND proof_status = 'proven'
+              AND proof_method IN (${LISTING_METHODS_SQL})`;
+const PASS_FLIP = `UPDATE verify_destinations
+            SET proof_status = 'proven', proof_method = 'micro_deposit', proven_at = ?, last_tested_at = ?,
+                proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL,
+                legacy_unbound = false, updated_at = ?
+            WHERE id = ? AND tenant_id = ?
+              AND (proof_status <> 'proven' OR ${legacyClaimSql('verify_destinations')})`;
+
+/** Record a passed test (PASS_AGAIN, PASS_LISTED or PASS_FLIP). False when the row is gone. A
+ *  unique violation (another account holds the claim) throws to the caller. */
+async function recordPass(tenantId: string, dest: Destination, stamp: string): Promise<boolean> {
+  const again = { sql: PASS_AGAIN, args: [stamp, stamp, dest.id, tenantId] };
+  const listed = { sql: PASS_LISTED, args: [stamp, stamp, stamp, dest.id, tenantId] };
+  const flip = { sql: PASS_FLIP, args: [stamp, stamp, stamp, dest.id, tenantId] };
+  // The row as it was read decides which comes first; the others only run if it changed since.
+  const order = isTested(dest) ? [again, flip]
+    : dest.proofStatus === 'proven' && restsOnListing(dest.proofMethod) ? [listed, flip, again]
+    : [flip, listed, again];
+  for (const step of order) {
+    const res = await db.execute(step);
+    if ((res.rowsAffected ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
  * Check the chain for the satoshi test (rule bound_v1): a self-send of exactly the
- * challenge's amount inside its window (see verifyDeposit.ts). When found, flip the
- * destination to proven (a legacy unbound claim taking the test again in place is re-proven
- * the same way; see needsSelfSend). The flip passes through the claim-once guard (the partial
+ * challenge's amount inside its window (see verifyDeposit.ts). When found, record the pass on
+ * the destination (recordPass): a first pass, a Listed address, a legacy unbound claim taking the
+ * test in place, or an address tested again. Anything but a pass leaves the destination alone. The flip passes through the claim-once guard (the partial
  * unique index) and the S5a claim guard (canonical value, whatever the rail): if another
  * account already proved this address, we report 'claimed_elsewhere' rather than taking
  * it (in any letter case, too: see provenByAnotherTenant). A pre-binding challenge reports
@@ -2299,9 +2435,10 @@ export async function verifyMicroDeposit(
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { outcome: 'not_found' };
   if (dest.kind !== 'address') return { outcome: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { outcome: 'already_proven' };
 
   const ch = await readDepositChallenge(tenantId, destinationId);
+  // Another tab, or a second tap, already recorded this pass.
+  if (ch?.status === 'proven' && isTested(dest)) return { outcome: 'already_proven' };
   if (!isBound(ch, dest.rail) || ch.status === 'proven') return { outcome: 'no_challenge' };
   if (ch.status === 'expired') return { outcome: 'expired' };
 
@@ -2361,22 +2498,10 @@ export async function verifyMicroDeposit(
   }
 
   // Claim-once: the partial unique index rejects the flip if another account already
-  // proved this (rail, value). Catch and report rather than failing hard. A self-send
-  // proves control only, so any domain anchor (and its confirmation) left over from an
-  // earlier, now lapsed, file proof is cleared: only a fresh domain proof re-anchors it.
-  // This is a bound proof, so the row is no longer a legacy unbound claim (decideAnchor);
-  // on a legacy row taken again in place it replaces the old claim, and proven_at becomes
-  // the date control was actually shown. The WHERE re-checks that the row still needs it.
+  // proved this (rail, value). Catch and report rather than failing hard. This is a bound
+  // proof, so the row is no longer a legacy unbound claim (decideAnchor).
   try {
-    await db.execute({
-      sql: `UPDATE verify_destinations
-            SET proof_status = 'proven', proof_method = 'micro_deposit', proven_at = ?,
-                proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL,
-                legacy_unbound = false, updated_at = ?
-            WHERE id = ? AND tenant_id = ?
-              AND (proof_status <> 'proven' OR ${legacyClaimSql('verify_destinations')})`,
-      args: [stamp, stamp, destinationId, tenantId],
-    });
+    if (!(await recordPass(tenantId, dest, stamp))) return { outcome: 'not_found' };
   } catch (e) {
     if (!isUniqueViolation(e)) {
       console.error('[verify] self-send flip failed:', destinationId, e);
@@ -2386,13 +2511,20 @@ export async function verifyMicroDeposit(
     await record('claimed_elsewhere');
     return { outcome: 'claimed_elsewhere' };
   }
-  await db.execute({
+  // The amount is spent with the pass: its log entry ends now, so planIssue can't hand it back for
+  // a new test (the same send would pass again) even if the destination is removed and re-added.
+  // The entry stays, so the caps still count it and no new draw repeats it.
+  await db.batch([{
     sql: `UPDATE verify_deposit_challenges
           SET status = 'proven', proven_at = ?, proof_ref = ?, attempts = attempts + 1,
               last_outcome = 'proven', last_checked_at = ?, updated_at = ?
           WHERE destination_id = ? AND tenant_id = ?`,
     args: [stamp, detected.ref, stamp, stamp, destinationId, tenantId],
-  });
+  }, {
+    sql: `UPDATE verify_deposit_amount_log SET expires_at = ?
+          WHERE tenant_id = ? AND canonical_address = ? AND expected_amount = ?`,
+    args: [toStamp(nowMs - 1000), tenantId, canonicalAddress(dest.rail, dest.value), ch.expectedAmount],
+  }], 'write');
   // Spec 3e: a platform list already carries this address. The proof stands; the row says so.
   if (claim.listedByPlatform) await markPlatformListed(tenantId, destinationId, stamp);
   return { outcome: 'proven', ref: detected.ref };

@@ -136,7 +136,7 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
   if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND tenant_id <> ? AND lower(value) = ?") {
     return { rows: t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven' && r.tenant_id !== args[0] && String(r.value).toLowerCase() === args[1]).map((r) => ({ value: r.value })), rowsAffected: 0 };
   }
-  if (sql.startsWith("SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
+  if (sql.startsWith("SELECT tenant_id, rail, value, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at, last_tested_at FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
     return { rows: t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven' && (r.value === args[0] || String(r.value).toLowerCase() === args[1])), rowsAffected: 0 };
   }
   if (sql.startsWith("SELECT 1 AS one FROM verified_address_mirror m JOIN verified_entities e ON e.id = m.entity_id WHERE m.address = ? AND m.status IN ('verified', 'conflict')")) {
@@ -229,7 +229,7 @@ afterEach(() => {
 const merchantProof = (value: string, tenant = MERCHANT, over: Row = {}): Row => ({
   tenant_id: tenant, kind: 'address', proof_status: 'proven', value, rail: 'ethereum',
   proof_method: 'well_known', proof_domain: 'shop.example', proven_at: '2026-08-01 00:00:00',
-  domain_anchored_at: '2026-08-01 00:00:00', last_confirmed_at: FRESH, ...over,
+  domain_anchored_at: '2026-08-01 00:00:00', last_confirmed_at: FRESH, last_tested_at: null, ...over,
 });
 const mirrorRow = (entityId: string, tenant: string, address: string, over: Row = {}): Row => ({
   id: `m-${entityId}-${address.slice(-6)}`, entity_id: entityId, tenant_id: tenant, address, chain: 'ethereum',
@@ -421,7 +421,7 @@ describe('pullEntity writes the classification (G5: the row stays, with a word)'
 });
 
 describe('the lookup answers a conflict as nobody (G3), in both directions (G4)', () => {
-  const disputed = { source: 'conflict', level: 'disputed', since: null, domain: null, provingDomain: null, label: null };
+  const disputed = { source: 'conflict', level: 'disputed', since: null, domain: null, provingDomain: null, label: null, claimedSince: null, lastTestedAt: null };
 
   it('a platform row and another account\'s proof: disputed, even before the next pull marks the row', async () => {
     mem.tables.verified_address_mirror = [mirrorRow(E1, PLATFORM, SHARED)];
@@ -434,7 +434,13 @@ describe('the lookup answers a conflict as nobody (G3), in both directions (G4)'
   it('a platform row the platform\'s own account also proved: one party, the platform answers', async () => {
     mem.tables.verified_address_mirror = [mirrorRow(E1, PLATFORM, SHARED)];
     mem.tables.verify_destinations = [merchantProof(SHARED, PLATFORM)];
-    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'entity', level: 'verified', domain: 'platform.example' });
+    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'entity', level: 'listed', domain: 'platform.example', lastTestedAt: null });
+    // Once that same account has passed the satoshi test on the address, both facts stand.
+    const tested = { proof_method: 'micro_deposit', last_tested_at: '2026-09-02 00:00:00' };
+    mem.tables.verify_destinations = [merchantProof(SHARED, PLATFORM, tested)];
+    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({
+      source: 'entity', level: 'verified', domain: 'platform.example', claimedSince: '2026-08-01 00:00:00', lastTestedAt: '2026-09-02 00:00:00',
+    });
   });
 
   it('a merchant proof and a fresh platform row already marked a conflict: disputed, not the merchant', async () => {
@@ -446,19 +452,19 @@ describe('the lookup answers a conflict as nobody (G3), in both directions (G4)'
   it('a stale platform row answers nothing, so the merchant answers as before', async () => {
     mem.tables.verified_address_mirror = [mirrorRow(E1, PLATFORM, SHARED, { refreshed_at: STALE })];
     mem.tables.verify_destinations = [merchantProof(SHARED)];
-    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'merchant', level: 'verified', provingDomain: 'shop.example' });
+    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'merchant', level: 'listed', provingDomain: 'shop.example' });
   });
 
   it('an unapproved platform\'s row is not a conflict', async () => {
     vi.stubEnv('VERIFY_ENTITY_TENANTS', LATER);
     mem.tables.verified_address_mirror = [mirrorRow(E1, PLATFORM, SHARED)];
     mem.tables.verify_destinations = [merchantProof(SHARED)];
-    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'merchant', level: 'verified' });
+    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'merchant', level: 'listed' });
   });
 
   it('no merchant and no second platform: the platform answers as before', async () => {
     mem.tables.verified_address_mirror = [mirrorRow(E1, PLATFORM, SHARED)];
-    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'entity', level: 'verified', domain: 'platform.example', provingDomain: 'platform.example' });
+    expect(await lookupVerifiedAddress(SHARED)).toMatchObject({ source: 'entity', level: 'listed', domain: 'platform.example', provingDomain: 'platform.example' });
   });
 
   it('the disputed answer carries the chain and nothing that names a party', async () => {

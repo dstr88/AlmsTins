@@ -55,17 +55,12 @@ describe('the copy', () => {
 			expect(s.trim()).not.toBe('');
 			expect(s).not.toMatch(/—/);
 		}
-		const verify = [copy[lang].details.verifyIntro, copy[lang].details.verifyNotClaimed, copy[lang].details.verifyFailed].join(' ');
+		const verify = [copy[lang].details.verifyIntro, copy[lang].details.verifyFailed].join(' ');
 		expect(verify).not.toMatch(/\b(un)?safe\b|segur|sûr|danger|peligr|risk|riesgo|risque/i);
 	});
 
-	it.each(LANGS)('%s: Verify and the date are interpolated, with and without a date', (lang) => {
+	it.each(LANGS)('%s: the dates are interpolated, with and without a date', (lang) => {
 		const d = copy[lang].details;
-		expect(d.verifyVerified('shop.example', '2026-01-02')).toContain('shop.example');
-		expect(d.verifyVerified('shop.example', '2026-01-02')).toContain('2026-01-02');
-		expect(d.verifyVerified('shop.example', null)).not.toContain('null');
-		expect(d.verifyClaimed('2026-01-02')).toContain('2026-01-02');
-		expect(d.verifyClaimed(null)).not.toContain('null');
 		expect(d.ownWallet(null)).not.toContain('null');
 		expect(d.latest(500)).toContain('500');
 	});
@@ -111,7 +106,7 @@ describe('the modal', () => {
 	it('a failed or refused lookup reads as "couldn\'t check", never as not claimed', () => {
 		expect(modal).toMatch(/res\.ok \? readLookup\(/);
 		expect(modal).toMatch(/: \(\{ kind: 'failed' \} as const\)/);
-		expect(modal).toMatch(/if \(data\.ok !== true\) return \{ kind: 'failed' \}/);
+		expect(modal).toMatch(/if \(data\.ok !== true \|\| data\.unavailable\) return \{ kind: 'failed' \}/);
 	});
 
 	it('says, for Bitcoin, Litecoin, Solana and Sui, that only rows synced since the counterparty was kept show up', () => {

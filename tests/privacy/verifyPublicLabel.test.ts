@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 type Dest = {
   tenant_id: string; kind: 'address' | 'qr'; rail: string; value: string; label: string | null;
   proof_status: string; proof_method: string; proof_domain: string | null; proven_at: string | null;
-  domain_anchored_at: string | null; last_confirmed_at: string | null; monitor_url: string | null;
+  domain_anchored_at: string | null; last_confirmed_at: string | null; last_tested_at: string | null; monitor_url: string | null;
 };
 type Name = { tenant_id: string; display_name: string; domain: string | null; created_at: string };
 
@@ -72,12 +72,12 @@ function dest(over: Partial<Dest>): Dest {
   return {
     tenant_id: 'merchant', kind: 'address', rail: 'ethereum', value: WALLET, label: TYPED,
     proof_status: 'proven', proof_method: 'micro_deposit', proof_domain: null, proven_at: now(),
-    domain_anchored_at: null, last_confirmed_at: null, monitor_url: null, ...over,
+    domain_anchored_at: null, last_confirmed_at: null, last_tested_at: now(), monitor_url: null, ...over,
   };
 }
-/** Proven by the domain's own file and re-confirmed just now: answers Verified. */
+/** Passed the satoshi test, listed by the domain and re-confirmed just now: answers Verified. */
 const anchored = (domain: string): Partial<Dest> => ({
-  proof_method: 'well_known', proof_domain: domain, domain_anchored_at: now(), last_confirmed_at: now(),
+  proof_domain: domain, domain_anchored_at: now(), last_confirmed_at: now(),
 });
 const businessName = (name: string, domain: string): Name =>
   ({ tenant_id: 'merchant', display_name: name, domain, created_at: now() });
@@ -112,6 +112,15 @@ describe('GET /api/verify/lookup never returns a typed label', () => {
     const { body, text } = await lookup(WALLET);
     expect(body).toMatchObject({ ok: true, verified: true, level: 'verified', domain: 'acme.com', label: null });
     expect(text).not.toContain(TYPED);
+  });
+
+  it('a Listed address (the website alone): the website, and still no typed label', async () => {
+    mem.dests = [dest({ ...anchored('acme.com'), proof_method: 'well_known', last_tested_at: null })];
+    const { body, text } = await lookup(WALLET);
+    expect(body).toMatchObject({ ok: true, verified: true, level: 'listed', domain: 'acme.com', label: null, claimedSince: null, lastTestedAt: null });
+    expect(text).not.toContain(TYPED);
+    mem.names = [businessName('Acme', 'acme.com')];
+    expect((await lookup(WALLET)).body.label).toBe('Acme');
   });
 
   it('a Claimed (self-send) address with a typed label: no label and no domain', async () => {

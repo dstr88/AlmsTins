@@ -9,7 +9,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
  *   - BTC/LTC tests carry the issuance baseline, and none is issued without it;
  *   - the 2h post-expiry grace is reachable: a miss in it is 'checking_late', not final;
  *   - claim-once holds across letter case;
- *   - a claim made under the old, unbound rule takes the test again IN PLACE, keeping its hold.
+ *   - a claim made under the old, unbound rule takes the test again IN PLACE, keeping its hold;
+ *   - "Test again": only a pass changes anything, and only the last test's date.
  */
 
 // No database: '@/lib/db' is a small in-memory stand-in that answers exactly the statements
@@ -28,9 +29,12 @@ const uniqueViolation = () => Object.assign(new Error('duplicate key value viola
 
 /** The live legacy rule (legacyClaimSql), as the SQL spells it for a table alias. */
 const legacySql = (t: string) =>
-  `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND NOT EXISTS ( SELECT 1 FROM verify_deposit_challenges c WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id AND c.rule = 'bound_v1' AND c.status = 'proven')))`;
+  `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND ${t}.last_tested_at IS NULL AND NOT EXISTS ( SELECT 1 FROM verify_deposit_challenges c WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id AND c.rule = 'bound_v1' AND c.status = 'proven')))`;
+/** The proof methods where a website's list is all that stands behind a row (LISTING_METHODS). */
+const LISTING = ['well_known', 'roster_encrypted'];
+const LISTING_SQL = `('well_known', 'roster_encrypted')`;
 /** The same rule over the in-memory tables. */
-const isLegacy = (d: Row) => d.legacy_unbound === true || (d.proof_method === 'micro_deposit'
+const isLegacy = (d: Row) => d.legacy_unbound === true || (d.proof_method === 'micro_deposit' && !d.last_tested_at
   && !mem.challenges.some((c) => c.destination_id === d.id && c.tenant_id === d.tenant_id && c.rule === 'bound_v1' && c.status === 'proven'));
 
 function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: number } {
@@ -38,7 +42,9 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
   const none = { rows: [], rowsAffected: 0 };
   // Schema and the cold-start backfills (ensureVerifyTables).
   if (/^(CREATE|ALTER) /.test(sql) || /^UPDATE verify_destinations d SET legacy_unbound/.test(sql)
-    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE/.test(sql)) return none;
+    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE/.test(sql)
+    || /^UPDATE verify_destinations SET last_tested_at = COALESCE\(c\.proven_at/.test(sql)
+    || /^UPDATE verify_destinations SET proof_status = 'lapsed' WHERE kind = 'address' AND proof_method = 'roster_encrypted'/.test(sql)) return none;
 
   // One destination's legacy check (isLegacyClaim).
   if (sql === `SELECT 1 FROM verify_destinations d WHERE d.id = ? AND d.tenant_id = ? AND d.proof_status = 'proven' AND ${legacySql('d')} LIMIT 1`) {
@@ -137,8 +143,40 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
       rowsAffected: 0,
     };
   }
-  if (/^UPDATE verify_destinations SET proof_status = 'proven', proof_method = 'micro_deposit'/.test(sql)) {
-    const [stamp, , id, tenant] = args;
+  // "Test again" passed on a row that has passed before (PASS_AGAIN): the last test's date only.
+  if (sql === `UPDATE verify_destinations SET last_tested_at = ?, updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_status = 'proven' AND proof_method NOT IN ${LISTING_SQL} AND last_tested_at IS NOT NULL AND legacy_unbound = false`) {
+    const d = mem.dests.find((x) => x.id === args[2] && x.tenant_id === args[3] && x.proof_status === 'proven'
+      && !LISTING.includes(x.proof_method) && x.last_tested_at && !x.legacy_unbound);
+    if (!d) return none;
+    d.last_tested_at = args[0];
+    return { rows: [], rowsAffected: 1 };
+  }
+  // A first pass on an address only a website's list stood behind (PASS_LISTED): Listed → Verified.
+  if (sql === `UPDATE verify_destinations SET domain_anchored_at = CASE WHEN proof_domain IS NULL THEN NULL ELSE COALESCE(domain_anchored_at, proven_at) END, proof_method = 'micro_deposit', proven_at = ?, last_tested_at = ?, legacy_unbound = false, updated_at = ? WHERE id = ? AND tenant_id = ? AND proof_status = 'proven' AND proof_method IN ${LISTING_SQL}`) {
+    const d = mem.dests.find((x) => x.id === args[3] && x.tenant_id === args[4] && x.proof_status === 'proven' && LISTING.includes(x.proof_method));
+    if (!d) return none;
+    Object.assign(d, {
+      domain_anchored_at: d.proof_domain ? d.domain_anchored_at ?? d.proven_at : null,
+      proof_method: 'micro_deposit', proven_at: args[0], last_tested_at: args[1], legacy_unbound: false,
+    });
+    return { rows: [], rowsAffected: 1 };
+  }
+  // The pass a row never recorded, kept before its one challenge row is replaced (keepEarlierPass).
+  if (sql === `UPDATE verify_destinations SET last_tested_at = proven_at WHERE id = ? AND tenant_id = ? AND proof_status = 'proven' AND proof_method = 'micro_deposit' AND last_tested_at IS NULL AND proven_at IS NOT NULL AND NOT ${legacySql('verify_destinations')}`) {
+    const d = mem.dests.find((x) => x.id === args[0] && x.tenant_id === args[1] && x.proof_status === 'proven'
+      && x.proof_method === 'micro_deposit' && !x.last_tested_at && x.proven_at && !isLegacy(x));
+    if (!d) return none;
+    d.last_tested_at = d.proven_at;
+    return { rows: [], rowsAffected: 1 };
+  }
+  // A passed amount is spent: its log entry ends with the pass.
+  if (sql === 'UPDATE verify_deposit_amount_log SET expires_at = ? WHERE tenant_id = ? AND canonical_address = ? AND expected_amount = ?') {
+    const hit = mem.log.filter((l) => l.tenant_id === args[1] && l.canonical_address === args[2] && l.expected_amount === args[3]);
+    for (const l of hit) l.expires_at = args[0];
+    return { rows: [], rowsAffected: hit.length };
+  }
+  if (/^UPDATE verify_destinations SET proof_status = 'proven', proof_method = 'micro_deposit', proven_at = \?, last_tested_at = \?/.test(sql)) {
+    const [stamp, tested, , id, tenant] = args;
     // Unproven, or (the WHERE says so) a proven legacy claim taking the test again in place.
     const inPlace = sql.endsWith(`AND (proof_status <> 'proven' OR ${legacySql('verify_destinations')})`);
     const d = mem.dests.find((x) => x.id === id && x.tenant_id === tenant && (x.proof_status !== 'proven' || (inPlace && isLegacy(x))));
@@ -147,7 +185,7 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     if (mem.dests.some((x) => x !== d && x.kind === 'address' && x.proof_status === 'proven'
         && x.rail === d.rail && x.value === d.value)) throw uniqueViolation();
     Object.assign(d, {
-      proof_status: 'proven', proof_method: 'micro_deposit', proven_at: stamp,
+      proof_status: 'proven', proof_method: 'micro_deposit', proven_at: stamp, last_tested_at: tested,
       proof_domain: null, domain_anchored_at: null, last_confirmed_at: null, legacy_unbound: false,
     });
     return { rows: [], rowsAffected: 1 };
@@ -494,7 +532,7 @@ describe('a claim made under the old, unbound rule takes the test again in place
     expect(await verifyMicroDeposit('squatter', squat)).toEqual({ outcome: 'claimed_elsewhere' });
   });
 
-  it('a found test re-proves it: new proven_at, tag cleared, and it is no longer offered the test', async () => {
+  it('a found test re-proves it: new proven_at, tag cleared, and the last test has a date', async () => {
     const d = legacyDest('owner', 'ethereum', EVM);
     await issueOk('owner', d);
     chain.detect.mockResolvedValue({ found: true, ref: '0xbound' });
@@ -502,7 +540,7 @@ describe('a claim made under the old, unbound rule takes the test again in place
     expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: '0xbound' });
     expect(dest(d)).toMatchObject({ proof_status: 'proven', proof_method: 'micro_deposit', legacy_unbound: false, proven_at: stamp(T0 + 60_000) });
     expect(mem.challenges[0]).toMatchObject({ rule: 'bound_v1', status: 'proven' });
-    expect(await issueDepositChallenge('owner', d)).toEqual({ ok: false, error: 'already_proven' });
+    expect(dest(d).last_tested_at).toBe(stamp(T0 + 60_000));
     expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'already_proven' });
   });
 
@@ -526,15 +564,136 @@ describe('a claim made under the old, unbound rule takes the test again in place
     vi.setSystemTime(T0 + 120_000);
     expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: '0xbound' });
   });
+});
 
-  it('a bound claim is never offered the test again', async () => {
-    const d = addDest('owner', 'ethereum', EVM);
+describe('"Test again": only a pass changes anything, and only the last test\'s date', () => {
+  const dest = (id: string) => mem.dests.find((d) => d.id === id)!;
+  const FOUND = { found: true, ref: 'sent' };
+  const NOT_YET = { found: false, reason: 'not_yet' };
+  /** A wallet whose first test passed a minute after T0. */
+  async function testedOnce(rail = 'ethereum', value = EVM): Promise<string> {
+    const d = addDest('owner', rail, value);
     await issueOk('owner', d);
-    chain.detect.mockResolvedValue({ found: true, ref: '0xbound' });
+    chain.detect.mockResolvedValue(FOUND);
     vi.setSystemTime(T0 + 60_000);
-    expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: '0xbound' });
-    expect(await issueDepositChallenge('owner', d)).toEqual({ ok: false, error: 'already_proven' });
-    expect(await getDepositChallenge('owner', d)).toEqual({ ok: true, challenge: null });
+    expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: 'sent' });
+    return d;
+  }
+  const DAY40 = T0 + 40 * 24 * H;
+
+  it('a pass moves last_tested_at and nothing else, and the claim keeps its first date', async () => {
+    const d = await testedOnce();
+    const before = { ...dest(d) };
+    expect(before).toMatchObject({ proven_at: stamp(T0 + 60_000), last_tested_at: stamp(T0 + 60_000) });
+    vi.setSystemTime(DAY40);
+    await issueOk('owner', d);
+    vi.setSystemTime(DAY40 + 60_000);
+    expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'proven', ref: 'sent' });
+    expect(dest(d)).toEqual({ ...before, last_tested_at: stamp(DAY40 + 60_000) });
+  });
+
+  it('on a Verified wallet the website and its dates are untouched', async () => {
+    const d = await testedOnce();
+    Object.assign(dest(d), { proof_domain: 'shop.example', domain_anchored_at: stamp(T0 + 2 * H), last_confirmed_at: stamp(DAY40 - H) });
+    const before = { ...dest(d) };
+    vi.setSystemTime(DAY40);
+    await issueOk('owner', d);
+    expect(await verifyMicroDeposit('owner', d)).toMatchObject({ outcome: 'proven' });
+    expect(dest(d)).toEqual({ ...before, last_tested_at: stamp(DAY40) });
+  });
+
+  it.each([
+    ['started and left', async () => {}],
+    ['not found yet', async (d: string) => {
+      chain.detect.mockResolvedValue(NOT_YET);
+      expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'not_yet' });
+    }],
+    ['sent the wrong amount', async (d: string) => {
+      chain.detect.mockResolvedValue({ found: false, reason: 'wrong_amount' });
+      expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'wrong_amount' });
+    }],
+    ['expired', async (d: string) => {
+      chain.detect.mockResolvedValue(NOT_YET);
+      vi.setSystemTime(DAY40 + 30 * H);
+      expect(await verifyMicroDeposit('owner', d)).toEqual({ outcome: 'expired' });
+      // The panel starts clean: an expired retest is history on a wallet that has passed.
+      expect(await getDepositChallenge('owner', d)).toEqual({ ok: true, challenge: null });
+    }],
+  ])('a test %s changes nothing on the address', async (_name, act) => {
+    const d = await testedOnce();
+    const before = { ...dest(d) };
+    vi.setSystemTime(DAY40);
+    await issueOk('owner', d);
+    await act(d);
+    expect(dest(d)).toEqual(before);
+  });
+
+  it('the claim-once hold stands while a retest is pending: nobody else can take the wallet', async () => {
+    const d = await testedOnce('bitcoin', BTC);
+    vi.setSystemTime(DAY40);
+    await issueOk('owner', d);
+    const squat = addDest('squatter', 'bitcoin', BTC);
+    await issueOk('squatter', squat);
+    expect(await verifyMicroDeposit('squatter', squat)).toEqual({ outcome: 'claimed_elsewhere' });
+    expect(dest(squat).proof_status).toBe('unproven');
+    expect(dest(d).proof_status).toBe('proven');
+  });
+
+  it('the send that passed cannot pass twice: the next test asks for another amount, the same day too', async () => {
+    const d = await testedOnce();
+    const spent = mem.challenges[0].expected_amount;
+    vi.setSystemTime(T0 + 2 * H);
+    expect((await issueOk('owner', d)).baseAmount).not.toBe(spent);
+    // Nor after removing the address and adding it back.
+    await deleteDestination('owner', d);
+    expect((await issueOk('owner', addDest('owner', 'ethereum', EVM))).baseAmount).not.toBe(spent);
+  });
+
+  it('testing again counts toward the same cap as any other test', async () => {
+    const d = await testedOnce();
+    for (const hour of [2, 4]) {
+      vi.setSystemTime(T0 + hour * H);
+      await issueOk('owner', d);
+      expect(await verifyMicroDeposit('owner', d)).toMatchObject({ outcome: 'proven' });
+    }
+    const before = { ...dest(d) };
+    vi.setSystemTime(T0 + 6 * H);
+    expect(await issueDepositChallenge('owner', d)).toMatchObject({ ok: false, error: 'rate_limited' });
+    expect(dest(d)).toEqual(before);
+  });
+
+  it('a pass from before the date was kept is written down before its test is replaced', async () => {
+    // The backfill has not reached this row: its passed challenge is the only record of the pass.
+    const d = await testedOnce();
+    dest(d).last_tested_at = null;
+    vi.setSystemTime(DAY40);
+    await issueOk('owner', d);
+    expect(mem.challenges[0].status).toBe('pending');
+    expect(dest(d)).toMatchObject({ proof_status: 'proven', last_tested_at: stamp(T0 + 60_000) });
+    expect(isLegacy(dest(d))).toBe(false); // and it is not mistaken for an old, unbound claim
+  });
+
+  it('Listed → Verified: a first pass starts the claim and keeps the website with its own date', async () => {
+    for (const method of LISTING) {
+      mem.dests = []; mem.challenges = []; mem.log = [];
+      vi.setSystemTime(T0);
+      const d = addDest('owner', 'ethereum', EVM, {
+        proof_status: 'proven', proof_method: method, proven_at: stamp(T0 - 60 * 24 * H), proof_domain: 'shop.example',
+        domain_anchored_at: stamp(T0 - 60 * 24 * H), last_confirmed_at: stamp(T0 - H),
+      });
+      const before = { ...dest(d) };
+      await issueOk('owner', d);
+      chain.detect.mockResolvedValue(NOT_YET);
+      expect(await verifyMicroDeposit('owner', d), method).toEqual({ outcome: 'not_yet' });
+      expect(dest(d), method).toEqual(before);
+      chain.detect.mockResolvedValue(FOUND);
+      vi.setSystemTime(T0 + 60_000);
+      expect(await verifyMicroDeposit('owner', d), method).toEqual({ outcome: 'proven', ref: 'sent' });
+      expect(dest(d), method).toEqual({
+        ...before, proof_method: 'micro_deposit', legacy_unbound: false,
+        proven_at: stamp(T0 + 60_000), last_tested_at: stamp(T0 + 60_000),
+      });
+    }
   });
 });
 
