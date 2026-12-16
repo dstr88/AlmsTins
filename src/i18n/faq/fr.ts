@@ -1141,7 +1141,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Dans Verify :</strong> une entreprise ne peut pas enregistrer une adresse qui présente l'un de ces trois problèmes, et le formulaire affiche l'avertissement pendant que vous collez. Un agent de paiement qui appelle l'API de vérification reçoit le résultat dans un champ <code>addressFormat</code>.
+          <strong>Dans Verify :</strong> une entreprise ne peut pas enregistrer une adresse qui présente l'un de ces trois problèmes, et le formulaire affiche l'avertissement pendant que vous collez. La vérification « Vérifier une affiche » du tableau de bord affiche le même avertissement quand vous scannez ou collez une adresse tirée de l'une de vos propres affiches. Un agent de paiement qui appelle l'API de vérification reçoit le résultat dans un champ <code>addressFormat</code>.
         </p>
 
         <p>

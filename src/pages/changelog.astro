@@ -58,6 +58,14 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 14, 2026</time>
           <div class="entry-body">
+            <p>The "Verify a sign" check on the Verify dashboard now gives the safety answer that Scan before you pay gives for the same address or link, because both read it with one shared rule, and so does the Verify card in the Wallet &amp; Site Checker. Until now the dashboard read the scam level alone. An address with community reports would have read "No known scam signals" there and "Caution" on the scanner, though community reports aren't switched on yet, so no result has shown that way. An answer that leaves out its scam level, or doesn't say whether every source ran, now reads as a check that couldn't finish or as not enough data, never as clean. The same check now shows the red warning for a mistyped bc1 or ltc1 address, as the scanner and the add form already did.</p>
+            <p>POST /api/verify-record, the endpoint a program uses to check a proof, now checks a Year Summary or Agent Vault proof against every key Almstins publishes, retired keys included. Until now it used the current key only, so a proof signed with an earlier key read "unknown key" there while the /verify-record page called it genuine. Receivables proof files were already checked against every published key.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
             <p>In Agentics, an account on the Free plan that reaches its 3 agents or 15 registered addresses now gets a link to upgrade, where before it was asked to write to us. A paid Agentics plan has never limited agents or registered addresses, only wallets, and keeps the Free plan's 5,000 recorded checks per agent per day and its daily signed report. The paid cards on the prices page and on Billing &amp; Plan now list each of these, and section B.9.11 of the User Agreement says the same. The User Agreement moves to version 1.23 for that change, and the Privacy Policy moves with it, without other changes.</p>
           </div>
         </article>

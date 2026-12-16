@@ -99,7 +99,9 @@ function fakeFetch(answers: Record<string, unknown>) {
   return { impl: impl as unknown as typeof fetch, calls };
 }
 const MISS = { ok: true, verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null, chain: null };
-const CLEAN_WALLET = { ok: true, result: { scamLevel: 'safe', chainabuseReports: 0, partialCoverage: false, coverage: { goplus: 'ran' } } };
+// 'clean' is the checker's own word (WalletCheckResult.scamLevel); a level it never gives now reads
+// as an error, not clean (lib/safetyScreen.ts).
+const CLEAN_WALLET = { ok: true, result: { scamLevel: 'clean', chainabuseReports: 0, partialCoverage: false, coverage: { goplus: 'ran' } } };
 
 /** A session storage stand-in that records what was written to it. */
 function fakeStore() {
