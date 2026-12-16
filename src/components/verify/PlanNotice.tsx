@@ -22,8 +22,10 @@ export function limitWords(t: VerifyDashboardLocale, limits: Limits): string {
 }
 
 /** The banner above the lists while a notice runs or a pause is in force. */
-export function PlanNotice({ t, notice, planName, limits, held }: {
+export function PlanNotice({ t, notice, planName, limits, held, upgradeHref = null }: {
   t: VerifyDashboardLocale; notice: PlanNoticeView; planName: string; limits: Limits; held: number;
+  /** Verify's Billing & Plan page, when a larger plan can be bought. */
+  upgradeHref?: string | null;
 }) {
   const fill = (s: string) => s
     .replace('{plan}', planName)
@@ -34,7 +36,7 @@ export function PlanNotice({ t, notice, planName, limits, held }: {
     <div className={`vd-pe ${notice.inForce ? 'vd-pe--paused' : ''}`} role="status">
       <h2 className="vd-pe__title">{notice.inForce ? t.planPausedTitle : t.planNoticeTitle}</h2>
       <p className="vd-pe__body">{fill(notice.inForce ? t.planPausedBody : t.planNoticeBody)}</p>
-      <p className="vd-pe__body">{t.planNoticeRestore}</p>
+      <p className="vd-pe__body">{t.planNoticeRestore}{upgradeHref && <> <a className="vd-pe__upgrade" href={upgradeHref}>{t.upgradeLink}</a></>}</p>
     </div>
   );
 }

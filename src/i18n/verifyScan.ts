@@ -104,7 +104,7 @@ const en: VerifyScanCopy = {
     link: 'Two Almstins accounts stand behind this link. Until one of them withdraws, Almstins shows neither and vouches for nothing. Confirm the recipient another way before you pay.',
     code: 'Two Almstins accounts stand behind this payment code. Until one of them withdraws, Almstins shows neither and vouches for nothing. Confirm the recipient another way before you pay.',
   },
-  accountableDomainTip: 'A domain the owner proved they control via a DNS record. It ties the address to a public, accountable website, so a swapped address on a fake page would fail the check. A claimed address has no recent confirmation from such a domain.',
+  accountableDomainTip: 'A website whose owner listed this address in a file on that site, or in an encrypted list the site points to. It ties the address to a public, accountable website, so a swapped address on a fake page would fail the check. A claimed address has no recent confirmation from such a domain.',
   flaggedNote: {
     address: 'The safety screen flagged this address, and Almstins Verify doesn’t cancel that warning. Read it before you decide to pay.',
     link: 'The safety screen flagged this link, and Almstins Verify doesn’t cancel that warning. Read it before you decide to pay.',
@@ -195,7 +195,7 @@ const es: VerifyScanCopy = {
     link: 'Dos cuentas de Almstins respaldan este enlace. Hasta que una de ellas lo retire, Almstins no muestra ninguna y no responde por nada. Confirma al destinatario por otra vía antes de pagar.',
     code: 'Dos cuentas de Almstins respaldan este código de pago. Hasta que una de ellas lo retire, Almstins no muestra ninguna y no responde por nada. Confirma al destinatario por otra vía antes de pagar.',
   },
-  accountableDomainTip: 'Un dominio que el propietario demostró controlar mediante un registro DNS. Vincula la dirección a un sitio web público y responsable, de modo que una dirección sustituida en una página falsa no pasaría la comprobación. Una dirección reclamada no tiene una confirmación reciente de un dominio así.',
+  accountableDomainTip: 'Un sitio web cuyo propietario incluyó esta dirección en un archivo de ese sitio, o en una lista cifrada a la que el sitio apunta. Vincula la dirección a un sitio web público y responsable, de modo que una dirección sustituida en una página falsa no pasaría la comprobación. Una dirección reclamada no tiene una confirmación reciente de un dominio así.',
   flaggedNote: {
     address: 'La revisión de seguridad marcó esta dirección, y Almstins Verify no anula esa advertencia. Léela antes de decidir si pagas.',
     link: 'La revisión de seguridad marcó este enlace, y Almstins Verify no anula esa advertencia. Léela antes de decidir si pagas.',
@@ -286,7 +286,7 @@ const fr: VerifyScanCopy = {
     link: 'Deux comptes Almstins se portent garants de ce lien. Tant que l’un d’eux ne se retire pas, Almstins n’en montre aucun et ne garantit rien. Confirmez le destinataire autrement avant de payer.',
     code: 'Deux comptes Almstins se portent garants de ce code de paiement. Tant que l’un d’eux ne se retire pas, Almstins n’en montre aucun et ne garantit rien. Confirmez le destinataire autrement avant de payer.',
   },
-  accountableDomainTip: 'Un domaine dont le propriétaire a prouvé le contrôle via un enregistrement DNS. Il relie l’adresse à un site web public et responsable, de sorte qu’une adresse remplacée sur une fausse page échouerait à la vérification. Une adresse revendiquée n’a pas de confirmation récente d’un tel domaine.',
+  accountableDomainTip: 'Un site web dont le propriétaire a inscrit cette adresse dans un fichier de ce site, ou dans une liste chiffrée vers laquelle le site renvoie. Il relie l’adresse à un site web public et responsable, de sorte qu’une adresse remplacée sur une fausse page échouerait à la vérification. Une adresse revendiquée n’a pas de confirmation récente d’un tel domaine.',
   flaggedNote: {
     address: 'Le contrôle de sécurité a signalé cette adresse, et Almstins Verify n’annule pas cet avertissement. Lisez-le avant de décider de payer.',
     link: 'Le contrôle de sécurité a signalé ce lien, et Almstins Verify n’annule pas cet avertissement. Lisez-le avant de décider de payer.',

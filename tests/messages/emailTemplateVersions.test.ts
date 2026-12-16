@@ -115,7 +115,7 @@ describe('account message template versions move with their wording', () => {
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
 			'verify-alert/1': 'bae3925992d33023',
-			'verify-plan-notice/1': '180c615ff0e50563',
+			'verify-plan-notice/2': '7baf217618c4138b',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',
 			'agentics-welcome/4': '6959cfa0972f8532',
