@@ -14,7 +14,7 @@
  * Protected by CRON_SECRET (header or ?secret=). Pass ?force=1 to reload even when unchanged.
  */
 import type { APIRoute } from 'astro';
-import { refreshThreatLists } from '@/lib/threatLists';
+import { refreshThreatLists, unloadedOfacFiles } from '@/lib/threatLists';
 import { claimStaleAlerts } from '@/lib/cronHeartbeat';
 import { sendMail } from '@/lib/email';
 import { json } from '@/lib/http';
@@ -41,6 +41,18 @@ export const GET: APIRoute = async ({ request }) => {
     lists = { error: 'refresh failed' };
   }
 
+  // A currency file the OFAC mirror publishes that this code does not load: those sanctioned
+  // addresses would not be found, so say so in the log. Never fails the refresh.
+  let ofacFilesNotLoaded: string[] | 'unknown' = 'unknown';
+  try {
+    ofacFilesNotLoaded = await unloadedOfacFiles();
+    if (ofacFilesNotLoaded.length) {
+      console.error('[cron/refresh-threat-lists] OFAC files published but not loaded, add them to OFAC_CODES:', ofacFilesNotLoaded.join(', '));
+    }
+  } catch (e) {
+    console.warn('[cron/refresh-threat-lists] could not list the OFAC files:', e instanceof Error ? e.message : e);
+  }
+
   // Dead-man's-switch: alert the owner if the Verify watchman has gone quiet (>26h ≈ 4 missed
   // 6-hourly runs). De-duped to one email per stale window. Never fails the refresh.
   const heartbeat: { alerted: string[] } = { alerted: [] };
@@ -65,5 +77,5 @@ export const GET: APIRoute = async ({ request }) => {
     console.error('[cron/refresh-threat-lists] heartbeat check failed:', e instanceof Error ? e.message : e);
   }
 
-  return json({ ok: true, elapsed_ms: Date.now() - startedAt, lists, heartbeat });
+  return json({ ok: true, elapsed_ms: Date.now() - startedAt, lists, ofacFilesNotLoaded, heartbeat });
 };
