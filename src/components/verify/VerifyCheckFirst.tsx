@@ -7,6 +7,7 @@ import { VERIFY_PLANS } from '../../lib/verifyPlans';
 import { verifyScanCopy, type ScanLang, type VerifyScanCopy } from '../../i18n/verifyScan';
 import type { VerifyCopy } from '../../i18n/verify';
 import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';
+import { useEarlyText } from '../ui/useEarlyText';
 import './VerifyCheckFirst.css';
 
 /**
@@ -100,6 +101,7 @@ export default function VerifyCheckFirst({ lang = 'en', t }: { lang?: ScanLang; 
   const field = useRef<HTMLInputElement | null>(null);
   // Counts checks, so an answer that arrives after the field changed is dropped.
   const run = useRef(0);
+  useEarlyText(field, setValue);
 
   // Coming back to this page drops anything carried from an earlier visit: the visitor did not
   // go on to sign in with it. A fresh load clears it here; the browser's back button can bring

@@ -14,6 +14,7 @@ import PoweredByGoPlus from './PoweredByGoPlus';
 import WalletActivityPanel from './WalletActivityPanel';
 import { findEvmAddress } from '@/lib/addressFormats';
 import { Modal } from '@/components/ui/Modal';
+import { useEarlyText } from '@/components/ui/useEarlyText';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -563,6 +564,8 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
   const [checkedAddr, setCheckedAddr] = useState('');
   const abortRef = useRef<AbortController | null>(null);
   const didAutoCheck = useRef(false);
+  const fieldRef = useRef<HTMLTextAreaElement | null>(null);
+  useEarlyText(fieldRef, setAddress);
 
   // QR camera scanning state
   const [scanning, setScanning]   = useState(false);
@@ -799,6 +802,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
         </label>
         <textarea
           id="wallet-input"
+          ref={fieldRef}
           value={address}
           onChange={e => setAddress(e.target.value)}
           onKeyDown={handleKey}
