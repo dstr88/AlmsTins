@@ -27,6 +27,8 @@ const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
         why: 'A record made before the shipping papers arrived said “Not known yet” for good, so the duplicate check never compared its shipment. Now whoever recorded it adds the number and its type, once: a lender on the financing desk, a client on the Client Portal for a receivable they recorded themselves. The duplicate check runs again at once and warns on a match. The first answer stays in the signed record, and the number is its own signed, dated entry with a Bitcoin timestamp.' },
       { kind: 'new', what: 'A record shows how long its transport document number has been missing.',
         why: 'For example, “Transport document not known yet, 21 days.” The line is on the record, and in your book on the desk. Once the number is in, the record shows the day it was recorded and the day the number was added.' },
+      { kind: 'fix', what: 'An address pasted before a checker page finishes loading now works.',
+        why: 'If you pasted an address the moment the page opened, the Check button on the wallet checker and on the public scanner stayed gray until you refreshed or changed the text. On the Verify page the check ran, but the address disappeared from the box. All three pages now pick up what is already in the box once they have loaded. Nothing is checked until you press the button, and an address that came with the link is still the one checked.' },
     ],
   },
   {
