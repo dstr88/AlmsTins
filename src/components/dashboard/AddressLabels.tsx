@@ -224,6 +224,7 @@ export function AddressLabels({ labels: initial, wallets: initialWallets = NO_WA
 									key={g.id}
 									group={g}
 									known={directory.known}
+									showAll={searching}
 									onOpen={openEntry}
 									onAdd={(group) => add({ label: group.name, category: 'exchange' })}
 									onNotMine={(address) => setDismissed(dismiss(address))}

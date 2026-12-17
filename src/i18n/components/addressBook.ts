@@ -47,6 +47,9 @@ export interface AddressBookLocale {
 	showQr: (name: string) => string;
 	addName: string;
 	showMore: (n: number) => string;
+	showLess: string;
+	/** On an exchange's Show more: addresses waiting for a yes or no. */
+	toConfirm: (n: number) => string;
 
 	lastUsed: (date: string) => string;
 	neverUsed: string;
@@ -136,6 +139,8 @@ const en: AddressBookLocale = {
 	showQr: (name) => `Show the QR code for ${name}`,
 	addName: 'Add a name',
 	showMore: (n) => `Show ${n} more`,
+	showLess: 'Show less',
+	toConfirm: (n) => `${n} to confirm`,
 
 	lastUsed: (date) => `Last used ${date}`,
 	neverUsed: 'Not in your history',
@@ -222,6 +227,8 @@ const es: AddressBookLocale = {
 	showQr: (name) => `Mostrar el código QR de ${name}`,
 	addName: 'Ponerle nombre',
 	showMore: (n) => `Mostrar ${n} más`,
+	showLess: 'Mostrar menos',
+	toConfirm: (n) => `${n} por confirmar`,
 
 	lastUsed: (date) => `Último uso: ${date}`,
 	neverUsed: 'No está en tu historial',
@@ -308,6 +315,8 @@ const fr: AddressBookLocale = {
 	showQr: (name) => `Afficher le code QR de ${name}`,
 	addName: 'Donner un nom',
 	showMore: (n) => `Afficher ${n} de plus`,
+	showLess: 'Afficher moins',
+	toConfirm: (n) => `${n} à confirmer`,
 
 	lastUsed: (date) => `Dernière utilisation : ${date}`,
 	neverUsed: 'Absente de votre historique',

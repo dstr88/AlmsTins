@@ -18,7 +18,7 @@ import { shortenAddress } from '@/lib/addressDisplay';
 import { addressNetwork, type AddressNetwork } from '@/lib/addressNetwork';
 import { sameAddressKey, isTrustedSource } from '@/lib/addressPoisoning';
 import { isKnownTokenContract } from '@/lib/knownContracts';
-import { parseWalletKey } from '@/lib/walletKey';
+import { parseWalletKey, isChainSource } from '@/lib/walletKey';
 import { countsOnButton, type QuarantineEntry } from '@/lib/quarantineEntry';
 import { OWN_WALLET_CATEGORIES } from '@/lib/addressLabelCategory';
 import type { AddressActivity } from './activity';
@@ -145,6 +145,8 @@ const APP_CATEGORIES = new Set(['defi', 'bridge']);
 const OWN = new Set<string>(OWN_WALLET_CATEGORIES);
 /** Files from apps where the coins stay in the user's own hands. */
 const SELF_CUSTODY_SOURCES = new Set(['exodus']);
+/** Records with a source that is no exchange: the user's own manual entries, and Aave's (aave_polygon, ...). */
+const notAnExchange = (source: string): boolean => isChainSource(source) || source === 'manual' || source.startsWith('aave');
 const NULL_ADDRESS = /^0x0{40}$/;
 
 const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -152,6 +154,15 @@ const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** Most used first, then the most recent, then by name so the order never jumps about. */
 export function byUse(a: DirectoryEntry, b: DirectoryEntry): number {
 	return (b.count ?? 0) - (a.count ?? 0) || b.lastAt.localeCompare(a.lastAt) || (a.name ?? a.address).localeCompare(b.name ?? b.address);
+}
+
+/** The most recently used first: the one a row shows before "Show more". */
+const byDate = (a: DirectoryEntry, b: DirectoryEntry): number => b.lastAt.localeCompare(a.lastAt) || byUse(a, b);
+
+/** An empty row for something that is no exchange has nothing to say. Its records stay in the history. */
+function saysNothing(g: ExchangeGroup): boolean {
+	const source = g.account?.source ?? (g.id.startsWith('cex:') ? g.id.split(':')[1] : '');
+	return g.addresses.length === 0 && g.guesses.length === 0 && notAnExchange(source);
 }
 
 /** Look-alikes first in the Danger zone, then what the user quarantined, then "Do not send". */
@@ -354,13 +365,14 @@ export function buildAddressBook(input: {
 		g.addresses.sort(byUse);
 		g.out = [...new Set(g.addresses.flatMap((e) => e.out))];
 		g.in = [...new Set(g.addresses.flatMap((e) => e.in))];
+		g.addresses.sort(byDate);
 	}
 
 	const groupUse = (g: ExchangeGroup) => g.account?.count ?? g.addresses.reduce((n, e) => n + (e.count ?? 0), 0);
 	return {
 		wallets: wallets.sort(byUse),
 		unnamed: unnamed.sort(byUse),
-		exchanges: groupList.sort((a, b) => groupUse(b) - groupUse(a) || a.name.localeCompare(b.name)),
+		exchanges: groupList.filter((g) => !saysNothing(g)).sort((a, b) => groupUse(b) - groupUse(a) || a.name.localeCompare(b.name)),
 		apps: apps.sort(byUse),
 		danger: danger.sort((a, b) => dangerRank(a) - dangerRank(b) || byUse(a, b)),
 		dust,

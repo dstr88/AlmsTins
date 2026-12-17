@@ -1,5 +1,6 @@
 /**
- * An exchange or an imported account: a card with its last record and connections, then
+ * An exchange or an imported account: a card with its last record and connections, then its most
+ * recently used address, and the rest behind "Show more" (owner decision, Dec 17, 2026):
  * each address that belongs to the exchange in a red border, and any address Almstins thinks may be
  * the exchange's, for the user to confirm. No address here has a QR icon: coins sent to an
  * exchange's address are the exchange's to credit, and the right address is the one it shows now.
@@ -78,10 +79,15 @@ function Guess({ guess, group, save, onNo }: {
 	);
 }
 
-export function ExchangeRow({ group, known, onOpen, onAdd, onNotMine, save }: {
+/** Addresses shown in a row before "Show more". */
+const FIRST = 1;
+
+export function ExchangeRow({ group, known, showAll, onOpen, onAdd, onNotMine, save }: {
 	group: ExchangeGroup;
 	/** Whether the history could be read: without it "No address found" would be untrue. */
 	known: boolean;
+	/** Nothing behind "Show more": what a search found may be there. */
+	showAll: boolean;
 	onOpen: OpenEntry;
 	onAdd: (group: ExchangeGroup) => void;
 	onNotMine: (address: string) => void;
@@ -90,6 +96,12 @@ export function ExchangeRow({ group, known, onOpen, onAdd, onNotMine, save }: {
 	const lang = getClientLang();
 	const t = getAddressBook(lang);
 	const a = group.account;
+	const [expanded, setExpanded] = useState(false);
+	const open = expanded || showAll;
+	const addresses = open ? group.addresses : group.addresses.slice(0, FIRST);
+	const guesses = open ? group.guesses : group.guesses.slice(0, FIRST - addresses.length);
+	const total = group.addresses.length + group.guesses.length;
+	const toConfirm = group.guesses.length - guesses.length;
 	return (
 		<li className="ab-exchange">
 			<div className="ab-exchange__head">
@@ -108,12 +120,17 @@ export function ExchangeRow({ group, known, onOpen, onAdd, onNotMine, save }: {
 				<>
 					{(group.addresses.length > 0 || group.guesses.length > 0) && (
 						<ul className="ab-exchange__addresses">
-							{group.addresses.map((e) => <ExchangeAddress key={e.id} entry={e} group={group} onOpen={onOpen} />)}
-							{group.guesses.map((g) => <Guess key={g.address} guess={g} group={group} save={save} onNo={onNotMine} />)}
+							{addresses.map((e) => <ExchangeAddress key={e.id} entry={e} group={group} onOpen={onOpen} />)}
+							{guesses.map((g) => <Guess key={g.address} guess={g} group={group} save={save} onNo={onNotMine} />)}
 						</ul>
 					)}
 					<div className="ab-actions">
 						{known && group.addresses.length === 0 && group.guesses.length === 0 && <span className="ab-facts">{t.noAddressFound}</span>}
+						{total > FIRST && !showAll && (
+							<button type="button" className="ab-btn" aria-expanded={open} onClick={() => setExpanded(!open)}>
+								{open ? t.showLess : <>{t.showMore(total - FIRST)}{toConfirm > 0 && <> · {t.toConfirm(toConfirm)}</>}</>}
+							</button>
+						)}
 						<button type="button" className="ab-btn" onClick={() => onAdd(group)}>{t.addAnAddress}</button>
 					</div>
 				</>
