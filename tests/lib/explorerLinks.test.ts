@@ -187,7 +187,7 @@ describe('no explorer list outside explorerLinks.ts', () => {
 describe('the wallets page loads every label detail', () => {
   it('selects category, chain, notes and phone_number for Address Labels', () => {
     // The page reads the shared query (src/lib/addressLabels/server/addressBook.ts), the API's too.
-    expect(read('src/pages/dashboard/wallets.astro')).toContain('await loadAddressBook(tenantId)');
+    expect(read('src/pages/dashboard/wallets.astro')).toContain('loadAddressBook(tenantId),');
     const book = read('src/lib/addressLabels/server/addressBook.ts');
     const query = book.slice(book.indexOf('FROM address_labels') - 200, book.indexOf('FROM address_labels'));
     for (const col of ['category', 'chain', 'notes', 'phone_number']) {

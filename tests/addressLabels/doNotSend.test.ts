@@ -231,7 +231,8 @@ describe('the mark after a page reload', () => {
 
 	it('the Addresses page has no address book query of its own', () => {
 		const page = readFileSync(join(process.cwd(), 'src/pages/dashboard/wallets.astro'), 'utf8');
-		expect(page).toMatch(/const addressLabels = await loadAddressBook\(tenantId\);/);
+		// Read with the page's other reads, at the same time (the slow-page fix, Dec 17, 2026).
+		expect(page).toMatch(/addressLabels[^\]]*\] = await Promise\.all\(\[[\s\S]*loadAddressBook\(tenantId\)/);
 		expect(page).toMatch(/<AddressLabels client:load labels=\{addressLabels\}/);
 		expect(page).not.toMatch(/address_labels/);
 	});
