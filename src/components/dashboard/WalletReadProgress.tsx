@@ -3,6 +3,7 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { getWalletReadProgress } from '@/i18n/dashboard/walletReadProgress';
 import { behindIn, type WalletProgress } from '@/lib/sync/readProgress';
 import type { BalanceCheck } from '@/lib/sync/balanceCheck';
+import { WALLETS_READ_EVENT } from '@/lib/sync/walletsReadEvent';
 import { formatDate, formatNumber } from '@/lib/format';
 import './walletReadProgress.css';
 
@@ -17,6 +18,8 @@ function loadReadProgress(): Promise<ReadProgressAnswer | null> {
 		.catch(() => null);
 	return shared;
 }
+// A background update read another wallet: the next card to ask starts one new request for all.
+if (typeof window !== 'undefined') window.addEventListener(WALLETS_READ_EVENT, () => { shared = null; });
 
 /**
  * How far this wallet's history has been read (src/lib/sync/readProgress.ts) and, once it is read
@@ -30,8 +33,10 @@ export function WalletReadProgress({ walletId }: { walletId: string }) {
 
 	useEffect(() => {
 		let live = true;
-		loadReadProgress().then((a) => { if (live) setAnswer(a); });
-		return () => { live = false; };
+		const load = () => { loadReadProgress().then((a) => { if (live && a) setAnswer(a); }); };
+		load();
+		window.addEventListener(WALLETS_READ_EVENT, load);
+		return () => { live = false; window.removeEventListener(WALLETS_READ_EVENT, load); };
 	}, []);
 
 	const w = answer?.wallets.find((x) => x.id === walletId);

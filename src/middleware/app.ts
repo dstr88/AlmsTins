@@ -26,6 +26,7 @@ import { getUserLang } from '../lib/i18n/userLang';
 import { PETRO_TINS_PUBLIC } from '../lib/petroTinsAccess';
 import { isDemoMutationAllowed } from './demoMutations';
 import { noteRequestActivity } from '../lib/accountActivity';
+import { startCatchUp } from '../lib/sync/server/catchUp';
 
 function isEnvProbe(pathname: string) {
 	const p = pathname.toLowerCase();
@@ -176,7 +177,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		// API request, at most one write per account per day, never for a demo session. Not
 		// awaited, so the request never waits for it, and it never rejects. Started here, outside
 		// the tenant context below, so it takes the owner pool like the session lookup above.
-		void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) });
+		// The first one of the day also brings wallets that fell behind up to date, in the background.
+		void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) }).then((firstToday) => {
+			if (firstToday) startCatchUp(userId);
+		});
 
 			// Per-request RLS context: the Postgres web role is constrained to this
 			// tenant's rows via app.tenant_id (set transaction-locally by the db shim).

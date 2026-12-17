@@ -7,6 +7,7 @@ import { requireTenantSession } from '../../lib/requireTenantSession';
 import { getLang } from '@/lib/i18n/locale';
 import { getWallets } from '@/i18n/dashboard/wallets';
 import HistoryDownload from '../../components/dashboard/HistoryDownload.astro';
+import WalletsUpdating from '@/components/dashboard/WalletsUpdating';
 import { getActivePlan } from '../../lib/subscriptions';
 import { canDownloadHistoryByWallet } from '../../lib/historyAccess';
 import { loadOwnerIndex, ownerForWalletAddress, type OwnerIndex } from '../../lib/walletIdentity';
@@ -60,7 +61,10 @@ const quarantine = await loadQuarantine(tenantId);
 		flex-direction: column;
 		gap: 3rem;
 	">
-		<WalletOverview client:load wallets={wallets} quarantine={quarantine} />
+		<div>
+			<WalletsUpdating client:only="react" />
+			<WalletOverview client:load wallets={wallets} quarantine={quarantine} />
+		</div>
 
 		<HistoryDownload lang={lang} canDownload={canDownloadHistory} />
 

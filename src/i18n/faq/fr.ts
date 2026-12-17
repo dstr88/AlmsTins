@@ -539,6 +539,11 @@ export const items: FaqItem[] = [
         <p>
           <strong>Synchroniser, sur la page Bookkeeping :</strong><br />
           Le bouton récupère l'historique des transactions de chaque wallet avec la synchronisation propre à sa chaîne : Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron et XPR Network. Il recalcule ensuite votre cost basis. Si vous avez beaucoup de wallets, il peut manquer de temps avant les derniers ; il indique combien il en reste, et un nouvel appui sur Synchroniser les reprend.
+        </p>
+
+        <p>
+          <strong>Ce qu'Almstins met à jour de lui-même :</strong><br />
+          Si vous avez utilisé Almstins au cours des 30 derniers jours, il lit les nouvelles transactions de chacun de ces wallets environ une fois par jour, puis met à jour votre cost basis. Si vous êtes resté absent plus longtemps, il les lit environ une fois par semaine et rattrape le retard à votre retour : une ligne en haut des pages Coffre, Adresses et Comptabilité indique où il en est. La carte de chaque wallet, sur la page Adresses, indique la date jusqu'à laquelle il a été lu. Si un wallet n'a pas pu être lu, cette date ne bouge pas et Almstins réessaie quelques heures plus tard. Les wallets Sui et Rootstock, ainsi que les transactions sur Arbitrum, n'en font pas partie. Les données des exchanges viennent toujours des fichiers que vous téléversez.
         </p>`,
   },
   {

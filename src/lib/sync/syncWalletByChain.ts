@@ -35,17 +35,23 @@ export function walletSyncKind(wallet: Pick<Wallet, 'chains' | 'address'>): Wall
 export interface WalletSyncByChainOptions {
 	/** How long the Tron and XPR history reads may run before they stop and resume on the next sync. */
 	budgetMs?: number;
+	/**
+	 * False when the caller pairs transfers and rebuilds the cost basis itself, once, after several
+	 * wallets (src/lib/sync/server/walletUpdates.ts). Otherwise each sync starts its own.
+	 */
+	followUp?: boolean;
 }
 
 export async function syncWalletByChain(tenantId: string, wallet: Wallet, opts: WalletSyncByChainOptions = {}): Promise<WalletSyncStats> {
 	const budget = opts.budgetMs !== undefined ? { budgetMs: Math.max(0, opts.budgetMs) } : undefined;
+	const followUp = opts.followUp !== false;
 	const kind = walletSyncKind(wallet);
 	switch (kind) {
-		case 'xpr': return syncXprWallet(tenantId, wallet.id, wallet.address, budget);
-		case 'tron': return syncTronWallet(tenantId, wallet.id, wallet.address, budget);
+		case 'xpr': return syncXprWallet(tenantId, wallet.id, wallet.address, budget, followUp);
+		case 'tron': return syncTronWallet(tenantId, wallet.id, wallet.address, budget, followUp);
 		case 'bitcoin':
-		case 'litecoin': return syncUtxoWallet(tenantId, wallet.id, wallet.address, kind);
-		case 'solana': return syncSolanaWallet(tenantId, wallet);
+		case 'litecoin': return syncUtxoWallet(tenantId, wallet.id, wallet.address, kind, followUp);
+		case 'solana': return syncSolanaWallet(tenantId, wallet, followUp);
 		default: return syncWalletTransactions(tenantId, wallet);
 	}
 }

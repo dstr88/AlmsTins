@@ -1,6 +1,6 @@
 /**
  * Core BTC sync logic — shared between the per-wallet sync endpoint, the
- * bulk /api/import/btc-sync route (Sync Tins), the weekly sync-btc cron and
+ * bulk /api/import/btc-sync route (Sync Tins), the hourly wallet update and
  * the wallet card's refresh.
  *
  * Uses Blockstream (no key required) to fetch transactions and balance,
@@ -399,18 +399,21 @@ export async function syncUtxoWallet(
 	walletId: string,
 	address: string,
 	chain: UtxoChain,
+	followUp = true,
 ): Promise<WalletSyncStats> {
 	const result = await syncUtxoAddress(tenantId, chain, address, walletId);
 
-	void runTransferMatching(tenantId);
-	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(
-		tenantId,
-		'import',
-		`${result.inserted} imported, ${result.skipped} skipped`,
-		{ walletId, inserted: result.inserted, skipped: result.skipped },
-		{ source: 'btc_sync', chain },
-	);
+	if (followUp) {
+		void runTransferMatching(tenantId);
+		void autoClassifyOwnWalletTransfers(tenantId);
+		logActivity(
+			tenantId,
+			'import',
+			`${result.inserted} imported, ${result.skipped} skipped`,
+			{ walletId, inserted: result.inserted, skipped: result.skipped },
+			{ source: 'btc_sync', chain },
+		);
+	}
 
 	return {
 		walletId,
@@ -426,7 +429,8 @@ export async function syncUtxoWallet(
 			skipped:  result.skipped,
 			highestBlock: 0,
 			highestTimestamp: null,
-			ok: true,
+			// The balance comes from the same explorer as the history, so without it the read can't be trusted.
+			ok: result.snapshotWritten,
 		}],
 	};
 }

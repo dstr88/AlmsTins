@@ -302,19 +302,11 @@ describe('every way in syncs Litecoin history', () => {
 		expect(importRows().every((r) => r.source === 'litecoin')).toBe(true);
 	});
 
-	it('the weekly cron imports it and reports it synced', async () => {
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		state.wallets = [wallet('w-ltc', OWN_LTC, ['litecoin'])];
-		const { GET } = await import('../../src/pages/api/cron/sync-btc');
-		const pending = GET({
-			request: new Request('https://app.test/api/cron/sync-btc', { headers: { 'x-cron-secret': 'test-secret' } }),
-		} as never) as Promise<Response>;
-		await vi.runAllTimersAsync();
-		const body = await (await pending).json();
+	it('the hourly wallet update reads it with its own chain, and leaves the follow-up to the caller', async () => {
+		const { syncWalletByChain } = await import('../../src/lib/sync/syncWalletByChain');
+		const stats = await syncWalletByChain(TENANT, { id: 'w-ltc', address: OWN_LTC, chains: ['litecoin'], label: null, createdAt: '' }, { followUp: false });
 
-		expect(body).toMatchObject({ synced: 1, failed: 0 });
-		expect(body.results[0]).toMatchObject({ walletId: 'w-ltc', status: 'synced', inserted: 2 });
+		expect(stats.chains[0]).toMatchObject({ chain: 'litecoin', inserted: 2, ok: true });
 		expect(importRows()).toHaveLength(2);
 	});
 

@@ -2,7 +2,8 @@
 	"response": {
 		"inserted": 2,
 		"skipped": 0,
-		"txCount": 2
+		"txCount": 2,
+		"complete": true
 	},
 	"import_raw_rows": [
 		{

@@ -235,12 +235,6 @@ export const DEFAULT_WALLET_CHAINS = ['ethereum', 'polygon', 'avalanche'] as con
  */
 export const CREATE_WALLET_FALLBACK_CHAINS = ['ethereum', 'avalanche'] as const satisfies readonly ChainId[];
 
-/**
- * The chains the weekly sync-wallets cron assumes for a wallet row whose chains column is empty.
- * Differs from DEFAULT_WALLET_CHAINS (no Avalanche); the sync then adds Polygon in any case.
- */
-export const SYNC_CRON_FALLBACK_CHAINS = ['ethereum', 'polygon'] as const satisfies readonly ChainId[];
-
 /** The chains the EVM transaction sync (src/lib/sync/syncTransactions.ts) reads from Etherscan and Routescan. */
 export const WALLET_SYNC_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche'] as const satisfies readonly ChainId[];
 

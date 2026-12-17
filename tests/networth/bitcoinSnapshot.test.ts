@@ -97,7 +97,7 @@ import { syncBtcAddress, snapshotUtxoBalance } from '../../src/lib/sync/syncBtcA
 import { canonicalAddress } from '../../src/lib/wallets-service';
 import { autoClassifyOwnWalletTransfers } from '../../src/lib/autoClassify';
 import { POST as btcSyncPOST } from '../../src/pages/api/import/btc-sync';
-import { GET as cronGET } from '../../src/pages/api/cron/sync-btc';
+import { syncWalletByChain } from '../../src/lib/sync/syncWalletByChain';
 import { GET as tokensGET } from '../../src/pages/api/wallets/[id]/tokens';
 import { POST as labelsPOST } from '../../src/pages/api/address-labels';
 
@@ -262,32 +262,20 @@ describe('Sync Tins (POST /api/import/btc-sync)', () => {
 	});
 });
 
-describe('weekly cron (GET /api/cron/sync-btc)', () => {
-	it('snapshots Bitcoin (exact case) and Litecoin wallets and reports them synced', async () => {
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		state.wallets = [wallet('w-legacy', LEGACY, ['bitcoin']), wallet('w-ltc', LTC, ['litecoin'])];
-		const pending = cronGET({
-			request: new Request('https://app.test/api/cron/sync-btc', { headers: { 'x-cron-secret': 'test-secret' } }),
-		} as never) as Promise<Response>;
-		await vi.runAllTimersAsync();
-		const body = await (await pending).json();
+describe('the hourly wallet update (syncWalletByChain)', () => {
+	const read = (id: string, address: string, chains: string[]) =>
+		syncWalletByChain('t1', { id, address, chains, label: null, createdAt: '' }, { followUp: false });
 
-		expect(body).toMatchObject({ synced: 2, failed: 0 });
+	it('snapshots Bitcoin (exact case) and Litecoin wallets', async () => {
+		expect((await read('w-legacy', LEGACY, ['bitcoin'])).chains[0]).toMatchObject({ ok: true });
+		expect((await read('w-ltc', LTC, ['litecoin'])).chains[0]).toMatchObject({ ok: true });
 		expect(snapshots().map((s) => [s.walletId, s.chain])).toEqual([['w-legacy', 'bitcoin'], ['w-ltc', 'litecoin']]);
-		expect(state.calls[0].sql).toMatch(/SELECT[\s\S]*\bchains\b[\s\S]*FROM wallets/);
 		expect(walletInserts()).toHaveLength(0);
 	});
 
 	it('reports a wallet whose balance could not be read as failed, not synced', async () => {
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		state.wallets = [wallet('w-bad', LEGACY.toLowerCase(), ['bitcoin'])];
-		const pending = cronGET({
-			request: new Request('https://app.test/api/cron/sync-btc', { headers: { 'x-cron-secret': 'test-secret' } }),
-		} as never) as Promise<Response>;
-		await vi.runAllTimersAsync();
-		expect(await (await pending).json()).toMatchObject({ synced: 0, failed: 1 });
+		const stats = await read('w-bad', LEGACY.toLowerCase(), ['bitcoin']);
+		expect(stats.chains[0].ok).toBe(false);
 	});
 });
 

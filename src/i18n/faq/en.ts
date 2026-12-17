@@ -528,6 +528,11 @@ export const items: FaqItem[] = [
         <p>
           <strong>Sync now on the Bookkeeping page:</strong><br />
           It pulls each wallet's transaction history with that chain's own sync: Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. Then it rebuilds your cost basis. If you have many wallets, it may run out of time before the last ones; it says how many are left, and pressing Sync now again picks them up.
+        </p>
+
+        <p>
+          <strong>What Almstins updates on its own:</strong><br />
+          If you've used Almstins in the last 30 days, it reads the new transactions of each of those wallets about once a day, then brings your cost basis up to date. If you've been away longer, it reads them about once a week, and catches up when you come back: a line at the top of the Vault, Addresses and Bookkeeping pages shows how far it has got. Each wallet's card on the Addresses page shows the date it was read through. If a wallet couldn't be read, that date stays where it was and Almstins tries again a few hours later. Sui and Rootstock wallets, and transactions on Arbitrum, are not part of this. Exchange records still come from the files you upload.
         </p>`,
   },
   {

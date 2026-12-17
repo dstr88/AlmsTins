@@ -123,10 +123,14 @@ const splitSend = {
 
 const TXS: Record<string, unknown> = {};
 const SIGS = ['sig-send', 'sig-receive'];
+/** Signatures (or 'list') the service refuses to answer for. */
+const failOn = new Set<string>();
+const AT = expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
 
 beforeEach(() => {
 	state.calls = [];
 	state.cursor = null;
+	failOn.clear();
 	for (const k of Object.keys(TXS)) delete TXS[k];
 	Object.assign(TXS, { 'sig-receive': receiveSol, 'sig-send': sendUsdc, 'sig-relayed': relayedReceive, 'sig-split': splitSend });
 	SIGS.splice(0, SIGS.length, 'sig-send', 'sig-receive');
@@ -134,6 +138,7 @@ beforeEach(() => {
 		'fetch',
 		vi.fn(async (_url: string, init: { body: string }) => {
 			const { method, params } = JSON.parse(init.body) as { method: string; params: unknown[] };
+			if (failOn.has(method === 'getTransaction' ? String(params[0]) : 'list')) return new Response('', { status: 503 });
 			if (method === 'getSignaturesForAddress') {
 				return new Response(JSON.stringify({ result: SIGS.map((signature) => ({ signature })) }));
 			}
@@ -156,7 +161,29 @@ describe('syncSolanaAddress', () => {
 		expect(insertColumns(raw[0].sql)!.columns).toEqual(expect.arrayContaining(['import_batch_id', 'row_json']));
 		expect(inserts('import_transactions')).toHaveLength(2);
 		const cursor = state.calls.find((c) => /INSERT INTO wallet_sync_state/i.test(c.sql));
-		expect(cursor?.args).toEqual(['w-sol', 'solana', TENANT, 'sig-send', expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/)]);
+		expect(cursor?.args).toEqual(['w-sol', 'solana', TENANT, 'sig-send', AT, AT]); // last_run_at and read_through_at: read to now
+		expect(result.complete).toBe(true);
+	});
+
+	it('a read that stops part-way keeps the place it reached, and says so', async () => {
+		// Oldest first: sig-receive is read, then the service refuses sig-send.
+		failOn.add('sig-send');
+		const result = await syncSolanaAddress(TENANT, wallet);
+		expect(result).toMatchObject({ inserted: 1, complete: false });
+		const cursor = state.calls.find((c) => /INSERT INTO wallet_sync_state/i.test(c.sql));
+		expect(cursor?.args?.[3]).toBe('sig-receive');
+	});
+
+	it('a first transaction that cannot be read leaves the cursor and the date alone', async () => {
+		failOn.add('sig-receive');
+		expect(await syncSolanaAddress(TENANT, wallet)).toMatchObject({ inserted: 0, complete: false });
+		expect(state.calls.some((c) => /INSERT INTO wallet_sync_state/i.test(c.sql))).toBe(false);
+	});
+
+	it('a service that does not list the history is a failure, never an empty history', async () => {
+		failOn.add('list');
+		await expect(syncSolanaAddress(TENANT, wallet)).rejects.toThrow('solana_history_unavailable');
+		expect(state.calls.some((c) => /INSERT INTO wallet_sync_state/i.test(c.sql))).toBe(false);
 	});
 
 	it('scopes every statement it sends by the tenant', async () => {

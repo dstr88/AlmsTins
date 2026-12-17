@@ -39,6 +39,13 @@
 	padding-right: clamp(1rem, 3vw, 2.5rem);
 }
 
+/* The wallets-updating line, level with the tins. Its island has no box of its own, so the line
+   itself is the flex item and leaves no gap when there is nothing to say. */
+.vault-page .wup {
+	width: auto;
+	margin: 0 clamp(1rem, 3vw, 2.5rem);
+}
+
 /* ── Main grid ────────────────────────────────────────────────────────────── */
 .bk-grid {
 	display: grid;

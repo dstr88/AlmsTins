@@ -24,6 +24,7 @@ import { rebuildAssetLifecycles } from '@/lib/lifecycle';
 import { logActivity } from '@/lib/activityLog';
 import { insertImportBatch } from '@/lib/importRows';
 import { canonicalAddress } from '@/lib/wallets-service';
+import { ensureReadThroughColumn } from '@/lib/sync/server/readThroughColumn';
 import { syncRunAtNow } from '@/lib/sync/syncRunAt';
 import { forgetCompleteness } from '@/lib/networth/summaryCache';
 import type { Wallet } from '@/lib/wallets';
@@ -54,7 +55,10 @@ function symbolForMint(mint: string): string {
 	return KNOWN_MINTS[mint] ?? `${mint.slice(0, 4)}…${mint.slice(-4)}`;
 }
 
-async function solanaRpc<T = unknown>(method: string, params: unknown[], url: string): Promise<T | null> {
+type RpcAnswer<T> = { ok: true; result: T | null } | { ok: false };
+
+/** One RPC call, tried twice. `ok: false` when the service did not answer; a null result is an answer. */
+async function solanaRpc<T = unknown>(method: string, params: unknown[], url: string): Promise<RpcAnswer<T>> {
 	for (let attempt = 0; attempt < 2; attempt++) {
 		try {
 			const res = await fetch(url, {
@@ -64,27 +68,31 @@ async function solanaRpc<T = unknown>(method: string, params: unknown[], url: st
 			});
 			if (!res.ok) {
 				if (res.status === 429 && attempt === 0) { await sleep(500); continue; }
-				return null;
+				return { ok: false };
 			}
 			const json = (await res.json()) as { result?: T; error?: { message?: string } };
 			if (json?.error) {
 				if (/rate|too many/i.test(json.error.message ?? '') && attempt === 0) { await sleep(500); continue; }
-				return null;
+				return { ok: false };
 			}
-			return json?.result ?? null;
+			return { ok: true, result: json?.result ?? null };
 		} catch {
 			if (attempt === 0) { await sleep(500); continue; }
-			return null;
+			return { ok: false };
 		}
 	}
-	return null;
+	return { ok: false };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type SigInfo = { signature: string; blockTime?: number | null; err?: unknown };
 
-/** Paginate getSignaturesForAddress back to `untilSignature` (the last-synced cursor). */
+/**
+ * Paginate getSignaturesForAddress back to `untilSignature` (the last-synced cursor), newest first.
+ * Throws when a page could not be read: a missing page would look like an empty history, and the
+ * cursor would move past transactions nobody read.
+ */
 async function fetchSignatures(address: string, url: string, untilSignature: string | null): Promise<SigInfo[]> {
 	const all: SigInfo[] = [];
 	let before: string | undefined;
@@ -92,8 +100,10 @@ async function fetchSignatures(address: string, url: string, untilSignature: str
 		const opts: Record<string, unknown> = { limit: SIG_PAGE_LIMIT };
 		if (before) opts.before = before;
 		if (untilSignature) opts.until = untilSignature;
-		const batch = await solanaRpc<SigInfo[]>('getSignaturesForAddress', [address, opts], url);
-		if (!Array.isArray(batch) || batch.length === 0) break;
+		const answer = await solanaRpc<SigInfo[]>('getSignaturesForAddress', [address, opts], url);
+		if (!answer.ok || !Array.isArray(answer.result)) throw new Error('solana_history_unavailable');
+		const batch = answer.result;
+		if (batch.length === 0) break;
 		all.push(...batch);
 		before = batch[batch.length - 1]?.signature;
 		if (batch.length < SIG_PAGE_LIMIT) break;
@@ -238,7 +248,7 @@ async function ensureSolanaAccount(tenantId: string, address: string): Promise<s
 export async function syncSolanaAddress(
 	tenantId: string,
 	wallet: Wallet,
-): Promise<{ inserted: number; skipped: number; txCount: number }> {
+): Promise<{ inserted: number; skipped: number; txCount: number; complete: boolean }> {
 	const url = rpcUrl();
 	if (url === PUBLIC_SOLANA_RPC) {
 		console.warn('[solana-sync] SOLANA_RPC_URL not set — public RPC will likely rate-limit; sync may be incomplete.');
@@ -256,21 +266,31 @@ export async function syncSolanaAddress(
 	const untilSignature = rawCursor && !/^\d{4}-\d{2}-\d{2}/.test(rawCursor) ? rawCursor : null;
 
 	const sigs = await fetchSignatures(address, url, untilSignature);
-	const newestSignature = sigs[0]?.signature ?? untilSignature;
 
 	const accountId = await ensureSolanaAccount(tenantId, address);
 	const batchId = randomUUID();
-	const normRows: NormRow[] = [];
 
-	for (const sig of sigs) {
-		if (sig.err) continue;
-		const tx = await solanaRpc<ParsedTx>('getTransaction', [
-			sig.signature,
-			{ encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
-		], url);
-		if (!tx) continue;
-		normRows.push(...rowsFromTx(tx, sig.signature, address));
+	// Oldest first, so a read that stops part-way leaves the cursor on the last transaction it
+	// reached and the next sync goes on from there. Until Dec 2026 a transaction the service did
+	// not answer for was passed over and the cursor moved beyond it, so it was never read again.
+	const read: NormRow[][] = [];
+	let reached: SigInfo | null = null;
+	let complete = true;
+	for (const sig of [...sigs].reverse()) {
+		if (!sig.err) {
+			const answer = await solanaRpc<ParsedTx>('getTransaction', [
+				sig.signature,
+				{ encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 },
+			], url);
+			if (!answer.ok) {
+				complete = false;
+				break;
+			}
+			if (answer.result) read.push(rowsFromTx(answer.result, sig.signature, address));
+		}
+		reached = sig;
 	}
+	const normRows = read.reverse().flat(); // newest first, as the listing gives them
 
 	// Persist through the shared writer (src/lib/importRows.ts): an earlier inline copy of this insert
 	// named batch_id and raw_json, which don't exist, so no Solana history was ever stored. The
@@ -294,38 +314,48 @@ export async function syncSolanaAddress(
 		})),
 	});
 
-	// Save cursor (newest signature) + last_run_at — used for cron staleness. last_run_at is in the
-	// EVM sync's format (src/lib/sync/syncRunAt.ts): an ISO value here once read as "never synced".
-	const now = new Date().toISOString();
-	await db.execute({
-		sql: `INSERT INTO wallet_sync_state (wallet_id, chain, tenant_id, last_block_number, last_timestamp, last_run_at)
-		      VALUES (?, ?, ?, 0, ?, ?)
-		      ON CONFLICT(tenant_id, wallet_id, chain) DO UPDATE SET
-		        last_timestamp = excluded.last_timestamp,
-		        last_run_at    = excluded.last_run_at`,
-		args: [walletId, SOLANA_CHAIN, tenantId, newestSignature ?? now, syncRunAtNow()],
-	});
+	// Save the cursor (the newest signature read) and the sync time. last_run_at is in the EVM sync's
+	// format (src/lib/sync/syncRunAt.ts): an ISO value here once read as "never synced".
+	// read_through_at is how far the history was read: now, or the time of the last transaction
+	// reached when the read stopped part-way. Stopped at the very first one, the date stays as it was.
+	const cursor = reached?.signature ?? untilSignature;
+	const at = syncRunAtNow();
+	const through = complete ? at : reached?.blockTime ? syncRunAtNow(new Date(reached.blockTime * 1000)) : null;
+	if (complete || reached) {
+		await ensureReadThroughColumn();
+		await db.execute({
+			sql: `INSERT INTO wallet_sync_state (wallet_id, chain, tenant_id, last_block_number, last_timestamp, last_run_at, read_through_at)
+			      VALUES (?, ?, ?, 0, ?, ?, ?)
+			      ON CONFLICT(tenant_id, wallet_id, chain) DO UPDATE SET
+			        last_timestamp  = excluded.last_timestamp,
+			        last_run_at     = excluded.last_run_at,
+			        read_through_at = COALESCE(excluded.read_through_at, wallet_sync_state.read_through_at, wallet_sync_state.last_run_at)`,
+			args: [walletId, SOLANA_CHAIN, tenantId, cursor ?? new Date().toISOString(), at, through],
+		});
+	}
 	await forgetCompleteness(tenantId);
 
-	return { inserted, skipped: normRows.length - inserted, txCount: sigs.length };
+	return { inserted, skipped: normRows.length - inserted, txCount: sigs.length, complete };
 }
 
 /** Endpoint/cron-facing wrapper. Runs matching + classify + lifecycle rebuild, returns WalletSyncStats. */
-export async function syncSolanaWallet(tenantId: string, wallet: Wallet): Promise<WalletSyncStats> {
+export async function syncSolanaWallet(tenantId: string, wallet: Wallet, followUp = true): Promise<WalletSyncStats> {
 	const result = await syncSolanaAddress(tenantId, wallet);
 
-	// Post-sync: pair exchange withdrawals with on-chain receives, classify, refresh cost basis.
-	void runTransferMatching(tenantId);
-	void autoClassifyOwnWalletTransfers(tenantId);
-	void rebuildAssetLifecycles(tenantId);
+	if (followUp) {
+		// Post-sync: pair exchange withdrawals with on-chain receives, classify, refresh cost basis.
+		void runTransferMatching(tenantId);
+		void autoClassifyOwnWalletTransfers(tenantId);
+		void rebuildAssetLifecycles(tenantId);
 
-	logActivity(
-		tenantId,
-		'import',
-		`${result.inserted} imported, ${result.skipped} skipped`,
-		{ walletId: wallet.id, inserted: result.inserted, skipped: result.skipped },
-		{ source: 'solana_sync', chain: SOLANA_CHAIN },
-	);
+		logActivity(
+			tenantId,
+			'import',
+			`${result.inserted} imported, ${result.skipped} skipped`,
+			{ walletId: wallet.id, inserted: result.inserted, skipped: result.skipped },
+			{ source: 'solana_sync', chain: SOLANA_CHAIN },
+		);
+	}
 
 	return {
 		walletId: wallet.id,
@@ -342,6 +372,7 @@ export async function syncSolanaWallet(tenantId: string, wallet: Wallet): Promis
 			highestBlock: 0,
 			highestTimestamp: null,
 			ok: true,
+			complete: result.complete,
 		}],
 	};
 }
