@@ -6,21 +6,10 @@ import { normalizeLabelCategory } from '../../lib/addressLabelCategory';
 import { json } from '@/lib/http';
 import { saveLookalike, SOURCE_RELEASED } from '@/lib/addressPoisoning';
 import { clearQuarantineMark } from '@/lib/quarantine';
-import { ensureDoNotSendColumn } from '@/lib/addressLabels/server/doNotSendColumn';
+import { doNotSendReady, loadAddressBook } from '@/lib/addressLabels/server/addressBook';
 import { isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
 
 export const prerender = false;
-
-/**
- * Whether the do_not_send column is there (src/lib/addressLabels/server/doNotSendColumn.ts). A
- * failure to add it never breaks the address book: the routes fall back to the columns they had.
- */
-async function doNotSendReady(): Promise<boolean> {
-	return ensureDoNotSendColumn().then(() => true).catch((err) => {
-		console.warn('[address-labels] do_not_send column not ready', err instanceof Error ? err.message.slice(0, 120) : 'unknown');
-		return false;
-	});
-}
 
 /** A row as the page reads it: do_not_send as a boolean, false when the column is not there. */
 function withMark(row: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
@@ -33,16 +22,7 @@ export const GET: APIRoute = async ({ request }) => {
 	if (!session) return new Response('Unauthorized', { status: 401 });
 	const { tenantId } = session;
 
-	const mark = (await doNotSendReady()) ? ', do_not_send' : '';
-	const result = await db.execute({
-		sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at${mark}
-		      FROM address_labels
-		      WHERE tenant_id = ?
-		      ORDER BY created_at DESC`,
-		args: [tenantId],
-	});
-
-	return json((result.rows as Record<string, unknown>[]).map(withMark));
+	return json(await loadAddressBook(tenantId));
 };
 
 // POST /api/address-labels  — create a user label (private to this account)

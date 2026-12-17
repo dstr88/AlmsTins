@@ -12,6 +12,7 @@ import { canDownloadHistoryByWallet } from '../../lib/historyAccess';
 import { loadOwnerIndex, ownerForWalletAddress, type OwnerIndex } from '../../lib/walletIdentity';
 import { safeParseChains } from '../../lib/wallets-service';
 import { loadQuarantine } from '../../lib/quarantine';
+import { loadAddressBook } from '../../lib/addressLabels/server/addressBook';
 
 const { tenantId } = await requireTenantSession(Astro.request);
 
@@ -41,27 +42,13 @@ const wallets = walletResult.rows.map((row: Record<string, any>) => ({
 	ownerLabel: ownerForWalletAddress(owners, row.address),
 }));
 
-const labelResult = await db.execute({
-	sql: `SELECT id, address, label, source, category, chain, notes, phone_number FROM address_labels
-	      WHERE tenant_id = ? ORDER BY created_at DESC`,
-	args: [tenantId],
-});
+// The address book, from the same query as GET /api/address-labels, so a badge or the "Do not send"
+// mark is still there after a reload.
+const addressLabels = await loadAddressBook(tenantId);
 
 // Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
 // Shown only behind each wallet's Quarantine button and a quiet link; a failure shows nothing.
 const quarantine = await loadQuarantine(tenantId);
-
-const addressLabels = labelResult.rows.map((row: Record<string, any>) => ({
-	id:      String(row.id),
-	address: String(row.address),
-	label:   String(row.label),
-	source:  String(row.source),
-	// AddressLabels shows these as badges; without them a badge vanished on the next page load.
-	category:     row.category != null ? String(row.category) : null,
-	chain:        row.chain != null ? String(row.chain) : null,
-	notes:        row.notes != null ? String(row.notes) : null,
-	phone_number: row.phone_number != null ? String(row.phone_number) : null,
-}));
 ---
 
 <Layout title={t.pageTitle} noindex={true}>
