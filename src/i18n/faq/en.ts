@@ -849,6 +849,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          Addresses on other pages lead here too. Click one in your Transactions, in the details of a transaction on the Bookkeeping page, on your wallet cards or in a Research address lookup, and its window opens, where you can give it a name. In Bookkeeping, the small arrow beside an address still goes to the block explorer. An address in the Danger zone opens there, with the warning and no QR code.
+        </p>
+
+        <p>
           Almstins finds an exchange's address when your wallet and the exchange's file both list the same transaction. When only the coin, the amount and the time agree, it asks <em>Is this your Coinbase address?</em> and saves nothing until you say yes. All of it comes from your own records. Almstins never works out who is behind an address; the names are the ones you give. If your history has more than 20,000 rows, saved addresses are listed without dates, counts and connections, and the page says so.
         </p>
 

@@ -6,19 +6,26 @@
  *
  * Renders one element (a <span> by default, or the tag given in `as`) so the page's own class keeps
  * styling it as before. Other attributes pass through, including the page's data-astro-cid, which
- * its scoped styles need.
+ * its scoped styles need. With `book`, the text links to the address's entry in the Address Book.
  */
+import './addressBookLink.css';
 import { shortenAddress } from '@/lib/addressDisplay';
+import { addressBookHref } from '@/lib/addressLabels/addressLink';
+import { getAddressBookLink } from '@/i18n/components/addressBookLink';
+import { getLang } from '@/lib/i18n/locale';
 
 interface Props {
 	value: string;
 	short?: boolean;
+	book?: boolean;
 	as?: 'span' | 'code' | 'p';
 	class?: string;
 	[attr: string]: unknown;
 }
 
-const { value, short = true, as: Tag = 'span', class: className, ...rest } = Astro.props;
+const { value, short = true, book = false, as: Tag = 'span', class: className, ...rest } = Astro.props;
 const text = short ? shortenAddress(value) : value;
+const href = book ? addressBookHref(value) : null;
+const t = getAddressBookLink(getLang(Astro.request));
 ---
-<Tag {...rest} class={className} title={short && text !== value ? value : undefined}>{text}</Tag>
+<Tag {...rest} class={className} title={short && text !== value ? value : undefined}>{href ? <a class="abl" href={href} title={`${value}\n${t.open}`} aria-label={t.openAddress(text)}>{text}</a> : text}</Tag>

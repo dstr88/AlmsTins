@@ -7,12 +7,19 @@
  * address, next to a QR code): there it is shown whole, wrapping as it must, never cut. The whole
  * address is also the hover text of a shortened one.
  *
+ * With `book`, the address opens its entry in the Address Book instead, and the explorer moves to a
+ * small arrow beside it: the choice wherever the address comes from the user's own records.
+ *
  * Server-rendered Astro pages use <AddressText> (src/components/ui/AddressText.astro) instead.
  */
 import type { CSSProperties } from 'react';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { explorerAddressUrl, explorerTxUrl } from '@/lib/explorerLinks';
 import type { Lang } from '@/lib/i18n/locale';
+import { getAddressBookLink } from '@/i18n/components/addressBookLink';
+import { getClientLang } from '@/lib/i18n/clientLang';
+import { addressBookHref } from '@/lib/addressLabels/addressLink';
+import { AddressBookLink } from './AddressBookLink';
 import { CopyButton } from './CopyButton';
 
 export interface AddressProps {
@@ -25,6 +32,8 @@ export interface AddressProps {
   copy?: boolean;
   /** Link to the explorer when there is a safe link (default true). */
   link?: boolean;
+  /** Open the address's entry in the Address Book; the explorer becomes the arrow after it (default false). */
+  book?: boolean;
   /** An address (the default) or a transaction hash: picks the explorer page and the button's name. */
   kind?: 'address' | 'tx';
   lang?: Lang;
@@ -44,6 +53,7 @@ export function Address({
   short = true,
   copy = true,
   link = true,
+  book = false,
   kind = 'address',
   lang,
   style,
@@ -55,7 +65,16 @@ export function Address({
   const base: CSSProperties = { ...MONO, ...(short ? null : { overflowWrap: 'anywhere' }), ...style };
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', minWidth: 0, maxWidth: '100%' }}>
-      {url ? (
+      {book && kind === 'address' && addressBookHref(value) ? (
+        <>
+          <AddressBookLink address={value} lang={lang} style={{ color: 'var(--accent)', ...base }}>{text}</AddressBookLink>
+          {url && (
+            <a className="abl-explorer" href={url} target="_blank" rel="noopener noreferrer" aria-label={getAddressBookLink(lang ?? getClientLang()).explorer(shortenAddress(value))}>
+              ↗
+            </a>
+          )}
+        </>
+      ) : url ? (
         <a
           href={url}
           target="_blank"

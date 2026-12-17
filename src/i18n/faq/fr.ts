@@ -860,6 +860,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          Les adresses des autres pages mènent aussi ici. Cliquez sur l'une d'elles dans vos Transactions, dans le détail d'une transaction sur la page de comptabilité (Bookkeeping), sur les cartes de vos portefeuilles ou dans une recherche d'adresse de Research : sa fenêtre s'ouvre, et vous pouvez lui donner un nom. Dans Bookkeeping, la petite flèche à côté d'une adresse mène toujours à l'explorateur de blocs. Une adresse de la Zone de danger s'ouvre là-bas, avec l'avertissement et sans code QR.
+        </p>
+
+        <p>
           Almstins trouve l'adresse d'un exchange quand votre portefeuille et le fichier de l'exchange contiennent la même transaction. Quand seuls la crypto, le montant et l'heure concordent, il demande <em>Est-ce votre adresse Coinbase ?</em> et n'enregistre rien avant votre oui. Tout vient de vos propres enregistrements. Almstins ne cherche jamais qui se trouve derrière une adresse ; les noms sont ceux que vous donnez. Si votre historique dépasse 20 000 lignes, les adresses enregistrées sont listées sans dates, nombres ni liens, et la page l'indique.
         </p>
 

@@ -5,6 +5,7 @@ import { getOwnerLabel } from '@/i18n/components/ownerLabel';
 import { EVM_ADDRESS, SUI_ADDRESS, TRON_ADDRESS } from '@/lib/addressFormats';
 import { CHAINS, DEFAULT_WALLET_CHAINS, chainsForSymbol, normalizeChain } from '@/lib/chains';
 import { shortenAddress } from '@/lib/addressDisplay';
+import { AddressBookLink } from '@/components/ui/AddressBookLink';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QuarantineButton } from '@/components/poisoning/QuarantineButton';
 import { AddressFormatWarning } from '@/components/poisoning/AddressFormatWarning';
@@ -389,7 +390,7 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 										textOverflow: 'ellipsis',
 										whiteSpace: 'nowrap',
 									}}>
-										{shortenAddress(wallet.address)}
+										<AddressBookLink address={wallet.address}>{shortenAddress(wallet.address)}</AddressBookLink>
 									</span>
 									<CopyButton value={wallet.address} variant="icon" />
 								</div>
