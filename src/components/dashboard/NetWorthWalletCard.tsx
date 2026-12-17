@@ -3,6 +3,7 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { getNetWorthWalletCard } from '@/i18n/components/netWorthWalletCard';
 import { formatUsd } from '@/lib/format';
 import { shortenAddress } from '@/lib/addressDisplay';
+import { AddressBookLink } from '@/components/ui/AddressBookLink';
 import WalletChainPicker from './WalletChainPicker';
 import { hasChainPicker } from '@/lib/walletChainPicker';
 
@@ -117,7 +118,7 @@ export default function NetWorthWalletCard({ walletId, walletLabel, walletAddres
 						<>
 							{' · '}
 							<span className="wallet-address" style={{ opacity: 0.8, fontSize: '0.9rem' }}>
-								{shortAddr}
+								<AddressBookLink address={walletAddress}>{shortAddr}</AddressBookLink>
 							</span>
 						</>
 					) : null}

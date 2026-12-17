@@ -5,11 +5,19 @@
  * leaves no wallet address in any log. Pure; used by every screen that links to the book.
  */
 
+import { isOnchainAddress } from '@/lib/addressNetwork';
+
 export const ADDRESS_BOOK_PATH = '/dashboard/wallets';
 const PREFIX = '#address=';
 
 export function addressBookLink(address: string): string {
 	return `${ADDRESS_BOOK_PATH}${PREFIX}${encodeURIComponent(address.trim())}`;
+}
+
+/** The link, or null for anything that is not an on-chain address: an exchange account id has no window to open. */
+export function addressBookHref(value: string | null | undefined): string | null {
+	const address = value?.trim() ?? '';
+	return isOnchainAddress(address) ? addressBookLink(address) : null;
 }
 
 /** The address a page's #… names, or null. */

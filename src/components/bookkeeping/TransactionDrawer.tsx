@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { explorerAddressUrl, explorerName, explorerTxUrl } from '@/lib/explorerLinks';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { Address } from '@/components/ui/Address';
+import { AddressBookLink } from '@/components/ui/AddressBookLink';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { formatDate, formatDateTime, formatUsd } from '@/lib/format';
 import { getClientLang } from '@/lib/i18n/clientLang';
@@ -79,13 +80,15 @@ function explorerUrl(chain: string | null, hash: string): string | null {
   return explorerTxUrl(chain, hash) ?? explorerAddressUrl(chain, hash);
 }
 
-// The whole address, linked to its chain's explorer; with no safe link, plain text and a copy button.
+// The whole address: it opens its entry in the Address Book, with its chain's explorer beside it, and a
+// copy button when there is no explorer link.
 function FullAddress({ chain, address }: { chain: string | null; address: string }) {
   return (
     <Address
       value={address}
       chain={chain}
       short={false}
+      book
       copy={!explorerAddressUrl(chain, address)}
       style={{ fontSize: '0.68rem' }}
       copyStyle={COPY_ICON}
@@ -671,7 +674,7 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
                           <div style={{ marginTop: '0.3rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
                             {destInBook ? (
                               <span style={{ fontSize: '0.75rem', color: 'var(--gain)', fontWeight: 600 }}>
-                                ✓ {destLabel}
+                                ✓ <AddressBookLink address={destAddr}>{destLabel}</AddressBookLink>
                                 <span style={{ color: 'var(--gain-border)', fontWeight: 400, marginLeft: '0.3rem' }}>in address book</span>
                               </span>
                             ) : (
@@ -730,6 +733,11 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
                         {/* Source address (IN events) */}
                         {evt.from_address && evt.direction === 'in' && (
                           <PoisonWarning flag={evt.from_poison} />
+                        )}
+                        {evt.from_address && evt.direction === 'in' && evt.from_label && (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--gain)', fontWeight: 600 }}>
+                            <AddressBookLink address={evt.from_address}>{evt.from_label}</AddressBookLink>
+                          </span>
                         )}
                         {evt.from_address && evt.direction === 'in' && !evt.from_label && (
                           <FullAddress chain={chain} address={evt.from_address} />
@@ -1495,11 +1503,14 @@ function AddrRow({
     <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.73rem', flexWrap: 'wrap' }}>
       <span style={{ opacity: 0.4, textTransform: 'uppercase', letterSpacing: '0.05em', fontSize: '0.65rem', flexShrink: 0 }}>{label}</span>
       {addressLabel && (
-        <span style={{ color: 'var(--accent)', fontWeight: 600, flexShrink: 0 }}>{addressLabel}</span>
+        <span style={{ color: 'var(--accent)', fontWeight: 600, flexShrink: 0 }}>
+          <AddressBookLink address={address}>{addressLabel}</AddressBookLink>
+        </span>
       )}
       <Address
         value={address}
         chain={chain}
+        book
         style={{
           color: addressLabel ? 'var(--accent-dim)' : 'var(--accent)',
           fontSize: addressLabel ? '0.66rem' : '0.73rem',
@@ -1568,7 +1579,7 @@ function HistoryRow({ evt }: { evt: HistoryEvent }) {
               {walletName && (
                 <span style={{ color: 'var(--accent)', fontWeight: 600, marginRight: '0.2rem' }}>{walletName}</span>
               )}
-              <Address value={myWalletAddr} chain={evt.chain} style={{ color: 'var(--accent)' }} copyStyle={COPY_ICON} />
+              <Address value={myWalletAddr} chain={evt.chain} book style={{ color: 'var(--accent)' }} copyStyle={COPY_ICON} />
             </span>
           )}
           {counterparty && (

@@ -12,6 +12,8 @@ import { getPoisonWarning } from '@/i18n/components/poisonWarning';
 import { getQuarantine } from '@/i18n/components/quarantine';
 import QuarantinePromptHost from '@/components/poisoning/QuarantinePromptHost';
 import '@/components/poisoning/quarantine.css';
+import '@/components/ui/addressBookLink.css';
+import { getAddressBookLink } from '@/i18n/components/addressBookLink';
 
 const lang = getLang(Astro.request);
 const t = getTransactions(lang);
@@ -191,11 +193,14 @@ const walletPayload = JSON.stringify(wallets);
 		poisonTagQuarantined: pw.tagQuarantined,
 		toQuarantineBtn: q.toQuarantineBtn,
 		toQuarantineTitle: q.toQuarantineTitle,
+		openInBook: getAddressBookLink(lang).open,
 	} }}>window.__txI18n = i18n;</script>
 
 	<script>
 		// The untyped inline module below cannot import, so it reads the shared address shortener here.
 		import { shortenAddress } from '@/lib/addressDisplay';
+		import { addressBookHref } from '@/lib/addressLabels/addressLink';
+		(window as unknown as { __addressBookHref: typeof addressBookHref }).__addressBookHref = addressBookHref;
 		(window as unknown as { __shortenAddress: typeof shortenAddress }).__shortenAddress = shortenAddress;
 		// The same goes for comparing two addresses and for the quarantine prompt.
 		import { sameAddressKey } from '@/lib/addressPoisoning';
@@ -367,6 +372,8 @@ const walletPayload = JSON.stringify(wallets);
           </td>
         `;
 				const cells = tr.querySelectorAll('td');
+				linkToBook(cells[2], tx.from_address || tx.from);
+				linkToBook(cells[3], tx.to_address || tx.to);
 				markPoison(cells[2], tx.from_poison);
 				markPoison(cells[3], tx.to_poison);
 				offerQuarantine(cells[2], tx.from_address || tx.from, tx.from_poison);
@@ -453,6 +460,19 @@ const walletPayload = JSON.stringify(wallets);
 			if (red) cell.classList.add('poison-cell--red');
 			if (skull) cell.classList.add('poison-cell--skull');
 			cell.appendChild(tag);
+		}
+
+		// The address in a cell opens its entry in the Address Book (src/lib/addressLabels/addressLink.ts).
+		function linkToBook(cell, address) {
+			const code = cell?.querySelector('code');
+			const href = window.__addressBookHref?.(address);
+			if (!code || !href) return;
+			const link = document.createElement('a');
+			link.className = 'abl';
+			link.href = href;
+			link.title = `${address}\n${_s('openInBook')}`;
+			link.textContent = code.textContent;
+			code.replaceChildren(link);
 		}
 
 		// "To quarantine" under an address: not on one of the user's own wallets, nor on one already

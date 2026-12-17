@@ -852,6 +852,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          Las direcciones de otras páginas también llevan aquí. Haz clic en una en tus Transacciones, en el detalle de una transacción en la página de contabilidad (Bookkeeping), en las tarjetas de tus billeteras o al buscar una dirección en Research, y se abre su ventana, donde puedes ponerle nombre. En Bookkeeping, la flecha pequeña junto a una dirección sigue llevando al explorador de bloques. Una dirección de la Zona de peligro se abre allí, con el aviso y sin código QR.
+        </p>
+
+        <p>
           Almstins encuentra la dirección de un exchange cuando tu billetera y el archivo del exchange incluyen la misma transacción. Cuando solo coinciden la moneda, la cantidad y la hora, pregunta <em>¿Es esta tu dirección de Coinbase?</em> y no guarda nada hasta que digas que sí. Todo sale de tus propios registros. Almstins nunca averigua quién está detrás de una dirección; los nombres son los que tú pones. Si tu historial tiene más de 20.000 filas, las direcciones guardadas aparecen sin fechas, cantidades ni conexiones, y la página lo dice.
         </p>
 
@@ -1153,7 +1157,7 @@ export const items: FaqItem[] = [
     id: "faq-wallet-warnings",
     q: "¿Por qué una de mis billeteras dice que no envíe monedas todavía?",
     a: `<p>
-          Porque Almstins encontró un riesgo de seguridad en esa billetera, y las monedas que envíes ahí podrían perderse. El aviso dice cuál es el riesgo y qué hacer. Aparece en la tarjeta de la billetera y en su ventana de la libreta de direcciones, encima de la dirección. Con la sesión iniciada, también lo ves en el verificador de wallets y sitios cuando revisas una de tus propias billeteras. Si la billetera tiene monedas ahora, el aviso está además arriba en tu Vault, con el monto, hasta que el riesgo desaparezca.
+          Porque Almstins encontró un riesgo de seguridad en esa billetera, y las monedas que envíes ahí podrían perderse. El aviso dice cuál es el riesgo y qué hacer. Aparece en la tarjeta de la billetera y en su ventana del Address Book, encima de la dirección. Con la sesión iniciada, también lo ves en el verificador de wallets y sitios cuando revisas una de tus propias billeteras. Si la billetera tiene monedas ahora, el aviso está además arriba en tu Vault, con el monto, hasta que el riesgo desaparezca.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Rojo: corrígelo primero</h2>
@@ -1163,7 +1167,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Mientras una billetera tenga un aviso rojo, su código QR y el botón Copiar quedan ocultos en la libreta de direcciones hasta que pulses <strong>Mostrar de todos modos</strong>.
+          Mientras una billetera tenga un aviso rojo, su código QR y el botón Copiar quedan ocultos en el Address Book hasta que pulses <strong>Mostrar de todos modos</strong>.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Ámbar: corrígelo cuando te convenga</h2>
