@@ -1,5 +1,5 @@
 /**
- * An exchange or an imported account: a full-width row with its last record and connections, then
+ * An exchange or an imported account: a card with its last record and connections, then
  * each address that belongs to the exchange in a red border, and any address Almstins thinks may be
  * the exchange's, for the user to confirm. No address here has a QR icon: coins sent to an
  * exchange's address are the exchange's to credit, and the right address is the one it shows now.
@@ -93,7 +93,7 @@ export function ExchangeRow({ group, known, onOpen, onAdd, onNotMine, save }: {
 	return (
 		<li className="ab-exchange">
 			<div className="ab-exchange__head">
-				<h4 className="ab-exchange__name">{group.name}</h4>
+				<h3 className="ab-exchange__name">{group.name}</h3>
 				{a && known && (
 					<p className="ab-facts">
 						{a.count === 0 ? t.noRecords : <>{a.lastAt && <>{t.lastRecord(formatDate(a.lastAt, lang, { timeZone: 'UTC' }))} · </>}{t.records(a.count)}</>}

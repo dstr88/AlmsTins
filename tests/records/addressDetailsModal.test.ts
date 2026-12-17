@@ -14,7 +14,7 @@ import * as copy from '../../src/i18n/components/addressLabels';
  *   - It calls /api/verify/lookup and /api/address-history and nothing else (changes go through the
  *     handlers it is given); the QR encodes the bare address and comes first, only for an address
  *     coins are meant for.
- *   - A card opens it from its name, its address and its QR icon.
+ *   - A card opens it from its name, its address and its QR button.
  *   - /dashboard/transactions honors ?wallet= only for one of the tenant's own wallets.
  *
  * React and Astro cannot run hermetically here, so this pins the source.
@@ -166,11 +166,11 @@ describe('the modal', () => {
 });
 
 describe('what opens the window', () => {
-	it('the name, the address and the QR icon of a card, each a button named for the entry', () => {
+	it('the name, the address and the QR button of a card, each a button named for the entry', () => {
 		expect(page).toMatch(/import \{ AddressDetailsModal \} from '\.\/AddressDetailsModal'/);
 		expect(card.match(/onClick=\{\(\) => onOpen\(entry\)\}/g)).toHaveLength(3);
 		expect(card).toMatch(/aria-label=\{t\.openEntry\(name\)\}/);
-		expect(card).toMatch(/aria-label=\{t\.showQr\(name\)\}/);
+		expect(read('src/components/dashboard/addressBook/Pills.tsx')).toMatch(/aria-label=\{t\.showQr\(name\)\}/);
 	});
 
 	it('a link from another screen, from the part of the web address after the #', () => {

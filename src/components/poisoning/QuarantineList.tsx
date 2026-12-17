@@ -1,7 +1,8 @@
 /**
  * A quarantine list (src/lib/quarantine.ts), used in a wallet's Quarantine modal and on the
- * account-wide Quarantine page. Each row shows the address (no copy button: this is the list not
- * to copy from), the reason, when it first appeared and what it sent. "Release to address book"
+ * account-wide Quarantine page. Look-alikes come first, two columns on a wide screen. Each
+ * row shows the address with the characters a look-alike copied in red (no copy button: this is the
+ * list not to copy from), the reason, when it first appeared and what it sent. "Release to address book"
  * opens "Are you sure?" first: a look-alike is stacked against the saved address with the
  * differing characters highlighted, a name is required (decision 5; the one it had is filled in),
  * and "Keep it in quarantine" is focused. An address the user quarantined also shows the reason and
@@ -15,8 +16,8 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { getQuarantine } from '@/i18n/components/quarantine';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
 import { differingPositions } from '@/lib/addressPoisoning';
-import type { QuarantineEntry } from '@/lib/quarantineEntry';
-import { DiffLine } from './LookalikePrompt';
+import { mostDangerousFirst, type QuarantineEntry } from '@/lib/quarantineEntry';
+import { CopiedLine, DiffLine } from './LookalikePrompt';
 import { emitQuarantine, emitReleased } from './quarantineEvents';
 import { metaOf, reasonOf } from './quarantineText';
 import './poisonWarning.css';
@@ -127,11 +128,13 @@ export function QuarantineList({
 
 	return (
 		<ul className="q-list">
-			{entries.map((e) => {
+			{mostDangerousFirst(entries).map((e) => {
 				const tone = e.byUser ? ' q-row--skull' : e.signal === 'dust-only' ? '' : ' q-row--red';
 				return (
 					<li key={e.address} className={`q-row${tone}`}>
-						<code className="q-row__address">{e.address}</code>
+						{e.imitates
+							? <CopiedLine value={e.address} original={e.imitates.address} caption={t.copiedFrom(e.imitates.label)} />
+							: <code className="q-row__address">{e.address}</code>}
 						<span className="q-row__reason">{e.byUser ? '☠ ' : '⚠ '}{reasonOf(t, e)}</span>
 						{e.saved && (
 							<span className="q-row__detail">

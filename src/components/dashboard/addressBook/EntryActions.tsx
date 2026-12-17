@@ -1,7 +1,7 @@
 /**
  * What can be done with an address, in its window: name it or edit its name and notes, mark it
  * "Do not send", move it to quarantine, or remove it from the book. One of the user's own tracked
- * wallets is renamed and removed on its own card further up the page.
+ * wallets is renamed and removed in its Details window (WalletDetails.tsx).
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -21,6 +21,8 @@ export interface EntryHandlers {
 	setDoNotSend: (label: AddressLabel, on: boolean) => Promise<boolean>;
 	remove: (label: AddressLabel) => Promise<boolean>;
 	askQuarantine: (entry: DirectoryEntry) => void;
+	/** Opens the Details of one of the user's own wallets. */
+	openWallet: (walletId: string) => void;
 }
 
 function EntryEditor({ entry, save, onDone }: { entry: DirectoryEntry; save: EntryHandlers['save']; onDone: () => void }) {
@@ -108,7 +110,7 @@ export function EntryActions({ entry, handlers, startEditing, onRemoved }: {
 	const removable = label && (label.source === 'user' || label.source === SOURCE_RELEASED);
 	return (
 		<div className="ab-window__actions">
-			{entry.walletId && <p className="ab-facts">{t.ownOnPage} <a className="ab-inline-link" href={`#wallet-${entry.walletId}`} onClick={onRemoved}>{t.openCard}</a></p>}
+			{entry.walletId && <p className="ab-facts">{t.ownOnPage} <button type="button" className="ab-inline-link" onClick={() => handlers.openWallet(entry.walletId!)}>{t.openDetails}</button></p>}
 			<div className="ab-actions">
 				{!entry.walletId && (
 					<button type="button" className="ab-btn ab-btn--accent" onClick={() => setEditing(true)}>{label ? t.editBtn : t.addName}</button>

@@ -1,3 +1,4 @@
+import { NETWORK_NAME } from '../../src/lib/walletNetwork';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -82,8 +83,8 @@ describe('the address book uses the shared recognizer', () => {
 	});
 
 	it('every recognized network has a name on its badge', () => {
-		const card = read('components/dashboard/addressBook/EntryCard.tsx');
-		for (const key of ['evm', 'btc', 'ltc', 'sol', 'sui', 'trx']) expect(card).toContain(`${key}: '`);
+		for (const key of ['evm', 'btc', 'ltc', 'sol', 'sui', 'trx', 'xpr'] as const) expect(NETWORK_NAME[key], key).toBeTruthy();
+		for (const f of ['EntryCard', 'WalletCard', 'WalletDetails']) expect(read(`components/dashboard/addressBook/${f}.tsx`), f).toContain('NETWORK_NAME[');
 	});
 });
 

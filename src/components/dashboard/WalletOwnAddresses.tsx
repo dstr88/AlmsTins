@@ -1,5 +1,5 @@
 /**
- * The Other addresses section on a Bitcoin or Litecoin wallet card (Wallets page). "Find my other
+ * The Other addresses section in a Bitcoin or Litecoin wallet's Details (Addresses page). "Find my other
  * addresses" reads the transactions the wallet signed through GET /api/wallets/[id]/own-addresses
  * (public chain data by address, no wallet connection) and lists what the two rules found in the
  * shared Modal, with a "How it works" tab beside it. Nothing is added without a click: each row

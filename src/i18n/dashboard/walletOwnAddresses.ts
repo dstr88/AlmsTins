@@ -1,5 +1,5 @@
-// "Find my other addresses" on the Wallets page (EN · ES · FR): the Other addresses section on each
-// Bitcoin or Litecoin wallet card, its list in the shared Modal, the "How it works" tab, the popup
+// "Find my other addresses" on the Addresses page (EN · ES · FR): the Other addresses section in each
+// Bitcoin or Litecoin wallet's Details, its list in the shared Modal, the "How it works" tab, the popup
 // at the plan's tin limit, and the Vault's notice (src/components/dashboard/WalletOwnAddresses.tsx,
 // src/components/dashboard/OwnAddressNotice.tsx).
 //

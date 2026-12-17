@@ -9,7 +9,7 @@
 import React, { useEffect, useRef } from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getPoisonWarning } from '@/i18n/components/poisonWarning';
-import { differingPositions } from '@/lib/addressPoisoning';
+import { copiedPositions, differingPositions } from '@/lib/addressPoisoning';
 import './poisonWarning.css';
 
 export interface LookalikeMatch {
@@ -29,6 +29,22 @@ export function DiffLine({ value, marks }: { value: string; marks: Set<number> }
 				),
 			)}
 		</code>
+	);
+}
+
+/**
+ * A look-alike's address with the characters it copied in red, and a line saying so. Used wherever
+ * one is listed. The prompts that compare two addresses mark the opposite, what differs (DiffLine).
+ */
+export function CopiedLine({ value, original, caption }: { value: string; original: string; caption: string }) {
+	const copied = copiedPositions(value, original);
+	return (
+		<>
+			<code className="addr-copied">
+				{[...value].map((ch, i) => (copied.has(i) ? <b key={i}>{ch}</b> : <React.Fragment key={i}>{ch}</React.Fragment>))}
+			</code>
+			{copied.size > 0 && <span className="addr-copied__caption">{caption}</span>}
+		</>
 	);
 }
 

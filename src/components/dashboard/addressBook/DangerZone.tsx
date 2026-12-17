@@ -1,6 +1,6 @@
 /**
  * The Danger zone: addresses the user should not send to. Look-alikes of saved addresses, shown in
- * full with the characters that differ in red; addresses the user quarantined; and addresses they
+ * full with the characters they copied in red; addresses the user quarantined; and addresses they
  * marked "Do not send". No QR icon, no copy button and no "Add a name" here: the way out is the
  * Quarantine page, which asks first. Addresses that only ever sent tiny amounts stay there too.
  */
@@ -10,9 +10,8 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressBook } from '@/i18n/components/addressBook';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
 import { getQuarantine } from '@/i18n/components/quarantine';
-import { DiffLine } from '@/components/poisoning/LookalikePrompt';
+import { CopiedLine } from '@/components/poisoning/LookalikePrompt';
 import { metaOf, reasonOf } from '@/components/poisoning/quarantineText';
-import { differingPositions } from '@/lib/addressPoisoning';
 import type { DirectoryEntry } from '@/lib/addressLabels/directory';
 import { EntryFacts, entryName, type OpenEntry } from './EntryCard';
 
@@ -30,7 +29,7 @@ function DangerRow({ entry, onOpen }: { entry: DirectoryEntry; onOpen: OpenEntry
 				{(entry.label?.do_not_send || q?.saved?.doNotSend) && <span className="dns-pill">⛔ {dT.pill}</span>}
 			</div>
 			{q?.imitates ? (
-				<DiffLine value={entry.address} marks={differingPositions(entry.address, q.imitates.address)} />
+				<CopiedLine value={entry.address} original={q.imitates.address} caption={qT.copiedFrom(q.imitates.label)} />
 			) : (
 				<code className="ab-danger__address">{entry.address}</code>
 			)}
@@ -60,7 +59,7 @@ export function DangerZone({ entries, dustCount, quarantined, onOpen }: {
 	if (entries.length === 0) return link || null;
 	return (
 		<section className="ab-danger" aria-labelledby="ab-danger-title">
-			<h3 id="ab-danger-title" className="ab-danger__title"><span aria-hidden="true">⚠ </span>{t.dangerHeading}</h3>
+			<h2 id="ab-danger-title" className="ab-danger__title"><span aria-hidden="true">⚠ </span>{t.dangerHeading}</h2>
 			<p className="ab-section__intro">{t.dangerIntro}</p>
 			<ul className="ab-danger__list">{entries.map((e) => <DangerRow key={e.id} entry={e} onOpen={onOpen} />)}</ul>
 			{link}

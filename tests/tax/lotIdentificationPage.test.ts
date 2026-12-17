@@ -57,8 +57,10 @@ describe('the page and the prompt', () => {
 	it('every wallet and account row can carry the persistent button, and it hides only when decided', () => {
 		expect(read('src/components/ExchangeAccountCard.astro')).toMatch(/data-li-key=\{`cex:\$\{source\}:\$\{accountId\}`\}/);
 		expect(read('src/components/ExchangeAccountCard.astro')).toContain('data-li-link');
-		expect(read('src/components/dashboard/WalletOverview.tsx')).toContain('data-li-address={wallet.address}');
-		expect(read('src/components/dashboard/WalletOverview.tsx')).toContain('data-li-link');
+		// A wallet carries it on its card and in its Details window.
+		expect(read('src/components/dashboard/addressBook/WalletCard.tsx')).toMatch(/data-li-address=\{entry\.walletId \? entry\.address : undefined\}/);
+		expect(read('src/components/dashboard/addressBook/WalletDetails.tsx')).toContain('data-li-address={wallet.address}');
+		for (const f of ['WalletCard', 'WalletDetails']) expect(read(`src/components/dashboard/addressBook/${f}.tsx`)).toContain('data-li-link');
 		const prompt = read(PROMPT);
 		expect(prompt).toMatch(/group && group\.undecided/);
 		// no timer hides the button

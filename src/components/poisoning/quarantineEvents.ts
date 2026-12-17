@@ -1,7 +1,6 @@
 /**
- * The Addresses page has two islands, the wallet cards (WalletOverview) and the address book
- * (AddressLabels), and quarantine actions happen in both. They keep each other in step with two
- * window events instead of a page reload.
+ * Quarantine actions happen in a wallet's Details and in the address book, both on the Addresses
+ * page. They keep each other in step with two window events instead of a page reload.
  *
  * The Transactions page draws its rows in a plain script, so two more events go between that script
  * and the shared prompt (QuarantinePromptHost): asking for it, and the address that then moved.

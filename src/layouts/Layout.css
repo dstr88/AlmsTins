@@ -360,6 +360,9 @@ main {
 	gap: 0.5rem;
 }
 
+/* They float above everything, so on a phone they would cover a window's own buttons. */
+body:has([data-modal]) .chrome-pills { visibility: hidden; }
+
 /* ── Help pill ─────────────────────────────────────────────────────────── */
 .help-pill {
 	display: inline-flex;

@@ -7,7 +7,6 @@
 import type { Lang } from '@/lib/i18n/locale';
 
 export interface AddressBookLocale {
-	eyebrow: string;
 	heading: string;
 	description: string;
 	searchLabel: string;
@@ -18,9 +17,14 @@ export interface AddressBookLocale {
 	historyTooLarge: string;
 	historyFailed: string;
 
-	walletsHeading: string;
-	walletsIntro: string;
-	walletsEmpty: string;
+	/** The user's own wallets. Never called safe. */
+	yoursHeading: string;
+	yoursIntro: string;
+	yoursEmpty: string;
+	addWallet: string;
+	namedHeading: string;
+	namedIntro: string;
+	namedEmpty: string;
 	unnamedHeading: string;
 	unnamedIntro: string;
 	unnamedLeftOut: (n: number) => string;
@@ -30,6 +34,10 @@ export interface AddressBookLocale {
 	appsIntro: string;
 	dangerHeading: string;
 	dangerIntro: string;
+
+	/** On a wallet with a red security warning, in place of Copy and QR. */
+	readWarning: string;
+	qr: string;
 
 	yours: string;
 	noName: string;
@@ -74,7 +82,9 @@ export interface AddressBookLocale {
 
 	// The window
 	ownOnPage: string;
-	openCard: string;
+	openDetails: string;
+	walletDetails: string;
+	qrAndAddress: string;
 	contractWarning: string;
 	exchangeNoQr: string;
 	dangerNoQr: string;
@@ -89,9 +99,8 @@ export interface AddressBookLocale {
 }
 
 const en: AddressBookLocale = {
-	eyebrow: 'Addresses',
-	heading: 'Address book',
-	description: 'Every address in your history, with the ones you use most at the top. Give an address a name here and the name shows everywhere else in Almstins. Your names stay in your account.',
+	heading: 'Addresses',
+	description: 'Your wallets, the exchanges you use and everyone you have dealt with. A name you give an address here shows everywhere else in Almstins.',
 	searchLabel: 'Search your address book',
 	searchPlaceholder: 'Search by name, address or note',
 	searchEmpty: 'Nothing in your address book matches that.',
@@ -99,9 +108,13 @@ const en: AddressBookLocale = {
 	historyTooLarge: 'Your history is too long to read in one go, so the addresses you saved are listed without dates, transfer counts or connections, and addresses you haven’t named are left out.',
 	historyFailed: 'Your history couldn’t be read right now, so dates, transfer counts and connections are missing. Reload the page to try again.',
 
-	walletsHeading: 'Wallets',
-	walletsIntro: 'Your own wallets and the addresses you named.',
-	walletsEmpty: 'No wallets or named addresses yet.',
+	yoursHeading: 'Your wallets',
+	yoursIntro: 'Your own wallets, the most used first. Details has each one’s approvals, history and settings.',
+	yoursEmpty: 'No wallets yet. Add your first one.',
+	addWallet: 'Add a wallet',
+	namedHeading: 'People and wallets you’ve named',
+	namedIntro: 'The people, businesses and other wallets you gave a name to.',
+	namedEmpty: 'Nobody named yet. Add an address and give it a name.',
 	unnamedHeading: 'Not named yet',
 	unnamedIntro: 'Addresses you sent to or were paid from. Name the ones you know.',
 	unnamedLeftOut: (n) => `${n} more addresses you used less often are not listed here. You can still name one from its transaction.`,
@@ -111,6 +124,9 @@ const en: AddressBookLocale = {
 	appsIntro: 'Not for sending coins to directly. Use the app itself.',
 	dangerHeading: 'Danger zone: do not send here',
 	dangerIntro: 'Addresses made to look like ones you saved, addresses you quarantined, and addresses you marked Do not send.',
+
+	readWarning: 'Read the warning in Details before you send anything here.',
+	qr: 'QR',
 
 	yours: 'Yours',
 	noName: 'No name',
@@ -152,7 +168,9 @@ const en: AddressBookLocale = {
 	details: 'Details',
 
 	ownOnPage: 'This is one of your own wallets.',
-	openCard: 'Go to its card to rename or remove it',
+	openDetails: 'Open its Details to rename or remove it',
+	walletDetails: 'Wallet details',
+	qrAndAddress: 'QR code and full address',
 	contractWarning: 'This is an app or a contract. Coins sent straight to it can be lost, so use the app itself.',
 	exchangeNoQr: 'No QR code is shown for an address that belongs to an exchange.',
 	dangerNoQr: 'No QR code or copy button is shown for an address in the Danger zone or in quarantine.',
@@ -167,9 +185,8 @@ const en: AddressBookLocale = {
 };
 
 const es: AddressBookLocale = {
-	eyebrow: 'Direcciones',
-	heading: 'Address Book',
-	description: 'Todas las direcciones de tu historial, con las que más usas arriba. Ponle nombre a una dirección aquí y el nombre aparece en el resto de Almstins. Tus nombres se quedan en tu cuenta.',
+	heading: 'Direcciones',
+	description: 'Tus billeteras, los exchanges que usas y todos con quienes has tratado. El nombre que le pongas aquí a una dirección aparece en el resto de Almstins.',
 	searchLabel: 'Buscar en tu Address Book',
 	searchPlaceholder: 'Busca por nombre, dirección o nota',
 	searchEmpty: 'Nada en tu Address Book coincide con eso.',
@@ -177,9 +194,13 @@ const es: AddressBookLocale = {
 	historyTooLarge: 'Tu historial es demasiado largo para leerlo de una vez, así que las direcciones que guardaste aparecen sin fechas, número de transferencias ni conexiones, y no se muestran las que no tienen nombre.',
 	historyFailed: 'No se pudo leer tu historial ahora, así que faltan las fechas, el número de transferencias y las conexiones. Recarga la página para intentarlo de nuevo.',
 
-	walletsHeading: 'Billeteras',
-	walletsIntro: 'Tus propias billeteras y las direcciones a las que pusiste nombre.',
-	walletsEmpty: 'Aún no hay billeteras ni direcciones con nombre.',
+	yoursHeading: 'Tus billeteras',
+	yoursIntro: 'Tus propias billeteras, las más usadas primero. En Detalles están las aprobaciones, el historial y los ajustes de cada una.',
+	yoursEmpty: 'Aún no hay billeteras. Añade la primera.',
+	addWallet: 'Añadir una billetera',
+	namedHeading: 'Personas y billeteras con nombre',
+	namedIntro: 'Las personas, los negocios y las demás billeteras a las que pusiste nombre.',
+	namedEmpty: 'Aún no hay nadie con nombre. Añade una dirección y ponle nombre.',
 	unnamedHeading: 'Sin nombre todavía',
 	unnamedIntro: 'Direcciones a las que enviaste o que te pagaron. Ponles nombre a las que conozcas.',
 	unnamedLeftOut: (n) => `Hay ${n} direcciones más que usaste menos y no aparecen aquí. Puedes ponerles nombre desde su transacción.`,
@@ -189,6 +210,9 @@ const es: AddressBookLocale = {
 	appsIntro: 'No son para enviarles monedas directamente. Usa la propia aplicación.',
 	dangerHeading: 'Zona de peligro: no envíes aquí',
 	dangerIntro: 'Direcciones hechas para parecerse a las que guardaste, las que pusiste en cuarentena y las que marcaste No enviar.',
+
+	readWarning: 'Lee la advertencia en Detalles antes de enviar algo aquí.',
+	qr: 'QR',
 
 	yours: 'Tuya',
 	noName: 'Sin nombre',
@@ -230,7 +254,9 @@ const es: AddressBookLocale = {
 	details: 'Detalles',
 
 	ownOnPage: 'Esta es una de tus propias billeteras.',
-	openCard: 'Ir a su tarjeta para cambiarle el nombre o eliminarla',
+	openDetails: 'Abre sus Detalles para cambiarle el nombre o eliminarla',
+	walletDetails: 'Detalles de la billetera',
+	qrAndAddress: 'Código QR y dirección completa',
 	contractWarning: 'Es una aplicación o un contrato. Lo que se envía directamente puede perderse, así que usa la propia aplicación.',
 	exchangeNoQr: 'No se muestra código QR para una dirección que pertenece a un exchange.',
 	dangerNoQr: 'No se muestra código QR ni botón de copiar para una dirección en la Zona de peligro o en cuarentena.',
@@ -245,9 +271,8 @@ const es: AddressBookLocale = {
 };
 
 const fr: AddressBookLocale = {
-	eyebrow: 'Adresses',
-	heading: 'Address Book',
-	description: 'Toutes les adresses de votre historique, les plus utilisées en haut. Donnez un nom à une adresse ici et ce nom apparaît partout ailleurs dans Almstins. Vos noms restent dans votre compte.',
+	heading: 'Adresses',
+	description: 'Vos portefeuilles, les exchanges que vous utilisez et tous ceux avec qui vous avez traité. Le nom que vous donnez ici à une adresse apparaît partout ailleurs dans Almstins.',
 	searchLabel: 'Rechercher dans votre Address Book',
 	searchPlaceholder: 'Rechercher par nom, adresse ou note',
 	searchEmpty: 'Rien dans votre Address Book ne correspond.',
@@ -255,9 +280,13 @@ const fr: AddressBookLocale = {
 	historyTooLarge: 'Votre historique est trop long pour être lu en une fois. Les adresses enregistrées sont donc listées sans dates, nombre de transferts ni liens, et les adresses sans nom n’apparaissent pas.',
 	historyFailed: 'Votre historique n’a pas pu être lu pour le moment : les dates, le nombre de transferts et les liens manquent. Rechargez la page pour réessayer.',
 
-	walletsHeading: 'Portefeuilles',
-	walletsIntro: 'Vos propres portefeuilles et les adresses que vous avez nommées.',
-	walletsEmpty: 'Aucun portefeuille ni adresse nommée pour le moment.',
+	yoursHeading: 'Vos portefeuilles',
+	yoursIntro: 'Vos propres portefeuilles, les plus utilisés en premier. Détails réunit les autorisations, l’historique et les réglages de chacun.',
+	yoursEmpty: 'Aucun portefeuille pour le moment. Ajoutez le premier.',
+	addWallet: 'Ajouter un portefeuille',
+	namedHeading: 'Personnes et portefeuilles nommés',
+	namedIntro: 'Les personnes, les entreprises et les autres portefeuilles que vous avez nommés.',
+	namedEmpty: 'Personne n’est encore nommé. Ajoutez une adresse et donnez-lui un nom.',
 	unnamedHeading: 'Pas encore nommées',
 	unnamedIntro: 'Des adresses que vous avez payées ou qui vous ont payé. Nommez celles que vous connaissez.',
 	unnamedLeftOut: (n) => `${n} autres adresses, moins utilisées, ne sont pas listées ici. Vous pouvez les nommer depuis leur transaction.`,
@@ -267,6 +296,9 @@ const fr: AddressBookLocale = {
 	appsIntro: 'N’y envoyez pas de cryptos directement. Passez par l’application elle-même.',
 	dangerHeading: 'Zone de danger : n’envoyez rien ici',
 	dangerIntro: 'Des adresses faites pour ressembler à celles que vous avez enregistrées, celles que vous avez mises en quarantaine et celles que vous avez marquées Ne pas envoyer.',
+
+	readWarning: 'Lisez l’avertissement dans Détails avant d’envoyer quoi que ce soit ici.',
+	qr: 'QR',
 
 	yours: 'À vous',
 	noName: 'Sans nom',
@@ -308,7 +340,9 @@ const fr: AddressBookLocale = {
 	details: 'Détails',
 
 	ownOnPage: 'C’est l’un de vos propres portefeuilles.',
-	openCard: 'Aller à sa carte pour le renommer ou le supprimer',
+	openDetails: 'Ouvrez ses Détails pour le renommer ou le supprimer',
+	walletDetails: 'Détails du portefeuille',
+	qrAndAddress: 'Code QR et adresse complète',
 	contractWarning: 'C’est une application ou un contrat. Ce qui y est envoyé directement peut être perdu : passez par l’application elle-même.',
 	exchangeNoQr: 'Aucun code QR n’est affiché pour une adresse qui appartient à un exchange.',
 	dangerNoQr: 'Aucun code QR ni bouton de copie n’est affiché pour une adresse de la Zone de danger ou en quarantaine.',

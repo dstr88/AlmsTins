@@ -116,8 +116,8 @@ describe('wiring', () => {
 		expect(read('src/pages/year-summary.astro')).toMatch(/id="year-grade"/);
 	});
 
-	it('every wallet card shows its read line', () => {
-		expect(read('src/components/dashboard/WalletOverview.tsx')).toMatch(/<WalletReadProgress walletId=\{wallet\.id\} \/>/);
+	it('every wallet\'s Details shows its read line', () => {
+		expect(read('src/components/dashboard/addressBook/WalletDetails.tsx')).toMatch(/<WalletReadProgress walletId=\{wallet\.id\} \/>/);
 	});
 
 	it('the syncs that stop part way say how far they read', () => {

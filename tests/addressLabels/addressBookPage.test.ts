@@ -3,6 +3,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getAddressBook } from '../../src/i18n/components/addressBook';
 import { EMPTY_DIRECTORY, type AddressLabel, type DirectoryData } from '../../src/lib/addressLabels/directory';
+import type { WalletRiskView } from '../../src/lib/walletRisks/rules';
 import type { QuarantineEntry } from '../../src/lib/quarantineEntry';
 
 /**
@@ -38,13 +39,22 @@ const directory: DirectoryData = {
 };
 const quarantine: QuarantineEntry[] = [
 	{ address: FAKE, signal: 'lookalike', imitates: { address: FRIEND, label: 'Sam' }, byUser: false, firstAt: null, transfers: 1, usdIn: 0, wallets: [] },
+	{ address: addr('6'), signal: 'dust-only', imitates: null, byUser: true, firstAt: null, transfers: 99, usdIn: 0, wallets: [] },
 	{ address: addr('9'), signal: 'dust-only', imitates: null, byUser: false, firstAt: null, transfers: 1, usdIn: 0, wallets: [] },
+];
+
+const wallets = [
+	{ id: 'w1', address: addr('1'), label: 'Main wallet' },
+	{ id: 'w2', address: addr('2'), label: 'Old wallet' },
+];
+const risks: WalletRiskView[] = [
+	{ walletId: 'w2', address: addr('2'), label: 'Old wallet', risks: [{ key: 'browser', level: 'red', code: 'browser' }], browser: null, checkedAt: null, unfinished: [], fundsUsd: null, hasFunds: false },
 ];
 
 let html = '';
 beforeAll(async () => {
 	const { AddressLabels } = await import('../../src/components/dashboard/AddressLabels');
-	html = renderToStaticMarkup(React.createElement(AddressLabels, { labels, quarantine, directory }));
+	html = renderToStaticMarkup(React.createElement(AddressLabels, { labels, wallets, quarantine, directory, risks, download: React.createElement('p', null, 'DOWNLOAD') }));
 });
 
 const part = (from: string, to?: string) => {
@@ -54,27 +64,64 @@ const part = (from: string, to?: string) => {
 };
 
 describe('the page', () => {
-	it('has the sections in order: wallets, not named yet, exchanges, apps, Danger zone', () => {
-		const at = ['id="ab-wallets"', 'id="ab-unnamed"', 'id="ab-exchanges"', 'id="ab-apps"', 'id="ab-danger-title"'].map((s) => html.indexOf(s));
+	it('your wallets, then exchanges, the named, the folded sections, and the Danger zone last', () => {
+		const at = ['id="ab-yours"', 'id="ab-exchanges"', 'id="ab-named"', 'id="ab-unnamed"', 'id="ab-why"', 'id="ab-apps"', 'DOWNLOAD', 'id="ab-danger-title"'].map((s) => html.indexOf(s));
 		expect(at.every((n) => n > -1)).toBe(true);
 		expect([...at].sort((a, b) => a - b)).toEqual(at);
+		expect(html.lastIndexOf('<section')).toBeLessThan(html.indexOf('id="ab-danger-title"'));
 	});
 
-	it('a QR icon on wallets and unnamed addresses, on nothing an exchange, an app or the Danger zone holds', () => {
-		expect(part('id="ab-wallets"', 'id="ab-unnamed"').match(/class="ab-qr"/g)).toHaveLength(2);
-		expect(part('id="ab-unnamed"', 'id="ab-exchanges"')).toContain('class="ab-qr"');
-		expect(part('id="ab-exchanges"')).not.toContain('class="ab-qr"');
+	it('addresses not named yet, why to name them, and apps start closed', () => {
+		expect(html.match(/<details class="ab-fold">/g)).toHaveLength(3);
+		expect(html).not.toMatch(/<details[^>]* open/);
+	});
+
+	it('only the user\'s own wallets are in Your wallets; the people they named have their own section', () => {
+		const yours = part('id="ab-yours"', 'id="ab-exchanges"');
+		expect(yours).toContain('Main wallet');
+		expect(yours).not.toContain('Open Sam');
+		const named = part('id="ab-named"', 'id="ab-unnamed"');
+		expect(named).toContain('Sam &lt;b&gt;');
+		expect(named).not.toContain('id="wallet-w1"');
+	});
+
+	it('a wallet has Copy, QR and Details; a warned one has only Details and says to read the warning', () => {
+		const yours = part('id="wallet-w1"', 'id="wallet-w2"');
+		expect(yours).toContain('ab-act--copy');
+		expect(yours).toContain('ab-act--qr');
+		expect(yours).toContain('Details: Main wallet');
+		const red = part('id="wallet-w2"', 'id="ab-exchanges"');
+		expect(red).toContain('Details: Old wallet');
+		expect(red).toContain('Read the warning in Details');
+		expect(red).not.toMatch(/ab-act--copy|ab-act--qr/);
+	});
+
+	it('Copy and QR only where coins are meant to go: nothing an exchange, an app or the Danger zone holds', () => {
+		const named = part('id="ab-named"', 'id="ab-unnamed"');
+		expect(named).toContain('ab-act--copy');
+		expect(named).toContain('ab-act--qr');
+		const unnamed = part('id="ab-unnamed"', 'id="ab-why"');
+		expect(unnamed).toContain('ab-act--qr');
+		expect(unnamed).not.toContain('ab-act--copy');
+		for (const held of [part('id="ab-exchanges"', 'id="ab-named"'), part('id="ab-apps"')]) expect(held).not.toMatch(/ab-act--copy|ab-act--qr/);
 	});
 
 	it('shows the last use, the transfers and the connections', () => {
-		const wallets = part('id="ab-wallets"', 'id="ab-unnamed"');
-		expect(wallets).toContain('Last used Dec 2, 2026');
-		expect(wallets).toContain('Sends to Sam &lt;b&gt;');
-		expect(wallets).toContain('You pay it from Main wallet');
+		const yours = part('id="ab-yours"', 'id="ab-exchanges"');
+		expect(yours).toContain('Last used Dec 2, 2026');
+		expect(yours).toContain('Sends to Sam &lt;b&gt;');
+		expect(part('id="ab-named"', 'id="ab-unnamed"')).toContain('You pay it from Main wallet');
+	});
+
+	it('a wallet added since the history was read is listed, and one deleted is gone', async () => {
+		const { AddressLabels } = await import('../../src/components/dashboard/AddressLabels');
+		const out = renderToStaticMarkup(React.createElement(AddressLabels, { labels, directory, wallets: [{ id: 'w9', address: addr('8'), label: 'New one' }] }));
+		expect(out).toContain('id="wallet-w9"');
+		expect(out).not.toContain('id="wallet-w1"');
 	});
 
 	it('an exchange\'s address is boxed, says whose it is, and warns when it only ever paid the user', () => {
-		const ex = part('id="ab-exchanges"', 'id="ab-apps"');
+		const ex = part('id="ab-exchanges"', 'id="ab-named"');
 		expect(ex).toContain('ab-exaddr');
 		expect(ex).toContain('Belongs to Coinbase, not you');
 		expect(ex).toContain('Never send here');
@@ -82,11 +129,16 @@ describe('the page', () => {
 		expect(ex).toContain(GUESS);
 	});
 
-	it('the Danger zone shows a look-alike in full, with its different characters marked and no copy button or name button', () => {
+	it('the Danger zone shows a look-alike in full, with the characters it copied marked and no copy button or name button', () => {
 		const danger = part('ab-danger-title');
 		expect(danger.replace(/<[^>]+>/g, '')).toContain(FAKE);
 		expect(danger).toContain('Looks like Sam, but is a different address');
+		// The network prefix and both ends match Sam's address; the middle doesn't.
+		expect(danger).toContain('<b>a</b><b>a</b><b>a</b><b>a</b>7');
+		expect(danger).toContain('In red: the characters that match Sam.');
 		expect(danger).not.toMatch(/Copy|Add a name/);
+		// The look-alike comes before a busier address the user quarantined.
+		expect(danger.replace(/<[^>]+>/g, '').indexOf(FAKE)).toBeLessThan(danger.replace(/<[^>]+>/g, '').indexOf(addr('6')));
 		expect(danger).toContain('1 address that only sent you tiny amounts is in Quarantine');
 		expect(html).not.toContain(addr('9'));
 	});

@@ -1,7 +1,7 @@
 /**
  * Quarantine (phase 4 of the poisoning-warnings plan; named by Donnie, Nov 17, 2026): addresses
  * the poisoning rules flagged, or that the user quarantined themselves, kept apart from the
- * address book. Found when looked for, never in the way: a quiet button on each wallet card opens
+ * address book. Found when looked for, never in the way: a quiet button in each wallet's Details opens
  * that wallet's list, and an account-wide page sits behind a quiet link under the address book.
  *
  * What is in it:

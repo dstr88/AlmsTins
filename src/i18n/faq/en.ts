@@ -90,7 +90,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Near the top, a bar shows how far Almstins has read your wallets. It reaches 100% only when every wallet has been read up to today; a wallet last synced six months ago shows as six months behind, with a Sync now button beside it. Items only you can decide, the ones in Needs Attention, are counted next to the bar and never lower it. Each card on the Wallets page shows the date its wallet was read through. Once a Bitcoin, Litecoin, Tron or XPR wallet is read to today, its card also checks that the history adds up to the balance on chain, or says how much is unaccounted for. On Tron, the network fee each send burned is read as its own record, so a Tron wallet's TRX adds up too, unless it received TRX from a smart contract or claimed staking rewards, which aren't read yet. TRX transfers worth less than a cent are treated as dust and stay out of Needs Attention. Under the bar, one small block per month shows where you have records: filled months have them, an amber month is an empty month inside your history, and months before your first record or still to come stay plain. Hover a month to see how many records it holds. A year that ends before your first record isn't counted as a gap. The page opens on last year if you have records in it, and on this year if you don't.
+          Near the top, a bar shows how far Almstins has read your wallets. It reaches 100% only when every wallet has been read up to today; a wallet last synced six months ago shows as six months behind, with a Sync now button beside it. Items only you can decide, the ones in Needs Attention, are counted next to the bar and never lower it. Each wallet's <strong>Details</strong> on the Addresses page shows the date it was read through. Once a Bitcoin, Litecoin, Tron or XPR wallet is read to today, its Details also check that the history adds up to the balance on chain, or say how much is unaccounted for. On Tron, the network fee each send burned is read as its own record, so a Tron wallet's TRX adds up too, unless it received TRX from a smart contract or claimed staking rewards, which aren't read yet. TRX transfers worth less than a cent are treated as dust and stay out of Needs Attention. Under the bar, one small block per month shows where you have records: filled months have them, an amber month is an empty month inside your history, and months before your first record or still to come stay plain. Hover a month to see how many records it holds. A year that ends before your first record isn't counted as a gap. The page opens on last year if you have records in it, and on this year if you don't.
         </p>`,
   },
   {
@@ -532,7 +532,7 @@ export const items: FaqItem[] = [
 
         <p>
           <strong>What Almstins updates on its own:</strong><br />
-          If you've used Almstins in the last 30 days, it reads the new transactions of each of those wallets about once a day, then brings your cost basis up to date. If you've been away longer, it reads them about once a week, and catches up when you come back: a line at the top of the Vault, Addresses and Bookkeeping pages shows how far it has got. Each wallet's card on the Addresses page shows the date it was read through. If a wallet couldn't be read, that date stays where it was and Almstins tries again a few hours later. Sui and Rootstock wallets, and transactions on Arbitrum, are not part of this. Exchange records still come from the files you upload.
+          If you've used Almstins in the last 30 days, it reads the new transactions of each of those wallets about once a day, then brings your cost basis up to date. If you've been away longer, it reads them about once a week, and catches up when you come back: a line at the top of the Vault, Addresses and Bookkeeping pages shows how far it has got. Each wallet's <strong>Details</strong> on the Addresses page shows the date it was read through. If a wallet couldn't be read, that date stays where it was and Almstins tries again a few hours later. Sui and Rootstock wallets, and transactions on Arbitrum, are not part of this. Exchange records still come from the files you upload.
         </p>`,
   },
   {
@@ -827,29 +827,34 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          The Address Book is on the <strong>Addresses</strong> page, below your wallet cards. It holds your own wallets and everyone you deal with: people, exchanges, apps and bridges. Naming an address there does not add it to your Vault.
+          The Address Book is the <strong>Addresses</strong> page. It holds your own wallets and everyone you deal with: people, exchanges, apps and bridges. Naming an address there does not add it to your Vault.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How the page is arranged</h2>
 
         <p>
-          Every address in your history is listed, the ones you use most at the top.
+          Every address in your history is listed, the ones you use most first in each section. From the top:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
-          <li><strong>Wallets:</strong> your own wallets, marked <em>Yours</em>, and the addresses you named. Each card shows when the address was last used, how many transfers you have with it, and which of your own wallets and named addresses it deals with.</li>
-          <li><strong>Not named yet:</strong> addresses you sent to or were paid from and never saved. Press <strong>Add a name</strong> on the ones you know.</li>
-          <li><strong>Exchanges and imported accounts:</strong> each exchange has a wide row, and any address that belongs to it sits underneath in a red border, because coins sent there are in the exchange's hands. An address that only ever paid you says <em>Never send here</em>. Exchanges change deposit addresses, so get the current one from the exchange before you send.</li>
-          <li><strong>Apps and contracts:</strong> not for sending coins to directly. Use the app itself.</li>
-          <li><strong>Danger zone:</strong> addresses made to look like ones you saved, addresses you quarantined, and addresses you marked Do not send. A look-alike is shown in full with its different characters in red.</li>
+          <li><strong>Your wallets:</strong> your own wallets, each with its name, its short address, when it was last used and three buttons: <strong>Copy</strong>, <strong>QR</strong> and <strong>Details</strong>. On a phone they come first, so you can copy an address or show its QR code right away. <strong>Add a wallet</strong> is at the top.</li>
+          <li><strong>Exchanges and imported accounts:</strong> beside your wallets on a computer, below them on a phone. Any address that belongs to an exchange sits under its name in a red border, because coins sent there are in the exchange's hands. An address that only ever paid you says <em>Never send here</em>. Exchanges change deposit addresses, so get the current one from the exchange before you send.</li>
+          <li><strong>People and wallets you've named:</strong> everyone else you gave a name to, with Copy and QR. Each card shows how many transfers you have with the address, and which of your own wallets and named addresses it deals with.</li>
+          <li><strong>Not named yet</strong> (closed until you open it): addresses you sent to or were paid from and never saved. Press <strong>Add a name</strong> on the ones you know, and they move up to the named ones.</li>
+          <li><strong>Apps and contracts</strong> (closed until you open it): not for sending coins to directly. Use the app itself.</li>
+          <li><strong>Danger zone:</strong> always last on the page, in a red border. Addresses made to look like ones you saved, addresses you quarantined, and addresses you marked Do not send. A look-alike is shown in full, with the characters it copied from the real address in red. Nothing here has Copy or a QR code.</li>
         </ul>
 
         <p>
-          Click a name, an address or the small QR icon to open its window. The QR code, the full address and <strong>Copy</strong> are at the top; below them you can change its name and notes, mark it Do not send, move it to quarantine or remove it. Addresses that belong to an exchange, apps and contracts, and everything in the Danger zone have no QR code.
+          <strong>Details</strong>, or a click on a wallet's name, opens everything about that wallet: whose account it is, any security warning, how far its history has been read, its approvals or its other addresses, its quarantine, and the buttons to rename or delete it. A wallet with a red security warning has only the Details button, so you read the warning before you copy the address.
         </p>
 
         <p>
-          Addresses on other pages lead here too. Click one in your Transactions, in the details of a transaction on the Bookkeeping page, on your wallet cards or in a Research address lookup, and its window opens, where you can give it a name. In Bookkeeping, the small arrow beside an address still goes to the block explorer. An address in the Danger zone opens there, with the warning and no QR code.
+          For any other address, click its name, the address or <strong>QR</strong> to open its window. The QR code, the full address and <strong>Copy</strong> are at the top; below them you can change its name and notes, mark it Do not send, move it to quarantine or remove it. Addresses that belong to an exchange, apps and contracts, and everything in the Danger zone have no QR code.
+        </p>
+
+        <p>
+          Addresses on other pages lead here too. Click one in your Transactions, in the details of a transaction on the Bookkeeping page or in a Research address lookup, and its window opens, where you can give it a name. In Bookkeeping, the small arrow beside an address still goes to the block explorer. An address in the Danger zone opens there, with the warning and no QR code.
         </p>
 
         <p>
@@ -863,7 +868,7 @@ export const items: FaqItem[] = [
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Pre-seeded contracts</strong> — well-known DeFi protocol addresses (Aave V3 on Ethereum, Polygon, and Avalanche) come pre-labeled. You do not need to add these yourself.</li>
           <li><strong>From your history</strong> — press <strong>Add a name</strong> on an address under <em>Not named yet</em>.</li>
-          <li><strong>Manual entry</strong> — type or paste an address, give it a name, pick a category (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) and optionally a chain. Hit Save.</li>
+          <li><strong>Manual entry</strong> — press <strong>Add an address</strong>, type or paste an address, give it a name, pick a category (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) and optionally a chain. Hit Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — some exchanges (like Crypto.com) don't let you copy wallet addresses. Take a screenshot of the address on your phone or desktop, upload it with the Scan Screenshot button, and Claude Vision reads the address out of the image and pre-fills the form for you automatically.</li>
         </ul>
 
@@ -907,7 +912,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved. It opens that wallet's list, with the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine an address yourself with <strong>To quarantine</strong>, in its window in the Address Book, on the Transactions page or in a transaction's details on the Bookkeeping page. A small window asks why: pick a reason, add a note, or skip both. Your answer stays in your account. Those addresses are marked with ☠ wherever they appear in your history, and Quarantine shows your reason, your note, the date and the name the address had in your Address Book. If you release one, that name is filled in for you, and its notes and any <em>Do not send</em> mark come back with it. Your own wallets can't be quarantined. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
+          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet's <strong>Details</strong> window on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved. It opens that wallet's list, look-alikes first, with the characters they copied in red, the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine an address yourself with <strong>To quarantine</strong>, in its window in the Address Book, on the Transactions page or in a transaction's details on the Bookkeeping page. A small window asks why: pick a reason, add a note, or skip both. Your answer stays in your account. Those addresses are marked with ☠ wherever they appear in your history, and Quarantine shows your reason, your note, the date and the name the address had in your Address Book. If you release one, that name is filled in for you, and its notes and any <em>Do not send</em> mark come back with it. Your own wallets can't be quarantined. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
         </p>
 
         <p>
@@ -939,7 +944,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Finding them:</strong> on the Wallets page, each Bitcoin or Litecoin wallet has an <strong>Other addresses</strong> section. Press <strong>Find my other addresses</strong>. Almstins reads the transactions that wallet signed from the public explorer, by address, with no wallet connection, and applies two rules:
+          <strong>Finding them:</strong> on the Addresses page, open a wallet's <strong>Details</strong>. Each Bitcoin or Litecoin wallet has an <strong>Other addresses</strong> section. Press <strong>Find my other addresses</strong>. Almstins reads the transactions that wallet signed from the public explorer, by address, with no wallet connection, and applies two rules:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1108,7 +1113,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Checking:</strong> on the Wallets page, each Ethereum, Polygon, Avalanche or Arbitrum wallet has an <strong>Approvals</strong> section. Press <strong>Check approvals</strong>. Almstins reads the approvals written to the chain for that address, then asks each token contract whether the approval still stands. There is no wallet connection and nothing to sign. A busy wallet can take a while; the list fills in as each network finishes.
+          <strong>Checking:</strong> on the Addresses page, open a wallet's <strong>Details</strong>. Each Ethereum, Polygon, Avalanche or Arbitrum wallet has an <strong>Approvals</strong> section. Press <strong>Check approvals</strong>. Almstins reads the approvals written to the chain for that address, then asks each token contract whether the approval still stands. There is no wallet connection and nothing to sign. A busy wallet can take a while; the list fills in as each network finishes.
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1154,7 +1159,7 @@ export const items: FaqItem[] = [
     id: "faq-wallet-warnings",
     q: "Why does one of my wallets say not to send coins to it yet?",
     a: `<p>
-          Because Almstins found a security risk on that wallet, and coins you send there could be lost. The warning says what the risk is and what to do. It shows on the wallet's card and in its Address Book window, above the address. Signed in, you also see it in the Wallet &amp; Site Checker when you check one of your own wallets. If the wallet holds coins now, the warning is at the top of your Vault too, with the amount, until the risk is gone.
+          Because Almstins found a security risk on that wallet, and coins you send there could be lost. The warning says what the risk is and what to do. On the Addresses page the wallet has a red border, and its <strong>Details</strong> window opens with the warning, above the address. Signed in, you also see it in the Wallet &amp; Site Checker when you check one of your own wallets. If the wallet holds coins now, the warning is at the top of your Vault too, with the amount, until the risk is gone.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Red: fix this first</h2>
@@ -1164,7 +1169,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          While a wallet has a red warning, its QR code and Copy button stay hidden in the Address Book until you press <strong>Show it anyway</strong>.
+          While a wallet has a red warning, its card has only a <strong>Details</strong> button. The QR code and Copy stay hidden until you open the address from there and press <strong>Show it anyway</strong>.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Amber: fix this when it suits you</h2>

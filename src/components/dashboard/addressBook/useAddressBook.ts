@@ -1,7 +1,7 @@
 /**
  * The address book's data on the page: the saved addresses, the quarantine, and every change the
  * user can make to them. Each change goes to the server first and shows only once it is saved.
- * The quarantine and released addresses are kept in step with the wallet cards (quarantineEvents.ts).
+ * The quarantine and released addresses are kept in step with a wallet's Details (quarantineEvents.ts).
  */
 
 import { useEffect, useState } from 'react';

@@ -1,5 +1,5 @@
 /* "Find my other addresses" (src/components/dashboard/WalletOwnAddresses.tsx): the Other addresses
-   section on a Bitcoin or Litecoin wallet card, its list in the shared Modal, the "How it works"
+   section in a Bitcoin or Litecoin wallet's Details, its list in the shared Modal, the "How it works"
    tab and the tin-limit popup. Design tokens only. A "sure" find uses the accent, a "probable"
    one the muted text: neither is drawn as settled, since the user confirms. */
 
@@ -22,7 +22,7 @@
 }
 
 .woa__title {
-	font-size: 0.68rem;
+	font-size: 0.8rem;
 	font-weight: 700;
 	letter-spacing: 0.1em;
 	text-transform: uppercase;
@@ -33,7 +33,7 @@
 	display: inline-flex;
 	flex-wrap: wrap;
 	gap: 0.4rem;
-	font-size: 0.78rem;
+	font-size: 0.9rem;
 	color: var(--text-secondary);
 }
 
@@ -49,7 +49,7 @@
 .woa__hint,
 .woa__error {
 	margin: 0;
-	font-size: 0.75rem;
+	font-size: 0.87rem;
 	line-height: 1.45;
 	color: var(--text-muted);
 }
@@ -73,7 +73,7 @@
 	background: transparent;
 	color: var(--text-secondary);
 	font: inherit;
-	font-size: 0.78rem;
+	font-size: 0.9rem;
 	font-weight: 600;
 	letter-spacing: 0.02em;
 	text-decoration: none;
@@ -135,7 +135,7 @@
 	background: transparent;
 	color: var(--text-muted);
 	font: inherit;
-	font-size: 0.85rem;
+	font-size: 0.92rem;
 	font-weight: 600;
 	cursor: pointer;
 }
@@ -158,7 +158,7 @@
 .woa-list__asof,
 .woa-list__note {
 	margin: 0 0 0.5rem;
-	font-size: 0.8rem;
+	font-size: 0.92rem;
 	line-height: 1.5;
 	color: var(--text-secondary);
 }
@@ -169,7 +169,7 @@
 	padding: 0.5rem 0.7rem;
 	border-left: 3px solid var(--accent-dim);
 	background: var(--surface-card-2);
-	font-size: 0.8rem;
+	font-size: 0.92rem;
 	line-height: 1.5;
 	color: var(--text-secondary);
 }
@@ -183,7 +183,7 @@
 	padding: 1rem;
 	border: 1px dashed var(--border-bright);
 	border-radius: 10px;
-	font-size: 0.88rem;
+	font-size: 0.92rem;
 	color: var(--text-secondary);
 	text-align: center;
 }
@@ -225,7 +225,7 @@
 
 .woa-item__address {
 	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-	font-size: 0.85rem;
+	font-size: 0.92rem;
 	color: var(--text-primary);
 }
 
@@ -233,7 +233,7 @@
 	padding: 0 0.5rem;
 	border: 1px solid var(--border-bright);
 	border-radius: 999px;
-	font-size: 0.72rem;
+	font-size: 0.84rem;
 	font-weight: 700;
 	color: var(--text-secondary);
 }
@@ -246,7 +246,7 @@
 .woa-item__evidence,
 .woa-item__meta {
 	margin: 0;
-	font-size: 0.8rem;
+	font-size: 0.92rem;
 	line-height: 1.5;
 	color: var(--text-secondary);
 }
@@ -263,7 +263,7 @@
 }
 
 .woa-item__added {
-	font-size: 0.78rem;
+	font-size: 0.9rem;
 	font-weight: 700;
 	color: var(--accent);
 }
@@ -285,7 +285,7 @@
 
 .woa-how__body {
 	margin: 0;
-	font-size: 0.85rem;
+	font-size: 0.92rem;
 	line-height: 1.55;
 	color: var(--text-secondary);
 }

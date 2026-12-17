@@ -1,6 +1,6 @@
 /**
  * The security warnings on one of the user's own wallets: what each risk is, what to do, and where.
- * Red first. Used by the wallet card, the address book window, the checker and the Vault, so the
+ * Red first. Used by a wallet's Details, the address window, the checker and the Vault, so the
  * four always say the same. Rules: src/lib/walletRisks/rules.ts. Wording: src/i18n/walletRisks.ts.
  */
 

@@ -1,10 +1,9 @@
 // Wallets dashboard page — page-level scaffolding strings (EN · ES · FR).
 //
 // Cookie-based (Phase 3): wallets.astro reads getLang(Astro.request) and selects
-// via getWallets(lang). These are the strings the PAGE owns — the "why label
-// your addresses?" explainer panel and the Layout title. The child components
-// (WalletOverview, AddressLabels — React islands) carry their own English text
-// and are localized in separate passes.
+// via getWallets(lang). These are the strings the "why label your
+// addresses?" explainer (addressBook/WhyName.tsx) and the Layout title. The rest of the page's text is in
+// src/i18n/components/addressBook.ts and walletOverview.ts.
 //
 // Crypto jargon stays English per design.claude.md: wallet, on-chain, exchange,
 // protocol, hash, plus names (Coinbase, Aave, AlmsTins, Needs Attention).
@@ -31,10 +30,10 @@ export interface WalletsLocale {
 
 export const en: WalletsLocale = {
   lang: 'en',
-  pageTitle: 'Wallets | Almstins',
+  pageTitle: 'Addresses | Almstins',
   whyLabelTitle: 'Why label your addresses?',
   whyLabelBody1:
-    'Every on-chain transaction links two addresses — a sender and a receiver. Giving those addresses a name',
+    'Every on-chain transaction links two addresses, a sender and a receiver. Giving those addresses a name',
   whyLabelBody2:
     'lets that context travel through your entire transaction history. Almstins already names some well-known tokens and apps; the names you give cover the rest.',
   bookkeepingLabel: 'Bookkeeping clarity',
@@ -47,15 +46,15 @@ export const en: WalletsLocale = {
   auditTrailLabel: 'Audit trail',
   auditTrailText:
     'your labels are private notes that make any future review fast and defensible.',
-  tip: 'Tip: label addresses right after a new transaction — a fresh label today saves a tax-season mystery tomorrow.',
+  tip: 'Tip: label addresses right after a new transaction. A fresh label today saves a tax-season mystery tomorrow.',
 };
 
 export const es: WalletsLocale = {
   lang: 'es',
-  pageTitle: 'Wallets | Almstins',
+  pageTitle: 'Direcciones | Almstins',
   whyLabelTitle: '¿Por qué etiquetar tus direcciones?',
   whyLabelBody1:
-    'Cada transacción on-chain enlaza dos direcciones — un emisor y un receptor. Darle un nombre a esas direcciones',
+    'Cada transacción on-chain enlaza dos direcciones, un emisor y un receptor. Darle un nombre a esas direcciones',
   whyLabelBody2:
     'permite que ese contexto viaje por todo tu historial de transacciones. Almstins ya nombra algunos tokens y aplicaciones conocidos; los nombres que tú pones cubren el resto.',
   bookkeepingLabel: 'Claridad contable',
@@ -69,15 +68,15 @@ export const es: WalletsLocale = {
   auditTrailLabel: 'Registro de auditoría',
   auditTrailText:
     'tus etiquetas son notas privadas que hacen que cualquier revisión futura sea rápida y defendible.',
-  tip: 'Consejo: etiqueta las direcciones justo después de una nueva transacción — una etiqueta fresca hoy te ahorra un misterio en temporada de impuestos mañana.',
+  tip: 'Consejo: etiqueta las direcciones justo después de una nueva transacción. Una etiqueta fresca hoy te ahorra un misterio en temporada de impuestos mañana.',
 };
 
 export const fr: WalletsLocale = {
   lang: 'fr',
-  pageTitle: 'Wallets | Almstins',
+  pageTitle: 'Adresses | Almstins',
   whyLabelTitle: 'Pourquoi étiqueter vos adresses ?',
   whyLabelBody1:
-    'Chaque transaction on-chain relie deux adresses — un expéditeur et un destinataire. Donner un nom à ces adresses',
+    'Chaque transaction on-chain relie deux adresses, un expéditeur et un destinataire. Donner un nom à ces adresses',
   whyLabelBody2:
     "permet à ce contexte de circuler dans tout votre historique de transactions. Almstins nomme déjà certains jetons et applications connus ; les noms que vous donnez couvrent le reste.",
   bookkeepingLabel: 'Clarté comptable',
@@ -91,7 +90,7 @@ export const fr: WalletsLocale = {
   auditTrailLabel: 'Piste d\'audit',
   auditTrailText:
     "vos étiquettes sont des notes privées qui rendent tout examen futur rapide et défendable.",
-  tip: "Astuce : étiquetez les adresses juste après une nouvelle transaction — une étiquette fraîche aujourd'hui vous évite un mystère en période de déclaration demain.",
+  tip: "Astuce : étiquetez les adresses juste après une nouvelle transaction. Une étiquette fraîche aujourd'hui vous évite un mystère en période de déclaration demain.",
 };
 
 const MAP: Record<Lang, WalletsLocale> = { en, es, fr };

@@ -19,7 +19,7 @@ import { addressNetwork, type AddressNetwork } from '@/lib/addressNetwork';
 import { sameAddressKey, isTrustedSource } from '@/lib/addressPoisoning';
 import { isKnownTokenContract } from '@/lib/knownContracts';
 import { parseWalletKey } from '@/lib/walletKey';
-import type { QuarantineEntry } from '@/lib/quarantineEntry';
+import { countsOnButton, type QuarantineEntry } from '@/lib/quarantineEntry';
 import { OWN_WALLET_CATEGORIES } from '@/lib/addressLabelCategory';
 import type { AddressActivity } from './activity';
 import type { ExchangeAddressGuess } from './exchangeAddresses';
@@ -153,6 +153,9 @@ const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 export function byUse(a: DirectoryEntry, b: DirectoryEntry): number {
 	return (b.count ?? 0) - (a.count ?? 0) || b.lastAt.localeCompare(a.lastAt) || (a.name ?? a.address).localeCompare(b.name ?? b.address);
 }
+
+/** Look-alikes first in the Danger zone, then what the user quarantined, then "Do not send". */
+const dangerRank = (e: DirectoryEntry): number => (e.quarantine ? (countsOnButton(e.quarantine) ? 0 : 1) : 2);
 
 /** The null address: where tokens are minted from and burned to. Nobody can spend from it. */
 export function isNullAddress(address: string): boolean {
@@ -359,7 +362,7 @@ export function buildAddressBook(input: {
 		unnamed: unnamed.sort(byUse),
 		exchanges: groupList.sort((a, b) => groupUse(b) - groupUse(a) || a.name.localeCompare(b.name)),
 		apps: apps.sort(byUse),
-		danger: danger.sort(byUse),
+		danger: danger.sort((a, b) => dangerRank(a) - dangerRank(b) || byUse(a, b)),
 		dust,
 	};
 }

@@ -1,5 +1,5 @@
 /**
- * The Approvals section on an Ethereum-family wallet card (Wallets page). A "Check approvals" button
+ * The Approvals section in an Ethereum-family wallet's Details (Addresses page). A "Check approvals" button
  * reads the wallet's standing approvals on Ethereum, Polygon, Avalanche and Arbitrum through
  * GET /api/wallets/[id]/approvals (public chain data by address, no wallet connection), and the list
  * opens in the shared Modal with a "How it works" tab beside it.

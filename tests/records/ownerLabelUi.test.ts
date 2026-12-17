@@ -84,22 +84,23 @@ describe('the exchange account card', () => {
 	});
 });
 
-describe('the wallet card', () => {
-	const overview = read('src/components/dashboard/WalletOverview.tsx');
+describe('the wallet\'s Details window', () => {
+	const details = read('src/components/dashboard/addressBook/WalletDetails.tsx');
+	const changes = read('src/components/dashboard/addressBook/useWallets.ts');
 
 	it('shows the owner as React text and edits it next to the rename, with the server limit', () => {
-		expect(overview).toMatch(/<span style=\{\{ color: 'var\(--text-primary\)', fontWeight: 600 \}\}>\{wallet\.ownerLabel\}<\/span>/);
-		expect(overview).toMatch(/\{ot\.fieldLabel\}/);
-		expect(overview).toMatch(/maxLength=\{OWNER_LABEL_MAX\}/);
-		expect(overview).toMatch(new RegExp(`const OWNER_LABEL_MAX = ${OWNER_LABEL_MAX};`));
-		expect(overview).not.toMatch(/dangerouslySetInnerHTML/);
+		expect(details).toMatch(/<strong>\{wallet\.ownerLabel\}<\/strong>/);
+		expect(details).toMatch(/\{ot\.fieldLabel\}/);
+		expect(details).toMatch(/maxLength=\{OWNER_LABEL_MAX\}/);
+		expect(changes).toMatch(new RegExp(`const OWNER_LABEL_MAX = ${OWNER_LABEL_MAX};`));
+		expect(details).not.toMatch(/dangerouslySetInnerHTML/);
 	});
 
 	it('sends the owner with the rename only when it changed', () => {
-		expect(overview).toMatch(/JSON\.stringify\(ownerChanged \? \{ label: trimmed, ownerLabel: owner \} : \{ label: trimmed \}\)/);
+		expect(changes).toMatch(/JSON\.stringify\(ownerChanged \? \{ label, ownerLabel: owner \} : \{ label \}\)/);
 	});
 
-	it('the Wallets page loads each wallet its saved owner', () => {
+	it('the Addresses page loads each wallet its saved owner', () => {
 		expect(read('src/pages/dashboard/wallets.astro')).toMatch(/ownerLabel: ownerForWalletAddress\(owners, row\.address\),/);
 	});
 });

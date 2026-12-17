@@ -88,7 +88,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Cerca del inicio, una barra muestra hasta dónde ha leído Almstins tus billeteras. Llega al 100% solo cuando todas están leídas hasta hoy; una billetera sincronizada por última vez hace seis meses aparece con seis meses de retraso, con un botón Sincronizar ahora al lado. Lo que solo tú puedes decidir, lo que está en Requiere atención, se cuenta junto a la barra y nunca la baja. Cada tarjeta de la página Billeteras muestra hasta qué fecha se leyó su billetera. Cuando una billetera de Bitcoin, Litecoin, Tron o XPR está leída hasta hoy, su tarjeta comprueba además que el historial suma el saldo en la cadena, o dice cuánto queda sin explicar. En Tron, la comisión de red que quemó cada envío se lee como un registro propio, así que el TRX de una billetera de Tron también cuadra, salvo que haya recibido TRX de un contrato inteligente o reclamado recompensas de staking, que aún no se leen. Las transferencias de TRX que valen menos de un centavo se tratan como polvo y no aparecen en Requiere atención. Debajo de la barra, un bloque pequeño por mes muestra dónde tienes registros: los meses rellenos los tienen, un mes en ámbar es un mes vacío dentro de tu historial, y los meses anteriores a tu primer registro o que aún no llegan quedan sin color. Pasa el cursor sobre un mes para ver cuántos registros tiene. Un año que termina antes de tu primer registro no cuenta como un hueco. La página abre en el año pasado si tienes registros en él, y en este año si no.
+          Cerca del inicio, una barra muestra hasta dónde ha leído Almstins tus billeteras. Llega al 100% solo cuando todas están leídas hasta hoy; una billetera sincronizada por última vez hace seis meses aparece con seis meses de retraso, con un botón Sincronizar ahora al lado. Lo que solo tú puedes decidir, lo que está en Requiere atención, se cuenta junto a la barra y nunca la baja. Los <strong>Detalles</strong> de cada billetera, en la página Direcciones, muestran hasta qué fecha se leyó. Cuando una billetera de Bitcoin, Litecoin, Tron o XPR está leída hasta hoy, sus Detalles comprueban además que el historial suma el saldo en la cadena, o dicen cuánto queda sin explicar. En Tron, la comisión de red que quemó cada envío se lee como un registro propio, así que el TRX de una billetera de Tron también cuadra, salvo que haya recibido TRX de un contrato inteligente o reclamado recompensas de staking, que aún no se leen. Las transferencias de TRX que valen menos de un centavo se tratan como polvo y no aparecen en Requiere atención. Debajo de la barra, un bloque pequeño por mes muestra dónde tienes registros: los meses rellenos los tienen, un mes en ámbar es un mes vacío dentro de tu historial, y los meses anteriores a tu primer registro o que aún no llegan quedan sin color. Pasa el cursor sobre un mes para ver cuántos registros tiene. Un año que termina antes de tu primer registro no cuenta como un hueco. La página abre en el año pasado si tienes registros en él, y en este año si no.
         </p>`,
   },
   {
@@ -535,7 +535,7 @@ export const items: FaqItem[] = [
 
         <p>
           <strong>Lo que Almstins actualiza por su cuenta:</strong><br />
-          Si has usado Almstins en los últimos 30 días, lee las transacciones nuevas de cada uno de esos wallets más o menos una vez al día y después pone al día tu cost basis. Si llevas más tiempo sin entrar, las lee más o menos una vez por semana y se pone al día cuando vuelves: una línea en la parte superior de las páginas Bóveda, Direcciones y Contabilidad muestra cuánto ha avanzado. La tarjeta de cada wallet, en la página Direcciones, muestra hasta qué fecha se leyó. Si un wallet no se pudo leer, esa fecha se queda como estaba y Almstins lo intenta de nuevo unas horas después. Los wallets de Sui y Rootstock, y las transacciones en Arbitrum, no forman parte de esto. Los registros de exchanges siguen viniendo de los archivos que subes.
+          Si has usado Almstins en los últimos 30 días, lee las transacciones nuevas de cada uno de esos wallets más o menos una vez al día y después pone al día tu cost basis. Si llevas más tiempo sin entrar, las lee más o menos una vez por semana y se pone al día cuando vuelves: una línea en la parte superior de las páginas Bóveda, Direcciones y Contabilidad muestra cuánto ha avanzado. Los <strong>Detalles</strong> de cada wallet, en la página Direcciones, muestran hasta qué fecha se leyó. Si un wallet no se pudo leer, esa fecha se queda como estaba y Almstins lo intenta de nuevo unas horas después. Los wallets de Sui y Rootstock, y las transacciones en Arbitrum, no forman parte de esto. Los registros de exchanges siguen viniendo de los archivos que subes.
         </p>`,
   },
   {
@@ -830,29 +830,34 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          El Address Book está en la página <strong>Direcciones</strong>, debajo de las tarjetas de tus billeteras. Reúne tus propias billeteras y a todos con quienes tratas: personas, exchanges, aplicaciones y bridges. Ponerle nombre allí a una dirección no la añade a tu Bóveda.
+          El Address Book es la página <strong>Direcciones</strong>. Reúne tus propias billeteras y a todos con quienes tratas: personas, exchanges, aplicaciones y bridges. Ponerle nombre allí a una dirección no la añade a tu Bóveda.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cómo está ordenada la página</h2>
 
         <p>
-          Aparecen todas las direcciones de tu historial, con las que más usas arriba.
+          Aparecen todas las direcciones de tu historial, con las que más usas primero en cada sección. Desde arriba:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
-          <li><strong>Billeteras:</strong> tus propias billeteras, marcadas <em>Tuya</em>, y las direcciones a las que pusiste nombre. Cada tarjeta muestra cuándo se usó por última vez, cuántas transferencias tienes con ella y con qué billeteras tuyas y direcciones con nombre se relaciona.</li>
-          <li><strong>Sin nombre todavía:</strong> direcciones a las que enviaste o que te pagaron y que nunca guardaste. Pulsa <strong>Ponerle nombre</strong> en las que conozcas.</li>
-          <li><strong>Exchanges y cuentas importadas:</strong> cada exchange tiene una fila ancha, y las direcciones que le pertenecen aparecen debajo con un borde rojo, porque lo que envíes allí queda en manos del exchange. Una dirección que solo te pagó dice <em>Nunca envíes aquí</em>. Los exchanges cambian las direcciones de depósito, así que pide la actual al exchange antes de enviar.</li>
-          <li><strong>Aplicaciones y contratos:</strong> no son para enviarles monedas directamente. Usa la propia aplicación.</li>
-          <li><strong>Zona de peligro:</strong> direcciones hechas para parecerse a las que guardaste, las que pusiste en cuarentena y las que marcaste No enviar. Una imitación se muestra completa, con los caracteres distintos en rojo.</li>
+          <li><strong>Tus billeteras:</strong> tus propias billeteras, cada una con su nombre, su dirección corta, cuándo se usó por última vez y tres botones: <strong>Copiar</strong>, <strong>QR</strong> y <strong>Detalles</strong>. En el teléfono aparecen primero, así que puedes copiar una dirección o mostrar su código QR enseguida. <strong>Añadir una billetera</strong> está arriba.</li>
+          <li><strong>Exchanges y cuentas importadas:</strong> junto a tus billeteras en la computadora, debajo de ellas en el teléfono. Las direcciones que pertenecen a un exchange aparecen bajo su nombre con un borde rojo, porque lo que envíes allí queda en manos del exchange. Una dirección que solo te pagó dice <em>Nunca envíes aquí</em>. Los exchanges cambian las direcciones de depósito, así que pide la actual al exchange antes de enviar.</li>
+          <li><strong>Personas y billeteras con nombre:</strong> todas las demás a las que pusiste nombre, con Copiar y QR. Cada tarjeta muestra cuántas transferencias tienes con la dirección y con qué billeteras tuyas y direcciones con nombre se relaciona.</li>
+          <li><strong>Sin nombre todavía</strong> (cerrada hasta que la abras): direcciones a las que enviaste o que te pagaron y que nunca guardaste. Pulsa <strong>Ponerle nombre</strong> en las que conozcas y pasan a la sección de las que tienen nombre.</li>
+          <li><strong>Aplicaciones y contratos</strong> (cerrada hasta que la abras): no son para enviarles monedas directamente. Usa la propia aplicación.</li>
+          <li><strong>Zona de peligro:</strong> siempre al final de la página, con un borde rojo. Direcciones hechas para parecerse a las que guardaste, las que pusiste en cuarentena y las que marcaste No enviar. Una imitación se muestra completa, con los caracteres que copió de la dirección verdadera en rojo. Aquí nada tiene Copiar ni código QR.</li>
         </ul>
 
         <p>
-          Haz clic en un nombre, una dirección o el pequeño icono QR para abrir su ventana. El código QR, la dirección completa y <strong>Copiar</strong> están arriba; debajo puedes cambiar su nombre y sus notas, marcarla No enviar, ponerla en cuarentena o eliminarla. Las direcciones que pertenecen a un exchange, las aplicaciones y los contratos, y todo lo que está en la Zona de peligro no tienen código QR.
+          <strong>Detalles</strong>, o un clic en el nombre de una billetera, abre todo lo que hay sobre ella: de quién es la cuenta, cualquier aviso de seguridad, hasta dónde se leyó su historial, sus aprobaciones o sus otras direcciones, su cuarentena y los botones para cambiarle el nombre o eliminarla. Una billetera con un aviso rojo de seguridad solo tiene el botón Detalles, para que leas el aviso antes de copiar la dirección.
         </p>
 
         <p>
-          Las direcciones de otras páginas también llevan aquí. Haz clic en una en tus Transacciones, en el detalle de una transacción en la página de contabilidad (Bookkeeping), en las tarjetas de tus billeteras o al buscar una dirección en Research, y se abre su ventana, donde puedes ponerle nombre. En Bookkeeping, la flecha pequeña junto a una dirección sigue llevando al explorador de bloques. Una dirección de la Zona de peligro se abre allí, con el aviso y sin código QR.
+          Para cualquier otra dirección, haz clic en su nombre, en la dirección o en <strong>QR</strong> para abrir su ventana. El código QR, la dirección completa y <strong>Copiar</strong> están arriba; debajo puedes cambiar su nombre y sus notas, marcarla No enviar, ponerla en cuarentena o eliminarla. Las direcciones que pertenecen a un exchange, las aplicaciones y los contratos, y todo lo que está en la Zona de peligro no tienen código QR.
+        </p>
+
+        <p>
+          Las direcciones de otras páginas también llevan aquí. Haz clic en una en tus Transacciones, en el detalle de una transacción en la página de contabilidad (Bookkeeping) o al buscar una dirección en Research, y se abre su ventana, donde puedes ponerle nombre. En Bookkeeping, la flecha pequeña junto a una dirección sigue llevando al explorador de bloques. Una dirección de la Zona de peligro se abre allí, con el aviso y sin código QR.
         </p>
 
         <p>
@@ -866,7 +871,7 @@ export const items: FaqItem[] = [
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Contratos pre-cargados</strong> — direcciones de protocolos DeFi bien conocidos (Aave V3 en Ethereum, Polygon y Avalanche) vienen pre-etiquetadas. No necesitas agregarlas tú mismo.</li>
           <li><strong>Desde tu historial</strong> — pulsa <strong>Ponerle nombre</strong> en una dirección de <em>Sin nombre todavía</em>.</li>
-          <li><strong>Entrada manual</strong> — escribe o pega una dirección, dale un nombre, elige una categoría (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) y opcionalmente una cadena. Presiona Save.</li>
+          <li><strong>Entrada manual</strong> — pulsa <strong>Añadir una dirección</strong>, escribe o pega una dirección, dale un nombre, elige una categoría (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) y opcionalmente una cadena. Presiona Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — algunos exchanges (como Crypto.com) no te dejan copiar las direcciones de wallet. Toma una captura de pantalla de la dirección en tu teléfono o computadora, súbela con el botón Scan Screenshot, y Claude Vision lee la dirección de la imagen y rellena el formulario por ti automáticamente.</li>
         </ul>
 
@@ -910,7 +915,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Las direcciones marcadas también se guardan aparte de tu Address Book, en <strong>Cuarentena</strong>. Cada billetera de la página de Direcciones tiene un botón discreto de <strong>Cuarentena</strong>: queda gris cuando no hay nada, y muestra un número en rojo solo cuando una dirección se parece a una que guardaste. Abre la lista de esa billetera, con el motivo y la fecha en que apareció cada dirección, y un enlace a la lista de todas tus billeteras. Para devolver una a tu Address Book, usa <strong>Devolver al Address Book</strong>: se te preguntará si estás seguro, verás las diferencias y tendrás que ponerle un nombre, y la entrada queda marcada como salida de cuarentena. También puedes poner tú una dirección en cuarentena con <strong>A cuarentena</strong>, en su ventana del Address Book, en la página de Transacciones o en los detalles de una transacción en la página de Bookkeeping. Una ventana pequeña te pregunta por qué: elige un motivo, añade una nota o sáltate ambas cosas. Tu respuesta se queda en tu cuenta. Esas direcciones llevan ☠ allí donde aparezcan en tu historial, y Cuarentena muestra tu motivo, tu nota, la fecha y el nombre que la dirección tenía en tu Address Book. Si devuelves una, ese nombre ya aparece escrito, y sus notas y la marca <em>No enviar</em>, si la tenía, vuelven con ella. Tus propias billeteras no se pueden poner en cuarentena. En la página de Bookkeeping, «Requiere atención» aparta lo que envió nada, o menos de 1 $, a una dirección en cuarentena, tras una línea <em>Mostrar</em> donde cada elemento sigue marcado; un pago real a una dirección en cuarentena siempre aparece en la lista.
+          Las direcciones marcadas también se guardan aparte de tu Address Book, en <strong>Cuarentena</strong>. La ventana <strong>Detalles</strong> de cada billetera, en la página Direcciones, tiene un botón discreto de <strong>Cuarentena</strong>: queda gris cuando no hay nada, y muestra un número en rojo solo cuando una dirección se parece a una que guardaste. Abre la lista de esa billetera, las imitaciones primero y con los caracteres que copiaron en rojo, con el motivo y la fecha en que apareció cada dirección, y un enlace a la lista de todas tus billeteras. Para devolver una a tu Address Book, usa <strong>Devolver al Address Book</strong>: se te preguntará si estás seguro, verás las diferencias y tendrás que ponerle un nombre, y la entrada queda marcada como salida de cuarentena. También puedes poner tú una dirección en cuarentena con <strong>A cuarentena</strong>, en su ventana del Address Book, en la página de Transacciones o en los detalles de una transacción en la página de Bookkeeping. Una ventana pequeña te pregunta por qué: elige un motivo, añade una nota o sáltate ambas cosas. Tu respuesta se queda en tu cuenta. Esas direcciones llevan ☠ allí donde aparezcan en tu historial, y Cuarentena muestra tu motivo, tu nota, la fecha y el nombre que la dirección tenía en tu Address Book. Si devuelves una, ese nombre ya aparece escrito, y sus notas y la marca <em>No enviar</em>, si la tenía, vuelven con ella. Tus propias billeteras no se pueden poner en cuarentena. En la página de Bookkeeping, «Requiere atención» aparta lo que envió nada, o menos de 1 $, a una dirección en cuarentena, tras una línea <em>Mostrar</em> donde cada elemento sigue marcado; un pago real a una dirección en cuarentena siempre aparece en la lista.
         </p>
 
         <p>
@@ -942,7 +947,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Encontrarlas:</strong> en la página Wallets, cada billetera de Bitcoin o Litecoin tiene una sección <strong>Otras direcciones</strong>. Pulsa <strong>Buscar mis otras direcciones</strong>. Almstins lee del explorador público, por dirección y sin conectar la billetera, las transacciones que esa billetera firmó, y aplica dos reglas:
+          <strong>Encontrarlas:</strong> en la página Direcciones, abre los <strong>Detalles</strong> de una billetera. Cada una de Bitcoin o Litecoin tiene una sección <strong>Otras direcciones</strong>. Pulsa <strong>Buscar mis otras direcciones</strong>. Almstins lee del explorador público, por dirección y sin conectar la billetera, las transacciones que esa billetera firmó, y aplica dos reglas:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1111,7 +1116,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Cómo revisarlas:</strong> en la página Wallets, cada billetera de Ethereum, Polygon, Avalanche o Arbitrum tiene una sección <strong>Aprobaciones</strong>. Pulsa <strong>Revisar aprobaciones</strong>. Almstins lee las aprobaciones escritas en la cadena para esa dirección y luego pregunta a cada contrato de token si la aprobación sigue en vigor. No hay conexión de billetera ni nada que firmar. Una billetera con mucha actividad puede tardar; la lista se completa a medida que termina cada red.
+          <strong>Cómo revisarlas:</strong> en la página Direcciones, abre los <strong>Detalles</strong> de una billetera. Cada una de Ethereum, Polygon, Avalanche o Arbitrum tiene una sección <strong>Aprobaciones</strong>. Pulsa <strong>Revisar aprobaciones</strong>. Almstins lee las aprobaciones escritas en la cadena para esa dirección y luego pregunta a cada contrato de token si la aprobación sigue en vigor. No hay conexión de billetera ni nada que firmar. Una billetera con mucha actividad puede tardar; la lista se completa a medida que termina cada red.
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1157,7 +1162,7 @@ export const items: FaqItem[] = [
     id: "faq-wallet-warnings",
     q: "¿Por qué una de mis billeteras dice que no envíe monedas todavía?",
     a: `<p>
-          Porque Almstins encontró un riesgo de seguridad en esa billetera, y las monedas que envíes ahí podrían perderse. El aviso dice cuál es el riesgo y qué hacer. Aparece en la tarjeta de la billetera y en su ventana del Address Book, encima de la dirección. Con la sesión iniciada, también lo ves en el verificador de wallets y sitios cuando revisas una de tus propias billeteras. Si la billetera tiene monedas ahora, el aviso está además arriba en tu Vault, con el monto, hasta que el riesgo desaparezca.
+          Porque Almstins encontró un riesgo de seguridad en esa billetera, y las monedas que envíes ahí podrían perderse. El aviso dice cuál es el riesgo y qué hacer. En la página Direcciones la billetera tiene un borde rojo, y su ventana <strong>Detalles</strong> se abre con el aviso, encima de la dirección. Con la sesión iniciada, también lo ves en el verificador de wallets y sitios cuando revisas una de tus propias billeteras. Si la billetera tiene monedas ahora, el aviso está además arriba en tu Vault, con el monto, hasta que el riesgo desaparezca.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Rojo: corrígelo primero</h2>

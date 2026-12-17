@@ -1,5 +1,5 @@
-// Standing approvals on the Wallets page (EN · ES · FR): the Approvals section on each Ethereum-family
-// wallet card and its "How it works" tab (src/components/dashboard/WalletApprovals.tsx), and the
+// Standing approvals on the Addresses page (EN · ES · FR): the Approvals section in each Ethereum-family
+// wallet's Details and its "How it works" tab (src/components/dashboard/WalletApprovals.tsx), and the
 // EIP-7702 delegation block above the list (the `delegation…` keys).
 //
 // Donnie's rule (Nov 28, 2026): no approval is ever shown as safe. The word appears only in the negated
