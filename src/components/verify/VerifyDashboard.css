@@ -103,7 +103,7 @@
   color: var(--accent); white-space: nowrap;
 }
 .vd-row__value { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85rem; color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; flex: 1 1 22rem; }
-.vd-row__label { font-size: 0.78rem; color: var(--text-muted); white-space: nowrap; }
+.vd-row__label { font-size: 0.78rem; color: var(--text-muted); min-width: 0; overflow-wrap: anywhere; }
 .vd-badge {
   margin-left: auto; font-size: 0.66rem; font-weight: 700; text-transform: none;
   letter-spacing: 0.03em; padding: 0.12rem 0.45rem; border-radius: 5px; white-space: nowrap;
@@ -143,6 +143,13 @@
   background: transparent; color: var(--text-secondary); border: 1px solid var(--border-bright);
 }
 .vd-prove__method--on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+/* The owner's own label on a row (DestinationLabelEditor.tsx) */
+.vd-label__name { display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.4rem; }
+.vd-label__note { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.55; margin: 0.6rem 0 0; }
+.vd-label__err { margin-bottom: 0; }
+/* On a phone the field has its own line, so Save and Cancel stay side by side. */
+@media (max-width: 480px) { .vd-label__row .vd-prove__input { flex-basis: 100%; } }
 
 /* Shareable verified-address QR badge */
 .vd-qr {

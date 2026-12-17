@@ -69,6 +69,16 @@ export interface VerifyDashboardLocale {
   // Row
   confirmRemove: string;
   removeAria: string;
+  // The owner's own label on a row (DestinationLabelEditor.tsx), never the status a payer sees
+  labelAddBtn: string;
+  labelEditBtn: string;
+  labelFieldName: string;
+  labelSaveBtn: string;
+  labelSavingBtn: string;
+  labelCancelBtn: string;
+  labelRemoveHint: string; // shown before labelNote when there is a label to remove
+  labelNote: string;
+  labelSaveError: string;
   // Add form
   chainAria: string;
   addrPlaceholder: string;
@@ -408,6 +418,15 @@ export const en: VerifyDashboardLocale = {
   billingCanceled: 'Checkout was closed. Nothing was charged.',
   confirmRemove: 'Remove this destination?',
   removeAria: 'Remove destination',
+  labelAddBtn: 'Add label',
+  labelEditBtn: 'Edit label',
+  labelFieldName: 'Your label',
+  labelSaveBtn: 'Save',
+  labelSavingBtn: 'Saving…',
+  labelCancelBtn: 'Cancel',
+  labelRemoveHint: 'To remove the label, empty the field and save.',
+  labelNote: 'A label is your own name for this destination, such as “Front counter”. It is separate from Verified, Claimed and Listed. It is not shown publicly, except a label that matches your proven domain name, which becomes your public business name. That public name stays if you later change or remove the label.',
+  labelSaveError: 'Could not save the label. Try again.',
   chainAria: 'Chain',
   addrPlaceholder: 'Receiving address',
   qrPlaceholder: 'Payment link or address the QR encodes',
@@ -644,7 +663,7 @@ export const en: VerifyDashboardLocale = {
   howToWalletTitle: 'Add a wallet address',
   howToWalletSteps: [
     'Pick the chain — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, or Tron.',
-    'Paste the receiving address your customers actually pay — the same one on your sign, invoice, or checkout — give it a label, and Register.',
+    'Paste the receiving address your customers actually pay — the same one on your sign, invoice, or checkout — give it a label if you like (you can change it later), and Register.',
     'Prove you control it: send the tiny amount we show you, from that wallet. We watch the public chain for it — we never ask you to connect a wallet or sign anything.',
     'Once we see it, the address shows as Claimed and is locked to your account: claimed once, so no one else can list it as theirs.',
     'No keys to that address (a custodial or exchange deposit address)? You can still list it on your own website, and it shows as Listed, with your domain. Until then it stays Registered here, and a check shows No record.',
@@ -724,6 +743,15 @@ export const es: VerifyDashboardLocale = {
   billingCanceled: 'Se cerró el pago. No se cobró nada.',
   confirmRemove: '¿Eliminar este destino?',
   removeAria: 'Eliminar destino',
+  labelAddBtn: 'Añadir etiqueta',
+  labelEditBtn: 'Editar etiqueta',
+  labelFieldName: 'Tu etiqueta',
+  labelSaveBtn: 'Guardar',
+  labelSavingBtn: 'Guardando…',
+  labelCancelBtn: 'Cancelar',
+  labelRemoveHint: 'Para quitar la etiqueta, vacía el campo y guarda.',
+  labelNote: 'Una etiqueta es el nombre que tú le das a este destino, como «Mostrador». Es aparte de Verificada, Reclamada y Publicada. No se muestra públicamente, salvo una etiqueta que coincida con el nombre de tu dominio comprobado, que se convierte en tu nombre de negocio público. Ese nombre público se mantiene si después cambias o quitas la etiqueta.',
+  labelSaveError: 'No se pudo guardar la etiqueta. Inténtalo de nuevo.',
   chainAria: 'Cadena',
   addrPlaceholder: 'Dirección de cobro',
   qrPlaceholder: 'Enlace de pago o dirección que codifica el QR',
@@ -960,7 +988,7 @@ export const es: VerifyDashboardLocale = {
   howToWalletTitle: 'Agregar una dirección de billetera',
   howToWalletSteps: [
     'Elige la cadena — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin o Tron.',
-    'Pega la dirección de cobro que tus clientes realmente pagan — la misma de tu letrero, factura o checkout — ponle una etiqueta y Regístrala.',
+    'Pega la dirección de cobro que tus clientes realmente pagan — la misma de tu letrero, factura o checkout — ponle una etiqueta si quieres (puedes cambiarla después) y Regístrala.',
     'Demuestra que la controlas: envía el pequeño monto que te mostramos, desde esa billetera. Observamos la cadena pública — nunca te pedimos conectar una billetera ni firmar nada.',
     'En cuanto lo vemos, la dirección aparece como «Reclamada» y queda bloqueada a tu cuenta: reclamada una sola vez, así nadie más puede listarla como suya.',
     '¿No tienes las llaves de esa dirección (es de custodia o de un exchange)? Igual puedes publicarla en tu propio sitio web, y aparece como Publicada, con tu dominio. Hasta entonces sigue aquí como Registrada, y una comprobación muestra «Sin registro».',
@@ -1040,6 +1068,15 @@ export const fr: VerifyDashboardLocale = {
   billingCanceled: 'Le paiement a été fermé. Rien n\'a été débité.',
   confirmRemove: 'Supprimer cette destination ?',
   removeAria: 'Supprimer la destination',
+  labelAddBtn: 'Ajouter un libellé',
+  labelEditBtn: 'Modifier le libellé',
+  labelFieldName: 'Votre libellé',
+  labelSaveBtn: 'Enregistrer',
+  labelSavingBtn: 'Enregistrement…',
+  labelCancelBtn: 'Annuler',
+  labelRemoveHint: 'Pour supprimer le libellé, videz le champ et enregistrez.',
+  labelNote: 'Un libellé est le nom que vous donnez vous-même à cette destination, par exemple « Comptoir ». Il est distinct de Vérifiée, Revendiquée et Publiée. Il n’est pas affiché publiquement, sauf un libellé qui correspond au nom de votre domaine prouvé, qui devient votre nom d’entreprise public. Ce nom public reste si vous modifiez ou supprimez ensuite le libellé.',
+  labelSaveError: 'Impossible d’enregistrer le libellé. Réessayez.',
   chainAria: 'Chaîne',
   addrPlaceholder: 'Adresse de réception',
   qrPlaceholder: 'Lien de paiement ou adresse encodée par le QR',
@@ -1276,7 +1313,7 @@ export const fr: VerifyDashboardLocale = {
   howToWalletTitle: 'Ajouter une adresse de portefeuille',
   howToWalletSteps: [
     'Choisissez la chaîne — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin ou Tron.',
-    'Collez l’adresse de réception que vos clients paient réellement — la même que sur votre panneau, facture ou page de paiement — donnez-lui un libellé, puis Enregistrez-la.',
+    'Collez l’adresse de réception que vos clients paient réellement — la même que sur votre panneau, facture ou page de paiement — donnez-lui un libellé si vous le souhaitez (vous pourrez le modifier plus tard), puis Enregistrez-la.',
     'Prouvez que vous la contrôlez : envoyez le petit montant que nous indiquons, depuis ce portefeuille. Nous observons la chaîne publique — nous ne vous demandons jamais de connecter un portefeuille ni de signer quoi que ce soit.',
     'Dès que nous le voyons, l’adresse apparaît comme « Revendiquée » et est verrouillée à votre compte : revendiquée une seule fois, donc personne d’autre ne peut la lister comme sienne.',
     'Pas les clés de cette adresse (une adresse de dépôt en garde ou d’un exchange) ? Vous pouvez quand même la publier sur votre propre site web : elle s’affiche alors comme Publiée, avec votre domaine. D’ici là, elle reste ici comme Enregistrée, et une vérification affiche « Aucun enregistrement ».',
