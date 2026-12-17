@@ -1188,7 +1188,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The email</h2>
 
         <p>
-          You get one email for each red risk on a wallet that holds coins. Turn it off on the <strong>Alerts</strong> page, under <em>Wallet security warnings</em>. The warnings on the pages stay.
+          You get one email for each flagged contract on a wallet that holds coins. Your own answer about an old wallet sends none. Turn the emails off on the <strong>Alerts</strong> page, under <em>Wallet security warnings</em>. The warnings on the pages stay.
         </p>
 
         <p>

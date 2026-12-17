@@ -1191,7 +1191,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">El correo</h2>
 
         <p>
-          Recibes un correo por cada riesgo rojo en una billetera que tiene monedas. Se desactiva en la página <strong>Alertas</strong>, en <em>Avisos de seguridad de tus wallets</em>. Los avisos en las páginas se quedan.
+          Recibes un correo por cada contrato marcado en una billetera que tiene monedas. Tu propia respuesta sobre una billetera antigua no envía ninguno. Los correos se desactivan en la página <strong>Alertas</strong>, en <em>Avisos de seguridad de tus wallets</em>. Los avisos en las páginas se quedan.
         </p>
 
         <p>
