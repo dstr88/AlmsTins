@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  * Phase 4 of the poisoning warnings: Quarantine (named by Donnie, Nov 17, 2026). Flagged addresses
  * and addresses the user quarantined sit apart from the address book, behind a quiet button on
  * each wallet card and an account-wide page. Releasing one needs "Are you sure?" and a name, and
- * is saved with its own source; quarantining one needs nothing.
+ * is saved with its own source; quarantining one asks why, and the answer can be skipped
+ * (tests/lib/quarantineReason.test.ts).
  */
 
 const MY_WALLET = `0x${'0'.repeat(39)}1`;
@@ -26,10 +27,16 @@ vi.mock('../../src/lib/db', () => ({
 			}
 			if (/SELECT address, label, source FROM address_labels/.test(q.sql)) return { rows: book };
 			if (/SELECT address FROM wallets/.test(q.sql)) return { rows: [{ address: MY_WALLET }] };
-			if (/SELECT address, created_at FROM address_quarantine/.test(q.sql)) return { rows: marks };
+			if (/SELECT id, label, category, chain, notes, phone_number, do_not_send FROM address_labels/.test(q.sql)) {
+				return { rows: book.filter((b) => b.address.toLowerCase() === String(q.args?.[1]).toLowerCase()) };
+			}
+			if (/SELECT address, created_at(, reason, note, saved_entries)? FROM address_quarantine/.test(q.sql)) return { rows: marks };
 			return { rows: [], rowsAffected: 1 };
 		},
-		batch: async () => [],
+		batch: async (stmts: { sql: string; args?: unknown[] }[]) => {
+			for (const q of stmts) calls.push({ sql: q.sql, args: q.args ?? [] });
+			return [];
+		},
 	},
 }));
 vi.mock('../../src/lib/requireTenantSession', () => ({
@@ -102,7 +109,7 @@ describe('buildQuarantine', () => {
 			[{ address: FRIEND, createdAt: '2026-11-17T00:00:00Z' }],
 		);
 		expect(list).toEqual([
-			{ address: FRIEND, signal: null, imitates: null, byUser: true, firstAt: '2026-09-01T00:00:00Z', transfers: 1, usdIn: 0, wallets: ['w3'] },
+			{ address: FRIEND, signal: null, imitates: null, byUser: true, firstAt: '2026-09-01T00:00:00Z', transfers: 1, usdIn: 0, wallets: ['w3'], quarantinedAt: '2026-11-17T00:00:00Z' },
 		]);
 	});
 
@@ -166,7 +173,7 @@ describe('releasing an address from quarantine', () => {
 });
 
 describe('quarantining an address book entry', () => {
-	it("removes it from this account's book and marks it, with no prompt", async () => {
+	it("removes it from this account's book and marks it, with no reason needed", async () => {
 		const res = await post(quarantinePost, 'http://localhost/api/address-quarantine', { labelId: 'l1' });
 		expect(res.status).toBe(200);
 		expect(calls.find((c) => /DELETE FROM address_labels/.test(c.sql))?.args).toEqual(['l1', 'tenant-a']);
@@ -178,7 +185,7 @@ describe('quarantining an address book entry', () => {
 		expect(calls.some((c) => /DELETE FROM address_labels/.test(c.sql))).toBe(false);
 	});
 
-	it('needs a label id', async () => {
+	it('needs a label id or an address', async () => {
 		expect((await post(quarantinePost, 'http://localhost/api/address-quarantine', {})).status).toBe(400);
 	});
 });

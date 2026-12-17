@@ -9,10 +9,14 @@ import { getLang } from '@/lib/i18n/locale';
 import { getTransactions } from '@/i18n/dashboard/transactions';
 import { INTL_LOCALE } from '@/lib/format';
 import { getPoisonWarning } from '@/i18n/components/poisonWarning';
+import { getQuarantine } from '@/i18n/components/quarantine';
+import QuarantinePromptHost from '@/components/poisoning/QuarantinePromptHost';
+import '@/components/poisoning/quarantine.css';
 
 const lang = getLang(Astro.request);
 const t = getTransactions(lang);
 const pw = getPoisonWarning(lang);
+const q = getQuarantine(lang);
 // The row script fills the user's label in with textContent, so the template keeps a marker.
 const POISON_LABEL = '{label}';
 
@@ -126,6 +130,9 @@ const walletPayload = JSON.stringify(wallets);
 		</div>
 	</dialog>
 
+	<!-- "Why are you quarantining this address?", opened by a row's "To quarantine" button. -->
+	<QuarantinePromptHost client:load />
+
 	<script type="application/json" id="wallet-data" set:html={walletPayload}></script>
 
 	<script is:inline define:vars={{ i18n: {
@@ -182,12 +189,19 @@ const walletPayload = JSON.stringify(wallets);
 		poisonTagBoth: pw.tagBoth,
 		poisonQuarantined: pw.quarantined,
 		poisonTagQuarantined: pw.tagQuarantined,
+		toQuarantineBtn: q.toQuarantineBtn,
+		toQuarantineTitle: q.toQuarantineTitle,
 	} }}>window.__txI18n = i18n;</script>
 
 	<script>
 		// The untyped inline module below cannot import, so it reads the shared address shortener here.
 		import { shortenAddress } from '@/lib/addressDisplay';
 		(window as unknown as { __shortenAddress: typeof shortenAddress }).__shortenAddress = shortenAddress;
+		// The same goes for comparing two addresses and for the quarantine prompt.
+		import { sameAddressKey } from '@/lib/addressPoisoning';
+		import { askQuarantine, onMoved } from '@/components/poisoning/quarantineEvents';
+		(window as unknown as { __quarantine: object }).__quarantine = { key: sameAddressKey, ask: askQuarantine, onMoved };
+		window.dispatchEvent(new Event('quarantine-ready'));
 		// It opens the screenshot <dialog> with showModal(); backdrop closing and focus return come from here.
 		import { wireDialogs } from '@/lib/nativeDialog';
 		wireDialogs();
@@ -355,6 +369,8 @@ const walletPayload = JSON.stringify(wallets);
 				const cells = tr.querySelectorAll('td');
 				markPoison(cells[2], tx.from_poison);
 				markPoison(cells[3], tx.to_poison);
+				offerQuarantine(cells[2], tx.from_address || tx.from, tx.from_poison);
+				offerQuarantine(cells[3], tx.to_address || tx.to, tx.to_poison);
 				tableBody.appendChild(tr);
 			});
 			tableBody.querySelectorAll('button[data-save]').forEach((button) => {
@@ -438,6 +454,36 @@ const walletPayload = JSON.stringify(wallets);
 			if (skull) cell.classList.add('poison-cell--skull');
 			cell.appendChild(tag);
 		}
+
+		// "To quarantine" under an address: not on one of the user's own wallets, nor on one already
+		// there by their choice. The prompt itself is QuarantinePromptHost.
+		function offerQuarantine(cell, address, flag) {
+			const q = window.__quarantine;
+			const key = q?.key(address);
+			if (!cell || !key) return;
+			cell.dataset.addressKey = key;
+			if (flag?.signal === 'quarantined' || wallets.some((w) => q.key(w.address) === key)) return;
+			const button = document.createElement('button');
+			button.type = 'button';
+			button.className = 'q-to-quarantine q-to-quarantine--inline';
+			button.textContent = _s('toQuarantineBtn');
+			button.title = _s('toQuarantineTitle');
+			button.addEventListener('click', () => q.ask(address));
+			cell.appendChild(button);
+		}
+
+		// Once an address is moved, every row with it is marked in place, so a note being typed stays.
+		function markMoved(address) {
+			const key = window.__quarantine.key(address);
+			tableBody?.querySelectorAll('td[data-address-key]').forEach((cell) => {
+				if (cell.dataset.addressKey !== key) return;
+				cell.querySelectorAll('.poison-tag, .q-to-quarantine').forEach((el) => el.remove());
+				cell.classList.remove('poison-cell', 'poison-cell--red', 'poison-cell--skull');
+				markPoison(cell, { signal: 'quarantined', imitates: null });
+			});
+		}
+		if (window.__quarantine) window.__quarantine.onMoved(markMoved);
+		else window.addEventListener('quarantine-ready', () => window.__quarantine.onMoved(markMoved), { once: true });
 
 		// The shared shortener (src/lib/addressDisplay.ts, D4), published by the bundled script above;
 		// until it has loaded, the whole value.

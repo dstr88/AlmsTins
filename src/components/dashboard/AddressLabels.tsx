@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressLabels } from '@/i18n/components/addressLabels';
 import { addressNetwork } from '@/lib/addressNetwork';
@@ -7,8 +7,9 @@ import { shortenAddress } from '@/lib/addressDisplay';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { LookalikePrompt, type LookalikeMatch } from '@/components/poisoning/LookalikePrompt';
 import { getQuarantine } from '@/i18n/components/quarantine';
-import { SOURCE_RELEASED } from '@/lib/addressPoisoning';
+import { sameAddressKey, SOURCE_RELEASED } from '@/lib/addressPoisoning';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
+import { QuarantinePrompt } from '@/components/poisoning/QuarantinePrompt';
 import { emitQuarantine, onQuarantine, onReleased } from '@/components/poisoning/quarantineEvents';
 import '@/components/poisoning/quarantine.css';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
@@ -31,6 +32,8 @@ type Props = {
 	labels: AddressLabel[];
 	/** The quarantine (src/lib/quarantine.ts), loaded with the page: for the quiet link's count. */
 	quarantine?: QuarantineEntry[];
+	/** The account's own wallets: their rows get no "To quarantine" button. */
+	ownAddresses?: string[];
 };
 
 const NETWORK_COLORS: Record<string, string> = {
@@ -56,8 +59,10 @@ const inputStyle: React.CSSProperties = {
 	boxSizing: 'border-box' as const,
 };
 
+const NO_ADDRESSES: string[] = [];
+
 // ── Component ─────────────────────────────────────────────────────────────────
-export function AddressLabels({ labels: initial, quarantine: initialQuarantine = [] }: Props) {
+export function AddressLabels({ labels: initial, quarantine: initialQuarantine = [], ownAddresses = NO_ADDRESSES }: Props) {
 	const t = getAddressLabels(getClientLang());
 	const qT = getQuarantine(getClientLang());
 	const dT = getDoNotSend(getClientLang());
@@ -68,26 +73,23 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 	// An address released from quarantine elsewhere on the page joins the book here.
 	useEffect(() => onReleased((row) => {
 		const r = row as unknown as AddressLabel;
-		setLabels(prev => [r, ...prev.filter(l => l.address !== r.address)]);
+		setLabels(prev => [r, ...prev.filter(l => l.id !== r.id)]);
 	}), []);
 
-	// Address book → quarantine: no prompt (moving toward safety needs none). The server answers
-	// with the quarantine as it now stands, which the wallet cards pick up too.
-	async function sendToQuarantine(labelId: string) {
-		setStatus(null);
-		try {
-			const res = await fetch('/api/address-quarantine', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ labelId }),
-			});
-			const data = await res.json().catch(() => null);
-			if (!res.ok || !data) { setStatus(qT.quarantineFailed); return; }
-			setLabels(prev => prev.filter(l => l.id !== labelId));
-			if (Array.isArray(data.quarantine)) emitQuarantine(data.quarantine);
-		} catch {
-			setStatus(qT.quarantineFailed);
-		}
+	// Address book → quarantine: the prompt asks why, then saves (QuarantinePrompt.tsx). The server
+	// answers with the quarantine as it now stands, which the wallet cards pick up too. Not offered
+	// on one of the user's own wallets, nor on an exchange account id, which is not an address.
+	const [asking, setAsking] = useState<AddressLabel | null>(null);
+	const own = useMemo(() => new Set(ownAddresses.map((a) => sameAddressKey(a))), [ownAddresses]);
+	const canQuarantine = (address: string) => {
+		const key = sameAddressKey(address);
+		return !!key && !own.has(key);
+	};
+	function movedToQuarantine(address: string, list: QuarantineEntry[] | null) {
+		const key = sameAddressKey(address);
+		setAsking(null);
+		setLabels(prev => prev.filter(l => sameAddressKey(l.address) !== key));
+		if (list) emitQuarantine(list);
 	}
 
 	const [labels,       setLabels]       = useState<AddressLabel[]>(initial);
@@ -624,15 +626,17 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 									{l.do_not_send ? dT.unmarkBtn : dT.markBtn}
 								</button>
 
-								{/* To quarantine (no prompt: moving toward safety needs none) */}
-								<button
-									type="button"
-									className="q-to-quarantine"
-									title={qT.toQuarantineTitle}
-									onClick={() => void sendToQuarantine(l.id)}
-								>
-									{qT.toQuarantineBtn}
-								</button>
+								{/* To quarantine: asks why first, and the answer can be skipped */}
+								{canQuarantine(l.address) && (
+									<button
+										type="button"
+										className="q-to-quarantine"
+										title={qT.toQuarantineTitle}
+										onClick={() => setAsking(l)}
+									>
+										{qT.toQuarantineBtn}
+									</button>
+								)}
 
 								{/* Remove */}
 								{(l.source === 'user' || l.source === SOURCE_RELEASED) && (
@@ -667,6 +671,13 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 				<a className="q-link" href="/dashboard/quarantine">{qT.link(quarantine.length)} →</a>
 			)}
 
+			{asking && (
+				<QuarantinePrompt
+					target={{ address: asking.address, labelId: asking.id, label: asking.label }}
+					onClose={() => setAsking(null)}
+					onMoved={movedToQuarantine}
+				/>
+			)}
 			{selected && <AddressDetailsModal label={selected} onClose={() => setSelected(null)} />}
 		</div>
 	);

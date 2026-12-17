@@ -3,8 +3,9 @@
  * account-wide Quarantine page. Each row shows the address (no copy button: this is the list not
  * to copy from), the reason, when it first appeared and what it sent. "Release to address book"
  * opens "Are you sure?" first: a look-alike is stacked against the saved address with the
- * differing characters highlighted, a name is required (decision 5), and "Keep it in quarantine"
- * is focused. The released entry is saved with source 'user-override' and stays trusted.
+ * differing characters highlighted, a name is required (decision 5; the one it had is filled in),
+ * and "Keep it in quarantine" is focused. An address the user quarantined also shows the reason and
+ * note they gave, the date, and the name and notes it had; the server puts those back on release. The released entry is saved with source 'user-override' and stays trusted.
  *
  * Labels are the user's own text and are rendered as text only.
  */
@@ -12,6 +13,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getQuarantine, type QuarantineLocale } from '@/i18n/components/quarantine';
+import { getDoNotSend } from '@/i18n/components/doNotSend';
+import type { Lang } from '@/lib/i18n/locale';
 import { formatDate, formatUsd } from '@/lib/format';
 import { differingPositions } from '@/lib/addressPoisoning';
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
@@ -21,10 +24,20 @@ import './poisonWarning.css';
 import './quarantine.css';
 
 function reasonOf(t: QuarantineLocale, e: QuarantineEntry): string {
-	if (e.byUser) return t.reasonByUser;
+	if (e.byUser) return e.reason ? t.reasonGiven(t.reasons[e.reason]) : t.reasonByUser;
 	if (e.signal === 'both' && e.imitates) return t.reasonBoth(e.imitates.label);
 	if (e.signal === 'lookalike' && e.imitates) return t.reasonLookalike(e.imitates.label);
 	return t.reasonDustOnly;
+}
+
+/** When the user quarantined it, when it first appeared, and what it sent. */
+function metaOf(t: QuarantineLocale, e: QuarantineEntry, lang: Lang): string {
+	const parts: string[] = [];
+	if (e.quarantinedAt) parts.push(t.quarantinedOn(formatDate(e.quarantinedAt, lang)));
+	// With no transfer in the history, firstAt is only the day it was quarantined.
+	if (e.firstAt && (e.transfers > 0 || !e.quarantinedAt)) parts.push(t.firstSeen(formatDate(e.firstAt, lang)));
+	if (e.transfers > 0) parts.push(t.sentIn(formatUsd(e.usdIn), e.transfers));
+	return parts.join(' · ');
 }
 
 function ReleasePrompt({
@@ -41,7 +54,7 @@ function ReleasePrompt({
 	onRelease: (name: string) => void;
 }) {
 	const t = getQuarantine(getClientLang());
-	const [name, setName] = useState('');
+	const [name, setName] = useState(entry.saved?.label ?? '');
 	const keepRef = useRef<HTMLButtonElement>(null);
 	useEffect(() => keepRef.current?.focus(), []);
 	const marks = entry.imitates ? differingPositions(entry.address, entry.imitates.address) : null;
@@ -73,6 +86,9 @@ function ReleasePrompt({
 					onKeyDown={(e) => { if (e.key === 'Enter' && name.trim() && !busy) onRelease(name.trim()); }}
 				/>
 			</label>
+			{entry.saved && (entry.saved.notes || entry.saved.doNotSend) && (
+				<p className="lookalike-prompt__text">{t.comesBack({ notes: !!entry.saved.notes, mark: entry.saved.doNotSend })}</p>
+			)}
 			{error && <p className="q-prompt__error">{error}</p>}
 			<div className="lookalike-prompt__actions">
 				<button ref={keepRef} type="button" className="lookalike-prompt__cancel" onClick={onKeep} disabled={busy}>
@@ -111,7 +127,7 @@ export function QuarantineList({
 			const res = await fetch('/api/address-labels', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ address: entry.address, label: name, category: 'counterparty', fromQuarantine: true }),
+				body: JSON.stringify({ address: entry.address, label: name, fromQuarantine: true }),
 			});
 			const data = await res.json().catch(() => null);
 			if (!res.ok || !data) { setError(t.releaseFailed); return; }
@@ -135,10 +151,15 @@ export function QuarantineList({
 					<li key={e.address} className={`q-row${tone}`}>
 						<code className="q-row__address">{e.address}</code>
 						<span className="q-row__reason">{e.byUser ? '☠ ' : '⚠ '}{reasonOf(t, e)}</span>
-						<span className="q-row__meta">
-							{e.firstAt ? t.firstSeen(formatDate(e.firstAt, lang)) : null}
-							{e.transfers > 0 ? ` · ${t.sentIn(formatUsd(e.usdIn), e.transfers)}` : null}
-						</span>
+						{e.saved && (
+							<span className="q-row__detail">
+								{t.wasSavedAs(e.saved.label)}
+								{e.saved.doNotSend ? ` · ${getDoNotSend(lang).pill}` : null}
+							</span>
+						)}
+						{e.note && <span className="q-row__detail"><b>{t.yourNote}:</b> {e.note}</span>}
+						{e.saved?.notes && <span className="q-row__detail"><b>{t.savedNotes}:</b> {e.saved.notes}</span>}
+						<span className="q-row__meta">{metaOf(t, e, lang)}</span>
 						{pending === e.address ? (
 							<ReleasePrompt
 								entry={e}

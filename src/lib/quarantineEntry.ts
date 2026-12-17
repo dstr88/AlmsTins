@@ -4,6 +4,7 @@
  */
 
 import type { PoisonSignal } from './addressPoisoning';
+import type { QuarantineReason } from './quarantineReasons';
 
 export interface QuarantineEntry {
 	/** The address, in its stored form. */
@@ -22,6 +23,13 @@ export interface QuarantineEntry {
 	usdIn: number;
 	/** The account's wallets (wallets row ids) it touched. */
 	wallets: string[];
+	/** When the user quarantined it (ISO). The fields from here on are only there when byUser is true. */
+	quarantinedAt?: string;
+	/** Why, in the user's own choice and words. Absent when they skipped it. */
+	reason?: QuarantineReason;
+	note?: string;
+	/** What it was called in the address book, its notes and its "Do not send" mark. */
+	saved?: { label: string; notes: string | null; doNotSend: boolean };
 }
 
 /** True when an entry counts toward the red number on a wallet's Quarantine button. */

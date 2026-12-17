@@ -66,7 +66,7 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/requireTenantSession', () => ({
 	requireTenantSession: async () => (state.tenant ? { tenantId: state.tenant, isDemo: false } : null),
 }));
-vi.mock('@/lib/quarantine', () => ({ clearQuarantineMark: async () => {} }));
+vi.mock('@/lib/quarantine', () => ({ clearQuarantineMark: async () => {}, savedEntriesOf: async () => [] }));
 vi.mock('@/lib/addressLabels/server/doNotSendColumn', async (importActual) => {
 	const actual = await importActual<typeof import('@/lib/addressLabels/server/doNotSendColumn')>();
 	return {

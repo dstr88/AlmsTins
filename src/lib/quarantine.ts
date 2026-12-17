@@ -11,6 +11,10 @@
  * Never in it: the account's own wallets, and addresses the user saved (including ones they
  * released from quarantine, saved with source SOURCE_RELEASED so the override stays on record).
  *
+ * Quarantining an address can carry the user's reason and a note (both optional), and keeps the
+ * address book entry it had: the name, notes, category, network, phone number and "Do not send"
+ * mark. The list shows them, and releasing the address brings them back (Dec 17, 2026).
+ *
  * Nothing is deleted from history: quarantine holds addresses, and the transactions stay in the
  * history with their marks.
  */
@@ -18,8 +22,11 @@
 import { db } from './db';
 import { canonicalAddress } from './wallets-service';
 import { accountTransfers, almstinsLabeledAddresses } from './poisoningFlags';
-import { ensureQuarantineTable, loadQuarantineMarks } from './quarantineMarks';
+import { ensureQuarantineDetails, ensureQuarantineTable, loadQuarantineDetails, loadQuarantineMarks, type QuarantineMark } from './quarantineMarks';
 import { countsOnButton, type QuarantineEntry } from './quarantineEntry';
+import { parseSavedEntries, type QuarantineReason, type SavedEntry } from './quarantineReasons';
+import { ensureDoNotSendColumn } from './addressLabels/server/doNotSendColumn';
+import { isMarkedDoNotSend } from './addressLabels/doNotSend';
 
 export { ensureQuarantineTable, loadQuarantineMarks, countsOnButton };
 export type { QuarantineEntry };
@@ -31,6 +38,17 @@ import {
 	type PoisonTransfer,
 } from './addressPoisoning';
 
+/** What the list shows of the user's own quarantine: only the parts that are there. */
+function markDetails(m: QuarantineMark): Partial<QuarantineEntry> {
+	const first = m.saved?.[0];
+	return {
+		...(m.createdAt ? { quarantinedAt: m.createdAt } : {}),
+		...(m.reason ? { reason: m.reason } : {}),
+		...(m.note ? { note: m.note } : {}),
+		...(first ? { saved: { label: first.label, notes: first.notes, doNotSend: first.doNotSend } } : {}),
+	};
+}
+
 /**
  * The quarantine list, built from data the caller loaded. Pure. Newest first; on the same date,
  * look-alikes before dust and the user's own before either.
@@ -39,7 +57,7 @@ export function buildQuarantine(
 	transfers: readonly PoisonTransfer[],
 	book: readonly AddressBookEntry[],
 	ownWallets: readonly string[],
-	marks: readonly { address: string; createdAt: string }[],
+	marks: readonly QuarantineMark[],
 	notDustSenders: ReadonlySet<string> = new Set(),
 ): QuarantineEntry[] {
 	const own = new Set(ownWallets.map((w) => sameAddressKey(w)).filter((k): k is string => !!k));
@@ -67,7 +85,7 @@ export function buildQuarantine(
 		if (!key || own.has(key) || trusted.has(key)) continue;
 		const found = out.get(key);
 		if (found) {
-			found.byUser = true;
+			out.set(key, { ...found, byUser: true, ...markDetails(m) });
 			continue;
 		}
 		// No signal: its history is still worth showing (when it first appeared, which wallets).
@@ -86,6 +104,7 @@ export function buildQuarantine(
 			transfers: mine.length,
 			usdIn,
 			wallets,
+			...markDetails(m),
 		});
 	}
 
@@ -100,7 +119,7 @@ export async function loadQuarantine(tenantId: string): Promise<QuarantineEntry[
 			accountTransfers(tenantId),
 			db.execute({ sql: 'SELECT address, label, source FROM address_labels WHERE tenant_id = ?', args: [tenantId] }),
 			db.execute({ sql: 'SELECT address FROM wallets WHERE tenant_id = ?', args: [tenantId] }),
-			loadQuarantineMarks(tenantId),
+			loadQuarantineDetails(tenantId),
 			almstinsLabeledAddresses(),
 		]);
 		const rows = (r: { rows: unknown[] }) => r.rows as Record<string, unknown>[];
@@ -116,27 +135,93 @@ export async function loadQuarantine(tenantId: string): Promise<QuarantineEntry[
 	}
 }
 
+/** The account's own wallets, in same-address form. */
+export async function ownWalletKeys(tenantId: string): Promise<Set<string>> {
+	const res = await db.execute({ sql: 'SELECT address FROM wallets WHERE tenant_id = ?', args: [tenantId] });
+	return new Set(
+		(res.rows as Record<string, unknown>[]).map((r) => sameAddressKey(String(r.address ?? ''))).filter((k): k is string => !!k),
+	);
+}
+
+export type QuarantineRefusal = 'not_found' | 'not_an_address' | 'own_wallet';
+export type QuarantineResult = { ok: true; address: string } | { ok: false; why: QuarantineRefusal };
+
 /**
- * Quarantine an address book entry: the entry leaves the book and the address is marked as the
- * user's own choice. No prompt (moving toward safety needs none). Returns the address, or null
- * when the entry is not this account's.
+ * Quarantine an address: an address book entry by its id, or any address by itself (the transaction
+ * screens). Every entry the address has in the book leaves it and is kept with the mark, in one
+ * transaction, so a name is never lost on the way. One of the account's own wallets is refused, and
+ * so is anything that is not a blockchain address: the list would never show either.
  */
-export async function quarantineLabel(tenantId: string, labelId: string): Promise<string | null> {
-	await ensureQuarantineTable();
+export async function quarantineAddress(
+	tenantId: string,
+	target: { labelId: string } | { address: string },
+	why: { reason: QuarantineReason | null; note: string | null } = { reason: null, note: null },
+): Promise<QuarantineResult> {
+	let raw: string;
+	if ('labelId' in target) {
+		const res = await db.execute({
+			sql: 'SELECT address FROM address_labels WHERE id = ? AND tenant_id = ? LIMIT 1',
+			args: [target.labelId, tenantId],
+		});
+		const row = res.rows[0] as Record<string, unknown> | undefined;
+		if (!row) return { ok: false, why: 'not_found' };
+		raw = String(row.address ?? '');
+	} else {
+		raw = target.address;
+	}
+	const address = canonicalAddress(raw);
+	const key = sameAddressKey(address);
+	if (!key) return { ok: false, why: 'not_an_address' };
+	if ((await ownWalletKeys(tenantId)).has(key)) return { ok: false, why: 'own_wallet' };
+
+	// Without these columns the name or its "Do not send" mark would be lost, so the book is left as
+	// it is and the caller says to try again.
+	await ensureQuarantineDetails();
+	await ensureDoNotSendColumn();
+	const bookRes = await db.execute({
+		sql: `SELECT id, label, category, chain, notes, phone_number, do_not_send FROM address_labels
+		      WHERE tenant_id = ? AND lower(address) = lower(?)
+		      ORDER BY CASE WHEN id = ? THEN 0 ELSE 1 END, created_at DESC`,
+		args: [tenantId, address, 'labelId' in target ? target.labelId : ''],
+	});
+	const rows = bookRes.rows as Record<string, unknown>[];
+	const str = (v: unknown) => (v == null ? null : String(v));
+	const saved: SavedEntry[] = rows.map((r) => ({
+		label: String(r.label ?? ''),
+		category: str(r.category),
+		chain: str(r.chain),
+		notes: str(r.notes),
+		phoneNumber: str(r.phone_number),
+		doNotSend: isMarkedDoNotSend(r.do_not_send),
+	}));
+
+	await db.batch(
+		[
+			// On an address already marked, what is new replaces what was there; nothing is blanked.
+			{
+				sql: `INSERT INTO address_quarantine (tenant_id, address, created_at, reason, note, saved_entries) VALUES (?, ?, ?, ?, ?, ?)
+				      ON CONFLICT (tenant_id, address) DO UPDATE SET
+				        created_at    = EXCLUDED.created_at,
+				        reason        = COALESCE(EXCLUDED.reason, address_quarantine.reason),
+				        note          = COALESCE(EXCLUDED.note, address_quarantine.note),
+				        saved_entries = COALESCE(EXCLUDED.saved_entries, address_quarantine.saved_entries)`,
+				args: [tenantId, address, new Date().toISOString(), why.reason, why.note, saved.length ? JSON.stringify(saved) : null],
+			},
+			...rows.map((r) => ({ sql: 'DELETE FROM address_labels WHERE id = ? AND tenant_id = ?', args: [String(r.id), tenantId] })),
+		],
+		'write',
+	);
+	return { ok: true, address };
+}
+
+/** The address book entries kept when the user quarantined this address; empty when it had none. */
+export async function savedEntriesOf(tenantId: string, address: string): Promise<SavedEntry[]> {
+	await ensureQuarantineDetails();
 	const res = await db.execute({
-		sql: 'SELECT address FROM address_labels WHERE id = ? AND tenant_id = ? LIMIT 1',
-		args: [labelId, tenantId],
+		sql: 'SELECT saved_entries FROM address_quarantine WHERE tenant_id = ? AND address = ?',
+		args: [tenantId, canonicalAddress(address)],
 	});
-	const row = res.rows[0] as Record<string, unknown> | undefined;
-	if (!row) return null;
-	const address = canonicalAddress(String(row.address ?? ''));
-	await db.execute({ sql: 'DELETE FROM address_labels WHERE id = ? AND tenant_id = ?', args: [labelId, tenantId] });
-	await db.execute({
-		sql: `INSERT INTO address_quarantine (tenant_id, address, created_at) VALUES (?, ?, ?)
-		      ON CONFLICT (tenant_id, address) DO NOTHING`,
-		args: [tenantId, address, new Date().toISOString()],
-	});
-	return address;
+	return parseSavedEntries((res.rows[0] as Record<string, unknown> | undefined)?.saved_entries);
 }
 
 /** Clear the user's own quarantine mark on an address (when they release it to the address book). */
