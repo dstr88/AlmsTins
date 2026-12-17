@@ -1158,6 +1158,51 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-wallet-warnings",
+    q: "Pourquoi un de mes portefeuilles me dit-il de ne pas encore y envoyer de fonds ?",
+    a: `<p>
+          Parce qu'Almstins a trouvé un risque de sécurité sur ce portefeuille, et que les fonds que vous y envoyez pourraient être perdus. L'avertissement dit quel est le risque et quoi faire. Il s'affiche sur la carte du portefeuille et dans sa fenêtre de l'Address Book, au-dessus de l'adresse. Une fois connecté, vous le voyez aussi dans le vérificateur de portefeuilles et de sites quand vous vérifiez un de vos propres portefeuilles. Si le portefeuille contient des fonds en ce moment, l'avertissement est aussi en haut de votre Coffre, avec le montant, jusqu'à ce que le risque disparaisse.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Rouge : à corriger en premier</h2>
+
+        <p>
+          <strong>Le portefeuille exécute le code d'un contrat signalé.</strong> Les fonds que vous y envoyez pourraient être pris dès leur arrivée. Retirez d'abord la délégation dans votre propre application de portefeuille, ou utilisez un autre portefeuille. <strong>Un contrat signalé a une autorisation.</strong> Il peut encore prendre les jetons autorisés. Annulez-la sur revoke.cash. <strong>Vous nous avez dit qu'un ancien portefeuille Bitcoin ou Litecoin a été créé sur un site web ou dans un navigateur.</strong> Une partie de ces logiciels créait des clés qu'on peut deviner. Créez un nouveau portefeuille et transférez-y les fonds.
+        </p>
+
+        <p>
+          Tant qu'un portefeuille a un avertissement rouge, son code QR et le bouton Copier restent masqués dans l'Address Book jusqu'à ce que vous appuyiez sur <strong>Afficher quand même</strong>.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Orange : à corriger quand cela vous convient</h2>
+
+        <p>
+          Les autorisations à annuler en premier dont personne n'a signalé le contrat, et les adresses Bitcoin ou Litecoin dont la clé publique est déjà sur la chaîne alors qu'elles contiennent encore des fonds. Une clé publique apparaît une fois que vous avez dépensé depuis une adresse, et dès le départ pour celles qui commencent par bc1p ou ltc1p. Aucun ordinateur ne peut s'en servir aujourd'hui ; un futur ordinateur quantique le pourrait peut-être. L'orange ne masque jamais le code QR.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">La question sur les anciens portefeuilles</h2>
+
+        <p>
+          Si un portefeuille Bitcoin ou Litecoin a été utilisé pour la première fois avant 2016, Almstins demande s'il a été créé sur un site web ou dans un navigateur. L'adresse ne montre pas comment il a été créé, vous seul pouvez donc le dire. Tant que vous n'avez pas répondu, le portefeuille indique que personne ne l'a vérifié. Vous pouvez changer votre réponse plus tard.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">La fréquence des vérifications</h2>
+
+        <p>
+          Sur Ethereum, Polygon, Arbitrum et Avalanche, Almstins cherche une délégation environ une fois par jour et lit vos autorisations environ une fois par semaine. Si vous n'avez pas utilisé Almstins depuis 30 jours, les deux deviennent hebdomadaires. Le bouton de vérification des autorisations reste immédiat. Les avertissements Bitcoin et Litecoin viennent du solde et de l'historique qu'Almstins lit déjà. Solana, Sui, Tron et XPR Network n'ont pas de vérification de ce type, et le portefeuille l'indique. Si un réseau ne répond pas, le portefeuille dit lequel, et un avertissement antérieur reste jusqu'à ce qu'une vérification complète le retire.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">L'e-mail</h2>
+
+        <p>
+          Vous recevez un e-mail pour chaque risque rouge sur un portefeuille qui contient des fonds. Désactivez-le sur la page <strong>Alertes</strong>, sous <em>Avertissements de sécurité sur vos portefeuilles</em>. Les avertissements sur les pages restent.
+        </p>
+
+        <p>
+          L'absence d'avertissement ne veut pas dire qu'il n'y a aucun risque : ces vérifications cherchent quelques risques connus. Almstins lit seulement des données publiques et ce que vous lui dites. Il ne peut pas arrêter un transfert, et il ne vous demande jamais vos clés, vos mots de récupération ni une signature.
+        </p>`,
+  },
+  {
     id: "faq-bitcoin-address-format",
     q: "Almstins repère-t-il une adresse Bitcoin mal saisie ?",
     a: `<p>

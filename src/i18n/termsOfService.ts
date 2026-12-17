@@ -1,4 +1,6 @@
-// Operative User Agreement v1.27, effective 2026-12-17. v1.27 describes the labels a public check shows for a wallet
+// Operative User Agreement v1.28, effective 2026-12-17. v1.28 changes no wording here: it keeps the Agreement on the
+// policy's version and date (the policy's v1.28 describes the security warnings on your own wallets).
+// Earlier: v1.27, effective 2026-12-17. v1.27 describes the labels a public check shows for a wallet
 // address (owner decision, Dec 16; src/i18n/verifyLabels.ts): Claimed, Listed and Verified, each with its dates. It changes
 // the definition of "Verified Status", B.5.7, B.5.8 and B.8.6: an address a website lists reads Listed until its wallet has
 // also passed the satoshi test. The policy moves to v1.27 with it (Sections 1, 5 and 6 say the same).
@@ -91,7 +93,7 @@ export const en: TermsLocale = {
   body: `
 <h1>ALMSTINS USER AGREEMENT</h1>
 
-<p><strong>Effective Date:</strong> December 17, 2026 &nbsp;·&nbsp; <strong>Version:</strong> 1.27<br/>
+<p><strong>Effective Date:</strong> December 17, 2026 &nbsp;·&nbsp; <strong>Version:</strong> 1.28<br/>
 <strong>Operator:</strong> Almstins LLC ("Almstins," "we," "us," "our")</p>
 
 <blockquote><p><strong>Scope &amp; precedence.</strong> This is the single canonical contract governing your use of Almstins. It is organized as <strong>Part A — General Terms</strong> (apply to all of Almstins) and <strong>Part B — Supplemental Terms</strong> (apply only to specific features, called "Surfaces"). If a Part B Supplemental Term conflicts with a Part A General Term, <strong>the Supplemental Term controls for that Surface only.</strong> The <strong>Privacy Policy</strong> is incorporated by reference.</p></blockquote>
@@ -356,7 +358,7 @@ export const es: TermsLocale = {
   body: `
 <h1>ACUERDO DE USUARIO DE ALMSTINS</h1>
 
-<p><strong>Fecha de vigencia:</strong> 17 de diciembre de 2026 &nbsp;·&nbsp; <strong>Versión:</strong> 1.27<br/>
+<p><strong>Fecha de vigencia:</strong> 17 de diciembre de 2026 &nbsp;·&nbsp; <strong>Versión:</strong> 1.28<br/>
 <strong>Operador:</strong> Almstins LLC ("Almstins," "nosotros," "nos," "nuestro")</p>
 
 <blockquote><p><strong>Ámbito y prelación.</strong> Este es el contrato canónico único que rige su uso de Almstins. Se organiza en <strong>Parte A — Condiciones Generales</strong> (aplicables a todo Almstins) y <strong>Parte B — Condiciones Complementarias</strong> (aplicables únicamente a funciones específicas denominadas "Superficies"). Si una Condición Complementaria de la Parte B entra en conflicto con una Condición General de la Parte A, <strong>la Condición Complementaria prevalece únicamente para esa Superficie.</strong> La <strong>Política de Privacidad</strong> queda incorporada por referencia.</p></blockquote>
@@ -621,7 +623,7 @@ export const fr: TermsLocale = {
   body: `
 <h1>ACCORD D'UTILISATEUR ALMSTINS</h1>
 
-<p><strong>Date d'entrée en vigueur :</strong> 17 décembre 2026 &nbsp;·&nbsp; <strong>Version :</strong> 1.27<br/>
+<p><strong>Date d'entrée en vigueur :</strong> 17 décembre 2026 &nbsp;·&nbsp; <strong>Version :</strong> 1.28<br/>
 <strong>Opérateur :</strong> Almstins LLC (« Almstins », « nous », « notre »)</p>
 
 <blockquote><p><strong>Champ d'application et préséance.</strong> Le présent document constitue le contrat canonique unique régissant votre utilisation d'Almstins. Il est organisé en <strong>Partie A — Conditions Générales</strong> (applicables à l'ensemble d'Almstins) et <strong>Partie B — Conditions Complémentaires</strong> (applicables uniquement aux fonctionnalités spécifiques appelées « Surfaces »). En cas de conflit entre une Condition Complémentaire de la Partie B et une Condition Générale de la Partie A, <strong>la Condition Complémentaire prévaut uniquement pour cette Surface.</strong> La <strong>Politique de Confidentialité</strong> est incorporée par référence.</p></blockquote>

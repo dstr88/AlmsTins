@@ -1147,6 +1147,51 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-wallet-warnings",
+    q: "Why does one of my wallets say not to send coins to it yet?",
+    a: `<p>
+          Because Almstins found a security risk on that wallet, and coins you send there could be lost. The warning says what the risk is and what to do. It shows on the wallet's card and in its Address Book window, above the address. Signed in, you also see it in the Wallet &amp; Site Checker when you check one of your own wallets. If the wallet holds coins now, the warning is at the top of your Vault too, with the amount, until the risk is gone.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Red: fix this first</h2>
+
+        <p>
+          <strong>The wallet runs a flagged contract's code.</strong> Coins you send there could be taken as they arrive. Clear the delegation in your own wallet app first, or use another wallet. <strong>A flagged contract has an approval.</strong> It can still take the tokens you approved. Cancel it on revoke.cash. <strong>You told us an old Bitcoin or Litecoin wallet was made on a website or in a browser.</strong> Some of that software made keys that can be guessed. Make a new wallet and move the coins there.
+        </p>
+
+        <p>
+          While a wallet has a red warning, its QR code and Copy button stay hidden in the Address Book until you press <strong>Show it anyway</strong>.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Amber: fix this when it suits you</h2>
+
+        <p>
+          Approvals listed under <strong>Revoke first</strong> whose contract nobody has flagged, and Bitcoin or Litecoin addresses whose public key is already on the chain while coins are still there. A public key shows once you have spent from an address, and from the start on addresses beginning with bc1p or ltc1p. No computer can use that today; a future quantum computer might. Amber never hides the QR code.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The question about old wallets</h2>
+
+        <p>
+          If a Bitcoin or Litecoin wallet was first used before 2016, Almstins asks whether it was made on a website or in a browser. The address doesn't show how it was made, so only you can say. Until you answer, the wallet says nobody has checked this. You can change your answer later.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How often it checks</h2>
+
+        <p>
+          On Ethereum, Polygon, Arbitrum and Avalanche, Almstins looks for a delegation about once a day and reads your approvals about once a week. If you haven't used Almstins for 30 days, both are weekly. <strong>Check approvals</strong> still checks right away. Bitcoin and Litecoin warnings come from the balance and history Almstins already reads. Solana, Sui, Tron and XPR Network have no check like this, and the wallet says so. If a network doesn't answer, the wallet says which one, and an earlier warning stays until a full check clears it.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The email</h2>
+
+        <p>
+          You get one email for each red risk on a wallet that holds coins. Turn it off on the <strong>Alerts</strong> page, under <em>Wallet security warnings</em>. The warnings on the pages stay.
+        </p>
+
+        <p>
+          No warning is not an all-clear: these checks look for a few known risks. Almstins only reads public data and what you tell it. It can't stop a transfer, and it never asks for your keys, your recovery words or a signature.
+        </p>`,
+  },
+  {
     id: "faq-bitcoin-address-format",
     q: "Does Almstins catch a mistyped Bitcoin address?",
     a: `<p>

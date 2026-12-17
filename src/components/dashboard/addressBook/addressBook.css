@@ -260,6 +260,7 @@
 }
 
 .ab-pill--own { border-color: var(--accent-dim); background: var(--accent-soft); color: var(--accent); }
+.ab-pill--red { border-color: var(--loss); background: var(--loss-bg); color: var(--loss); }
 
 .ab-facts,
 .ab-links,

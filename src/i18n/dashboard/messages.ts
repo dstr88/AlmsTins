@@ -58,6 +58,7 @@ export const en: MessagesLocale = {
   kinds: {
     aave_liquidation: 'Aave liquidation notice',
     aave_health: 'Aave health factor warning',
+    wallet_risk: 'Wallet security warning',
     price_alert: 'Price alert',
     promo_expiry: 'Promo ending',
     verify_alert: 'Verify alert',
@@ -92,6 +93,7 @@ export const es: MessagesLocale = {
   kinds: {
     aave_liquidation: 'Aviso de liquidación de Aave',
     aave_health: 'Advertencia de health factor de Aave',
+    wallet_risk: 'Aviso de seguridad de una wallet',
     price_alert: 'Alerta de precio',
     promo_expiry: 'Fin de la promoción',
     verify_alert: 'Alerta de Verify',
@@ -126,6 +128,7 @@ export const fr: MessagesLocale = {
   kinds: {
     aave_liquidation: 'Avis de liquidation Aave',
     aave_health: 'Avertissement de health factor Aave',
+    wallet_risk: 'Avertissement de sécurité sur un portefeuille',
     price_alert: 'Alerte de prix',
     promo_expiry: 'Fin de la promotion',
     verify_alert: 'Alerte Verify',

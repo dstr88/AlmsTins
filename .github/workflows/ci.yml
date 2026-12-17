@@ -92,5 +92,15 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_updates_test
           RUN_PG_WALLET_UPDATES: '1'
 
+      # The wallet security warnings: the hourly checks, what is stored, and one email per risk. A
+      # database of its own for the same reason. Chain reads and the mail are stubs: nothing is sent.
+      - name: Wallet warnings (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres wallet_risks_test
+          npx vitest run tests/pgWalletRisks.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_risks_test
+          RUN_PG_WALLET_RISKS: '1'
+
       - name: Build
         run: npm run build

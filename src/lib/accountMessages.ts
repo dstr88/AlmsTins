@@ -68,7 +68,7 @@ export type MessageStatus = 'sent' | 'failed' | 'mail_unconfigured';
 
 /**
  * Every kind a row can carry, with what its `ref` names. One row per email. Only the liquidation
- * notice is retried; the others fire again on their own schedule (the alerts), once (the welcomes,
+ * notice and the wallet warning are retried; the others fire again on their own schedule (the alerts), once (the welcomes,
  * the promo warnings), or on the next step (the drip).
  */
 export const MESSAGE_KINDS = {
@@ -76,6 +76,8 @@ export const MESSAGE_KINDS = {
 	aave_liquidation: 'aave_liquidation',
 	/** Aave health-factor warning; ref the alert preference id. */
 	aave_health: 'aave_health',
+	/** A security warning on one of the user's own wallets; ref "<wallet id>:<risk>". Retried. */
+	wallet_risk: 'wallet_risk',
 	/** Price alert; ref the alert id. */
 	price_alert: 'price_alert',
 	/** Promo access expiring in 30 or 7 days; ref the redemption id. */

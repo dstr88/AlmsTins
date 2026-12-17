@@ -8,6 +8,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getAuthSession } from '@/lib/authSession';
+import WalletRiskAlertSwitch from '@/components/walletRisks/WalletRiskAlertSwitch';
 import { db } from '@/lib/db';
 import { getLang } from '@/lib/i18n/locale';
 import { getAlerts } from '@/i18n/dashboard/alerts';
@@ -134,6 +135,9 @@ if (userId) {
 
 				<div id="alerts-list" class="alerts__list" hidden></div>
 			</div>
+
+			<!-- The switch for the wallet security email (src/lib/walletRisks) -->
+			{!_authSess.isDemo && <WalletRiskAlertSwitch client:only="react" />}
 
 		</div>
 		</div>

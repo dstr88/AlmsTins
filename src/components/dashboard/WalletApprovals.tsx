@@ -14,6 +14,7 @@
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { refreshRisks } from '@/components/walletRisks/riskEvents';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getWalletApprovals, type WalletApprovalsLocale } from '@/i18n/dashboard/walletApprovals';
 import { Modal } from '@/components/ui/Modal';
@@ -76,6 +77,7 @@ export function WalletApprovals({ walletId, walletName }: { walletId: string; wa
 				setReport(data as ApprovalsReport);
 				if (data.complete) {
 					setStatus('idle');
+					void refreshRisks();
 					return;
 				}
 			} catch {
@@ -118,8 +120,10 @@ export function WalletApprovals({ walletId, walletName }: { walletId: string; wa
 			setReport(data as ApprovalsReport);
 			setTab('list');
 			setOpen(true);
-			if (data.complete) setStatus('idle');
-			else follow(Date.now());
+			if (data.complete) {
+				setStatus('idle');
+				void refreshRisks();
+			} else follow(Date.now());
 		} catch {
 			setStatus('error');
 		}

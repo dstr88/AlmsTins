@@ -23,6 +23,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { tenantHasTaxAccess } from '@/lib/taxAuth';
 import DemoTutorial from '@/components/dashboard/DemoTutorial.astro';
 import VaultWelcome from '@/components/dashboard/VaultWelcome.astro';
+import VaultWalletRisks from '@/components/walletRisks/VaultWalletRisks';
 import WalletsUpdating from '@/components/dashboard/WalletsUpdating';
 import { isVaultFirstRun } from '@/lib/vaultFirstRun';
 import { loadVaultFirstRunFacts } from '@/lib/vaultFirstRunFacts';
@@ -182,6 +183,7 @@ const getChainBadge = (chains: string[]): string => {
 
 		{vaultFirstRun && <VaultWelcome />}
 
+		{!isDemo && <VaultWalletRisks client:only="react" />}
 		{!isDemo && <WalletsUpdating client:only="react" />}
 
 		<section class="bk-grid">

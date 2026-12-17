@@ -13,6 +13,9 @@ import type { QuarantineEntry } from '@/lib/quarantineEntry';
 import { WalletApprovals } from './WalletApprovals';
 import { WalletOwnAddresses } from './WalletOwnAddresses';
 import { WalletReadProgress } from './WalletReadProgress';
+import { WalletRiskNotice } from '@/components/walletRisks/WalletRiskNotice';
+import { useWalletRisks } from '@/components/walletRisks/riskEvents';
+import type { WalletRiskView } from '@/lib/walletRisks/rules';
 
 // The same limit the server applies (src/lib/walletOwnerLabel.ts OWNER_LABEL_MAX).
 const OWNER_LABEL_MAX = 60;
@@ -31,6 +34,8 @@ type Props = {
 	wallets: WalletOverviewWallet[];
 	/** The quarantine (src/lib/quarantine.ts), for each card's Quarantine button. */
 	quarantine?: QuarantineEntry[];
+	/** Security warnings on each wallet (src/lib/walletRisks), or null when they couldn't be read. */
+	risks?: WalletRiskView[] | null;
 };
 
 type WalletState = WalletOverviewWallet[];
@@ -89,7 +94,8 @@ const inputStyle: React.CSSProperties = {
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export function WalletOverview({ wallets: initialWallets, quarantine: initialQuarantine = [] }: Props) {
+export function WalletOverview({ wallets: initialWallets, quarantine: initialQuarantine = [], risks: initialRisks = null }: Props) {
+	const risks = useWalletRisks(initialRisks);
 	// Kept in step with the address book's "To quarantine" and with releases (quarantineEvents.ts).
 	const [quarantine, setQuarantine] = useState<QuarantineEntry[]>(initialQuarantine);
 	useEffect(() => onQuarantine(setQuarantine), []);
@@ -360,6 +366,9 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 										)}
 									</div>
 								)}
+
+								{/* Security warnings, above the address anyone would copy. */}
+								{!isEditing && risks?.filter((v) => v.walletId === wallet.id).map((v) => <WalletRiskNotice key={v.walletId} view={v} lang={getClientLang()} />)}
 
 								{/* Address */}
 								<div style={{
