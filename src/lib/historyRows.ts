@@ -528,6 +528,10 @@ function countStatements(statements: readonly HalfStatement[]): Promise<number> 
  */
 export async function loadHistoryRows(tenantId: string, query: HistoryQuery = {}, limit?: number): Promise<HistoryRow[]> {
 	const statements = await historyStatements(tenantId, query);
+	// No statements means the query selects nothing at all (see historyStatements): no costs either.
+	// A query for one counterparty lists what moved to or from that address, and reads no costs.
+	// Asked for alongside the rows, not after them: it never throws (loadTransactionCostsSafe).
+	const costsRead = statements.length && query.counterparty === undefined ? loadTransactionCostsSafe(tenantId) : Promise.resolve([]);
 	if (limit !== undefined) {
 		const rows = await countStatements(statements);
 		if (rows > limit) throw new HistoryTooLargeError(rows, limit);
@@ -540,9 +544,7 @@ export async function loadHistoryRows(tenantId: string, query: HistoryQuery = {}
 		),
 	);
 	const rows = halves.flat();
-	// No statements means the query selects nothing at all (see historyStatements): no costs either.
-	// A query for one counterparty lists what moved to or from that address, and reads no costs.
-	const costs = statements.length && query.counterparty === undefined ? await loadTransactionCostsSafe(tenantId) : [];
+	const costs = await costsRead;
 	return withCosts(rows, costs, query).sort(compareRows);
 }
 

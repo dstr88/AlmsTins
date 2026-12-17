@@ -70,13 +70,18 @@ export function transferFromHistoryRow(row: HistoryRow): PoisonTransfer | null {
 	};
 }
 
+/** The transfers in history rows the caller already read. Pure. */
+export function transfersFromHistory(rows: readonly HistoryRow[]): PoisonTransfer[] {
+	return rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
+}
+
 /** The account's transfers for the rules, cached a few minutes; null when the history is too large. */
 export async function accountTransfers(tenantId: string): Promise<PoisonTransfer[] | null> {
 	const cached = transferCache.get(tenantId);
 	if (cached && cached.expiresAt > Date.now()) return cached.transfers;
 	const rows = await accountHistory(tenantId);
 	if (!rows) return null;
-	const transfers = rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
+	const transfers = transfersFromHistory(rows);
 	transferCache.set(tenantId, { transfers, expiresAt: Date.now() + CACHE_MS });
 	return transfers;
 }

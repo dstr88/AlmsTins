@@ -21,7 +21,8 @@
 
 import { db } from './db';
 import { canonicalAddress } from './wallets-service';
-import { accountTransfers, almstinsLabeledAddresses } from './poisoningFlags';
+import { accountTransfers, almstinsLabeledAddresses, transfersFromHistory } from './poisoningFlags';
+import type { HistoryRow } from './historyRows';
 import { ensureQuarantineDetails, ensureQuarantineTable, loadQuarantineDetails, loadQuarantineMarks, type QuarantineMark } from './quarantineMarks';
 import { countsOnButton, type QuarantineEntry } from './quarantineEntry';
 import { parseSavedEntries, type QuarantineReason, type SavedEntry } from './quarantineReasons';
@@ -112,11 +113,17 @@ export function buildQuarantine(
 	return [...out.values()].sort((a, b) => (b.firstAt ?? '').localeCompare(a.firstAt ?? '') || rank(a) - rank(b));
 }
 
-/** The account's quarantine. Never throws: on failure the screens show nothing. */
-export async function loadQuarantine(tenantId: string): Promise<QuarantineEntry[]> {
+/**
+ * The account's quarantine. Never throws: on failure the screens show nothing. A page that reads the
+ * history for something else as well passes that read as `history`, so it is read once.
+ */
+export async function loadQuarantine(
+	tenantId: string,
+	opts: { history?: Promise<HistoryRow[] | null> } = {},
+): Promise<QuarantineEntry[]> {
 	try {
 		const [transfers, bookRes, walletRes, marks, labeled] = await Promise.all([
-			accountTransfers(tenantId),
+			opts.history ? opts.history.then((rows) => (rows ? transfersFromHistory(rows) : null)) : accountTransfers(tenantId),
 			db.execute({ sql: 'SELECT address, label, source FROM address_labels WHERE tenant_id = ?', args: [tenantId] }),
 			db.execute({ sql: 'SELECT address FROM wallets WHERE tenant_id = ?', args: [tenantId] }),
 			loadQuarantineDetails(tenantId),

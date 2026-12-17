@@ -442,20 +442,26 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
   //    the earliest-proven domain answers. The tenant_id is read only to re-check approval
   //    below and is never returned.
   const publishers = publishingTenantIds();
-  const ent = await db.execute({
-    sql: `SELECT m.chain AS chain, m.entity_domain AS entity_domain, e.proven_at AS proven_at,
-                 e.tenant_id AS tenant_id
-          FROM verified_address_mirror m
-          JOIN verified_entities e ON e.id = m.entity_id
-          WHERE m.status = 'verified' AND m.address = ?
-            AND m.refreshed_at IS NOT NULL AND m.refreshed_at >= ?
-            AND lower(e.tenant_id) IN (${publishers.map(() => '?').join(', ')})
-          ORDER BY e.proven_at ASC, m.entity_id ASC
-          LIMIT 1`,
-    args: [normalized, staleCutoffUtc(), ...publishers],
-  });
-  const approvedRow = (ent.rows as any[])[0];
   const key = addressKey(rawValue);
+  // The mirror and the proven destinations (step 2 below) are read at the same time: each is a
+  // round trip to the database, and one after the other they added up on a page that asks about
+  // many addresses. The answer is decided exactly as before, from the same rows.
+  const [ent, provenRows] = await Promise.all([
+    db.execute({
+      sql: `SELECT m.chain AS chain, m.entity_domain AS entity_domain, e.proven_at AS proven_at,
+                   e.tenant_id AS tenant_id
+            FROM verified_address_mirror m
+            JOIN verified_entities e ON e.id = m.entity_id
+            WHERE m.status = 'verified' AND m.address = ?
+              AND m.refreshed_at IS NOT NULL AND m.refreshed_at >= ?
+              AND lower(e.tenant_id) IN (${publishers.map(() => '?').join(', ')})
+            ORDER BY e.proven_at ASC, m.entity_id ASC
+            LIMIT 1`,
+      args: [normalized, staleCutoffUtc(), ...publishers],
+    }),
+    provenAddressRows(key),
+  ]);
+  const approvedRow = (ent.rows as any[])[0];
   if (approvedRow && canPublishEntities(String(approvedRow.tenant_id ?? ''))) {
     const r = approvedRow;
     // The guard's read-side half (G4): a merchant proof that landed after the platform's last
@@ -468,7 +474,7 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
     // the test on it, both facts stand → Verified. "Since" = when the entity proved its domain
     // (verified_entities.proven_at): the mirror keeps no date per address.
     const own = walletStanding(
-      (await provenAddressRows(key)).filter((d) => String(d.tenant_id) === String(r.tenant_id)).map(anchorRow),
+      provenRows.filter((d) => String(d.tenant_id) === String(r.tenant_id)).map(anchorRow),
       staleCutoffUtc(),
     );
     return {
@@ -488,14 +494,16 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
   //    finds every case spelling (lower(value) = key) and the key compare in code decides.
   //    A paused destination (its account's plan ended, verifyPlanEnd.ts) is left out: it answers
   //    like one nobody registered, never as a warning.
-  const matches = await provenAddressRows(key);
+  const matches = provenRows;
   if (matches.length) {
     // The guard's other direction: a fresh list of an approved platform, another account's,
     // carries this address (as verified before its next pull, or already marked a conflict by
     // it). Two parties stand behind the address, so it answers as nobody (G3) until the listing
     // is withdrawn or the proof released. A stale list stops answering anything, as always.
     const holder = String(matches[0].tenant_id);
-    if (await listedByAnotherPlatform(normalized, holder)) return disputedHit(String(matches[0].rail));
+    // Both read at once; the business name is used only when the answer is not a dispute.
+    const [listedElsewhere, vn] = await Promise.all([listedByAnotherPlatform(normalized, holder), verifiedNameForTenant(holder)]);
+    if (listedElsewhere) return disputedHit(String(matches[0].rail));
     // The answer is the earliest-proven account's (the claim-once holder), in a fixed order so
     // identical calls give identical answers. Within that account, its own rows for the same
     // wallet (another rail, case or URI wrapping) are facts about one wallet, rated together
@@ -527,7 +535,6 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
     // The tenant's domain-verified business name (+ its anchor domain), if any. It is the
     // only name this answer carries: a freeform label can be a person's name. We expose only
     // the public name + domain — never tenant_id or any key.
-    const vn = await verifiedNameForTenant(holder);
     return {
       source: 'merchant',
       level,

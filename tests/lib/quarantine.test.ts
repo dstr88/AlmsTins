@@ -47,7 +47,8 @@ vi.mock('../../src/lib/historyRows', () => ({
 	HistoryTooLargeError: class extends Error {},
 }));
 
-import { buildQuarantine } from '../../src/lib/quarantine';
+import { buildQuarantine, loadQuarantine } from '../../src/lib/quarantine';
+import type { HistoryRow } from '../../src/lib/historyRows';
 import { countsOnButton } from '../../src/lib/quarantineEntry';
 import { flagsFor, flagOf } from '../../src/lib/poisoningFlags';
 import { SOURCE_RELEASED, isTrustedSource, type PoisonTransfer } from '../../src/lib/addressPoisoning';
@@ -210,5 +211,24 @@ describe('account deletion and copy', () => {
 				expect(s.toLowerCase()).not.toMatch(/\bscam(mer)?\b|\bstolen\b|danger/);
 			}
 		}
+	});
+});
+
+describe('loadQuarantine with the page\'s own history read', () => {
+	it('builds the list from the rows it was given, and reads no history of its own', async () => {
+		const row = {
+			origin: 'onchain', id: 'r1', ref: { kind: 'wallet', walletId: 'w1' }, source: 'ethereum', chain: 'ethereum', date: '',
+			sortKey: '2026-11-10T00:00:00Z', direction: 'in', asset: 'USDT', amount: '0', usdValue: '0', fee: '', feeAsset: '',
+			txHash: '', counterparty: POISON, category: '', notes: '', failed: false,
+		} as unknown as HistoryRow;
+		const list = await loadQuarantine('tenant-a', { history: Promise.resolve([row]) });
+		expect(list.map((e) => e.address)).toEqual([POISON]);
+		expect(calls.some((c) => /transactions/.test(c.sql))).toBe(false);
+	});
+
+	it('shows nothing when the history it was given is too large, or could not be read', async () => {
+		expect(await loadQuarantine('tenant-a', { history: Promise.resolve(null) })).toEqual([]);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		expect(await loadQuarantine('tenant-a', { history: Promise.reject(new Error('down')) })).toEqual([]);
 	});
 });

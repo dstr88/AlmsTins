@@ -14,27 +14,48 @@ import { safeParseChains } from '../../lib/wallets-service';
 import { loadQuarantine } from '../../lib/quarantine';
 import { loadAddressBook } from '../../lib/addressLabels/server/addressBook';
 import { loadWalletRisksOrNull } from '../../lib/walletRisks/server/views';
-import { loadAddressDirectory } from '../../lib/addressLabels/server/addressDirectory';
+import { startAddressDirectory } from '../../lib/addressLabels/server/addressDirectory';
+import { accountHistory } from '../../lib/accountHistory';
 
 const { tenantId } = await requireTenantSession(Astro.request);
 
 const lang = getLang(Astro.request);
 const t = getWallets(lang);
 
+// The page's reads are asked for together, not one after another: each one waits on the database,
+// and the waits used to add up (6 to 10 seconds on a large account, Dec 17, 2026).
+//
+// The account's whole history is read once and shared by the quarantine and the address book.
+// A failed read is caught by both of them (the page still draws); the handler here only keeps it
+// from being reported as unhandled.
+const history = accountHistory(tenantId);
+history.catch(() => {});
+// The address book's own reads (its wallet names, Almstins' well-known names) start now too.
+const finishDirectory = startAddressDirectory(tenantId, { history });
+
+const [activePlan, walletResult, owners, addressLabels, quarantine, risks] = await Promise.all([
+	getActivePlan(tenantId),
+	db.execute({
+		sql: 'SELECT id, address, label, chains FROM wallets WHERE tenant_id = ? ORDER BY created_at ASC',
+		args: [tenantId],
+	}),
+	// "Whose account is this?" for each wallet. A failure here shows "Not set", not an error page.
+	loadOwnerIndex(tenantId).catch((err): OwnerIndex => {
+		console.error('[wallets] owner labels:', err instanceof Error ? err.message : String(err));
+		return { byKey: new Map(), byAddress: new Map() };
+	}),
+	// The address book, from the same query as GET /api/address-labels, so a badge or the "Do not
+	// send" mark is still there after a reload.
+	loadAddressBook(tenantId),
+	// Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
+	// Shown behind each wallet's Quarantine button and in the Danger zone; a failure shows nothing.
+	loadQuarantine(tenantId, { history }),
+	// Security warnings on the user's own wallets, from the stored checks (src/lib/walletRisks).
+	loadWalletRisksOrNull(tenantId),
+]);
+
 // History by wallet: any paid plan and the owner; Free sees the button locked.
-const activePlan = await getActivePlan(tenantId);
 const canDownloadHistory = canDownloadHistoryByWallet(activePlan.id, tenantId);
-
-const walletResult = await db.execute({
-	sql: 'SELECT id, address, label, chains FROM wallets WHERE tenant_id = ? ORDER BY created_at ASC',
-	args: [tenantId],
-});
-
-// "Whose account is this?" for each wallet. A failure here shows "Not set", not an error page.
-const owners: OwnerIndex = await loadOwnerIndex(tenantId).catch((err) => {
-	console.error('[wallets] owner labels:', err instanceof Error ? err.message : String(err));
-	return { byKey: new Map(), byAddress: new Map() };
-});
 
 const wallets = walletResult.rows.map((row: Record<string, any>) => ({
 	id:      String(row.id),
@@ -44,20 +65,9 @@ const wallets = walletResult.rows.map((row: Record<string, any>) => ({
 	ownerLabel: ownerForWalletAddress(owners, row.address),
 }));
 
-// The address book, from the same query as GET /api/address-labels, so a badge or the "Do not send"
-// mark is still there after a reload.
-const addressLabels = await loadAddressBook(tenantId);
-
-// Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
-// Shown behind each wallet's Quarantine button and in the Danger zone; a failure shows nothing.
-const quarantine = await loadQuarantine(tenantId);
-
 // How often each address was used, when last, and by which of the user's wallets, all from the
 // account's own history. Without it the book still lists the saved addresses, and says so.
-const directory = await loadAddressDirectory(tenantId, { wallets, labels: addressLabels, quarantine, lang });
-
-// Security warnings on the user's own wallets, from the stored checks (src/lib/walletRisks).
-const risks = await loadWalletRisksOrNull(tenantId);
+const directory = await finishDirectory({ wallets, labels: addressLabels, quarantine, lang });
 ---
 
 <Layout title={t.pageTitle} noindex={true}>
