@@ -1199,7 +1199,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">L'e-mail</h2>
 
         <p>
-          Vous recevez un e-mail pour chaque risque rouge sur un portefeuille qui contient des fonds. Désactivez-le sur la page <strong>Alertes</strong>, sous <em>Avertissements de sécurité sur vos portefeuilles</em>. Les avertissements sur les pages restent.
+          Vous recevez un e-mail pour chaque contrat signalé sur un portefeuille qui contient des fonds. Votre propre réponse sur un ancien portefeuille n'en envoie aucun. Désactivez les e-mails sur la page <strong>Alertes</strong>, sous <em>Avertissements de sécurité sur vos portefeuilles</em>. Les avertissements sur les pages restent.
         </p>
 
         <p>
