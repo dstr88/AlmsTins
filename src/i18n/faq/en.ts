@@ -827,15 +827,38 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          The Address Book lives on the <strong>Addresses</strong> page. These are <em>not</em> wallets you own — they are counterparties: exchanges, DeFi protocols, bridges, or other people's wallets that show up in your transaction history.
+          The Address Book is on the <strong>Addresses</strong> page, below your wallet cards. It holds your own wallets and everyone you deal with: people, exchanges, apps and bridges. Naming an address there does not add it to your Vault.
         </p>
 
-        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How the book gets populated</h2>
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How the page is arranged</h2>
 
-        <p>There are three ways an address ends up labeled:</p>
+        <p>
+          Every address in your history is listed, the ones you use most at the top.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Wallets:</strong> your own wallets, marked <em>Yours</em>, and the addresses you named. Each card shows when the address was last used, how many transfers you have with it, and which of your own wallets and named addresses it deals with.</li>
+          <li><strong>Not named yet:</strong> addresses you sent to or were paid from and never saved. Press <strong>Add a name</strong> on the ones you know.</li>
+          <li><strong>Exchanges and imported accounts:</strong> each exchange has a wide row, and any address that belongs to it sits underneath in a red border, because coins sent there are in the exchange's hands. An address that only ever paid you says <em>Never send here</em>. Exchanges change deposit addresses, so get the current one from the exchange before you send.</li>
+          <li><strong>Apps and contracts:</strong> not for sending coins to directly. Use the app itself.</li>
+          <li><strong>Danger zone:</strong> addresses made to look like ones you saved, addresses you quarantined, and addresses you marked Do not send. A look-alike is shown in full with its different characters in red.</li>
+        </ul>
+
+        <p>
+          Click a name, an address or the small QR icon to open its window. The QR code, the full address and <strong>Copy</strong> are at the top; below them you can change its name and notes, mark it Do not send, move it to quarantine or remove it. Addresses that belong to an exchange, apps and contracts, and everything in the Danger zone have no QR code.
+        </p>
+
+        <p>
+          Almstins finds an exchange's address when your wallet and the exchange's file both list the same transaction. When only the coin, the amount and the time agree, it asks <em>Is this your Coinbase address?</em> and saves nothing until you say yes. All of it comes from your own records. Almstins never works out who is behind an address; the names are the ones you give. If your history has more than 20,000 rows, saved addresses are listed without dates, counts and connections, and the page says so.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How an address gets a name</h2>
+
+        <p>There are four ways an address ends up labeled:</p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Pre-seeded contracts</strong> — well-known DeFi protocol addresses (Aave V3 on Ethereum, Polygon, and Avalanche) come pre-labeled. You do not need to add these yourself.</li>
+          <li><strong>From your history</strong> — press <strong>Add a name</strong> on an address under <em>Not named yet</em>.</li>
           <li><strong>Manual entry</strong> — type or paste an address, give it a name, pick a category (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) and optionally a chain. Hit Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — some exchanges (like Crypto.com) don't let you copy wallet addresses. Take a screenshot of the address on your phone or desktop, upload it with the Scan Screenshot button, and Claude Vision reads the address out of the image and pre-fills the form for you automatically.</li>
         </ul>
@@ -880,7 +903,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved. It opens that wallet's list, with the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine an address yourself with <strong>To quarantine</strong>, in the Address Book, on the Transactions page or in a transaction's details on the Bookkeeping page. A small window asks why: pick a reason, add a note, or skip both. Your answer stays in your account. Those addresses are marked with ☠ wherever they appear in your history, and Quarantine shows your reason, your note, the date and the name the address had in your Address Book. If you release one, that name is filled in for you, and its notes and any <em>Do not send</em> mark come back with it. Your own wallets can't be quarantined. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
+          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved. It opens that wallet's list, with the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine an address yourself with <strong>To quarantine</strong>, in its window in the Address Book, on the Transactions page or in a transaction's details on the Bookkeeping page. A small window asks why: pick a reason, add a note, or skip both. Your answer stays in your account. Those addresses are marked with ☠ wherever they appear in your history, and Quarantine shows your reason, your note, the date and the name the address had in your Address Book. If you release one, that name is filled in for you, and its notes and any <em>Do not send</em> mark come back with it. Your own wallets can't be quarantined. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
         </p>
 
         <p>
@@ -890,7 +913,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marking an address Do not send</h2>
 
         <p>
-          If an address should never get your money, such as an exchange's payout wallet that sent you coins but is not your account, tick <strong>Do not send here</strong> when you save it, or press <strong>Mark do not send</strong> on its row. The row gets a red border and a Do not send pill, its details window opens with a red banner and shows no QR code, and when you are signed in the Wallet &amp; Site Checker shows a red reminder if you check that exact address. The category stays as you set it, so an exchange stays an exchange. <strong>Remove mark</strong> takes it off.
+          If an address should never get your money, such as an exchange's payout wallet that sent you coins but is not your account, tick <strong>Do not send here</strong> when you save it, or open it and press <strong>Mark do not send</strong>. It moves to the Danger zone with a Do not send pill, its window opens with a red banner and shows no QR code, and when you are signed in the Wallet &amp; Site Checker shows a red reminder if you check that exact address. The category stays as you set it, so an exchange stays an exchange. <strong>Remove mark</strong> takes it off.
         </p>
 
         <p>

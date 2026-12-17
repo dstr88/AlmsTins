@@ -250,6 +250,7 @@ export function WalletOverview({ wallets: initialWallets, quarantine: initialQua
 						return (
 							<div
 								key={wallet.id}
+								id={`wallet-${wallet.id}`}
 								data-li-address={wallet.address}
 								style={{
 									position: 'relative',

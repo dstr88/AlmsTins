@@ -830,15 +830,38 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          El Address Book vive en la página de <strong>Addresses</strong>. Estos <em>no</em> son wallets que posees — son contrapartes: exchanges, protocolos DeFi, bridges o wallets de otras personas que aparecen en tu historial de transacciones.
+          El Address Book está en la página <strong>Direcciones</strong>, debajo de las tarjetas de tus billeteras. Reúne tus propias billeteras y a todos con quienes tratas: personas, exchanges, aplicaciones y bridges. Ponerle nombre allí a una dirección no la añade a tu Bóveda.
         </p>
 
-        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cómo se llena el libro</h2>
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cómo está ordenada la página</h2>
 
-        <p>Hay tres formas en que una dirección termina etiquetada:</p>
+        <p>
+          Aparecen todas las direcciones de tu historial, con las que más usas arriba.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Billeteras:</strong> tus propias billeteras, marcadas <em>Tuya</em>, y las direcciones a las que pusiste nombre. Cada tarjeta muestra cuándo se usó por última vez, cuántas transferencias tienes con ella y con qué billeteras tuyas y direcciones con nombre se relaciona.</li>
+          <li><strong>Sin nombre todavía:</strong> direcciones a las que enviaste o que te pagaron y que nunca guardaste. Pulsa <strong>Ponerle nombre</strong> en las que conozcas.</li>
+          <li><strong>Exchanges y cuentas importadas:</strong> cada exchange tiene una fila ancha, y las direcciones que le pertenecen aparecen debajo con un borde rojo, porque lo que envíes allí queda en manos del exchange. Una dirección que solo te pagó dice <em>Nunca envíes aquí</em>. Los exchanges cambian las direcciones de depósito, así que pide la actual al exchange antes de enviar.</li>
+          <li><strong>Aplicaciones y contratos:</strong> no son para enviarles monedas directamente. Usa la propia aplicación.</li>
+          <li><strong>Zona de peligro:</strong> direcciones hechas para parecerse a las que guardaste, las que pusiste en cuarentena y las que marcaste No enviar. Una imitación se muestra completa, con los caracteres distintos en rojo.</li>
+        </ul>
+
+        <p>
+          Haz clic en un nombre, una dirección o el pequeño icono QR para abrir su ventana. El código QR, la dirección completa y <strong>Copiar</strong> están arriba; debajo puedes cambiar su nombre y sus notas, marcarla No enviar, ponerla en cuarentena o eliminarla. Las direcciones que pertenecen a un exchange, las aplicaciones y los contratos, y todo lo que está en la Zona de peligro no tienen código QR.
+        </p>
+
+        <p>
+          Almstins encuentra la dirección de un exchange cuando tu billetera y el archivo del exchange incluyen la misma transacción. Cuando solo coinciden la moneda, la cantidad y la hora, pregunta <em>¿Es esta tu dirección de Coinbase?</em> y no guarda nada hasta que digas que sí. Todo sale de tus propios registros. Almstins nunca averigua quién está detrás de una dirección; los nombres son los que tú pones. Si tu historial tiene más de 20.000 filas, las direcciones guardadas aparecen sin fechas, cantidades ni conexiones, y la página lo dice.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cómo recibe nombre una dirección</h2>
+
+        <p>Hay cuatro formas en que una dirección termina etiquetada:</p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Contratos pre-cargados</strong> — direcciones de protocolos DeFi bien conocidos (Aave V3 en Ethereum, Polygon y Avalanche) vienen pre-etiquetadas. No necesitas agregarlas tú mismo.</li>
+          <li><strong>Desde tu historial</strong> — pulsa <strong>Ponerle nombre</strong> en una dirección de <em>Sin nombre todavía</em>.</li>
           <li><strong>Entrada manual</strong> — escribe o pega una dirección, dale un nombre, elige una categoría (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) y opcionalmente una cadena. Presiona Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — algunos exchanges (como Crypto.com) no te dejan copiar las direcciones de wallet. Toma una captura de pantalla de la dirección en tu teléfono o computadora, súbela con el botón Scan Screenshot, y Claude Vision lee la dirección de la imagen y rellena el formulario por ti automáticamente.</li>
         </ul>
@@ -883,7 +906,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Las direcciones marcadas también se guardan aparte de tu Address Book, en <strong>Cuarentena</strong>. Cada billetera de la página de Direcciones tiene un botón discreto de <strong>Cuarentena</strong>: queda gris cuando no hay nada, y muestra un número en rojo solo cuando una dirección se parece a una que guardaste. Abre la lista de esa billetera, con el motivo y la fecha en que apareció cada dirección, y un enlace a la lista de todas tus billeteras. Para devolver una a tu Address Book, usa <strong>Devolver al Address Book</strong>: se te preguntará si estás seguro, verás las diferencias y tendrás que ponerle un nombre, y la entrada queda marcada como salida de cuarentena. También puedes poner tú una dirección en cuarentena con <strong>A cuarentena</strong>, en el Address Book, en la página de Transacciones o en los detalles de una transacción en la página de Bookkeeping. Una ventana pequeña te pregunta por qué: elige un motivo, añade una nota o sáltate ambas cosas. Tu respuesta se queda en tu cuenta. Esas direcciones llevan ☠ allí donde aparezcan en tu historial, y Cuarentena muestra tu motivo, tu nota, la fecha y el nombre que la dirección tenía en tu Address Book. Si devuelves una, ese nombre ya aparece escrito, y sus notas y la marca <em>No enviar</em>, si la tenía, vuelven con ella. Tus propias billeteras no se pueden poner en cuarentena. En la página de Bookkeeping, «Requiere atención» aparta lo que envió nada, o menos de 1 $, a una dirección en cuarentena, tras una línea <em>Mostrar</em> donde cada elemento sigue marcado; un pago real a una dirección en cuarentena siempre aparece en la lista.
+          Las direcciones marcadas también se guardan aparte de tu Address Book, en <strong>Cuarentena</strong>. Cada billetera de la página de Direcciones tiene un botón discreto de <strong>Cuarentena</strong>: queda gris cuando no hay nada, y muestra un número en rojo solo cuando una dirección se parece a una que guardaste. Abre la lista de esa billetera, con el motivo y la fecha en que apareció cada dirección, y un enlace a la lista de todas tus billeteras. Para devolver una a tu Address Book, usa <strong>Devolver al Address Book</strong>: se te preguntará si estás seguro, verás las diferencias y tendrás que ponerle un nombre, y la entrada queda marcada como salida de cuarentena. También puedes poner tú una dirección en cuarentena con <strong>A cuarentena</strong>, en su ventana del Address Book, en la página de Transacciones o en los detalles de una transacción en la página de Bookkeeping. Una ventana pequeña te pregunta por qué: elige un motivo, añade una nota o sáltate ambas cosas. Tu respuesta se queda en tu cuenta. Esas direcciones llevan ☠ allí donde aparezcan en tu historial, y Cuarentena muestra tu motivo, tu nota, la fecha y el nombre que la dirección tenía en tu Address Book. Si devuelves una, ese nombre ya aparece escrito, y sus notas y la marca <em>No enviar</em>, si la tenía, vuelven con ella. Tus propias billeteras no se pueden poner en cuarentena. En la página de Bookkeeping, «Requiere atención» aparta lo que envió nada, o menos de 1 $, a una dirección en cuarentena, tras una línea <em>Mostrar</em> donde cada elemento sigue marcado; un pago real a una dirección en cuarentena siempre aparece en la lista.
         </p>
 
         <p>
@@ -893,7 +916,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marcar una dirección como No enviar</h2>
 
         <p>
-          Si una dirección nunca debe recibir tu dinero, como la billetera de pagos de un exchange que te envió monedas pero no es tu cuenta, marca <strong>No enviar aquí</strong> al guardarla, o pulsa <strong>Marcar no enviar</strong> en su fila. La fila recibe un borde rojo y una etiqueta No enviar, su ventana de detalles se abre con un aviso rojo y sin código QR, y con la sesión iniciada el Verificador de billeteras y sitios muestra un recordatorio rojo si compruebas esa misma dirección. La categoría se mantiene como la pusiste, así que un exchange sigue siendo un exchange. <strong>Quitar marca</strong> la elimina.
+          Si una dirección nunca debe recibir tu dinero, como la billetera de pagos de un exchange que te envió monedas pero no es tu cuenta, marca <strong>No enviar aquí</strong> al guardarla, o ábrela y pulsa <strong>Marcar no enviar</strong>. Pasa a la Zona de peligro con una etiqueta No enviar, su ventana se abre con un aviso rojo y sin código QR, y con la sesión iniciada el Verificador de billeteras y sitios muestra un recordatorio rojo si compruebas esa misma dirección. La categoría se mantiene como la pusiste, así que un exchange sigue siendo un exchange. <strong>Quitar marca</strong> la elimina.
         </p>
 
         <p>

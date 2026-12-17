@@ -18,7 +18,8 @@
 
 import { db } from './db';
 import { loadQuarantineMarks } from './quarantineMarks';
-import { loadHistoryRows, HistoryTooLargeError, type HistoryRow } from './historyRows';
+import { accountHistory, MAX_ACCOUNT_HISTORY_ROWS } from './accountHistory';
+import type { HistoryRow } from './historyRows';
 import { nativeSymbol } from './chains';
 import {
 	findLookalike,
@@ -42,7 +43,7 @@ export interface PoisonFlag {
 }
 
 /** More rows than this and no flags are computed (the same order as the history export). */
-export const MAX_POISON_HISTORY_ROWS = 20_000;
+export const MAX_POISON_HISTORY_ROWS = MAX_ACCOUNT_HISTORY_ROWS;
 const CACHE_MS = 5 * 60 * 1000;
 const transferCache = new Map<string, { transfers: PoisonTransfer[]; expiresAt: number }>();
 
@@ -73,15 +74,11 @@ export function transferFromHistoryRow(row: HistoryRow): PoisonTransfer | null {
 export async function accountTransfers(tenantId: string): Promise<PoisonTransfer[] | null> {
 	const cached = transferCache.get(tenantId);
 	if (cached && cached.expiresAt > Date.now()) return cached.transfers;
-	try {
-		const rows = await loadHistoryRows(tenantId, {}, MAX_POISON_HISTORY_ROWS);
-		const transfers = rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
-		transferCache.set(tenantId, { transfers, expiresAt: Date.now() + CACHE_MS });
-		return transfers;
-	} catch (err) {
-		if (err instanceof HistoryTooLargeError) return null;
-		throw err;
-	}
+	const rows = await accountHistory(tenantId);
+	if (!rows) return null;
+	const transfers = rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
+	transferCache.set(tenantId, { transfers, expiresAt: Date.now() + CACHE_MS });
+	return transfers;
 }
 
 /**

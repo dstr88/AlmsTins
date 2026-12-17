@@ -1,0 +1,23 @@
+/** What a quarantined address's row says: why it is there, and when. Shared by the Quarantine list and the address book's Danger zone. */
+
+import type { QuarantineLocale } from '@/i18n/components/quarantine';
+import type { Lang } from '@/lib/i18n/locale';
+import { formatDate, formatUsd } from '@/lib/format';
+import type { QuarantineEntry } from '@/lib/quarantineEntry';
+
+export function reasonOf(t: QuarantineLocale, e: QuarantineEntry): string {
+	if (e.byUser) return e.reason ? t.reasonGiven(t.reasons[e.reason]) : t.reasonByUser;
+	if (e.signal === 'both' && e.imitates) return t.reasonBoth(e.imitates.label);
+	if (e.signal === 'lookalike' && e.imitates) return t.reasonLookalike(e.imitates.label);
+	return t.reasonDustOnly;
+}
+
+/** When the user quarantined it, when it first appeared, and what it sent. */
+export function metaOf(t: QuarantineLocale, e: QuarantineEntry, lang: Lang): string {
+	const parts: string[] = [];
+	if (e.quarantinedAt) parts.push(t.quarantinedOn(formatDate(e.quarantinedAt, lang)));
+	// With no transfer in the history, firstAt is only the day it was quarantined.
+	if (e.firstAt && (e.transfers > 0 || !e.quarantinedAt)) parts.push(t.firstSeen(formatDate(e.firstAt, lang)));
+	if (e.transfers > 0) parts.push(t.sentIn(formatUsd(e.usdIn), e.transfers));
+	return parts.join(' · ');
+}

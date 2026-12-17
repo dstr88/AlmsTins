@@ -838,15 +838,38 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          L'Address Book se trouve sur la page <strong>Addresses</strong>. Ce ne sont <em>pas</em> des wallets que vous possédez — ce sont des contreparties : exchanges, protocoles DeFi, bridges ou wallets d'autres personnes qui apparaissent dans votre historique de transactions.
+          L'Address Book se trouve sur la page <strong>Adresses</strong>, sous les cartes de vos portefeuilles. Il réunit vos propres portefeuilles et tous ceux avec qui vous traitez : personnes, exchanges, applications et bridges. Y nommer une adresse ne l'ajoute pas à votre Coffre.
         </p>
 
-        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Comment le carnet est renseigné</h2>
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Comment la page est organisée</h2>
 
-        <p>Il y a trois façons dont une adresse se retrouve étiquetée :</p>
+        <p>
+          Toutes les adresses de votre historique y figurent, les plus utilisées en haut.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Portefeuilles :</strong> vos propres portefeuilles, marqués <em>À vous</em>, et les adresses que vous avez nommées. Chaque carte indique la dernière utilisation, le nombre de transferts que vous avez avec elle, et avec lesquels de vos portefeuilles et de vos adresses nommées elle est en relation.</li>
+          <li><strong>Pas encore nommées :</strong> des adresses que vous avez payées ou qui vous ont payé, et que vous n'avez jamais enregistrées. Appuyez sur <strong>Donner un nom</strong> pour celles que vous connaissez.</li>
+          <li><strong>Exchanges et comptes importés :</strong> chaque exchange a une ligne large, et les adresses qui lui appartiennent sont dessous, bordées de rouge, car ce que vous y envoyez est entre les mains de l'exchange. Une adresse qui vous a seulement payé indique <em>N'envoyez jamais rien ici</em>. Les exchanges changent leurs adresses de dépôt : demandez l'adresse actuelle à l'exchange avant d'envoyer.</li>
+          <li><strong>Applications et contrats :</strong> n'y envoyez pas de cryptos directement. Passez par l'application elle-même.</li>
+          <li><strong>Zone de danger :</strong> des adresses faites pour ressembler à celles que vous avez enregistrées, celles que vous avez mises en quarantaine et celles que vous avez marquées Ne pas envoyer. Une imitation est affichée en entier, avec ses caractères différents en rouge.</li>
+        </ul>
+
+        <p>
+          Cliquez sur un nom, une adresse ou la petite icône QR pour ouvrir sa fenêtre. Le code QR, l'adresse complète et <strong>Copier</strong> sont en haut ; dessous, vous pouvez changer son nom et ses notes, la marquer Ne pas envoyer, la mettre en quarantaine ou la supprimer. Les adresses qui appartiennent à un exchange, les applications et contrats, et tout ce qui est dans la Zone de danger n'ont pas de code QR.
+        </p>
+
+        <p>
+          Almstins trouve l'adresse d'un exchange quand votre portefeuille et le fichier de l'exchange contiennent la même transaction. Quand seuls la crypto, le montant et l'heure concordent, il demande <em>Est-ce votre adresse Coinbase ?</em> et n'enregistre rien avant votre oui. Tout vient de vos propres enregistrements. Almstins ne cherche jamais qui se trouve derrière une adresse ; les noms sont ceux que vous donnez. Si votre historique dépasse 20 000 lignes, les adresses enregistrées sont listées sans dates, nombres ni liens, et la page l'indique.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Comment une adresse reçoit un nom</h2>
+
+        <p>Il y a quatre façons dont une adresse se retrouve étiquetée :</p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Contrats pré-chargés</strong> — les adresses de protocoles DeFi bien connus (Aave V3 sur Ethereum, Polygon et Avalanche) sont pré-étiquetées. Vous n'avez pas besoin de les ajouter vous-même.</li>
+          <li><strong>Depuis votre historique</strong> — appuyez sur <strong>Donner un nom</strong> sur une adresse de <em>Pas encore nommées</em>.</li>
           <li><strong>Saisie manuelle</strong> — tapez ou collez une adresse, donnez-lui un nom, choisissez une catégorie (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) et optionnellement une chaîne. Appuyez sur Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — certains exchanges (comme Crypto.com) ne vous laissent pas copier les adresses de wallet. Prenez une capture d'écran de l'adresse sur votre téléphone ou ordinateur, téléversez-la avec le bouton Scan Screenshot, et Claude Vision lit l'adresse depuis l'image et pré-remplit le formulaire pour vous automatiquement.</li>
         </ul>
@@ -891,7 +914,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Les adresses signalées sont aussi tenues à l’écart de votre Address Book, en <strong>Quarantaine</strong>. Chaque portefeuille de la page Adresses a un bouton discret <strong>Quarantaine</strong> : il reste gris quand il n’y a rien, et n’affiche un chiffre en rouge que lorsqu’une adresse ressemble à une adresse enregistrée. Il ouvre la liste de ce portefeuille, avec la raison et la date de première apparition de chaque adresse, et un lien vers la liste de tous vos portefeuilles. Pour en remettre une dans votre Address Book, utilisez <strong>Remettre dans l’Address Book</strong> : on vous demandera si vous êtes sûr, les différences vous seront montrées et vous devrez lui donner un nom, et l’entrée est marquée comme sortie de quarantaine. Vous pouvez aussi mettre vous-même une adresse en quarantaine avec <strong>En quarantaine</strong>, dans l’Address Book, sur la page Transactions ou dans les détails d’une transaction sur la page Bookkeeping. Une petite fenêtre vous demande pourquoi : choisissez une raison, ajoutez une note, ou passez les deux. Votre réponse reste dans votre compte. Ces adresses portent ☠ partout où elles apparaissent dans votre historique, et Quarantaine affiche votre raison, votre note, la date et le nom que l’adresse avait dans votre Address Book. Si vous en remettez une, ce nom est déjà rempli, et ses notes ainsi que la marque <em>Ne pas envoyer</em>, si elle l’avait, reviennent avec elle. Vos propres portefeuilles ne peuvent pas être mis en quarantaine. Sur la page Bookkeeping, « Nécessite attention » met de côté ce qui n’a envoyé rien, ou moins de 1 $, à une adresse en quarantaine, derrière une ligne <em>Afficher</em> où chaque élément reste signalé ; un vrai paiement vers une adresse en quarantaine est toujours listé.
+          Les adresses signalées sont aussi tenues à l’écart de votre Address Book, en <strong>Quarantaine</strong>. Chaque portefeuille de la page Adresses a un bouton discret <strong>Quarantaine</strong> : il reste gris quand il n’y a rien, et n’affiche un chiffre en rouge que lorsqu’une adresse ressemble à une adresse enregistrée. Il ouvre la liste de ce portefeuille, avec la raison et la date de première apparition de chaque adresse, et un lien vers la liste de tous vos portefeuilles. Pour en remettre une dans votre Address Book, utilisez <strong>Remettre dans l’Address Book</strong> : on vous demandera si vous êtes sûr, les différences vous seront montrées et vous devrez lui donner un nom, et l’entrée est marquée comme sortie de quarantaine. Vous pouvez aussi mettre vous-même une adresse en quarantaine avec <strong>En quarantaine</strong>, dans sa fenêtre de l’Address Book, sur la page Transactions ou dans les détails d’une transaction sur la page Bookkeeping. Une petite fenêtre vous demande pourquoi : choisissez une raison, ajoutez une note, ou passez les deux. Votre réponse reste dans votre compte. Ces adresses portent ☠ partout où elles apparaissent dans votre historique, et Quarantaine affiche votre raison, votre note, la date et le nom que l’adresse avait dans votre Address Book. Si vous en remettez une, ce nom est déjà rempli, et ses notes ainsi que la marque <em>Ne pas envoyer</em>, si elle l’avait, reviennent avec elle. Vos propres portefeuilles ne peuvent pas être mis en quarantaine. Sur la page Bookkeeping, « Nécessite attention » met de côté ce qui n’a envoyé rien, ou moins de 1 $, à une adresse en quarantaine, derrière une ligne <em>Afficher</em> où chaque élément reste signalé ; un vrai paiement vers une adresse en quarantaine est toujours listé.
         </p>
 
         <p>
@@ -901,7 +924,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marquer une adresse Ne pas envoyer</h2>
 
         <p>
-          Si une adresse ne doit jamais recevoir votre argent, comme le portefeuille de paiement d'une plateforme d'échange qui vous a envoyé des cryptos mais n'est pas votre compte, cochez <strong>Ne pas envoyer ici</strong> en l'enregistrant, ou appuyez sur <strong>Marquer ne pas envoyer</strong> sur sa ligne. La ligne prend une bordure rouge et une pastille Ne pas envoyer, sa fenêtre de détails s'ouvre avec un bandeau rouge et sans code QR, et une fois connecté, le vérificateur de portefeuilles et de sites affiche un rappel rouge si vous vérifiez cette adresse exacte. La catégorie reste celle que vous avez choisie : une plateforme d'échange reste une plateforme d'échange. <strong>Retirer la marque</strong> l'enlève.
+          Si une adresse ne doit jamais recevoir votre argent, comme le portefeuille de paiement d'une plateforme d'échange qui vous a envoyé des cryptos mais n'est pas votre compte, cochez <strong>Ne pas envoyer ici</strong> en l'enregistrant, ou ouvrez-la et appuyez sur <strong>Marquer ne pas envoyer</strong>. Elle passe dans la Zone de danger avec une pastille Ne pas envoyer, sa fenêtre s'ouvre avec un bandeau rouge et sans code QR, et une fois connecté, le vérificateur de portefeuilles et de sites affiche un rappel rouge si vous vérifiez cette adresse exacte. La catégorie reste celle que vous avez choisie : une plateforme d'échange reste une plateforme d'échange. <strong>Retirer la marque</strong> l'enlève.
         </p>
 
         <p>

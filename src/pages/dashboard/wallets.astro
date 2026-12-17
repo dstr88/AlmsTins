@@ -14,6 +14,7 @@ import { loadOwnerIndex, ownerForWalletAddress, type OwnerIndex } from '../../li
 import { safeParseChains } from '../../lib/wallets-service';
 import { loadQuarantine } from '../../lib/quarantine';
 import { loadAddressBook } from '../../lib/addressLabels/server/addressBook';
+import { loadAddressDirectory } from '../../lib/addressLabels/server/addressDirectory';
 
 const { tenantId } = await requireTenantSession(Astro.request);
 
@@ -48,8 +49,12 @@ const wallets = walletResult.rows.map((row: Record<string, any>) => ({
 const addressLabels = await loadAddressBook(tenantId);
 
 // Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
-// Shown only behind each wallet's Quarantine button and a quiet link; a failure shows nothing.
+// Shown behind each wallet's Quarantine button and in the book's Danger zone; a failure shows nothing.
 const quarantine = await loadQuarantine(tenantId);
+
+// How often each address was used, when last, and by which of the user's wallets, all from the
+// account's own history. Without it the book still lists the saved addresses, and says so.
+const directory = await loadAddressDirectory(tenantId, { wallets, labels: addressLabels, quarantine, lang });
 ---
 
 <Layout title={t.pageTitle} noindex={true}>
@@ -97,6 +102,6 @@ const quarantine = await loadQuarantine(tenantId);
 			</p>
 		</div>
 
-		<AddressLabels client:load labels={addressLabels} quarantine={quarantine} ownAddresses={wallets.map((w) => w.address)} />
+		<AddressLabels client:load labels={addressLabels} quarantine={quarantine} directory={directory} />
 	</section>
 </Layout>

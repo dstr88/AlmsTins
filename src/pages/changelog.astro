@@ -30,6 +30,15 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 17, 2026</time>
           <div class="entry-body">
+            <p>The address book on the Addresses page has a new layout, and it now lists every address in your history, with the ones you use most at the top. Wallets are in two columns. Each card shows when the address was last used, how many transfers you have with it, and which of your own wallets and named addresses it deals with. Addresses you never named have their own section, with an "Add a name" button on each.</p>
+            <p>Exchanges have wider rows below. An address that belongs to an exchange sits under it in a red border, because coins sent there are in the exchange's hands, and it tells you whether you once sent there or the address only ever paid you. Almstins finds these when your wallet and the exchange's file list the same transaction. If only the coin, the amount and the time agree, it asks you first and saves nothing until you say yes.</p>
+            <p>At the bottom is a Danger zone: addresses made to look like ones you saved, addresses you quarantined, and addresses you marked "Do not send". Clicking any address opens its window with the QR code, the full address and Copy at the top. There is no QR code for an exchange's address, an app's contract or anything in the Danger zone. Renaming, notes, "Do not send", quarantine and remove are in that window too.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
             <p>Almstins now reads your wallets' new transactions about once a day instead of once a week, and then brings your cost basis up to date. It covers Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. If you haven't used Almstins for 30 days it goes back to about once a week. When you return it catches up by itself, and a line on the Vault, Addresses and Bookkeeping pages shows how far it has got.</p>
             <p>This also fixes a fault in the weekly updates. For Bitcoin, Litecoin, Tron and XPR wallets they looked at when the balance was last saved, and opening the Vault saves it. So if you had opened your Vault in the six days before, the update skipped those wallets, and their new transactions waited until you pressed Sync. Now only the date the transactions were read counts. Nothing was lost: the next update reads everything since that date.</p>
             <p>When Solana's network service didn't answer partway through an update, Almstins could pass over a transaction and not go back for it. It now stops there and carries on from the same place next time. If a Solana wallet's history doesn't add up to its balance, write to us and we'll have it read again from the start.</p>
