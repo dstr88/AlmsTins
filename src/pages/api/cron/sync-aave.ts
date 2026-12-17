@@ -1,7 +1,7 @@
 /**
  * GET /api/cron/sync-aave
  *
- * Called weekly by Render Cron (staggered 1 hour after sync-wallets).
+ * Called weekly by Render Cron.
  * Refreshes Aave/DeFi positions for every active onchain wallet
  * across all tenants.
  *

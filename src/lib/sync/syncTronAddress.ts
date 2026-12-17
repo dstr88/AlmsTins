@@ -1,6 +1,6 @@
 /**
  * Tron sync: an address's balance snapshot (TRX and USDT) and its transfer history. Shared by the
- * bulk /api/import/tron-sync route (Sync Tins), the weekly sync-tron cron and the wallet's own sync
+ * bulk /api/import/tron-sync route (Sync Tins), the hourly wallet update and the wallet's own sync
  * (POST /api/wallets/{id}/sync), the way src/lib/sync/syncXprAddress.ts serves XPR Network.
  *
  * Reads TronGrid (src/lib/tron/client.ts). A balance that cannot be read writes no snapshot (the
@@ -523,18 +523,20 @@ export async function syncTronAddress(tenantId: string, rawAddress: string, know
 
 // ── Sync a wallet: the WalletSyncStats shape the wallet routes return ────────
 
-export async function syncTronWallet(tenantId: string, walletId: string, address: string, opts?: TronSyncOptions): Promise<WalletSyncStats> {
+export async function syncTronWallet(tenantId: string, walletId: string, address: string, opts?: TronSyncOptions, followUp = true): Promise<WalletSyncStats> {
 	const result = await syncTronAddress(tenantId, address, walletId, opts);
 
-	void runTransferMatching(tenantId);
-	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(
-		tenantId,
-		'import',
-		`${result.inserted} imported, ${result.skipped} skipped`,
-		{ walletId, inserted: result.inserted, skipped: result.skipped, complete: result.complete },
-		{ source: 'tron_sync', chain: 'tron' },
-	);
+	if (followUp) {
+		void runTransferMatching(tenantId);
+		void autoClassifyOwnWalletTransfers(tenantId);
+		logActivity(
+			tenantId,
+			'import',
+			`${result.inserted} imported, ${result.skipped} skipped`,
+			{ walletId, inserted: result.inserted, skipped: result.skipped, complete: result.complete },
+			{ source: 'tron_sync', chain: 'tron' },
+		);
+	}
 
 	return {
 		walletId,
@@ -551,6 +553,7 @@ export async function syncTronWallet(tenantId: string, walletId: string, address
 			highestBlock: 0,
 			highestTimestamp: null,
 			ok: result.snapshotWritten,
+			complete: result.complete,
 		}],
 	};
 }

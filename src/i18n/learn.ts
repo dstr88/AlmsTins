@@ -157,6 +157,7 @@ export const en: LearnCopy = {
         what: 'Everything you own across wallets, exchanges and DeFi in one place, with cost basis, realized gains and a full tax breakdown. Read by public address; nothing to connect.',
         points: [
           'Wallets on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network and Tron; Arbitrum balances',
+          'New transactions read on their own, about once a day while you use Almstins and about once a week while you are away, on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network; each wallet shows the date it was read through',
           'Aave and Sovryn DeFi positions',
           'Exchange imports: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App and Venmo',
           'Cost basis and realized gains (FIFO), short and long term',
@@ -415,6 +416,7 @@ export const es: LearnCopy = {
         what: 'Todo lo que tienes en billeteras, exchanges y DeFi en un solo lugar, con costo base, ganancias realizadas y un desglose fiscal completo. Se lee por dirección pública; nada que conectar.',
         points: [
           'Billeteras en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network y Tron; saldos en Arbitrum',
+          'Las transacciones nuevas se leen solas, más o menos una vez al día mientras usas Almstins y una vez por semana mientras no entras, en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron y XPR Network; cada billetera muestra hasta qué fecha se leyó',
           'Posiciones DeFi en Aave y Sovryn',
           'Importaciones de exchanges: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App y Venmo',
           'Costo base y ganancias realizadas (FIFO), a corto y largo plazo',
@@ -666,6 +668,7 @@ export const fr: LearnCopy = {
         what: 'Tout ce que vous détenez sur vos portefeuilles, plateformes d’échange et DeFi en un seul endroit, avec le prix de revient, les gains réalisés et un détail fiscal complet. Lu par adresse publique ; rien à connecter.',
         points: [
           'Portefeuilles sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network et Tron ; soldes sur Arbitrum',
+          'Les nouvelles transactions sont lues d’elles-mêmes, environ une fois par jour quand vous utilisez Almstins et une fois par semaine en votre absence, sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron et XPR Network ; chaque portefeuille indique la date jusqu’à laquelle il a été lu',
           'Positions DeFi sur Aave et Sovryn',
           'Imports de plateformes : Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App et Venmo',
           'Prix de revient et gains réalisés (FIFO), à court et à long terme',

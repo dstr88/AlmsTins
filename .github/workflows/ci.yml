@@ -81,5 +81,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           RUN_PG_VERIFY_LIMITS: '1'
 
+      # The hourly wallet update and the catch-up when someone returns: which wallets are due is one
+      # query over five tables, so a real database runs it. In a database of its own, because the test
+      # makes small stand-ins for the app's tables. The chain readers are stubs: no network.
+      - name: Wallet updates (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres wallet_updates_test
+          npx vitest run tests/pgWalletUpdates.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_updates_test
+          RUN_PG_WALLET_UPDATES: '1'
+
       - name: Build
         run: npm run build

@@ -14,10 +14,7 @@
 # endpoint). No reason to pay for the trigger.
 #
 # Cron inventory (schedule · endpoint):
-#   sync-wallets          0 2 * * 1     /api/cron/sync-wallets
 #   sync-aave             0 3 * * 1     /api/cron/sync-aave
-#   sync-btc              0 4 * * 1     /api/cron/sync-btc
-#   sync-solana           0 5 * * 1     /api/cron/sync-solana
 #   monthly-digest        0 6 1 * *     /api/cron/monthly-digest
 #   petro-tins-reminder   0 9 25 * *    /api/cron/petro-tins-reminder
 #   verify-monitor        30 */6 * * *  /api/cron/verify-monitor
@@ -26,7 +23,8 @@
 #   price-alerts          */15 * * * *  /api/cron/price-alerts
 #   promo-expiry          0 10 * * *    /api/cron/promo-expiry
 #   weekly-defi-sync      0 2 * * 6     /api/cron/sync-defi   (redundant DeFi backup)
-#
+#   (sync-wallets, sync-btc, sync-solana, sync-tron and sync-xpr were replaced on Dec 17, 2026 by the
+#    clock's hourly sync-due-wallets job, below.)
 #
 # ── Since Dec 2026: the Render clock for the time-sensitive jobs ───────────────
 # GitHub skipped almost every scheduled run (Dec 2-5, 2026: price alerts 7 of ~370, health
@@ -44,7 +42,7 @@
 # in the WEB SERVICE log, as "[clock] <job> HTTP <status> {counts}".
 #
 # /api/cron/tick starts the jobs in src/lib/cron/clockSchedule.ts when their time comes (price
-# alerts, health alerts, Upgrade Anchors, onboarding, purge papers, threat lists, Verify monitor,
+# alerts, health alerts, wallet updates, Upgrade Anchors, onboarding, purge papers, threat lists, Verify monitor,
 # liquidation notices, chase requests, receivables notices, promo expiry). Their GitHub schedules
 # stand down when the repository variable CRON_CLOCK is "render"; each keeps its "Run workflow"
 # button. The jobs above that the clock does not run stay on GitHub.

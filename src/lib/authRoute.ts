@@ -13,6 +13,7 @@ import { ensureTenantForUser, resolveActiveTenantId } from './tenants';
 import { checkSessionCut } from './sessionGate';
 import { fillProvenAddress, markProvenAddressVerified } from './authLinkGuard';
 import { stampSignIn } from './accountActivity';
+import { startCatchUp } from './sync/server/catchUp';
 import { getAuthSessionState, withoutSessionCookies, type AuthSessionState } from './authSession';
 import { routeSignInError } from './authErrorRedirect';
 import { clientIpKey, createFixedWindowLimiter } from './rateLimit';
@@ -114,7 +115,9 @@ export async function jwtCallback({ token, user, account }: JwtParams): Promise<
 		token.tenantId = await ensureTenantForUser(String(user.id));
 		// Every method reaches this line with the account row in place, a first Google or GitHub
 		// sign-in and every emailed link included, so this is where a sign-in is recorded.
-		await stampSignIn(String(user.id));
+		const firstToday = await stampSignIn(String(user.id));
+		// Wallets that fell behind while the person was away are brought up to date in the background.
+		if (firstToday) startCatchUp(String(user.id));
 	} else if (token.sub) {
 		if (await checkSessionCut(String(token.sub), token.iat, token.via)) {
 			return null;

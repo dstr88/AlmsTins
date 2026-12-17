@@ -1,0 +1,33 @@
+/* The line shown while wallets are brought up to date (WalletsUpdating.tsx). Tokens only. */
+.wup {
+	box-sizing: border-box;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	width: 100%;
+	margin: 0 0 1rem;
+	padding: 0.7rem 1rem;
+	border: 1px solid var(--border-subtle);
+	border-left: 3px solid var(--accent-dim);
+	border-radius: 8px;
+	background: var(--surface-card);
+}
+.wup__text {
+	flex: 1 1 16rem;
+	margin: 0;
+	font-size: 0.88rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+.wup__btn {
+	padding: 0.35rem 1rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 0.82rem;
+	cursor: pointer;
+}
+.wup__btn:hover { background: var(--surface-hover); }

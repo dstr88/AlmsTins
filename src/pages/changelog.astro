@@ -30,6 +30,15 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 17, 2026</time>
           <div class="entry-body">
+            <p>Almstins now reads your wallets' new transactions about once a day instead of once a week, and then brings your cost basis up to date. It covers Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. If you haven't used Almstins for 30 days it goes back to about once a week. When you return it catches up by itself, and a line on the Vault, Addresses and Bookkeeping pages shows how far it has got.</p>
+            <p>This also fixes a fault in the weekly updates. For Bitcoin, Litecoin, Tron and XPR wallets they looked at when the balance was last saved, and opening the Vault saves it. So if you had opened your Vault in the six days before, the update skipped those wallets, and their new transactions waited until you pressed Sync. Now only the date the transactions were read counts. Nothing was lost: the next update reads everything since that date.</p>
+            <p>When Solana's network service didn't answer partway through an update, Almstins could pass over a transaction and not go back for it. It now stops there and carries on from the same place next time. If a Solana wallet's history doesn't add up to its balance, write to us and we'll have it read again from the start.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
             <p>You can now move an address to Quarantine from a transaction as well as from your address book. The "To quarantine" button is beside addresses on the Transactions page and in a transaction's details on the Bookkeeping page, except your own wallets. It asks why: the address looks like one you use, it sent you something you didn't expect, it's a scam or suspicious, or another reason. You can add a note, or skip both. Your answer stays in your account.</p>
             <p>Quarantining an address also used to delete the name and notes you had saved for it. Now they are kept. Quarantine shows the old name beside your reason, your note and the date, and releasing the address brings back its name, its notes and any "Do not send" mark. An address you quarantined before this change lost its name then, so it still has to be typed again.</p>
             <p>The Transactions page was too wide on a phone and ran off the side of the screen. It now fits, and the table scrolls sideways in its own box.</p>

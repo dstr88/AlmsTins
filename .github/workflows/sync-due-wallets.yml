@@ -1,15 +1,19 @@
-name: Sync Bitcoin
+name: Update Wallets
 
 on:
   schedule:
-    - cron: '0 4 * * 1'
+    # Hourly, at 25 past. A few wallets each time (src/lib/sync/dueWallets.ts).
+    - cron: '25 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  sync-btc:
+  sync-due-wallets:
+    # The Render clock runs this job on time since Dec 2026 (src/lib/cron/clockSchedule.ts). Once the
+    # repository variable CRON_CLOCK is "render", this schedule stands down; a run by hand still works.
+    if: ${{ github.event_name != 'schedule' || vars.CRON_CLOCK != 'render' }}
     runs-on: ubuntu-latest
     steps:
       # Only the curl wrapper. It retries a request that never reached the server, nothing else.
@@ -19,18 +23,18 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
-      - name: Trigger sync-btc
+      - name: Trigger sync-due-wallets
         env:
           SYNC_URL:    ${{ secrets.SYNC_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          if [ -z "$SYNC_URL" ] || [ -z "$CRON_SECRET" ]; then
-            echo "SYNC_URL or CRON_SECRET secret missing."
+          if [ -z "$SYNC_URL" ]; then
+            echo "SYNC_URL secret missing."
             exit 1
           fi
-          bash scripts/cron-curl.sh -sS --fail --max-time 1800 \
+          bash scripts/cron-curl.sh -sS --fail --max-time 3000 \
             -o "$RUNNER_TEMP/cron-response.json" -w 'HTTP %{http_code}\n' \
-            "$SYNC_URL/api/cron/sync-btc?secret=$CRON_SECRET" \
+            "$SYNC_URL/api/cron/sync-due-wallets" \
             -H "x-cron-secret: $CRON_SECRET"
           # Print only numbers and true/false fields (counts, ok). The full response names wallets and
           # accounts, and this repo's Actions logs are public.

@@ -151,10 +151,11 @@ export function noteRequestActivity(req: ActivityRequest, now: Date = new Date()
 /**
  * Record a sign-in: the product it was headed for and the country it came from, the time, and
  * the active day. Three statements, each on its own, so a database that lacks one column still
- * records the rest. Never throws: a failed stamp must not fail a sign-in.
+ * records the rest. Never throws: a failed stamp must not fail a sign-in. Returns whether this is
+ * the account's first activity of the day, as recordActiveDay does.
  */
-export async function stampSignIn(userId: string, now: Date = new Date()): Promise<void> {
-	if (!userId) return;
+export async function stampSignIn(userId: string, now: Date = new Date()): Promise<boolean> {
+	if (!userId) return false;
 	const ctx = getSignInContext();
 	try {
 		await db.execute({
@@ -172,7 +173,7 @@ export async function stampSignIn(userId: string, now: Date = new Date()): Promi
 	} catch (error) {
 		console.warn('[accountActivity] last_login update failed', { userId, error: message(error) });
 	}
-	await recordActiveDay(userId, now);
+	return recordActiveDay(userId, now);
 }
 
 // ── The product signed up for ────────────────────────────────────────────────

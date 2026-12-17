@@ -9,7 +9,7 @@
  * against an ISO cut-off, so a wallet could be skipped or synced again for the same reason.
  *
  * Now every writer uses syncRunAtNow(); ensureSyncRunAtFormat() rewrites the ISO values already
- * stored, once per process, from the weekly wallet sync, which runs across every account
+ * stored, once per process, from the hourly wallet update, which runs across every account
  * (mirrored by migrations-pg/0081_sync_run_at_format.sql, which tests/sync/syncRunAt.test.ts keeps
  * identical); and every reader takes latestSyncRunSql() and parses with parseSyncRunAt() or
  * syncedSince(), which accept either format, so an ISO value left behind still reads right.

@@ -429,46 +429,16 @@ describe('every way in syncs XPR', () => {
 		expect(importRows()).toHaveLength(0);
 	});
 
-	it('the weekly cron imports it and reports it synced; a wallet synced within 6 days is skipped', async () => {
-		vi.useRealTimers();
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-		vi.setSystemTime(NOW);
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		state.wallets = [wallet('w-alice', ALICE, ['xpr'])];
-		const { GET } = await import('../../src/pages/api/cron/sync-xpr');
-		const call = async () => {
-			const pending = GET({ request: new Request('https://app.test/api/cron/sync-xpr', { headers: { 'x-cron-secret': 'test-secret' } }) } as never) as Promise<Response>;
-			await vi.runAllTimersAsync();
-			return (await pending).json();
-		};
-		const first = await call();
-		expect(first).toMatchObject({ synced: 1, failed: 0 });
-		expect(first.results[0]).toMatchObject({ walletId: 'w-alice', status: 'synced', inserted: 6, complete: true });
+	it('the hourly wallet update reads it, and reports it failed when no balance could be read', async () => {
+		const { syncWalletByChain } = await import('../../src/lib/sync/syncWalletByChain');
+		const alice = { id: 'w-alice', address: ALICE, chains: ['xpr'], label: null, createdAt: '' };
+		const first = await syncWalletByChain('t1', alice, { followUp: false });
+		expect(first.chains[0]).toMatchObject({ chain: 'xpr', inserted: 6, ok: true, complete: true });
+		expect(evmSync.calls).toBe(0);
 
-		const second = await call();
-		expect(second).toMatchObject({ synced: 0, skipped: 1 });
-	});
-
-	it('the weekly cron reports a wallet failed when no balance could be read', async () => {
-		vi.useRealTimers();
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-		vi.setSystemTime(NOW);
-		vi.stubEnv('CRON_SECRET', 'test-secret');
 		env.down = true;
-		state.wallets = [wallet('w-alice', ALICE, ['xpr'])];
-		const { GET } = await import('../../src/pages/api/cron/sync-xpr');
-		const pending = GET({ request: new Request('https://app.test/api/cron/sync-xpr', { headers: { 'x-cron-secret': 'test-secret' } }) } as never) as Promise<Response>;
-		await vi.runAllTimersAsync();
-
-		expect(await (await pending).json()).toMatchObject({ synced: 0, failed: 1 });
-	});
-
-	it('the cron refuses a request without the secret', async () => {
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		const { GET } = await import('../../src/pages/api/cron/sync-xpr');
-		const res = await GET({ request: new Request('https://app.test/api/cron/sync-xpr') } as never);
-
-		expect(res.status).toBe(401);
+		const second = await syncWalletByChain('t1', alice, { followUp: false }).then((r) => r.chains[0].ok, () => false);
+		expect(second).toBe(false);
 	});
 
 	it('the wallet\'s own sync imports it instead of calling the EVM sync', async () => {
@@ -482,16 +452,6 @@ describe('every way in syncs XPR', () => {
 		expect(body.chains[0]).toMatchObject({ chain: 'xpr', inserted: 6, ok: true });
 		expect(evmSync.calls).toBe(0);
 		expect(importRows()).toHaveLength(6);
-	});
-
-	it('the weekly EVM wallet cron leaves an XPR wallet to its own cron', async () => {
-		vi.stubEnv('CRON_SECRET', 'test-secret');
-		state.wallets = [wallet('w-alice', ALICE, ['xpr'])];
-		const { GET } = await import('../../src/pages/api/cron/sync-wallets');
-		const res = await GET({ request: new Request('https://app.test/api/cron/sync-wallets', { headers: { 'x-cron-secret': 'test-secret' } }) } as never);
-
-		expect(res.status).toBe(200);
-		expect(evmSync.calls).toBe(0);
 	});
 
 	it('Sync Tins\' value pass does not hand an XPR account name to the EVM readers', async () => {

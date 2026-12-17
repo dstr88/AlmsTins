@@ -531,6 +531,11 @@ export const items: FaqItem[] = [
         <p>
           <strong>Sincronizar ahora, en la página Bookkeeping:</strong><br />
           Trae el historial de transacciones de cada wallet con la sincronización propia de su cadena: Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron y XPR Network. Después recalcula tu cost basis. Si tienes muchos wallets, puede quedarse sin tiempo antes de los últimos; te dice cuántos quedan, y al pulsar Sincronizar ahora otra vez se sincronizan.
+        </p>
+
+        <p>
+          <strong>Lo que Almstins actualiza por su cuenta:</strong><br />
+          Si has usado Almstins en los últimos 30 días, lee las transacciones nuevas de cada uno de esos wallets más o menos una vez al día y después pone al día tu cost basis. Si llevas más tiempo sin entrar, las lee más o menos una vez por semana y se pone al día cuando vuelves: una línea en la parte superior de las páginas Bóveda, Direcciones y Contabilidad muestra cuánto ha avanzado. La tarjeta de cada wallet, en la página Direcciones, muestra hasta qué fecha se leyó. Si un wallet no se pudo leer, esa fecha se queda como estaba y Almstins lo intenta de nuevo unas horas después. Los wallets de Sui y Rootstock, y las transacciones en Arbitrum, no forman parte de esto. Los registros de exchanges siguen viniendo de los archivos que subes.
         </p>`,
   },
   {
