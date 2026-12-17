@@ -145,8 +145,12 @@ const APP_CATEGORIES = new Set(['defi', 'bridge']);
 const OWN = new Set<string>(OWN_WALLET_CATEGORIES);
 /** Files from apps where the coins stay in the user's own hands. */
 const SELF_CUSTODY_SOURCES = new Set(['exodus']);
-/** Records with a source that is no exchange: the user's own manual entries, and Aave's (aave_polygon, ...). */
-const notAnExchange = (source: string): boolean => isChainSource(source) || source === 'manual' || source.startsWith('aave');
+/**
+ * Records with a source that is no exchange: the user's own manual entries, Aave's (aave_polygon,
+ * ...), and a plain "wallet" source with no wallet attached (it showed as "Wallet (unassigned)").
+ */
+const notAnExchange = (source: string): boolean =>
+	isChainSource(source) || source === 'manual' || source === 'wallet' || source.startsWith('aave');
 const NULL_ADDRESS = /^0x0{40}$/;
 
 const compact = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

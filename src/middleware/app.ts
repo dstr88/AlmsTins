@@ -24,7 +24,7 @@ import { applySecurityHeaders } from './securityHeaders';
 import { cutSignInQuery, loginPathForLang } from '../lib/authErrorRedirect';
 import { getUserLang } from '../lib/i18n/userLang';
 import { PETRO_TINS_PUBLIC } from '../lib/petroTinsAccess';
-import { isDemoMutationAllowed } from './demoMutations';
+import { DEMO_READ_ONLY_MESSAGE, isDemoMutationAllowed } from './demoMutations';
 import { noteRequestActivity } from '../lib/accountActivity';
 import { startCatchUp } from '../lib/sync/server/catchUp';
 
@@ -214,6 +214,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 							new Response(
 								JSON.stringify({
 									error: 'Sign up free to unlock all features.',
+									// What a form shows: every visitor shares the demo, so nothing is saved.
+									message: DEMO_READ_ONLY_MESSAGE,
 									demo: true,
 								}),
 								{ status: 403, headers: { 'Content-Type': 'application/json' } },

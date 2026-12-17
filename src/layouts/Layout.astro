@@ -220,7 +220,7 @@ if (tenantId) {
 		<div class="chrome">
 			<header class="chrome__header" id="chrome-header">
 				<div>
-					<p class="brand">Almstins</p>
+					<p class="brand">Almstins{isDemo && <span class="brand__demo">{tNav.chrome.demoTag}</span>}</p>
 					{isAdmin
 					? <a class="dashboard-link" href="/admin">{tNav.chrome.adminDashboard}</a>
 					: <a class="dashboard-link" href={currentPath}>{

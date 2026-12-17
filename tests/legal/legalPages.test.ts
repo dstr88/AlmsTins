@@ -77,7 +77,8 @@ describe('the sign-in line links its own language', () => {
 describe('Almstins, not Titanium Hut, in what customers see', () => {
 	it('the app header and the Verify roster page say Almstins', () => {
 		const layout = read('src/layouts/Layout.astro');
-		expect(layout).toContain('<p class="brand">Almstins</p>');
+		// The brand may carry the demo's phone tag after the name (Dec 17, 2026).
+		expect(layout).toMatch(/<p class="brand">Almstins(\{isDemo && <span class="brand__demo">\{tNav\.chrome\.demoTag\}<\/span>\})?<\/p>/);
 		expect(layout).not.toMatch(/Titanium Hut/);
 		for (const lang of LANGS) expect(getVerifyRoster(lang).brandLabel).toBe('Almstins');
 	});

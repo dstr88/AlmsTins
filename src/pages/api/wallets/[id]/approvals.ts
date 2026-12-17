@@ -30,6 +30,8 @@ import { isEvmAddress } from '@/lib/addressFormats';
 import { createFixedWindowLimiter } from '@/lib/rateLimit';
 import { json } from '@/lib/http';
 import { isCheckRunning, pollApprovals, readCachedApprovals, startApprovalsCheck } from '@/lib/approvals/cache';
+import { demoApprovalsReport } from '@/lib/demoAddressBook';
+import { DEMO_TENANT_ID } from '@/lib/demo';
 
 export const prerender = false;
 
@@ -54,6 +56,13 @@ export const GET: APIRoute = async ({ params, request }) => {
 		if (!address) return json({ error: 'WALLET_NOT_FOUND', message: 'Wallet not found.' }, 404, { noStore: true });
 		if (!isEvmAddress(address)) {
 			return json({ error: 'NOT_EVM', message: 'Approvals are read for Ethereum-family wallets only.' }, 400, { noStore: true });
+		}
+
+		// The demo's own wallets answer with their sample report (src/lib/demoAddressBook.ts): their
+		// addresses are made up, so the chain has nothing to say about them.
+		if (tenantId === DEMO_TENANT_ID) {
+			const sample = demoApprovalsReport(walletId, address);
+			if (sample) return json({ ...sample, cached: false }, 200, { noStore: true });
 		}
 
 		const url = new URL(request.url);

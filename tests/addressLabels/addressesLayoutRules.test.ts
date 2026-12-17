@@ -103,3 +103,12 @@ describe('an open window', () => {
 		expect(read('src/layouts/Layout.css')).toMatch(/body:has\(\[data-modal\]\) \.chrome-pills \{ visibility: hidden; \}/);
 	});
 });
+
+describe('an exchange row that says nothing', () => {
+	it('is left out for a plain "wallet" source with no wallet attached, as for a network or manual entries', () => {
+		const account = (source: string) => ({ key: `cex:${source}:unassigned`, source, accountId: null, name: `${source} (unassigned)`, exchange: source, count: 2, lastAt: '2024-08-01' });
+		const data = { ...EMPTY_DIRECTORY, accounts: [account('wallet'), account('manual'), account('coinbase')] } as never;
+		const { exchanges } = buildAddressBook({ labels: [], quarantine: [], data });
+		expect(exchanges.map((g) => g.account?.source)).toEqual(['coinbase']);
+	});
+});
