@@ -31,7 +31,7 @@ describe('activity of an address', () => {
 	it('counts transfers each way, the last date, and each wallet that dealt with it', () => {
 		const facts = [
 			row({}),
-			row({ ref: { kind: 'wallet', walletId: 'w2' }, direction: 'in', sortKey: '2026-12-05T10:00:00.000Z' }),
+			row({ ref: { kind: 'wallet', walletId: 'w2', chain: 'ethereum' }, direction: 'in', sortKey: '2026-12-05T10:00:00.000Z' }),
 			row({ counterparty: FRIEND.toUpperCase().replace('0X', '0x') }),
 		].map(factOf).filter((f): f is HistoryFact => !!f);
 		const a = activityByAddress(facts).get(FRIEND)!;
