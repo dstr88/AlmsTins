@@ -18,6 +18,7 @@ import { mostDangerousFirst } from '../../src/lib/quarantineEntry';
 import { isLookalike, type PoisonTransfer } from '../../src/lib/addressPoisoning';
 import { buildAddressBook, EMPTY_DIRECTORY } from '../../src/lib/addressLabels/directory';
 import { risksOf, viewOf } from '../../src/lib/walletRisks/rules';
+import { refOfImportRow } from '../../src/lib/tax/walletOfRow';
 
 /** The demo's address book (plan approved by Donnie, Dec 17, 2026). */
 
@@ -133,7 +134,12 @@ describe('the demo start', () => {
 	it('clears and writes the address book, and ties the staking rewards to the Avalanche wallet', () => {
 		expect(start).toContain('DEMO_ADDRESS_BOOK_TABLES.map');
 		expect(start).toContain('demoAddressBookStatements(DEMO_TENANT_ID, { eth: W_ETH, pol: W_POL })');
-		expect(start).toMatch(/source: 'avalanche', batchId: 'demo-batch-avax-staking-0+', accountId: null, walletId: W_AVAX/);
+		expect(start).toMatch(/source: 'avalanche_cchain', batchId: 'demo-batch-avax-staking-0+', accountId: null, walletId: W_AVAX/);
+		// 'avalanche' is no import source Almstins knows as a network: the rows showed on live as an
+		// exchange called "Avalanche (unassigned)" (Dec 17, 2026). The real Snowtrace import's name is.
+		expect(refOfImportRow({ source: 'avalanche_cchain', wallet_id: 'w-avax' })).toEqual({ kind: 'wallet', walletId: 'w-avax', chain: 'avalanche' });
+		expect(refOfImportRow({ source: 'avalanche', wallet_id: 'w-avax' }).kind).toBe('account');
+		expect(read('src/pages/api/import/snowtrace-sync.ts')).toContain("source: 'avalanche_cchain'");
 		expect(start).not.toMatch(/source: 'wallet'/);
 	});
 
