@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeAll } from 'vitest';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getAddressBook } from '../../src/i18n/components/addressBook';
-import { EMPTY_DIRECTORY, type AddressLabel, type DirectoryData } from '../../src/lib/addressLabels/directory';
+import { buildAddressBook, EMPTY_DIRECTORY, type AddressLabel, type DirectoryData } from '../../src/lib/addressLabels/directory';
 import type { WalletRiskView } from '../../src/lib/walletRisks/rules';
 import type { QuarantineEntry } from '../../src/lib/quarantineEntry';
 
@@ -125,8 +125,37 @@ describe('the page', () => {
 		expect(ex).toContain('ab-exaddr');
 		expect(ex).toContain('Belongs to Coinbase, not you');
 		expect(ex).toContain('Never send here');
-		expect(ex).toContain('Is this your Coinbase address?');
-		expect(ex).toContain(GUESS);
+		// The address to confirm is behind "Show more", and the button says so.
+		expect(ex).toContain('Show 1 more · 1 to confirm');
+		expect(ex).not.toContain(GUESS);
+	});
+
+	it('an exchange shows its most recently used address, and the rest on request or in a search', async () => {
+		const { ExchangeRow } = await import('../../src/components/dashboard/addressBook/ExchangeRow');
+		const matched: [string, string][] = [[addr('3'), COINBASE], [addr('4'), COINBASE], [addr('5'), COINBASE]];
+		const addresses = [['3', 90, '2025-01-01'], ['4', 1, '2026-11-01'], ['5', 5, '2026-01-01']].map(([c, sent, day]) =>
+			({ address: addr(String(c)), sent: Number(sent), received: 0, calls: 0, lastAt: `${day}T00:00:00.000Z`, links: [] }));
+		const { exchanges: [group] } = buildAddressBook({ labels: [], quarantine: [], data: { ...directory, addresses, matched } });
+		expect(group.addresses.map((e) => e.address)).toEqual([addr('4'), addr('5'), addr('3')]);
+		const row = (showAll: boolean) => renderToStaticMarkup(React.createElement(ExchangeRow, { group, known: true, showAll, onOpen: () => {}, onAdd: () => {}, onNotMine: () => {}, save: async () => ({ ok: true }) } as never));
+		expect(row(false).match(/class="ab-exaddr"/g)).toHaveLength(1);
+		expect(row(false)).toContain('Show 3 more · 1 to confirm');
+		expect(row(true).match(/class="ab-exaddr"/g)).toHaveLength(3);
+		expect(row(true)).toContain('Is this your Coinbase address?');
+		expect(row(true)).not.toMatch(/Show \d+ more|Show less/);
+	});
+
+	it('an empty row is left out only for something that is no exchange', () => {
+		const account = (source: string) => ({ key: `cex:${source}:unassigned`, source, exchange: source, name: source, count: 1, lastAt: '' });
+		const label = (address: string): AddressLabel => ({ id: address, address, label: address, source: 'auto', category: 'exchange' });
+		const names = (extra: Partial<DirectoryData>) => buildAddressBook({
+			labels: [label('cex:bitcoin:x'), label('cex:solana:x'), label('cex:avalanche_cchain:x'), label('cex:crypto_com:3')],
+			quarantine: [],
+			data: { ...EMPTY_DIRECTORY, known: true, accounts: ['manual', 'aave_polygon', 'aave_avalanche', 'kraken', 'binance', 'exodus'].map(account), ...extra },
+		}).exchanges.map((g) => g.name).sort();
+		expect(names({})).toEqual(['binance', 'cex:crypto_com:3', 'exodus', 'kraken']);
+		// One with an address under it stays, whatever it is.
+		expect(names({ matched: [[DEPOSIT, 'cex:manual:unassigned']], addresses: directory.addresses })).toContain('manual');
 	});
 
 	it('the Danger zone shows a look-alike in full, with the characters it copied marked and no copy button or name button', () => {
