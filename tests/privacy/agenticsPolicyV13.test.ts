@@ -26,8 +26,8 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.27, Dec 17, 2026: both describe the labels and dates a public check shows for a wallet address). */
-const VERSION = '1.27';
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.28, Dec 17, 2026: the policy describes the security warnings on your own wallets). */
+const VERSION = '1.28';
 const EFFECTIVE: Record<Lang, string> = { en: 'December 17, 2026', es: '17 de diciembre de 2026', fr: '17 décembre 2026' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };

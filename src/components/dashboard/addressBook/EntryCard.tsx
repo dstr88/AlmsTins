@@ -8,6 +8,7 @@ import React from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressBook, type AddressBookLocale } from '@/i18n/components/addressBook';
 import { getQuarantine } from '@/i18n/components/quarantine';
+import { getWalletRisks } from '@/i18n/walletRisks';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { isNullAddress, type DirectoryEntry } from '@/lib/addressLabels/directory';
 import { SOURCE_RELEASED } from '@/lib/addressPoisoning';
@@ -66,7 +67,7 @@ export function EntryFacts({ entry, t, lang }: { entry: DirectoryEntry; t: Addre
 	);
 }
 
-export function EntryCard({ entry, onOpen, wide = false }: { entry: DirectoryEntry; onOpen: OpenEntry; wide?: boolean }) {
+export function EntryCard({ entry, onOpen, wide = false, warned = false }: { entry: DirectoryEntry; onOpen: OpenEntry; wide?: boolean; /** One of the user's wallets with a red security warning. */ warned?: boolean }) {
 	const lang = getClientLang();
 	const t = getAddressBook(lang);
 	const address = shownAddress(entry.address);
@@ -81,6 +82,7 @@ export function EntryCard({ entry, onOpen, wide = false }: { entry: DirectoryEnt
 					{entry.name || <span className="ab-card__unnamed">{t.noName}</span>}
 				</button>
 				{entry.kind === 'own' && <span className="ab-pill ab-pill--own">{t.yours}</span>}
+				{warned && <span className="ab-pill ab-pill--red">⚠ {getWalletRisks(lang).pill}</span>}
 				{network && <span className="ab-pill">{network}</span>}
 				{entry.badge && <VerifyLabelBadge label={entry.badge} lang={lang} />}
 				{entry.label?.source === SOURCE_RELEASED && <span className="q-released-badge">{getQuarantine(lang).releasedBadge}</span>}

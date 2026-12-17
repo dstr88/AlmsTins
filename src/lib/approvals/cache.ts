@@ -9,7 +9,8 @@
  *
  * Only a complete report is cached: in a bounded in-memory Map and in the existing `cache` table
  * (src/lib/tursoCache.ts), so a restart, or a poll that lands on another instance, still finds it. No
- * new table: the approvals are public and change, so a stored copy would go stale; this is a cache.
+ * new table: the approvals are public and change, so a stored copy would go stale; this is a cache. Only
+ * the warnings a report leads to are kept, in wallet_risk_checks (src/lib/walletRisks/server/store.ts).
  * Keys sit under the t:{tenantId}: prefix that clearing an account's cache removes.
  */
 
@@ -17,6 +18,7 @@ import { getCache, setCache } from '@/lib/tursoCache';
 import { buildReport, checkWalletApprovals, type ChainOutcome } from './index';
 import type { ApprovalsReport } from './types';
 import { APPROVAL_CHAINS } from '@/lib/chains';
+import { keepRiskFact, saveApprovalsReport } from '@/lib/walletRisks/server/store';
 
 export const APPROVALS_CACHE_TTL_SECONDS = 30 * 60;
 /** The longest one request waits for a check before answering with the list so far (under Render's ~30 s cutoff). */
@@ -109,6 +111,9 @@ function startJob(tenantId: string, walletId: string, address: string): Job {
 					job.outcomes[i] = outcome;
 				},
 			});
+			// The wallet warnings (src/lib/walletRisks) keep what this check found after the cache forgets it.
+			// Before the report counts as complete, so the page can read both.
+			await keepRiskFact('approvals', () => saveApprovalsReport(tenantId, walletId, report));
 			job.report = report;
 			remember(key, report, Date.now() + APPROVALS_CACHE_TTL_SECONDS * 1000);
 			await setCache(key, report, APPROVALS_CACHE_TTL_SECONDS).catch((err) =>

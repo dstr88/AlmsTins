@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { CheckerLookalike } from './poisoning/CheckerLookalike';
 import { CheckerDoNotSend } from './poisoning/CheckerDoNotSend';
+import { CheckerWalletRisk } from '@/components/walletRisks/CheckerWalletRisk';
 import { AddressFormatWarning } from './poisoning/AddressFormatWarning';
 import { CheckerDelegation } from './CheckerDelegation';
 import { decodeQrFromImageData } from '@/lib/qrScan';
@@ -800,6 +801,8 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
       {checkedAddr && <CheckerLookalike address={checkedAddr} lang={lang} />}
       {/* Signed in: did the user mark this exact address "Do not send"? Also compared in the browser. */}
       {checkedAddr && <CheckerDoNotSend address={checkedAddr} lang={lang} />}
+      {/* Signed in: is it one of the user's own wallets? Its security warnings, also compared in the browser. */}
+      {checkedAddr && <CheckerWalletRisk address={checkedAddr} lang={lang} />}
       {/* The address runs a contract's code (EIP-7702)? A fact from the activity read, never part of the verdict. */}
       {result && activityLoad?.status === 'done' && (
         <CheckerDelegation activity={activityLoad.activity} lang={lang} poweredByGoPlus={c.poweredByGoPlus} />

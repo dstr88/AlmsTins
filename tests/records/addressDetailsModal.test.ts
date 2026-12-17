@@ -103,7 +103,9 @@ describe('the modal', () => {
 		// Never for an exchange's address, a contract, or anything in the Danger zone, which holds
 		// what the user marked "Do not send" (a QR code is made to be paid).
 		expect(modal).toMatch(/const PAYABLE = new Set<DirectoryEntry\['kind'\]>\(\['own', 'saved', 'unnamed'\]\)/);
-		expect(modal).toMatch(/\{payable && onchain && network && <QrSection /);
+		expect(modal).toMatch(/const qr = payable && onchain && network \? <QrSection /);
+		// One of the user's own wallets: behind its security warnings (tests/walletRisks/copy.test.ts).
+		expect(modal).toMatch(/\{qr && \(entry\.walletId \? <OwnWalletSend risk=\{risk\}>\{qr\}<\/OwnWalletSend> : qr\)\}/);
 		expect(modal).toMatch(/\{!payable && <NoSendSection /);
 		expect(modal).toMatch(/\{!payable && entry\.kind !== 'danger' && <CopyButton /);
 		expect(modal).toMatch(/if \(!onchain\) return;/);

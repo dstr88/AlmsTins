@@ -30,6 +30,16 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 17, 2026</time>
           <div class="entry-body">
+            <p>Almstins now warns you before you send coins to one of your own wallets that has a security risk, and tells you what to do about it. A red warning means a wallet that runs a flagged contract's code, a flagged contract that can still take your tokens, or an old Bitcoin or Litecoin wallet you told us was made on a website or in a browser. It shows on the wallet's card, in the address book and, signed in, in the Wallet &amp; Site Checker. The address book hides that wallet's QR code and Copy button until you press "Show it anyway".</p>
+            <p>If coins are in the wallet now, the warning is also at the top of your Vault with the amount, and it stays until the risk is gone. You get one email for each red risk. You can turn the emails off on the Alerts page. Risks that can wait, such as old unlimited approvals, or a Bitcoin address whose public key is already on the chain, show in amber.</p>
+            <p>Almstins looks for delegations about once a day and reads approvals about once a week on Ethereum, Polygon, Avalanche and Arbitrum. "Check approvals" still works right away. If a network doesn't answer, the wallet says so. No warning is not an all-clear, and Almstins can't stop a transfer.</p>
+            <p>Privacy Policy version 1.28 and User Agreement version 1.28 are in effect. Section 3.1 of the policy says what is kept about these checks. Section 10 says they also run on a schedule, so GoPlus Security receives the addresses of the contracts your wallets approved or delegated to without you pressing anything. The User Agreement's wording is unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
             <p>The address book on the Addresses page has a new layout, and it now lists every address in your history, with the ones you use most at the top. Wallets are in two columns. Each card shows when the address was last used, how many transfers you have with it, and which of your own wallets and named addresses it deals with. Addresses you never named have their own section, with an "Add a name" button on each.</p>
             <p>Exchanges have wider rows below. An address that belongs to an exchange sits under it in a red border, because coins sent there are in the exchange's hands, and it tells you whether you once sent there or the address only ever paid you. Almstins finds these when your wallet and the exchange's file list the same transaction. If only the coin, the amount and the time agree, it asks you first and saves nothing until you say yes.</p>
             <p>At the bottom is a Danger zone: addresses made to look like ones you saved, addresses you quarantined, and addresses you marked "Do not send". Clicking any address opens its window with the QR code, the full address and Copy at the top. There is no QR code for an exchange's address, an app's contract or anything in the Danger zone. Renaming, notes, "Do not send", quarantine and remove are in that window too.</p>

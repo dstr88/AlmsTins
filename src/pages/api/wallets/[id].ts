@@ -18,6 +18,7 @@ import {
 	writeWalletOwnerLabel,
 } from '@/lib/walletOwnerLabel';
 import { json } from '@/lib/http';
+import { deleteRiskCheck, keepRiskFact } from '@/lib/walletRisks/server/store';
 
 export const prerender = false;
 
@@ -247,6 +248,7 @@ export const DELETE: APIRoute = async ({ params, request }) => {
 		} catch (err) {
 			console.error('Failed to remove wallet identity', err instanceof Error ? err.message : String(err));
 		}
+		await keepRiskFact('removal', () => deleteRiskCheck(tenantId, String(params.id)));
 		return new Response(null, { status: 204 });
 	} catch (error) {
 		if (error instanceof Response) return error;

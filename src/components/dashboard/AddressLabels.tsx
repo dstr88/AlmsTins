@@ -18,6 +18,8 @@ import { codeOf, dismiss, readDismissed } from './addressBook/dismissedGuesses';
 import { EntryCard } from './addressBook/EntryCard';
 import { ExchangeRow } from './addressBook/ExchangeRow';
 import { useAddressBook } from './addressBook/useAddressBook';
+import { useWalletRisks } from '@/components/walletRisks/riskEvents';
+import type { WalletRiskView } from '@/lib/walletRisks/rules';
 import '@/components/poisoning/quarantine.css';
 import '@/components/poisoning/poisonWarning.css';
 import './doNotSend.css';
@@ -31,6 +33,8 @@ type Props = {
 	quarantine?: QuarantineEntry[];
 	/** What the account's history says about every address (addressDirectory.ts). */
 	directory?: DirectoryData;
+	/** Security warnings on the user's own wallets (src/lib/walletRisks), or null when they couldn't be read. */
+	risks?: WalletRiskView[] | null;
 };
 
 const NO_QUARANTINE: QuarantineEntry[] = [];
@@ -48,14 +52,14 @@ function Section({ id, title, intro, children }: { id: string; title: string; in
 }
 
 /** A list that shows its first entries, then more on request. */
-function Entries({ entries, first, wide = false, onOpen }: { entries: DirectoryEntry[]; first: number; wide?: boolean; onOpen: (e: DirectoryEntry, editing?: boolean) => void }) {
+function Entries({ entries, first, wide = false, warned, onOpen }: { entries: DirectoryEntry[]; first: number; wide?: boolean; warned?: ReadonlySet<string>; onOpen: (e: DirectoryEntry, editing?: boolean) => void }) {
 	const t = getAddressBook(getClientLang());
 	const [shown, setShown] = useState(first);
 	const left = entries.length - shown;
 	return (
 		<>
 			<ul className={wide ? 'ab-rows' : 'ab-grid'}>
-				{entries.slice(0, shown).map((e) => <EntryCard key={e.id} entry={e} wide={wide} onOpen={onOpen} />)}
+				{entries.slice(0, shown).map((e) => <EntryCard key={e.id} entry={e} wide={wide} warned={!!e.walletId && !!warned?.has(e.walletId)} onOpen={onOpen} />)}
 			</ul>
 			{left > 0 && (
 				<button type="button" className="ab-btn ab-more" onClick={() => setShown(shown + Math.max(first, 20))}>
@@ -66,10 +70,12 @@ function Entries({ entries, first, wide = false, onOpen }: { entries: DirectoryE
 	);
 }
 
-export function AddressLabels({ labels: initial, quarantine: initialQuarantine = NO_QUARANTINE, directory = EMPTY_DIRECTORY }: Props) {
+export function AddressLabels({ labels: initial, quarantine: initialQuarantine = NO_QUARANTINE, directory = EMPTY_DIRECTORY, risks: initialRisks = null }: Props) {
 	const lang = getClientLang();
 	const t = getAddressBook(lang);
 	const book = useAddressBook(initial, initialQuarantine);
+	const risks = useWalletRisks(initialRisks);
+	const warned = useMemo(() => new Set((risks ?? []).filter((v) => v.risks.some((r) => r.level === 'red')).map((v) => v.walletId)), [risks]);
 	const [query, setQuery] = useState('');
 	const [seed, setSeed] = useState<FormSeed | null>(null);
 	const [dismissed, setDismissed] = useState<Set<string>>(new Set());
@@ -132,7 +138,7 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 
 			{(shown.wallets.length > 0 || !searching) && (
 				<Section id="ab-wallets" title={t.walletsHeading} intro={t.walletsIntro}>
-					{shown.wallets.length === 0 ? <p className="ab-empty">{t.walletsEmpty}</p> : <Entries entries={shown.wallets} first={PAGE.wallets} onOpen={openEntry} />}
+					{shown.wallets.length === 0 ? <p className="ab-empty">{t.walletsEmpty}</p> : <Entries entries={shown.wallets} first={PAGE.wallets} warned={warned} onOpen={openEntry} />}
 				</Section>
 			)}
 			{shown.unnamed.length > 0 && (
@@ -180,6 +186,7 @@ export function AddressLabels({ labels: initial, quarantine: initialQuarantine =
 				<AddressDetailsModal
 					key={open.entry.id}
 					entry={current}
+					risk={risks === null ? 'failed' : risks.find((v) => v.walletId === current.walletId) ?? null}
 					startEditing={open.editing}
 					onClose={close}
 					handlers={{ save: book.save, setDoNotSend: book.setDoNotSend, remove: book.remove, askQuarantine: setAsking }}

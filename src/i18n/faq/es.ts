@@ -1150,6 +1150,51 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-wallet-warnings",
+    q: "¿Por qué una de mis billeteras dice que no envíe monedas todavía?",
+    a: `<p>
+          Porque Almstins encontró un riesgo de seguridad en esa billetera, y las monedas que envíes ahí podrían perderse. El aviso dice cuál es el riesgo y qué hacer. Aparece en la tarjeta de la billetera y en su ventana de la libreta de direcciones, encima de la dirección. Con la sesión iniciada, también lo ves en el verificador de wallets y sitios cuando revisas una de tus propias billeteras. Si la billetera tiene monedas ahora, el aviso está además arriba en tu Vault, con el monto, hasta que el riesgo desaparezca.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Rojo: corrígelo primero</h2>
+
+        <p>
+          <strong>La billetera ejecuta el código de un contrato marcado.</strong> Las monedas que envíes ahí podrían ser tomadas al llegar. Primero quita la delegación en tu propia app de wallet, o usa otra billetera. <strong>Un contrato marcado tiene una aprobación.</strong> Todavía puede tomar los tokens que aprobaste. Cancélala en revoke.cash. <strong>Nos dijiste que una billetera antigua de Bitcoin o Litecoin se creó en un sitio web o en un navegador.</strong> Parte de ese software creaba claves que se pueden adivinar. Crea una billetera nueva y mueve las monedas allí.
+        </p>
+
+        <p>
+          Mientras una billetera tenga un aviso rojo, su código QR y el botón Copiar quedan ocultos en la libreta de direcciones hasta que pulses <strong>Mostrar de todos modos</strong>.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Ámbar: corrígelo cuando te convenga</h2>
+
+        <p>
+          Las aprobaciones que conviene cancelar primero y cuyo contrato nadie ha marcado, y las direcciones de Bitcoin o Litecoin cuya clave pública ya está en la cadena mientras todavía tienen monedas. La clave pública se ve después de gastar desde una dirección, y desde el principio en las que empiezan por bc1p o ltc1p. Hoy ningún ordenador puede aprovecharla; un futuro ordenador cuántico quizá sí. El ámbar nunca oculta el código QR.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">La pregunta sobre billeteras antiguas</h2>
+
+        <p>
+          Si una billetera de Bitcoin o Litecoin se usó por primera vez antes de 2016, Almstins pregunta si se creó en un sitio web o en un navegador. La dirección no muestra cómo se creó, así que solo tú puedes decirlo. Hasta que respondas, la billetera dice que nadie lo ha comprobado. Puedes cambiar tu respuesta después.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cada cuánto se revisa</h2>
+
+        <p>
+          En Ethereum, Polygon, Arbitrum y Avalanche, Almstins busca una delegación más o menos una vez al día y lee tus aprobaciones más o menos una vez por semana. Si llevas 30 días sin usar Almstins, ambas son semanales. El botón de revisar aprobaciones sigue siendo inmediato. Los avisos de Bitcoin y Litecoin salen del saldo y del historial que Almstins ya lee. Solana, Sui, Tron y XPR Network no tienen una revisión así, y la billetera lo dice. Si una red no responde, la billetera dice cuál, y un aviso anterior se queda hasta que una revisión completa lo quite.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">El correo</h2>
+
+        <p>
+          Recibes un correo por cada riesgo rojo en una billetera que tiene monedas. Se desactiva en la página <strong>Alertas</strong>, en <em>Avisos de seguridad de tus wallets</em>. Los avisos en las páginas se quedan.
+        </p>
+
+        <p>
+          Que no haya aviso no significa que no haya riesgos: estas revisiones buscan unos pocos riesgos conocidos. Almstins solo lee datos públicos y lo que tú le dices. No puede detener una transferencia, y nunca te pide tus claves, tus palabras de recuperación ni una firma.
+        </p>`,
+  },
+  {
     id: "faq-bitcoin-address-format",
     q: "¿Almstins detecta una dirección de Bitcoin mal escrita?",
     a: `<p>

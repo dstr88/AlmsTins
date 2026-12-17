@@ -16,6 +16,7 @@ import * as subscription from '../../src/i18n/emails/subscriptionWelcome';
 import { renderDrip } from '../../src/i18n/emails/dripTemplate';
 import * as onboarding from '../../src/i18n/emails/onboarding';
 import * as business from '../../src/i18n/emails/business';
+import * as walletRisk from '@/i18n/emails/walletRisk';
 import * as verifyWelcome from '../../src/i18n/emails/verifyWelcome';
 import { MESSAGE_KINDS } from '../../src/lib/accountMessages';
 
@@ -83,6 +84,15 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 		LANGS.flatMap((lang) => onboarding.onboardingLocales[lang].emails.map((_, i) => renderDrip(onboarding.onboardingLocales[lang], i + 1, APP, `${APP}/api/email/unsubscribe?token=t`))),
 	[business.BUSINESS_DRIP_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => business.businessLocales[lang].emails.map((_, i) => renderDrip(business.businessLocales[lang], i + 1, APP, `${APP}/api/email/unsubscribe?token=t`))),
+	[walletRisk.WALLET_RISK_EMAIL_TEMPLATE_VERSION]: () =>
+		LANGS.map((lang) => walletRisk.getWalletRiskEmail(lang).render({
+			view: { walletId: 'w1', address: '0xabc', label: 'Main', risks: [], browser: null, checkedAt: null, unfinished: [], fundsUsd: 1234.5, hasFunds: true },
+			risks: [
+				{ key: 'd', level: 'red', code: 'delegation', chain: 'polygon', contract: '0xdef', name: null },
+				{ key: 'a', level: 'red', code: 'approval', chain: 'ethereum', contract: '0xdef', name: null, tokens: ['USDC'] },
+			],
+			appBase: APP,
+		})),
 	[verifyPlanNotice.VERIFY_PLAN_NOTICE_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => [0, 7, 13].flatMap((day) => [
 			verifyPlanNotice.getVerifyPlanNotice(lang).render({ day, planName: 'Free', limits: { address: 2, qr: 1, total: null }, held: 7, pauseOn: '2026-12-15', appBase: APP }),
@@ -104,6 +114,7 @@ describe('account message template versions move with their wording', () => {
 		expect(Object.keys(MESSAGE_KINDS).sort()).toEqual([
 			'aave_health', 'aave_liquidation', 'agent_alert', 'agent_digest', 'agentics_opening', 'agentics_welcome',
 			'campaign_drip', 'price_alert', 'promo_expiry', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
+			'wallet_risk',
 		]);
 	});
 
@@ -124,6 +135,7 @@ describe('account message template versions move with their wording', () => {
 			'drip-onboarding/1': '2b441a942080bdc6',
 			'drip-business/1': '758f4bf0b2bbfd35',
 			'drip-verify-welcome/2': 'be5f250dca102ef4',
+			'wallet-risk/1': 'e8cbf6ebe20bffaf',
 		});
 	});
 });
