@@ -14,9 +14,6 @@ export interface AddressLabelsLocale {
   lang: Lang;
 
   // Header
-  eyebrow: string;
-  heading: string;
-  description: string;
 
   // Add form
   formEyebrow: string;
@@ -59,10 +56,8 @@ export interface AddressLabelsLocale {
   saveBtnSave: string;
 
   // Empty state
-  emptyState: string;
 
   // Source badge for auto-labeled addresses
-  sourceCommunity: string;
 
   // Remove button
   removeBtn: string;
@@ -83,7 +78,6 @@ export interface AddressLabelsLocale {
  * unsafe, and nothing here names the person behind an address.
  */
 export interface AddressDetailsLocale {
-  openDetails: (label: string) => string;
   dialogTitle: string;
   close: string;
 
@@ -145,17 +139,13 @@ export interface AddressDetailsLocale {
   qrLoading: string;
   qrFailed: string;
   qrScanCheck: string;
-  qrEvmNetworks: (label: string) => string;
+  /** `label` is the user's name for it, or null when it has none. */
+  qrEvmNetworks: (label: string | null) => string;
   qrDownload: string;
 }
 
 export const en: AddressLabelsLocale = {
   lang: 'en',
-
-  eyebrow: 'Counterparties',
-  heading: 'Address Labels',
-  description:
-    'Tag exchange hot wallets, other people’s wallets, and services so they show up with a name in your history. These are not your wallets and are not added to the Vault.',
 
   formEyebrow: 'Tag an address',
   scanBtnTitle: 'Upload a screenshot. Claude will read the wallet address for you',
@@ -191,11 +181,6 @@ export const en: AddressLabelsLocale = {
   saveBtnSaving: 'Saving…',
   saveBtnSave: 'Save Label',
 
-  emptyState: 'No address labels yet.',
-
-
-  sourceCommunity: 'automatic',
-
   removeBtn: 'Remove',
 
   catBadgeDefi: 'DeFi',
@@ -205,7 +190,6 @@ export const en: AddressLabelsLocale = {
   catBadgeOther: 'Other',
 
   details: {
-    openDetails: (label) => `Show details for ${label}`,
     dialogTitle: 'Address details',
     close: 'Close',
 
@@ -260,18 +244,13 @@ export const en: AddressLabelsLocale = {
     qrLoading: 'Drawing the QR code…',
     qrFailed: 'Couldn’t draw the QR code.',
     qrScanCheck: 'After scanning, check that the first and last characters match.',
-    qrEvmNetworks: (label) => `This address works on Ethereum, Polygon, Avalanche and BSC. Send on the network ${label} expects.`,
+    qrEvmNetworks: (label) => `This address works on Ethereum, Polygon, Avalanche and BSC. Send on the network ${label ?? 'the receiver'} expects.`,
     qrDownload: 'Download PNG',
   },
 };
 
 export const es: AddressLabelsLocale = {
   lang: 'es',
-
-  eyebrow: "Contrapartes",
-  heading: "Etiquetas de direcciones",
-  description:
-    "Etiqueta billeteras de intercambios, billeteras de otras personas y servicios para que aparezcan con un nombre en tu historial. Estas no son tus billeteras y no se agregan al Vault.",
 
   formEyebrow: "Etiquetar una dirección",
   scanBtnTitle: "Sube una captura de pantalla. Claude leerá la dirección de la billetera por ti",
@@ -307,11 +286,6 @@ export const es: AddressLabelsLocale = {
   saveBtnSaving: "Guardando…",
   saveBtnSave: "Guardar etiqueta",
 
-  emptyState: "Aún no hay etiquetas de direcciones.",
-
-
-  sourceCommunity: "automática",
-
   removeBtn: "Eliminar",
 
   catBadgeDefi: "DeFi",
@@ -321,7 +295,6 @@ export const es: AddressLabelsLocale = {
   catBadgeOther: "Otro",
 
   details: {
-    openDetails: (label) => `Ver detalles de ${label}`,
     dialogTitle: "Detalles de la dirección",
     close: "Cerrar",
 
@@ -376,18 +349,13 @@ export const es: AddressLabelsLocale = {
     qrLoading: "Generando el código QR…",
     qrFailed: "No se pudo generar el código QR.",
     qrScanCheck: "Después de escanear, comprueba que los primeros y últimos caracteres coincidan.",
-    qrEvmNetworks: (label) => `Esta dirección funciona en Ethereum, Polygon, Avalanche y BSC. Envía en la red que espera ${label}.`,
+    qrEvmNetworks: (label) => `Esta dirección funciona en Ethereum, Polygon, Avalanche y BSC. Envía en la red que espera ${label ?? 'quien recibe'}.`,
     qrDownload: "Descargar PNG",
   },
 };
 
 export const fr: AddressLabelsLocale = {
   lang: 'fr',
-
-  eyebrow: "Contreparties",
-  heading: "Libellés d'adresses",
-  description:
-    "Identifiez les portefeuilles des exchanges, les portefeuilles d'autres personnes et les services pour qu'ils apparaissent avec un nom dans votre historique. Ce ne sont pas vos portefeuilles et ils ne sont pas ajoutés au Vault.",
 
   formEyebrow: "Identifier une adresse",
   scanBtnTitle: "Importez une capture d'écran. Claude lira l'adresse du portefeuille pour vous",
@@ -423,11 +391,6 @@ export const fr: AddressLabelsLocale = {
   saveBtnSaving: "Enregistrement…",
   saveBtnSave: "Enregistrer le libellé",
 
-  emptyState: "Aucun libellé d'adresse pour l'instant.",
-
-
-  sourceCommunity: "automatique",
-
   removeBtn: "Supprimer",
 
   catBadgeDefi: "DeFi",
@@ -437,7 +400,6 @@ export const fr: AddressLabelsLocale = {
   catBadgeOther: "Autre",
 
   details: {
-    openDetails: (label) => `Afficher les détails de ${label}`,
     dialogTitle: "Détails de l'adresse",
     close: "Fermer",
 
@@ -492,7 +454,7 @@ export const fr: AddressLabelsLocale = {
     qrLoading: "Création du code QR…",
     qrFailed: "Impossible de créer le code QR.",
     qrScanCheck: "Après le scan, vérifiez que les premiers et derniers caractères correspondent.",
-    qrEvmNetworks: (label) => `Cette adresse fonctionne sur Ethereum, Polygon, Avalanche et BSC. Envoyez sur le réseau qu'attend ${label}.`,
+    qrEvmNetworks: (label) => `Cette adresse fonctionne sur Ethereum, Polygon, Avalanche et BSC. Envoyez sur le réseau qu'attend ${label ?? 'le destinataire'}.`,
     qrDownload: "Télécharger le PNG",
   },
 };

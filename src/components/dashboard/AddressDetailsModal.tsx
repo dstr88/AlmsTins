@@ -1,17 +1,19 @@
 /**
- * AddressDetailsModal: one labeled address from the Wallets page's Address Labels list, opened by
- * clicking its row. Four sections:
+ * AddressDetailsModal: one address from the address book, opened by clicking it or by a link from
+ * another screen. In order:
  *
- *   1. Details: the label row as stored, the full address, copy, explorer links.
- *   2. Verify (on-chain addresses only): GET /api/verify/lookup, the public read-only lookup.
+ *   1. Where to send: the QR code, the full address and Copy, only for an address coins are meant
+ *      for (the user's own wallets, the ones they named, and unnamed ones). An exchange's address
+ *      and an app's contract get a sentence instead; one in the Danger zone gets neither a QR code
+ *      nor a copy button, since both are made to be paid.
+ *   2. Name, notes, "Do not send", quarantine and remove (./addressBook/EntryActions.tsx).
+ *   3. Details: the entry as stored, and explorer links.
+ *   4. Verify (on-chain addresses only): GET /api/verify/lookup, the public read-only lookup.
  *      It answers the address's label, its dates and, for Verified or Listed, the website that
  *      lists it. Shown with the public checkers' own label components; never a name.
- *   3. Your history: GET /api/address-history, only the user's own records with this address.
- *   4. QR code (on-chain addresses only): the bare address, drawn in the browser. Not shown for an
- *      address marked "Do not send", which gets a red banner at the top instead.
+ *   5. Your history: GET /api/address-history, only the user's own records with this address.
  *
- * Read-only: nothing here writes. Every value the user typed (label, notes, phone number) is
- * rendered as React text only.
+ * Every value the user typed (label, notes, phone number) is rendered as React text only.
  */
 
 import React, { useEffect, useId, useRef, useState } from 'react';
@@ -19,7 +21,15 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressLabels, type AddressLabelsLocale } from '@/i18n/components/addressLabels';
 import { addressNetwork, isOnchainAddress, type AddressNetwork } from '@/lib/addressNetwork';
 import { evmExplorerLinks, explorerAddressUrl, explorerName } from '@/lib/explorerLinks';
-import type { AddressLabel } from './AddressLabels';
+import type { DirectoryEntry } from '@/lib/addressLabels/directory';
+import { getAddressBook } from '@/i18n/components/addressBook';
+import { getQuarantine } from '@/i18n/components/quarantine';
+import { DiffLine } from '@/components/poisoning/LookalikePrompt';
+import { reasonOf } from '@/components/poisoning/quarantineText';
+import { differingPositions } from '@/lib/addressPoisoning';
+import { EntryActions, type EntryHandlers } from './addressBook/EntryActions';
+import { entryName } from './addressBook/EntryCard';
+import { networkName } from './addressBook/categoryOptions';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
@@ -34,7 +44,10 @@ import { getDoNotSend } from '@/i18n/components/doNotSend';
 import './doNotSend.css';
 
 type Props = {
-	label: AddressLabel;
+	entry: DirectoryEntry;
+	/** Opened from "Add a name": the name field is open and focused. */
+	startEditing?: boolean;
+	handlers: EntryHandlers;
 	onClose: () => void;
 };
 
@@ -122,11 +135,11 @@ function Field({ name, children }: { name: string; children: React.ReactNode }) 
 	);
 }
 
-// ── 1. Details ────────────────────────────────────────────────────────────────
+// ── 3. Details ────────────────────────────────────────────────────────────────
 
-function ExplorerLinks({ label, network, t }: { label: AddressLabel; network: AddressNetwork | null; t: AddressLabelsLocale['details'] }) {
-	const chain = label.chain || (network && network !== 'evm' ? CHAIN_FOR_NETWORK[network] : null);
-	const single = chain ? explorerAddressUrl(chain, label.address) : null;
+function ExplorerLinks({ address, savedChain, network, t }: { address: string; savedChain: string | null; network: AddressNetwork | null; t: AddressLabelsLocale['details'] }) {
+	const chain = savedChain || (network && network !== 'evm' ? CHAIN_FOR_NETWORK[network] : null);
+	const single = chain ? explorerAddressUrl(chain, address) : null;
 	if (single) {
 		return (
 			<a href={single} target="_blank" rel="noopener noreferrer" style={linkStyle}>
@@ -135,7 +148,7 @@ function ExplorerLinks({ label, network, t }: { label: AddressLabel; network: Ad
 		);
 	}
 	// An EVM address with no chain (or one we have no explorer for): the user picks.
-	const links = network === 'evm' ? evmExplorerLinks(label.address) : [];
+	const links = network === 'evm' ? evmExplorerLinks(address) : [];
 	if (links.length === 0) return <p style={mutedText}>{t.noExplorer}</p>;
 	return (
 		<div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'baseline' }}>
@@ -149,7 +162,7 @@ function ExplorerLinks({ label, network, t }: { label: AddressLabel; network: Ad
 	);
 }
 
-// ── 2. Verify ─────────────────────────────────────────────────────────────────
+// ── 4. Verify ─────────────────────────────────────────────────────────────────
 
 type VerifyState =
 	| { kind: 'loading' }
@@ -205,7 +218,7 @@ function VerifySection({ address, t, lang }: { address: string; t: AddressLabels
 	);
 }
 
-// ── 3. Your history ───────────────────────────────────────────────────────────
+// ── 5. Your history ───────────────────────────────────────────────────────────
 
 type HistoryTotal = {
 	asset: string;
@@ -389,49 +402,89 @@ function HistorySection({ address, onchain, notOnchainText, t }: { address: stri
 	);
 }
 
-// ── 4. QR code ────────────────────────────────────────────────────────────────
+// ── 1. Where to send ────────────────────────────────────────────────────────────────
 
-function QrSection({ address, network, label, t }: { address: string; network: AddressNetwork; label: string; t: AddressLabelsLocale['details'] }) {
+function QrSection({ address, network, label, t }: { address: string; network: AddressNetwork; label: string | null; t: AddressLabelsLocale['details'] }) {
 	return (
-		<Section title={t.secQr}>
-			<div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem', textAlign: 'center' }}>
-				<QrImage
-					// The bare address, the same choice Verify's payment QR makes.
-					text={address}
-					size={240}
-					margin={1}
-					alt={t.qrAlt}
-					style={{ borderRadius: '8px', maxWidth: '100%', height: 'auto' }}
-					placeholder={(state) => (
-						<div style={{ width: 240, maxWidth: '100%', aspectRatio: '1', borderRadius: '8px', background: 'var(--surface-card-2)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-							<span style={mutedText}>{state === 'failed' ? t.qrFailed : t.qrLoading}</span>
-						</div>
-					)}
-					// The label stays out of the file name: it can be a person's name.
-					download={{ filename: `almstins-address-${network}.png`, label: t.qrDownload, style: linkStyle }}
-				>
-					<code style={{ fontFamily: MONO, fontSize: '0.78rem', color: 'var(--text-primary)', overflowWrap: 'anywhere', maxWidth: '100%' }}>{address}</code>
-					<p style={mutedText}>{t.qrScanCheck}</p>
-					{network === 'evm' && <p style={mutedText}>{t.qrEvmNetworks(label)}</p>}
-				</QrImage>
-			</div>
-		</Section>
+		<section aria-label={t.secQr} className="ab-window__send">
+			<QrImage
+				// The bare address, the same choice Verify's payment QR makes.
+				text={address}
+				size={240}
+				margin={1}
+				alt={t.qrAlt}
+				style={{ borderRadius: '8px', maxWidth: '100%', height: 'auto' }}
+				placeholder={(state) => (
+					<div className="ab-window__qr-wait">
+						<span style={mutedText}>{state === 'failed' ? t.qrFailed : t.qrLoading}</span>
+					</div>
+				)}
+				// The label stays out of the file name: it can be a person's name.
+				download={{ filename: `almstins-address-${network}.png`, label: t.qrDownload, style: linkStyle }}
+			>
+				<code className="ab-window__address">{address}</code>
+				<CopyButton value={address} words={{ idle: t.copy, copied: `✓ ${t.copied}` }} style={copyStyle} />
+				<p style={mutedText}>{t.qrScanCheck}</p>
+				{network === 'evm' && <p style={mutedText}>{t.qrEvmNetworks(label)}</p>}
+			</QrImage>
+		</section>
 	);
 }
 
+/** An address coins are not sent to from here: what it is and why there is no QR code. */
+function NoSendSection({ entry }: { entry: DirectoryEntry }) {
+	const lang = getClientLang();
+	const t = getAddressBook(lang);
+	const dT = getDoNotSend(lang);
+	const q = entry.quarantine;
+	if (entry.kind === 'exchange') {
+		return (
+			<div className="ab-window__notice ab-window__notice--red">
+				<p className="ab-window__notice-title">{t.belongsTo(entry.exchange)}</p>
+				<p>{entry.sent > 0 ? t.youSentHere(entry.exchange) : entry.received > 0 ? t.onlyPaidYou : t.noTransfersHere(entry.exchange)}</p>
+				<p>{t.exchangeNoQr}</p>
+			</div>
+		);
+	}
+	if (entry.kind === 'app') return <div className="ab-window__notice"><p>{t.contractWarning}</p></div>;
+	return (
+		<>
+			{/* "Do not send": the user's own reminder, first thing in the window */}
+			{entry.label?.do_not_send && (
+				<div className="dns-banner" role="alert">
+					<p className="dns-banner__title">⛔ {dT.bannerTitle}</p>
+					<p className="dns-banner__body">{dT.bannerBody}</p>
+				</div>
+			)}
+			{q && (
+				<div className="ab-window__notice ab-window__notice--red" role="alert">
+					<p className="ab-window__notice-title">{q.byUser ? '☠ ' : '⚠ '}{reasonOf(getQuarantine(lang), q)}</p>
+					{q.imitates && <DiffLine value={entry.address} marks={differingPositions(entry.address, q.imitates.address)} />}
+				</div>
+			)}
+			<p style={mutedText}>{t.dangerNoQr}</p>
+		</>
+	);
+}
+
+const copyStyle = (state: string): React.CSSProperties => ({ ...smallButton, color: state === 'copied' ? 'var(--gain)' : 'var(--text-secondary)' });
+
 // ── The modal ─────────────────────────────────────────────────────────────────
 
-export function AddressDetailsModal({ label, onClose }: Props) {
+/** Kinds of entry coins are meant to be sent to. */
+const PAYABLE = new Set<DirectoryEntry['kind']>(['own', 'saved', 'unnamed']);
+
+export function AddressDetailsModal({ entry, startEditing = false, handlers, onClose }: Props) {
 	const all = getAddressLabels(getClientLang());
 	const t = all.details;
-	const dT = getDoNotSend(getClientLang());
 	const titleId = useId();
 	const closeRef = useRef<HTMLButtonElement>(null);
-	const marked = label.do_not_send === true;
 
-	const network = addressNetwork(label.address);
-	const onchain = isOnchainAddress(label.address);
-	const notOnchainText = label.address.toLowerCase().startsWith('cex:') ? t.notOnchain : t.notRecognized;
+	const { address, label } = entry;
+	const network = addressNetwork(address);
+	const onchain = isOnchainAddress(address);
+	const payable = PAYABLE.has(entry.kind);
+	const notOnchainText = address.toLowerCase().startsWith('cex:') ? t.notOnchain : t.notRecognized;
 
 	// <Modal> closes on Escape and a backdrop click, keeps Tab inside, locks the page scroll and
 	// gives focus back to the row that opened it. Focus starts on Close.
@@ -441,7 +494,7 @@ export function AddressDetailsModal({ label, onClose }: Props) {
 				<div style={{ flex: 1, minWidth: 0 }}>
 					<p style={{ ...headingStyle, marginBottom: '0.2rem' }}>{t.dialogTitle}</p>
 					<h2 id={titleId} style={{ margin: 0, fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
-						{label.label}
+						{entryName(entry)}
 					</h2>
 				</div>
 				<button ref={closeRef} type="button" onClick={onClose} style={smallButton}>
@@ -449,45 +502,35 @@ export function AddressDetailsModal({ label, onClose }: Props) {
 				</button>
 			</header>
 
-			{/* "Do not send": the user's own reminder, first thing in the window */}
-			{marked && (
-				<div className="dns-banner" role="alert">
-					<p className="dns-banner__title">⛔ {dT.bannerTitle}</p>
-					<p className="dns-banner__body">{dT.bannerBody}</p>
-				</div>
-			)}
+			{/* 1. Where to send: never for an exchange's address, a contract, or anything in the Danger zone. */}
+			{payable && onchain && network && <QrSection address={address} network={network} label={entry.name} t={t} />}
+			{!payable && <NoSendSection entry={entry} />}
 
-			{/* 1. Details */}
-			<section style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-				<h3 style={headingStyle}>{t.secDetails}</h3>
-				<Field name={t.fieldLabel}>{label.label}</Field>
-				<Field name={t.fieldCategory}>{categoryLabel(all, label.category)}</Field>
-				<Field name={t.fieldChain}>{label.chain || t.chainNotSet}</Field>
-				<Field name={t.fieldAddress}>
-					<code style={{ fontFamily: MONO, fontSize: '0.8rem', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{label.address}</code>
-				</Field>
+			{/* 2. Name, notes and the rest of what can be done with it */}
+			<EntryActions entry={entry} handlers={handlers} startEditing={startEditing} onRemoved={onClose} />
+
+			{/* 3. Details */}
+			<Section title={t.secDetails}>
+				{label && <Field name={t.fieldCategory}>{categoryLabel(all, label.category)}</Field>}
+				{label && <Field name={t.fieldChain}>{label.chain ? networkName(label.chain) : t.chainNotSet}</Field>}
+				{!payable && (
+					<Field name={t.fieldAddress}>
+						<code style={{ fontFamily: MONO, fontSize: '0.8rem', color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>{address}</code>
+					</Field>
+				)}
 				<div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
-					<CopyButton
-						value={label.address}
-						words={{ idle: t.copy, copied: `✓ ${t.copied}` }}
-						style={(state) => ({ ...smallButton, color: state === 'copied' ? 'var(--gain)' : 'var(--text-secondary)' })}
-					/>
-					{onchain ? <ExplorerLinks label={label} network={network} t={t} /> : <p style={mutedText}>{notOnchainText}</p>}
+					{!payable && entry.kind !== 'danger' && <CopyButton value={address} words={{ idle: t.copy, copied: `✓ ${t.copied}` }} style={copyStyle} />}
+					{onchain ? <ExplorerLinks address={address} savedChain={label?.chain ?? null} network={network} t={t} /> : <p style={mutedText}>{notOnchainText}</p>}
 				</div>
-				{label.notes && <Field name={t.fieldNotes}>{label.notes}</Field>}
-				{label.phone_number && <Field name={t.fieldPhone}>{label.phone_number}</Field>}
-			</section>
+				{label?.notes && <Field name={t.fieldNotes}>{label.notes}</Field>}
+				{label?.phone_number && <Field name={t.fieldPhone}>{label.phone_number}</Field>}
+			</Section>
 
-			{/* 2. Verify: only a real on-chain address can be claimed. */}
-			{onchain && <VerifySection address={label.address} t={t} lang={getClientLang()} />}
+			{/* 4. Verify: only a real on-chain address can be claimed. */}
+			{onchain && <VerifySection address={address} t={t} lang={getClientLang()} />}
 
-			{/* 3. Your history */}
-			<HistorySection address={label.address} onchain={onchain} notOnchainText={notOnchainText} t={t} />
-
-			{/* 4. QR code: never for an exchange account id or an unrecognized value. */}
-			{/* Nor for an address marked Do not send: a QR code is made to be scanned and paid. */}
-			{onchain && network && !marked && <QrSection address={label.address} network={network} label={label.label} t={t} />}
-			{onchain && network && marked && <p style={mutedText}>{dT.qrHidden}</p>}
+			{/* 5. Your history */}
+			<HistorySection address={address} onchain={onchain} notOnchainText={notOnchainText} t={t} />
 		</Modal>
 	);
 }

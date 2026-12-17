@@ -1,0 +1,25 @@
+/**
+ * The web address of one entry in the address book: /dashboard/wallets#address=…
+ *
+ * The address sits after the #, the part a browser never sends to a server, so opening an entry
+ * leaves no wallet address in any log. Pure; used by every screen that links to the book.
+ */
+
+export const ADDRESS_BOOK_PATH = '/dashboard/wallets';
+const PREFIX = '#address=';
+
+export function addressBookLink(address: string): string {
+	return `${ADDRESS_BOOK_PATH}${PREFIX}${encodeURIComponent(address.trim())}`;
+}
+
+/** The address a page's #… names, or null. */
+export function addressFromHash(hash: string): string | null {
+	if (!hash.startsWith(PREFIX)) return null;
+	try {
+		const value = decodeURIComponent(hash.slice(PREFIX.length)).trim();
+		// Letters and digits only, and no longer than any address, before anything reads its shape.
+		return /^[A-Za-z0-9]{1,100}$/.test(value) ? value : null;
+	} catch {
+		return null;
+	}
+}

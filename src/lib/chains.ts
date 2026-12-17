@@ -321,6 +321,9 @@ export const EXPLORER_CHAINS = (Object.keys(CHAINS) as ChainId[]).filter((c) => 
 /** The EVM chains with an explorer, in the order a picker shows them. */
 export const EXPLORER_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'bsc'] as const satisfies readonly ExplorerChain[];
 
+/** The networks a saved address can be filed under in the address book, in the order its list shows them. */
+export const ADDRESS_BOOK_CHAINS = ['bitcoin', 'ethereum', 'polygon', 'avalanche', 'bsc', 'arbitrum', 'optimism', 'litecoin', 'solana', 'sui', 'tron'] as const satisfies readonly ChainId[];
+
 /** Sources stored in import_transactions / exchange_accounts that are blockchains, not exchanges. */
 export const CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'solana', 'avalanche_cchain', 'litecoin', 'xpr', 'tron']);
 

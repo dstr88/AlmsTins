@@ -36,7 +36,7 @@ export const en: WalletsLocale = {
   whyLabelBody1:
     'Every on-chain transaction links two addresses — a sender and a receiver. Giving those addresses a name',
   whyLabelBody2:
-    'lets that context travel through your entire transaction history. AlmsTins automatically labels hundreds of known exchange and protocol addresses; your custom labels fill in the rest.',
+    'lets that context travel through your entire transaction history. Almstins already names some well-known tokens and apps; the names you give cover the rest.',
   bookkeepingLabel: 'Bookkeeping clarity',
   bookkeepingText: 'labeled counterparties replace cryptic hashes in your G/L and income sections.',
   fewerNeedsAttentionLabel: 'Fewer "Needs Attention" items',
@@ -57,7 +57,7 @@ export const es: WalletsLocale = {
   whyLabelBody1:
     'Cada transacción on-chain enlaza dos direcciones — un emisor y un receptor. Darle un nombre a esas direcciones',
   whyLabelBody2:
-    'permite que ese contexto viaje por todo tu historial de transacciones. AlmsTins etiqueta automáticamente cientos de direcciones conocidas de exchanges y protocolos; tus etiquetas personalizadas completan el resto.',
+    'permite que ese contexto viaje por todo tu historial de transacciones. Almstins ya nombra algunos tokens y aplicaciones conocidos; los nombres que tú pones cubren el resto.',
   bookkeepingLabel: 'Claridad contable',
   bookkeepingText:
     'las contrapartes etiquetadas reemplazan los hashes crípticos en tu libro mayor y secciones de ingresos.',
@@ -79,7 +79,7 @@ export const fr: WalletsLocale = {
   whyLabelBody1:
     'Chaque transaction on-chain relie deux adresses — un expéditeur et un destinataire. Donner un nom à ces adresses',
   whyLabelBody2:
-    "permet à ce contexte de circuler dans tout votre historique de transactions. AlmsTins étiquette automatiquement des centaines d'adresses connues d'exchanges et de protocoles ; vos étiquettes personnalisées complètent le reste.",
+    "permet à ce contexte de circuler dans tout votre historique de transactions. Almstins nomme déjà certains jetons et applications connus ; les noms que vous donnez couvrent le reste.",
   bookkeepingLabel: 'Clarté comptable',
   bookkeepingText:
     'les contreparties étiquetées remplacent les hashes cryptiques dans votre grand livre et vos sections de revenus.',
