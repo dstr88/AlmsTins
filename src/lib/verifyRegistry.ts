@@ -35,6 +35,7 @@ import { encryptRosterPayload, decryptRosterDocument, getDecryptablePublicJwk } 
 import { BECH32_ADDRESS, EVM_ADDRESS_LOWER, findEvmAddress } from './addressFormats';
 import { VERIFY_ADDRESS_RAILS, VERIFY_RECEIVER_RAILS } from './chains';
 import { normalizeTronAddress } from './tron/address';
+import { cleanDestinationLabel } from './verifyDestinationLabel';
 import { isUnsafeVerdict, segwitVerdict } from './segwitAddress';
 import { registerRefusalText } from '../i18n/components/addressFormat';
 
@@ -907,6 +908,18 @@ export async function tryClaimVerifiedName(tenantId: string, label: string | nul
   return 'taken';
 }
 
+type NameTakenRefusal = { ok: false; error: 'name_taken'; message: string };
+
+/**
+ * The business-name rule for a label about to be saved, when adding a destination and when
+ * changing its label: refused when another business verified that name; otherwise null, and a
+ * label that matches this account's own proven domain is reserved as its public business name.
+ */
+async function labelNameRefusal(tenantId: string, label: string | null): Promise<NameTakenRefusal | null> {
+  if (await tryClaimVerifiedName(tenantId, label) !== 'taken') return null;
+  return { ok: false, error: 'name_taken', message: 'That business name is verified by another business. Choose a different name.' };
+}
+
 export interface CompareResult {
   matched: boolean;
   normalizedQuery: string;
@@ -988,7 +1001,7 @@ export async function createDestination(
   if (!value) {
     return { ok: false, error: 'invalid', message: 'A destination value is required.' };
   }
-  const label = input.label ? String(input.label).trim().slice(0, 80) || null : null;
+  const label = cleanDestinationLabel(input.label);
 
   // Per-tenant duplicate guard (also backed by the unique index). Before the cap on purpose: a value
   // the account already holds is told so, never that the plan is full.
@@ -1026,12 +1039,8 @@ export async function createDestination(
   // VERIFIED a name, no one else may use it as a label. If the tenant already has a
   // matching proven domain, registering claims the verified name now; otherwise it's
   // claimed later when they prove the domain (see recordProofResult).
-  if (label) {
-    const claim = await tryClaimVerifiedName(tenantId, label);
-    if (claim === 'taken') {
-      return { ok: false, error: 'name_taken', message: 'That business name is verified by another business. Choose a different name.' };
-    }
-  }
+  const nameRefusal = await labelNameRefusal(tenantId, label);
+  if (nameRefusal) return nameRefusal;
 
   // QR/payment links (D6): registering a link is only ever an account's OWN say-so about
   // its own link — never proof anyone else can check. It becomes 'proven' (and so
@@ -1113,6 +1122,34 @@ export async function createDestination(
     args: [id, tenantId],
   });
   return { ok: true, destination: mapRow(row.rows[0]) };
+}
+
+export type SetLabelResult =
+  | { ok: true; destination: Destination }
+  | { ok: false; error: 'not_found'; message: string }
+  | NameTakenRefusal;
+
+/**
+ * Set (or remove, with null or blank text) the owner's own label on one destination, by the same
+ * rules as adding one. Tenant-scoped. It writes the label and nothing else: the claim, the proof,
+ * the dates, the website listing, a pending satoshi test, the monitor and a pause all stay.
+ *
+ * A public business name already reserved (verify_claimed_names) stays reserved and public when
+ * the label it came from is changed or removed: it belongs to the account, not to a row.
+ */
+export async function setDestinationLabel(tenantId: string, id: string, raw: string | null): Promise<SetLabelResult> {
+  const notFound: SetLabelResult = { ok: false, error: 'not_found', message: 'Destination not found.' };
+  // Before the name rule, which can reserve a name: a row this account doesn't hold reserves nothing.
+  if (!await getDestination(tenantId, id)) return notFound;
+  const label = cleanDestinationLabel(raw);
+  const nameRefusal = await labelNameRefusal(tenantId, label);
+  if (nameRefusal) return nameRefusal;
+  await db.execute({
+    sql: `UPDATE verify_destinations SET label = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`,
+    args: [label, nowUtc(), id, tenantId],
+  });
+  const updated = await getDestination(tenantId, id);
+  return updated ? { ok: true, destination: updated } : notFound;
 }
 
 export async function deleteDestination(tenantId: string, id: string): Promise<void> {

@@ -14,12 +14,14 @@ import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@
 import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
+import { DestinationLabelEditor } from './DestinationLabelEditor';
 import { ListedPill } from './ListedPill';
 import { listedPillFor } from './listedPillRule';
 import { ConflictList } from './ConflictList';
 import type { EntityConflictView } from './conflictWords';
 import type { Lang } from '@/lib/i18n/locale';
 import { isVerifyFirstRun, proveGuideFor } from '@/lib/verifyFirstRun';
+import { DESTINATION_LABEL_MAX } from '@/lib/verifyDestinationLabel';
 import { registerDestination } from '@/lib/verifyRegister';
 import { takeCarriedDestination } from '@/lib/carriedDestination';
 import { VerifyFirstRun } from './FirstRunCard';
@@ -776,6 +778,8 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
   const [showBadge, setShowBadge] = useState(false);
   const [showPay, setShowPay] = useState(false);
   const [monitoring, setMonitoring] = useState(false);
+  const [labeling, setLabeling] = useState(false);
+  const labelButton = useRef<HTMLButtonElement | null>(null);
   // Domain attestation proves a domain vouches for an address — only meaningful for
   // address destinations, until one is proven AND anchored to a domain. A wallet proven by
   // self-send (Claimed) can still be listed in the domain file to become Verified, unless its
@@ -870,6 +874,12 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
           </button>
         )}
         {!isDemo && (
+          <button ref={labelButton} className="vd-row__prove" onClick={() => setLabeling(l => !l)} aria-expanded={labeling}
+            aria-label={`${d.label ? t.labelEditBtn : t.labelAddBtn}: ${d.label ?? d.displayHint ?? d.value}`}>
+            {d.label ? t.labelEditBtn : t.labelAddBtn}
+          </button>
+        )}
+        {!isDemo && (
           <button className="vd-row__del" onClick={del} disabled={busy} aria-label={t.removeAria}>✕</button>
         )}
         {wallet && label && (
@@ -879,6 +889,10 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
           />
         )}
       </div>
+      {labeling && !isDemo && (
+        <DestinationLabelEditor id={d.id} label={d.label} t={t} onSaved={onChange}
+          onClose={() => { setLabeling(false); labelButton.current?.focus(); }} />
+      )}
       {proving && canProve && (
         isDemo
           ? <div className="vd-prove"><p className="vd-prove__hint">{t.demoProveNote}</p></div>
@@ -1419,7 +1433,7 @@ function AddForm({ kind, limitText, onChange, t }: { kind: 'address' | 'qr'; lim
         placeholder={kind === 'qr' ? t.qrPlaceholder : t.addrPlaceholder}
         spellCheck={false} autoComplete="off" />
       <input className="vd-add__label" value={label} onChange={e => setLabel(e.target.value)}
-        placeholder={t.labelPlaceholder} maxLength={80} />
+        placeholder={t.labelPlaceholder} maxLength={DESTINATION_LABEL_MAX} />
       <button className="vd-add__btn" type="submit" disabled={busy || !value.trim()}>
         {busy ? t.addingBtn : t.registerBtn}
       </button>
