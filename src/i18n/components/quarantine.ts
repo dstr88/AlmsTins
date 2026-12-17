@@ -5,6 +5,7 @@
 // are the user's own text; callers render them as text, never as HTML.
 
 import type { Lang } from '@/lib/i18n/locale';
+import type { QuarantineReason } from '@/lib/quarantineReasons';
 
 export interface QuarantineLocale {
 	button: string;
@@ -47,6 +48,26 @@ export interface QuarantineLocale {
 	needsAttentionHidden: (n: number) => string;
 	show: string;
 	hiddenReason: (signal: string) => string;
+	/** The prompt that asks why, before an address goes to quarantine. */
+	promptTitle: string;
+	promptOptional: string;
+	promptKept: string;
+	/** The choices, in the user's own voice: a claim the user makes, never one Almstins makes. */
+	reasons: Record<QuarantineReason, string>;
+	noteLabel: string;
+	notePlaceholder: string;
+	move: string;
+	moving: string;
+	cancel: string;
+	ownWallet: string;
+	notAnAddress: string;
+	/** What the list shows of the user's own quarantine. */
+	reasonGiven: (reason: string) => string;
+	quarantinedOn: (date: string) => string;
+	wasSavedAs: (label: string) => string;
+	yourNote: string;
+	savedNotes: string;
+	comesBack: (what: { notes: boolean; mark: boolean }) => string;
 }
 
 const en: QuarantineLocale = {
@@ -92,6 +113,29 @@ const en: QuarantineLocale = {
 	needsAttentionHidden: (n) => (n === 1 ? '1 item with a quarantined address is hidden' : `${n} items with quarantined addresses are hidden`),
 	show: 'Show',
 	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ You quarantined this address' : signal === 'dust-only' ? '⚠ Address only ever sent you tiny amounts' : '⚠ Address looks like one you saved'),
+	promptTitle: 'Why are you quarantining this address?',
+	promptOptional: 'You can skip this. Your answer stays in your account.',
+	promptKept: 'If it is in your address book, its name and notes are kept and come back if you release it.',
+	reasons: {
+		lookalike: 'Looks like an address I use',
+		unexpected: "Sent me something I didn't expect",
+		scam: 'Scam or suspicious',
+		other: 'Other',
+	},
+	noteLabel: 'Note (optional)',
+	notePlaceholder: 'e.g. arrived the day after I paid my exchange',
+	move: 'Move to quarantine',
+	moving: 'Moving…',
+	cancel: 'Cancel',
+	ownWallet: "This is one of your own wallets, so it can't go to quarantine.",
+	notAnAddress: "This isn't a blockchain address, so it can't go to quarantine.",
+	reasonGiven: (reason) => `You quarantined it: ${reason}`,
+	quarantinedOn: (date) => `Quarantined ${date}`,
+	wasSavedAs: (label) => `Was saved as ${label}`,
+	yourNote: 'Your note',
+	savedNotes: 'Address book notes',
+	comesBack: ({ notes, mark }) =>
+		notes && mark ? 'Its notes and "Do not send" mark come back with it.' : mark ? 'Its "Do not send" mark comes back with it.' : 'Its notes come back with it.',
 };
 
 const es: QuarantineLocale = {
@@ -137,6 +181,29 @@ const es: QuarantineLocale = {
 	needsAttentionHidden: (n) => (n === 1 ? '1 elemento con una dirección en cuarentena está oculto' : `${n} elementos con direcciones en cuarentena están ocultos`),
 	show: 'Mostrar',
 	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Pusiste esta dirección en cuarentena' : signal === 'dust-only' ? '⚠ La dirección solo te ha enviado cantidades mínimas' : '⚠ La dirección se parece a una que guardaste'),
+	promptTitle: '¿Por qué pones esta dirección en cuarentena?',
+	promptOptional: 'Puedes saltarte esto. Tu respuesta se queda en tu cuenta.',
+	promptKept: 'Si está en tu Address Book, su nombre y sus notas se guardan y vuelven si la devuelves.',
+	reasons: {
+		lookalike: 'Se parece a una dirección que uso',
+		unexpected: 'Me envió algo que no esperaba',
+		scam: 'Estafa o sospechosa',
+		other: 'Otro motivo',
+	},
+	noteLabel: 'Nota (opcional)',
+	notePlaceholder: 'p. ej. llegó al día siguiente de pagar a mi exchange',
+	move: 'Poner en cuarentena',
+	moving: 'Moviendo…',
+	cancel: 'Cancelar',
+	ownWallet: 'Esta es una de tus propias billeteras, así que no puede ir a cuarentena.',
+	notAnAddress: 'Esto no es una dirección de blockchain, así que no puede ir a cuarentena.',
+	reasonGiven: (reason) => `La pusiste tú en cuarentena: ${reason}`,
+	quarantinedOn: (date) => `En cuarentena desde el ${date}`,
+	wasSavedAs: (label) => `Estaba guardada como ${label}`,
+	yourNote: 'Tu nota',
+	savedNotes: 'Notas del Address Book',
+	comesBack: ({ notes, mark }) =>
+		notes && mark ? 'Sus notas y la marca «No enviar» vuelven con ella.' : mark ? 'La marca «No enviar» vuelve con ella.' : 'Sus notas vuelven con ella.',
 };
 
 const fr: QuarantineLocale = {
@@ -182,6 +249,29 @@ const fr: QuarantineLocale = {
 	needsAttentionHidden: (n) => (n === 1 ? '1 élément avec une adresse en quarantaine est masqué' : `${n} éléments avec des adresses en quarantaine sont masqués`),
 	show: 'Afficher',
 	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Vous avez mis cette adresse en quarantaine' : signal === 'dust-only' ? '⚠ L’adresse ne vous a jamais envoyé que des montants infimes' : '⚠ L’adresse ressemble à une adresse enregistrée'),
+	promptTitle: 'Pourquoi mettez-vous cette adresse en quarantaine ?',
+	promptOptional: 'Vous pouvez passer cette question. Votre réponse reste dans votre compte.',
+	promptKept: 'Si elle est dans votre Address Book, son nom et ses notes sont conservés et reviennent si vous la remettez.',
+	reasons: {
+		lookalike: 'Ressemble à une adresse que j’utilise',
+		unexpected: 'M’a envoyé quelque chose que je n’attendais pas',
+		scam: 'Arnaque ou suspecte',
+		other: 'Autre raison',
+	},
+	noteLabel: 'Note (facultatif)',
+	notePlaceholder: 'ex. arrivée le lendemain d’un paiement à mon exchange',
+	move: 'Mettre en quarantaine',
+	moving: 'En cours…',
+	cancel: 'Annuler',
+	ownWallet: 'C’est l’un de vos propres portefeuilles, il ne peut donc pas aller en quarantaine.',
+	notAnAddress: 'Ce n’est pas une adresse de blockchain, elle ne peut donc pas aller en quarantaine.',
+	reasonGiven: (reason) => `Vous l’avez mise en quarantaine : ${reason}`,
+	quarantinedOn: (date) => `En quarantaine depuis le ${date}`,
+	wasSavedAs: (label) => `Était enregistrée sous ${label}`,
+	yourNote: 'Votre note',
+	savedNotes: 'Notes de l’Address Book',
+	comesBack: ({ notes, mark }) =>
+		notes && mark ? 'Ses notes et la marque « Ne pas envoyer » reviennent avec elle.' : mark ? 'La marque « Ne pas envoyer » revient avec elle.' : 'Ses notes reviennent avec elle.',
 };
 
 const MAP: Record<Lang, QuarantineLocale> = { en, es, fr };

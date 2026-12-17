@@ -8,6 +8,9 @@ import { getClientLang } from '@/lib/i18n/clientLang';
 import { Drawer } from '@/components/ui/Drawer';
 import { PoisonWarning } from '@/components/poisoning/PoisonWarning';
 import { LookalikePrompt, type LookalikeMatch } from '@/components/poisoning/LookalikePrompt';
+import { QuarantinePrompt } from '@/components/poisoning/QuarantinePrompt';
+import { getQuarantine } from '@/i18n/components/quarantine';
+import { sameAddressKey } from '@/lib/addressPoisoning';
 import type { PoisonFlag } from '@/lib/poisoningFlags';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -48,6 +51,9 @@ interface HistoryEvent {
   /** Address-poisoning flags for each side (src/lib/poisoningFlags.ts), or null. */
   from_poison?: PoisonFlag | null;
   to_poison?: PoisonFlag | null;
+  /** True when that side is one of the user's own wallets. */
+  from_own?: boolean;
+  to_own?: boolean;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -84,6 +90,18 @@ function FullAddress({ chain, address }: { chain: string | null; address: string
       style={{ fontSize: '0.68rem' }}
       copyStyle={COPY_ICON}
     />
+  );
+}
+
+// "To quarantine" beside an address. Not on the user's own wallets, on an address already in
+// quarantine by their choice, or on a side we could not tell apart from their own wallets.
+function ToQuarantine({ address, own, flag, onAsk }: { address: string; own: boolean | undefined; flag: PoisonFlag | null | undefined; onAsk: (address: string) => void }) {
+  if (own !== false || flag?.signal === 'quarantined' || !sameAddressKey(address)) return null;
+  const t = getQuarantine(getClientLang());
+  return (
+    <button type="button" className="q-to-quarantine q-to-quarantine--inline" title={t.toQuarantineTitle} onClick={() => onAsk(address)}>
+      {t.toQuarantineBtn}
+    </button>
   );
 }
 
@@ -188,6 +206,23 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
     }
   }, [item]);
 
+  // The address the quarantine prompt is open for.
+  const [askQuarantine, setAskQuarantine] = useState<string | null>(null);
+
+  // Once moved, every event with that address is marked at once, and it is no longer in the book.
+  function markQuarantined(address: string) {
+    const key = sameAddressKey(address);
+    const flag: PoisonFlag = { signal: 'quarantined', imitates: null };
+    setAskQuarantine(null);
+    setTrailLabelSaved(false);
+    setTrailLookalike(null);
+    setHistory((prev) => prev.map((e) => ({
+      ...e,
+      ...(sameAddressKey(e.from_address) === key ? { from_poison: flag, from_label: null } : {}),
+      ...(sameAddressKey(e.to_address) === key ? { to_poison: flag, to_label: null } : {}),
+    })));
+  }
+
   const firstFocusRef = useRef<HTMLButtonElement>(null);
 
   const isOpen = item !== null;
@@ -254,6 +289,7 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
       setTraceEvents([]);
       setTraceLoading(false);
       setTraceError(null);
+      setAskQuarantine(null);
     }
   }, [item?.sourceId]);
 
@@ -332,6 +368,7 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
   // <Drawer> closes on Escape and a backdrop click, keeps Tab inside, locks the page scroll and
   // gives focus back on close. Focus starts on the close button.
   return (
+    <>
     <Drawer
       onClose={onClose}
       label={`Transaction detail for ${item.asset}`}
@@ -642,6 +679,7 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
                             )}
                             <PoisonWarning flag={evt.to_poison} />
                             <FullAddress chain={chain} address={destAddr} />
+                            <ToQuarantine address={destAddr} own={evt.to_own} flag={evt.to_poison} onAsk={setAskQuarantine} />
                             {/* Inline label form for unknown last-out destination. Not offered for the
                                 classic poisoning pattern or an address the user quarantined, so it can't be saved as trusted in one click. */}
                             {isLastOutEvt && !lastOutInBook && evt.to_poison?.signal !== 'both' && evt.to_poison?.signal !== 'quarantined' && (
@@ -695,6 +733,9 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
                         )}
                         {evt.from_address && evt.direction === 'in' && !evt.from_label && (
                           <FullAddress chain={chain} address={evt.from_address} />
+                        )}
+                        {evt.from_address && evt.direction === 'in' && (
+                          <ToQuarantine address={evt.from_address} own={evt.from_own} flag={evt.from_poison} onAsk={setAskQuarantine} />
                         )}
                       </div>
                     </div>
@@ -1237,6 +1278,15 @@ export default function TransactionDrawer({ item, onClose }: TransactionDrawerPr
         </section>
       </div>
     </Drawer>
+    {askQuarantine && (
+      <QuarantinePrompt
+        key={askQuarantine}
+        target={{ address: askQuarantine }}
+        onClose={() => setAskQuarantine(null)}
+        onMoved={markQuarantined}
+      />
+    )}
+    </>
   );
 }
 

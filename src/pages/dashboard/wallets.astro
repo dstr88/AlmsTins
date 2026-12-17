@@ -93,6 +93,6 @@ const quarantine = await loadQuarantine(tenantId);
 			</p>
 		</div>
 
-		<AddressLabels client:load labels={addressLabels} quarantine={quarantine} />
+		<AddressLabels client:load labels={addressLabels} quarantine={quarantine} ownAddresses={wallets.map((w) => w.address)} />
 	</section>
 </Layout>

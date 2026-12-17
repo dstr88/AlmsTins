@@ -5,7 +5,7 @@ import { canonicalAddress } from '../../lib/wallets-service';
 import { normalizeLabelCategory } from '../../lib/addressLabelCategory';
 import { json } from '@/lib/http';
 import { saveLookalike, SOURCE_RELEASED } from '@/lib/addressPoisoning';
-import { clearQuarantineMark } from '@/lib/quarantine';
+import { clearQuarantineMark, savedEntriesOf } from '@/lib/quarantine';
 import { doNotSendReady, loadAddressBook } from '@/lib/addressLabels/server/addressBook';
 import { isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
 
@@ -36,20 +36,17 @@ export const POST: APIRoute = async ({ request }) => {
 	// makes a different address that no wallet or transaction will ever match.
 	const address  = typeof body.address  === 'string' ? canonicalAddress(body.address.replace(/\s+/g, '')) : '';
 	const label    = typeof body.label    === 'string' ? body.label.trim() : '';
-	const category    = normalizeLabelCategory(body.category);
-	const chain       = typeof body.chain       === 'string' ? body.chain.trim()       : null;
-	const notes       = typeof body.notes       === 'string' ? body.notes.trim()       : null;
-	const phoneNumber = typeof body.phoneNumber === 'string' ? body.phoneNumber.trim() : null;
+	let category    = normalizeLabelCategory(body.category);
+	let chain       = typeof body.chain       === 'string' ? body.chain.trim()       : null;
+	let notes       = typeof body.notes       === 'string' ? body.notes.trim()       : null;
+	let phoneNumber = typeof body.phoneNumber === 'string' ? body.phoneNumber.trim() : null;
 	// "Do not send": set only when the caller says so; a save that leaves it out keeps the mark.
-	const doNotSend   = typeof body.doNotSend === 'boolean' ? body.doNotSend : undefined;
+	let doNotSend   = typeof body.doNotSend === 'boolean' ? body.doNotSend : undefined;
 
 	if (!address) return json({ error: true, message: 'Address is required' }, 400);
 	if (!label)   return json({ error: true, message: 'Label is required' }, 400);
 
 	const id = crypto.randomUUID();
-
-	// Normalise phone to null so COALESCE(phone_number, '') comparison is consistent
-	const phone = phoneNumber || null;
 
 	// Released from quarantine (phase 4): the user already answered "Are you sure?" with the
 	// differences in front of them, so the look-alike question is not asked again. The entry is
@@ -58,6 +55,19 @@ export const POST: APIRoute = async ({ request }) => {
 	const source = fromQuarantine ? SOURCE_RELEASED : 'user';
 
 	try {
+		// What the address had in the book before it was quarantined comes back with it: the notes,
+		// category, network, phone number and "Do not send" mark. The name is the one just typed.
+		const [kept, ...alsoKept] = fromQuarantine ? await savedEntriesOf(tenantId, address) : [];
+		if (kept) {
+			category = normalizeLabelCategory(kept.category);
+			chain = kept.chain;
+			notes = kept.notes;
+			phoneNumber = kept.phoneNumber;
+			doNotSend = kept.doNotSend;
+		}
+		// Normalise phone to null so COALESCE(phone_number, '') comparison is consistent
+		const phone = phoneNumber || null;
+
 		// A new address that looks like one the user saved (same first 4 and last 4 characters,
 		// src/lib/addressPoisoning.ts) is not saved until the user confirms it: 409 with the entry it
 		// looks like, then the form asks "Did you mean …?" and resends with confirmLookalike: true.
@@ -119,7 +129,17 @@ export const POST: APIRoute = async ({ request }) => {
 		// private labels, so it was removed (privacy policy v1.2, 2026-10-10).
 		// src/scripts/removeSharedLabelVotes.mjs deletes the old votes and shared labels.
 
-		if (fromQuarantine) await clearQuarantineMark(tenantId, address);
+		if (fromQuarantine) {
+			// One address can be saved more than once, with different phone numbers.
+			for (const e of alsoKept) {
+				await db.execute({
+					sql: `INSERT INTO address_labels (id, tenant_id, address, label, source, category, chain, notes, phone_number${markReady ? ', do_not_send' : ''})
+					      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?${markReady ? ', ?' : ''}) ON CONFLICT DO NOTHING`,
+					args: [crypto.randomUUID(), tenantId, address, e.label, source, normalizeLabelCategory(e.category), e.chain, e.notes, e.phoneNumber, ...(markReady ? [e.doNotSend ? 1 : 0] : [])],
+				});
+			}
+			await clearQuarantineMark(tenantId, address);
+		}
 
 		const row = await db.execute({
 			sql: `SELECT id, address, label, source, category, chain, notes, phone_number, created_at${markReady ? ', do_not_send' : ''} FROM address_labels
