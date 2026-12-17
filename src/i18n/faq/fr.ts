@@ -88,7 +88,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          En haut de la page, une barre montre jusqu'où Almstins a lu vos portefeuilles. Elle n'atteint 100 % que lorsque chaque portefeuille est lu jusqu'à aujourd'hui ; un portefeuille synchronisé pour la dernière fois il y a six mois apparaît avec six mois de retard, avec un bouton Synchroniser à côté. Ce que vous seul pouvez trancher, dans Nécessite attention, est compté à côté de la barre et ne la fait jamais baisser. Chaque carte de la page Adresses indique jusqu'à quelle date son portefeuille a été lu. Une fois un portefeuille Bitcoin, Litecoin, Tron ou XPR lu jusqu'à aujourd'hui, sa carte vérifie aussi que l'historique correspond au solde sur la chaîne, ou indique ce qui reste non expliqué. Sur Tron, les frais de réseau brûlés par chaque envoi sont lus comme un enregistrement à part : le TRX d'un portefeuille Tron correspond donc aussi, sauf s'il a reçu du TRX d'un contrat intelligent ou réclamé des récompenses de staking, qui ne sont pas encore lus. Les transferts de TRX valant moins d'un centime sont traités comme de la poussière et restent hors de Nécessite attention. Juste sous la barre, un petit bloc par mois montre où vous avez des enregistrements : les mois remplis en ont, un mois ambre est un mois vide au milieu de votre historique, et les mois avant votre premier enregistrement ou encore à venir restent neutres. Survolez un mois pour voir combien d'enregistrements il contient. Une année qui se termine avant votre premier enregistrement n'est pas comptée comme un manque. La page s'ouvre sur l'année dernière si vous y avez des enregistrements, et sur l'année en cours sinon.
+          En haut de la page, une barre montre jusqu'où Almstins a lu vos portefeuilles. Elle n'atteint 100 % que lorsque chaque portefeuille est lu jusqu'à aujourd'hui ; un portefeuille synchronisé pour la dernière fois il y a six mois apparaît avec six mois de retard, avec un bouton Synchroniser à côté. Ce que vous seul pouvez trancher, dans Nécessite attention, est compté à côté de la barre et ne la fait jamais baisser. Les <strong>Détails</strong> de chaque portefeuille, sur la page Adresses, indiquent jusqu'à quelle date il a été lu. Une fois un portefeuille Bitcoin, Litecoin, Tron ou XPR lu jusqu'à aujourd'hui, ses Détails vérifient aussi que l'historique correspond au solde sur la chaîne, ou indiquent ce qui reste non expliqué. Sur Tron, les frais de réseau brûlés par chaque envoi sont lus comme un enregistrement à part : le TRX d'un portefeuille Tron correspond donc aussi, sauf s'il a reçu du TRX d'un contrat intelligent ou réclamé des récompenses de staking, qui ne sont pas encore lus. Les transferts de TRX valant moins d'un centime sont traités comme de la poussière et restent hors de Nécessite attention. Juste sous la barre, un petit bloc par mois montre où vous avez des enregistrements : les mois remplis en ont, un mois ambre est un mois vide au milieu de votre historique, et les mois avant votre premier enregistrement ou encore à venir restent neutres. Survolez un mois pour voir combien d'enregistrements il contient. Une année qui se termine avant votre premier enregistrement n'est pas comptée comme un manque. La page s'ouvre sur l'année dernière si vous y avez des enregistrements, et sur l'année en cours sinon.
         </p>`,
   },
   {
@@ -543,7 +543,7 @@ export const items: FaqItem[] = [
 
         <p>
           <strong>Ce qu'Almstins met à jour de lui-même :</strong><br />
-          Si vous avez utilisé Almstins au cours des 30 derniers jours, il lit les nouvelles transactions de chacun de ces wallets environ une fois par jour, puis met à jour votre cost basis. Si vous êtes resté absent plus longtemps, il les lit environ une fois par semaine et rattrape le retard à votre retour : une ligne en haut des pages Coffre, Adresses et Comptabilité indique où il en est. La carte de chaque wallet, sur la page Adresses, indique la date jusqu'à laquelle il a été lu. Si un wallet n'a pas pu être lu, cette date ne bouge pas et Almstins réessaie quelques heures plus tard. Les wallets Sui et Rootstock, ainsi que les transactions sur Arbitrum, n'en font pas partie. Les données des exchanges viennent toujours des fichiers que vous téléversez.
+          Si vous avez utilisé Almstins au cours des 30 derniers jours, il lit les nouvelles transactions de chacun de ces wallets environ une fois par jour, puis met à jour votre cost basis. Si vous êtes resté absent plus longtemps, il les lit environ une fois par semaine et rattrape le retard à votre retour : une ligne en haut des pages Coffre, Adresses et Comptabilité indique où il en est. Les <strong>Détails</strong> de chaque wallet, sur la page Adresses, indiquent la date jusqu'à laquelle il a été lu. Si un wallet n'a pas pu être lu, cette date ne bouge pas et Almstins réessaie quelques heures plus tard. Les wallets Sui et Rootstock, ainsi que les transactions sur Arbitrum, n'en font pas partie. Les données des exchanges viennent toujours des fichiers que vous téléversez.
         </p>`,
   },
   {
@@ -838,29 +838,34 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          L'Address Book se trouve sur la page <strong>Adresses</strong>, sous les cartes de vos portefeuilles. Il réunit vos propres portefeuilles et tous ceux avec qui vous traitez : personnes, exchanges, applications et bridges. Y nommer une adresse ne l'ajoute pas à votre Coffre.
+          L'Address Book est la page <strong>Adresses</strong>. Il réunit vos propres portefeuilles et tous ceux avec qui vous traitez : personnes, exchanges, applications et bridges. Y nommer une adresse ne l'ajoute pas à votre Coffre.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Comment la page est organisée</h2>
 
         <p>
-          Toutes les adresses de votre historique y figurent, les plus utilisées en haut.
+          Toutes les adresses de votre historique y figurent, les plus utilisées en premier dans chaque section. De haut en bas :
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
-          <li><strong>Portefeuilles :</strong> vos propres portefeuilles, marqués <em>À vous</em>, et les adresses que vous avez nommées. Chaque carte indique la dernière utilisation, le nombre de transferts que vous avez avec elle, et avec lesquels de vos portefeuilles et de vos adresses nommées elle est en relation.</li>
-          <li><strong>Pas encore nommées :</strong> des adresses que vous avez payées ou qui vous ont payé, et que vous n'avez jamais enregistrées. Appuyez sur <strong>Donner un nom</strong> pour celles que vous connaissez.</li>
-          <li><strong>Exchanges et comptes importés :</strong> chaque exchange a une ligne large, et les adresses qui lui appartiennent sont dessous, bordées de rouge, car ce que vous y envoyez est entre les mains de l'exchange. Une adresse qui vous a seulement payé indique <em>N'envoyez jamais rien ici</em>. Les exchanges changent leurs adresses de dépôt : demandez l'adresse actuelle à l'exchange avant d'envoyer.</li>
-          <li><strong>Applications et contrats :</strong> n'y envoyez pas de cryptos directement. Passez par l'application elle-même.</li>
-          <li><strong>Zone de danger :</strong> des adresses faites pour ressembler à celles que vous avez enregistrées, celles que vous avez mises en quarantaine et celles que vous avez marquées Ne pas envoyer. Une imitation est affichée en entier, avec ses caractères différents en rouge.</li>
+          <li><strong>Vos portefeuilles :</strong> vos propres portefeuilles, chacun avec son nom, son adresse courte, sa dernière utilisation et trois boutons : <strong>Copier</strong>, <strong>QR</strong> et <strong>Détails</strong>. Sur un téléphone, ils viennent en premier : vous pouvez copier une adresse ou montrer son code QR tout de suite. <strong>Ajouter un portefeuille</strong> est en haut.</li>
+          <li><strong>Exchanges et comptes importés :</strong> à côté de vos portefeuilles sur un ordinateur, au-dessous sur un téléphone. Les adresses qui appartiennent à un exchange sont sous son nom, bordées de rouge, car ce que vous y envoyez est entre les mains de l'exchange. Une adresse qui vous a seulement payé indique <em>N'envoyez jamais rien ici</em>. Les exchanges changent leurs adresses de dépôt : demandez l'adresse actuelle à l'exchange avant d'envoyer.</li>
+          <li><strong>Personnes et portefeuilles nommés :</strong> tous les autres auxquels vous avez donné un nom, avec Copier et QR. Chaque carte indique le nombre de transferts que vous avez avec l'adresse, et avec lesquels de vos portefeuilles et de vos adresses nommées elle est en relation.</li>
+          <li><strong>Pas encore nommées</strong> (fermée jusqu'à ce que vous l'ouvriez) : des adresses que vous avez payées ou qui vous ont payé, et que vous n'avez jamais enregistrées. Appuyez sur <strong>Donner un nom</strong> pour celles que vous connaissez, et elles rejoignent les adresses nommées.</li>
+          <li><strong>Applications et contrats</strong> (fermée jusqu'à ce que vous l'ouvriez) : n'y envoyez pas de cryptos directement. Passez par l'application elle-même.</li>
+          <li><strong>Zone de danger :</strong> toujours en bas de la page, bordée de rouge. Des adresses faites pour ressembler à celles que vous avez enregistrées, celles que vous avez mises en quarantaine et celles que vous avez marquées Ne pas envoyer. Une imitation est affichée en entier, avec en rouge les caractères copiés sur la vraie adresse. Rien ici n'a de bouton Copier ni de code QR.</li>
         </ul>
 
         <p>
-          Cliquez sur un nom, une adresse ou la petite icône QR pour ouvrir sa fenêtre. Le code QR, l'adresse complète et <strong>Copier</strong> sont en haut ; dessous, vous pouvez changer son nom et ses notes, la marquer Ne pas envoyer, la mettre en quarantaine ou la supprimer. Les adresses qui appartiennent à un exchange, les applications et contrats, et tout ce qui est dans la Zone de danger n'ont pas de code QR.
+          <strong>Détails</strong>, ou un clic sur le nom d'un portefeuille, ouvre tout ce qui le concerne : à qui est le compte, tout avertissement de sécurité, jusqu'où son historique a été lu, ses autorisations ou ses autres adresses, sa quarantaine, et les boutons pour le renommer ou le supprimer. Un portefeuille avec un avertissement de sécurité rouge n'a que le bouton Détails, pour que vous lisiez l'avertissement avant de copier l'adresse.
         </p>
 
         <p>
-          Les adresses des autres pages mènent aussi ici. Cliquez sur l'une d'elles dans vos Transactions, dans le détail d'une transaction sur la page de comptabilité (Bookkeeping), sur les cartes de vos portefeuilles ou dans une recherche d'adresse de Research : sa fenêtre s'ouvre, et vous pouvez lui donner un nom. Dans Bookkeeping, la petite flèche à côté d'une adresse mène toujours à l'explorateur de blocs. Une adresse de la Zone de danger s'ouvre là-bas, avec l'avertissement et sans code QR.
+          Pour toute autre adresse, cliquez sur son nom, sur l'adresse ou sur <strong>QR</strong> pour ouvrir sa fenêtre. Le code QR, l'adresse complète et <strong>Copier</strong> sont en haut ; dessous, vous pouvez changer son nom et ses notes, la marquer Ne pas envoyer, la mettre en quarantaine ou la supprimer. Les adresses qui appartiennent à un exchange, les applications et contrats, et tout ce qui est dans la Zone de danger n'ont pas de code QR.
+        </p>
+
+        <p>
+          Les adresses des autres pages mènent aussi ici. Cliquez sur l'une d'elles dans vos Transactions, dans le détail d'une transaction sur la page de comptabilité (Bookkeeping) ou dans une recherche d'adresse de Research : sa fenêtre s'ouvre, et vous pouvez lui donner un nom. Dans Bookkeeping, la petite flèche à côté d'une adresse mène toujours à l'explorateur de blocs. Une adresse de la Zone de danger s'ouvre là-bas, avec l'avertissement et sans code QR.
         </p>
 
         <p>
@@ -874,7 +879,7 @@ export const items: FaqItem[] = [
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Contrats pré-chargés</strong> — les adresses de protocoles DeFi bien connus (Aave V3 sur Ethereum, Polygon et Avalanche) sont pré-étiquetées. Vous n'avez pas besoin de les ajouter vous-même.</li>
           <li><strong>Depuis votre historique</strong> — appuyez sur <strong>Donner un nom</strong> sur une adresse de <em>Pas encore nommées</em>.</li>
-          <li><strong>Saisie manuelle</strong> — tapez ou collez une adresse, donnez-lui un nom, choisissez une catégorie (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) et optionnellement une chaîne. Appuyez sur Save.</li>
+          <li><strong>Saisie manuelle</strong> — appuyez sur <strong>Ajouter une adresse</strong>, tapez ou collez une adresse, donnez-lui un nom, choisissez une catégorie (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) et optionnellement une chaîne. Appuyez sur Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — certains exchanges (comme Crypto.com) ne vous laissent pas copier les adresses de wallet. Prenez une capture d'écran de l'adresse sur votre téléphone ou ordinateur, téléversez-la avec le bouton Scan Screenshot, et Claude Vision lit l'adresse depuis l'image et pré-remplit le formulaire pour vous automatiquement.</li>
         </ul>
 
@@ -918,7 +923,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Les adresses signalées sont aussi tenues à l’écart de votre Address Book, en <strong>Quarantaine</strong>. Chaque portefeuille de la page Adresses a un bouton discret <strong>Quarantaine</strong> : il reste gris quand il n’y a rien, et n’affiche un chiffre en rouge que lorsqu’une adresse ressemble à une adresse enregistrée. Il ouvre la liste de ce portefeuille, avec la raison et la date de première apparition de chaque adresse, et un lien vers la liste de tous vos portefeuilles. Pour en remettre une dans votre Address Book, utilisez <strong>Remettre dans l’Address Book</strong> : on vous demandera si vous êtes sûr, les différences vous seront montrées et vous devrez lui donner un nom, et l’entrée est marquée comme sortie de quarantaine. Vous pouvez aussi mettre vous-même une adresse en quarantaine avec <strong>En quarantaine</strong>, dans sa fenêtre de l’Address Book, sur la page Transactions ou dans les détails d’une transaction sur la page Bookkeeping. Une petite fenêtre vous demande pourquoi : choisissez une raison, ajoutez une note, ou passez les deux. Votre réponse reste dans votre compte. Ces adresses portent ☠ partout où elles apparaissent dans votre historique, et Quarantaine affiche votre raison, votre note, la date et le nom que l’adresse avait dans votre Address Book. Si vous en remettez une, ce nom est déjà rempli, et ses notes ainsi que la marque <em>Ne pas envoyer</em>, si elle l’avait, reviennent avec elle. Vos propres portefeuilles ne peuvent pas être mis en quarantaine. Sur la page Bookkeeping, « Nécessite attention » met de côté ce qui n’a envoyé rien, ou moins de 1 $, à une adresse en quarantaine, derrière une ligne <em>Afficher</em> où chaque élément reste signalé ; un vrai paiement vers une adresse en quarantaine est toujours listé.
+          Les adresses signalées sont aussi tenues à l’écart de votre Address Book, en <strong>Quarantaine</strong>. La fenêtre <strong>Détails</strong> de chaque portefeuille, sur la page Adresses, a un bouton discret <strong>Quarantaine</strong> : il reste gris quand il n’y a rien, et n’affiche un chiffre en rouge que lorsqu’une adresse ressemble à une adresse enregistrée. Il ouvre la liste de ce portefeuille, les imitations d’abord et les caractères qu’elles ont copiés en rouge, avec la raison et la date de première apparition de chaque adresse, et un lien vers la liste de tous vos portefeuilles. Pour en remettre une dans votre Address Book, utilisez <strong>Remettre dans l’Address Book</strong> : on vous demandera si vous êtes sûr, les différences vous seront montrées et vous devrez lui donner un nom, et l’entrée est marquée comme sortie de quarantaine. Vous pouvez aussi mettre vous-même une adresse en quarantaine avec <strong>En quarantaine</strong>, dans sa fenêtre de l’Address Book, sur la page Transactions ou dans les détails d’une transaction sur la page Bookkeeping. Une petite fenêtre vous demande pourquoi : choisissez une raison, ajoutez une note, ou passez les deux. Votre réponse reste dans votre compte. Ces adresses portent ☠ partout où elles apparaissent dans votre historique, et Quarantaine affiche votre raison, votre note, la date et le nom que l’adresse avait dans votre Address Book. Si vous en remettez une, ce nom est déjà rempli, et ses notes ainsi que la marque <em>Ne pas envoyer</em>, si elle l’avait, reviennent avec elle. Vos propres portefeuilles ne peuvent pas être mis en quarantaine. Sur la page Bookkeeping, « Nécessite attention » met de côté ce qui n’a envoyé rien, ou moins de 1 $, à une adresse en quarantaine, derrière une ligne <em>Afficher</em> où chaque élément reste signalé ; un vrai paiement vers une adresse en quarantaine est toujours listé.
         </p>
 
         <p>
@@ -950,7 +955,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Les trouver :</strong> sur la page Wallets, chaque portefeuille Bitcoin ou Litecoin a une section <strong>Autres adresses</strong>. Appuyez sur <strong>Trouver mes autres adresses</strong>. Almstins lit depuis l'explorateur public, par adresse et sans connexion de portefeuille, les transactions signées par ce portefeuille, et applique deux règles :
+          <strong>Les trouver :</strong> sur la page Adresses, ouvrez les <strong>Détails</strong> d'un portefeuille. Chaque portefeuille Bitcoin ou Litecoin a une section <strong>Autres adresses</strong>. Appuyez sur <strong>Trouver mes autres adresses</strong>. Almstins lit depuis l'explorateur public, par adresse et sans connexion de portefeuille, les transactions signées par ce portefeuille, et applique deux règles :
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1119,7 +1124,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Vérifier :</strong> sur la page Wallets, chaque portefeuille Ethereum, Polygon, Avalanche ou Arbitrum a une section <strong>Autorisations</strong>. Appuyez sur <strong>Vérifier les autorisations</strong>. Almstins lit les autorisations inscrites sur la chaîne pour cette adresse, puis demande à chaque contrat de token si l'autorisation tient toujours. Aucune connexion de portefeuille, rien à signer. Un portefeuille très actif peut prendre un moment ; la liste se complète à mesure que chaque réseau se termine.
+          <strong>Vérifier :</strong> sur la page Adresses, ouvrez les <strong>Détails</strong> d'un portefeuille. Chaque portefeuille Ethereum, Polygon, Avalanche ou Arbitrum a une section <strong>Autorisations</strong>. Appuyez sur <strong>Vérifier les autorisations</strong>. Almstins lit les autorisations inscrites sur la chaîne pour cette adresse, puis demande à chaque contrat de token si l'autorisation tient toujours. Aucune connexion de portefeuille, rien à signer. Un portefeuille très actif peut prendre un moment ; la liste se complète à mesure que chaque réseau se termine.
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1165,7 +1170,7 @@ export const items: FaqItem[] = [
     id: "faq-wallet-warnings",
     q: "Pourquoi un de mes portefeuilles me dit-il de ne pas encore y envoyer de fonds ?",
     a: `<p>
-          Parce qu'Almstins a trouvé un risque de sécurité sur ce portefeuille, et que les fonds que vous y envoyez pourraient être perdus. L'avertissement dit quel est le risque et quoi faire. Il s'affiche sur la carte du portefeuille et dans sa fenêtre de l'Address Book, au-dessus de l'adresse. Une fois connecté, vous le voyez aussi dans le vérificateur de portefeuilles et de sites quand vous vérifiez un de vos propres portefeuilles. Si le portefeuille contient des fonds en ce moment, l'avertissement est aussi en haut de votre Coffre, avec le montant, jusqu'à ce que le risque disparaisse.
+          Parce qu'Almstins a trouvé un risque de sécurité sur ce portefeuille, et que les fonds que vous y envoyez pourraient être perdus. L'avertissement dit quel est le risque et quoi faire. Sur la page Adresses, le portefeuille est bordé de rouge, et sa fenêtre <strong>Détails</strong> s'ouvre sur l'avertissement, au-dessus de l'adresse. Une fois connecté, vous le voyez aussi dans le vérificateur de portefeuilles et de sites quand vous vérifiez un de vos propres portefeuilles. Si le portefeuille contient des fonds en ce moment, l'avertissement est aussi en haut de votre Coffre, avec le montant, jusqu'à ce que le risque disparaisse.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Rouge : à corriger en premier</h2>

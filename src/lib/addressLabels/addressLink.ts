@@ -31,3 +31,11 @@ export function addressFromHash(hash: string): string | null {
 		return null;
 	}
 }
+
+/**
+ * The wallet a page's #wallet-… names (the id in the warning email's link, src/i18n/emails/walletRisk.ts),
+ * or null. The caller looks it up among the user's own wallets.
+ */
+export function walletFromHash(hash: string): string | null {
+	return /^#wallet-(.{1,100})$/.exec(hash)?.[1] ?? null;
+}

@@ -1,7 +1,7 @@
 /**
- * The Addresses page has two islands that show the same warnings (the wallet cards and the address
- * book). An answer to the old-wallet question or a finished approvals check in one shows in the
- * other at once, through one window event, as the quarantine does (quarantineEvents.ts).
+ * The same warnings show in several places at once (a wallet's card, its Details window, the Vault).
+ * An answer to the old-wallet question or a finished approvals check in one shows in the others at
+ * once, through one window event, as the quarantine does (quarantineEvents.ts).
  */
 
 import { useEffect, useState } from 'react';

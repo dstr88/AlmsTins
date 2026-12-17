@@ -16,7 +16,6 @@ export interface AddressLabelsLocale {
   // Header
 
   // Add form
-  formEyebrow: string;
   scanBtnTitle: string;
   scanBtnLabel: string;
   scanBtnScanning: string;
@@ -147,7 +146,6 @@ export interface AddressDetailsLocale {
 export const en: AddressLabelsLocale = {
   lang: 'en',
 
-  formEyebrow: 'Tag an address',
   scanBtnTitle: 'Upload a screenshot. Claude will read the wallet address for you',
   scanBtnLabel: 'Scan Screenshot',
   scanBtnScanning: 'Scanning…',
@@ -158,7 +156,7 @@ export const en: AddressLabelsLocale = {
   statusLabelRequired: 'Label is required',
   statusSaving: 'Saving…',
   statusSaveFailed: 'Failed to save',
-  statusSaved: '✓ Label saved.',
+  statusSaved: 'Label saved.',
 
   statusScanFailed: (msg) => `Scan failed: ${msg}`,
   statusScanError: (msg) => `Scan error: ${msg}`,
@@ -252,7 +250,6 @@ export const en: AddressLabelsLocale = {
 export const es: AddressLabelsLocale = {
   lang: 'es',
 
-  formEyebrow: "Etiquetar una dirección",
   scanBtnTitle: "Sube una captura de pantalla. Claude leerá la dirección de la billetera por ti",
   scanBtnLabel: "Escanear captura",
   scanBtnScanning: "Escaneando…",
@@ -263,7 +260,7 @@ export const es: AddressLabelsLocale = {
   statusLabelRequired: "La etiqueta es obligatoria",
   statusSaving: "Guardando…",
   statusSaveFailed: "Error al guardar",
-  statusSaved: "✓ Etiqueta guardada.",
+  statusSaved: "Etiqueta guardada.",
 
   statusScanFailed: (msg) => `Error de escaneo: ${msg}`,
   statusScanError: (msg) => `Error al escanear: ${msg}`,
@@ -357,7 +354,6 @@ export const es: AddressLabelsLocale = {
 export const fr: AddressLabelsLocale = {
   lang: 'fr',
 
-  formEyebrow: "Identifier une adresse",
   scanBtnTitle: "Importez une capture d'écran. Claude lira l'adresse du portefeuille pour vous",
   scanBtnLabel: "Scanner la capture",
   scanBtnScanning: "Analyse en cours…",
@@ -368,7 +364,7 @@ export const fr: AddressLabelsLocale = {
   statusLabelRequired: "Le libellé est obligatoire",
   statusSaving: "Enregistrement…",
   statusSaveFailed: "Échec de l'enregistrement",
-  statusSaved: "✓ Libellé enregistré.",
+  statusSaved: "Libellé enregistré.",
 
   statusScanFailed: (msg) => `Échec du scan : ${msg}`,
   statusScanError: (msg) => `Erreur de scan : ${msg}`,

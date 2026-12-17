@@ -292,7 +292,7 @@ export const TIN_BADGE_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'arbitr
 
 /**
  * The chains an Add wallet form tags a wallet with when its owner names it by a coin symbol
- * (WalletOverview, the Research page). ETH means every default EVM chain. POL and its old name
+ * (AddWalletWindow, the Research page). ETH means every default EVM chain. POL and its old name
  * MATIC are Polygon. Any other symbol has no entry: the forms keep it as typed.
  */
 const SYMBOL_CHAINS: ReadonlyMap<string, readonly ChainId[]> = new Map<string, readonly ChainId[]>([

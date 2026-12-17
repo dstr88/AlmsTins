@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import WalletOverview from '../../components/dashboard/WalletOverview';
 import AddressLabels from '../../components/dashboard/AddressLabels';
 import { db } from '../../lib/db';
 import { requireTenantSession } from '../../lib/requireTenantSession';
@@ -31,7 +30,7 @@ const walletResult = await db.execute({
 	args: [tenantId],
 });
 
-// "Whose account is this?" for each wallet card. A failure here shows "Not set", not an error page.
+// "Whose account is this?" for each wallet. A failure here shows "Not set", not an error page.
 const owners: OwnerIndex = await loadOwnerIndex(tenantId).catch((err) => {
 	console.error('[wallets] owner labels:', err instanceof Error ? err.message : String(err));
 	return { byKey: new Map(), byAddress: new Map() };
@@ -50,7 +49,7 @@ const wallets = walletResult.rows.map((row: Record<string, any>) => ({
 const addressLabels = await loadAddressBook(tenantId);
 
 // Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
-// Shown behind each wallet's Quarantine button and in the book's Danger zone; a failure shows nothing.
+// Shown behind each wallet's Quarantine button and in the Danger zone; a failure shows nothing.
 const quarantine = await loadQuarantine(tenantId);
 
 // How often each address was used, when last, and by which of the user's wallets, all from the
@@ -62,50 +61,10 @@ const risks = await loadWalletRisksOrNull(tenantId);
 ---
 
 <Layout title={t.pageTitle} noindex={true}>
-	<section style="
-		max-width: 900px;
-		margin: 0 auto;
-		padding: 2.5rem 1.5rem 4rem;
-		display: flex;
-		flex-direction: column;
-		gap: 3rem;
-	">
-		<div>
-			<WalletsUpdating client:only="react" />
-			<WalletOverview client:load wallets={wallets} quarantine={quarantine} risks={risks} />
-		</div>
-
-		<HistoryDownload lang={lang} canDownload={canDownloadHistory} />
-
-		<div style="
-			background: rgba(45,212,168,0.08);
-			border: 1px solid rgba(45,212,168,0.22);
-			border-left: 4px solid var(--accent);
-			border-radius: 0 8px 8px 0;
-			padding: 1.1rem 1.4rem;
-			display: flex;
-			flex-direction: column;
-			gap: 0.55rem;
-			margin-bottom: -1rem;
-		">
-			<p style="margin:0; font-size:0.88rem; font-weight:600; color:var(--accent);">
-				{t.whyLabelTitle}
-			</p>
-			<p style="margin:0; font-size:0.83rem; color:var(--text-secondary); line-height:1.55;">
-				{t.whyLabelBody1} (<em>Coinbase Deposit</em>, <em>Sis's Wallet</em>, <em>Aave V3 Pool</em>)
-				{" "}{t.whyLabelBody2}
-			</p>
-			<ul style="margin:0.2rem 0 0; padding-left:1.2rem; font-size:0.83rem; color:var(--text-secondary); line-height:1.7;">
-				<li><strong style="color:var(--text-primary);">{t.bookkeepingLabel}</strong> — {t.bookkeepingText}</li>
-				<li><strong style="color:var(--text-primary);">{t.fewerNeedsAttentionLabel}</strong> — {t.fewerNeedsAttentionText}</li>
-				<li><strong style="color:var(--text-primary);">{t.scamDetectionLabel}</strong> — {t.scamDetectionText}</li>
-				<li><strong style="color:var(--text-primary);">{t.auditTrailLabel}</strong> — {t.auditTrailText}</li>
-			</ul>
-			<p style="margin:0.3rem 0 0; font-size:0.78rem; color:var(--text-muted);">
-				{t.tip}
-			</p>
-		</div>
-
-		<AddressLabels client:load labels={addressLabels} quarantine={quarantine} directory={directory} risks={risks} />
+	<section class="ab-page">
+		<WalletsUpdating client:only="react" />
+		<AddressLabels client:load labels={addressLabels} wallets={wallets} quarantine={quarantine} directory={directory} risks={risks}>
+			<HistoryDownload slot="download" lang={lang} canDownload={canDownloadHistory} />
+		</AddressLabels>
 	</section>
 </Layout>

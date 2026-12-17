@@ -1,4 +1,5 @@
-// WalletOverview (React island) — user-facing strings (EN · ES · FR).
+// The user's own wallets on the Addresses page: adding one, and renaming or deleting it in its
+// Details window (src/components/dashboard/addressBook/) (EN · ES · FR).
 //
 // React-island i18n pattern: the component reads the language client-side via
 // getClientLang() (the almstins-lang cookie) and selects with the get*() helper.
@@ -9,19 +10,6 @@ import type { Lang } from '@/lib/i18n/locale';
 
 export interface WalletOverviewLocale {
   lang: Lang;
-
-  // Header
-  sectionEyebrow: string;
-  heading: string;
-  subheading: string;
-
-  // Empty state
-  emptyState: string;
-
-  // Wallet card fallback label
-  unnamed: string;
-
-  // Copy button
 
   // Action buttons (editing mode)
   btnSave: string;
@@ -62,15 +50,6 @@ export interface WalletOverviewLocale {
 export const en: WalletOverviewLocale = {
   lang: 'en',
 
-  sectionEyebrow: 'Vault',
-  heading: 'My Wallets',
-  subheading: 'Wallets added here are synced to the Vault and tracked as yours.',
-
-  emptyState: 'No wallets yet — add your first one below.',
-
-  unnamed: 'Unnamed',
-
-
   btnSave: 'Save',
   btnCancel: 'Cancel',
   btnDelete: 'Delete',
@@ -98,21 +77,12 @@ export const en: WalletOverviewLocale = {
   addStatusAddressRequired: 'Address is required',
   addStatusLabelRequired: 'Label is required',
   addStatusSaving: 'Saving…',
-  addStatusAdded: '✓ Wallet added.',
+  addStatusAdded: 'Wallet added.',
   addStatusErrorPrefix: 'Error: ',
 };
 
 export const es: WalletOverviewLocale = {
   lang: 'es',
-
-  sectionEyebrow: "Vault",
-  heading: "Mis carteras",
-  subheading: "Las carteras añadidas aquí se sincronizan con el Vault y se registran como tuyas.",
-
-  emptyState: "Aún no hay carteras — añade la primera a continuación.",
-
-  unnamed: "Sin nombre",
-
 
   btnSave: "Guardar",
   btnCancel: "Cancelar",
@@ -120,7 +90,7 @@ export const es: WalletOverviewLocale = {
   btnEdit: "Editar",
 
   statusDeleting: "Eliminando…",
-  statusDeleted: "Cartera eliminada.",
+  statusDeleted: "Billetera eliminada.",
   statusDeleteError: "No se puede eliminar ahora mismo.",
   statusSaving: "Guardando…",
   statusSaved: "Guardado.",
@@ -128,34 +98,25 @@ export const es: WalletOverviewLocale = {
   statusLabelRequired: "Se requiere una etiqueta",
 
   confirmDelete: (nameOrAddress) =>
-    `¿Eliminar la cartera "${nameOrAddress}"?\n\nEsto eliminará permanentemente la cartera y TODO su historial de transacciones. Esta acción no se puede deshacer.`,
+    `¿Eliminar la billetera "${nameOrAddress}"?\n\nEsto eliminará permanentemente la billetera y TODO su historial de transacciones. Esta acción no se puede deshacer.`,
 
-  addFormLabel: "Añadir una cartera al Vault",
-  addPlaceholderAddress: "Dirección de cartera",
+  addFormLabel: "Añadir una billetera al Vault",
+  addPlaceholderAddress: "Dirección de billetera",
   addPlaceholderLabel: "Etiqueta  (p. ej. Mi Ledger)",
   addPlaceholderSymbol: "Símbolo  (p. ej. LTC)",
   addBtnAdding: "Añadiendo…",
-  addBtnAdd: "Añadir cartera",
+  addBtnAdd: "Añadir billetera",
   addXprHint: "Para añadir una cuenta de XPR Network, escribe el nombre de la cuenta y el símbolo XPR.",
 
   addStatusAddressRequired: "Se requiere una dirección",
   addStatusLabelRequired: "Se requiere una etiqueta",
   addStatusSaving: "Guardando…",
-  addStatusAdded: "✓ Cartera añadida.",
+  addStatusAdded: "Billetera añadida.",
   addStatusErrorPrefix: "Error: ",
 };
 
 export const fr: WalletOverviewLocale = {
   lang: 'fr',
-
-  sectionEyebrow: "Vault",
-  heading: "Mes portefeuilles",
-  subheading: "Les portefeuilles ajoutés ici sont synchronisés avec le Vault et suivis comme les vôtres.",
-
-  emptyState: "Aucun portefeuille pour l'instant — ajoutez-en un ci-dessous.",
-
-  unnamed: "Sans nom",
-
 
   btnSave: "Enregistrer",
   btnCancel: "Annuler",
@@ -184,7 +145,7 @@ export const fr: WalletOverviewLocale = {
   addStatusAddressRequired: "Une adresse est requise",
   addStatusLabelRequired: "Un libellé est requis",
   addStatusSaving: "Enregistrement…",
-  addStatusAdded: "✓ Portefeuille ajouté.",
+  addStatusAdded: "Portefeuille ajouté.",
   addStatusErrorPrefix: "Erreur : ",
 };
 

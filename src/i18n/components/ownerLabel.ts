@@ -1,5 +1,5 @@
-// "Whose account is this?": the owner label field on each wallet card (WalletOverview, a React
-// island) and each exchange account card (ExchangeAccountCard.astro). EN · ES · FR.
+// "Whose account is this?": the owner label field in each wallet's Details (WalletDetails.tsx)
+// and each exchange account card (ExchangeAccountCard.astro). EN · ES · FR.
 //
 // The owner label is free text the user types (for example "Me" or "Spouse"); it becomes the
 // Owner column of the history download. No em dashes.
@@ -11,7 +11,7 @@ export interface OwnerLabelLocale {
 	/** The field's label. */
 	fieldLabel: string;
 	placeholder: string;
-	/** Shown on a wallet card when no owner is saved. */
+	/** Shown in a wallet's Details when no owner is saved. */
 	notSet: string;
 	/** Tooltip on the field. */
 	hint: string;

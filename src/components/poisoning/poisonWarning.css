@@ -86,6 +86,25 @@
 	padding: 0 1px;
 }
 
+/* A listed look-alike: what it copied, in red (CopiedLine). */
+.addr-copied {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.95rem;
+	overflow-wrap: anywhere;
+	color: var(--text-primary);
+}
+
+.addr-copied b {
+	color: var(--loss);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.addr-copied__caption {
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+}
+
 .lookalike-prompt__actions {
 	display: flex;
 	flex-wrap: wrap;

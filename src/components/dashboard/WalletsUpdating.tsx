@@ -2,7 +2,7 @@
  * Says that the account's wallets are being brought up to date, which happens on the first visit
  * after time away (src/lib/sync/server/catchUp.ts). Renders nothing otherwise. While it runs it
  * asks GET /api/wallets/updating every few seconds, and each time a wallet finishes it tells the
- * wallet cards to read their dates again (WALLETS_READ_EVENT, WalletReadProgress.tsx).
+ * wallet's Details to read their dates again (WALLETS_READ_EVENT, WalletReadProgress.tsx).
  */
 
 import React, { useEffect, useRef, useState } from 'react';

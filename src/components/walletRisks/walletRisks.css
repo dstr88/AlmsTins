@@ -10,7 +10,7 @@
 	border-radius: 10px;
 	background: var(--warning-bg);
 	color: var(--text-primary);
-	font-size: 0.85rem;
+	font-size: 0.95rem;
 	line-height: 1.5;
 	overflow-wrap: anywhere;
 }
@@ -22,10 +22,10 @@
 .wrisk--ask .wrisk__title { color: var(--text-primary); }
 .wrisk__list { display: flex; flex-direction: column; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
 .wrisk__fix { font-weight: 700; }
-.wrisk__small { font-size: 0.78rem; color: var(--text-secondary); }
+.wrisk__small { font-size: 0.88rem; color: var(--text-secondary); }
 .wrisk__links { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.2rem; }
 .wrisk__links a,
-.wrisk__link { color: var(--accent); font-size: 0.8rem; font-weight: 600; }
+.wrisk__link { color: var(--accent); font-size: 0.9rem; font-weight: 600; }
 
 .wrisk__link { padding: 0; border: 0; background: transparent; font-family: inherit; text-decoration: underline; cursor: pointer; }
 .wrisk__buttons { display: flex; gap: 0.5rem; }
@@ -45,11 +45,11 @@
 .wrisk-show:hover { background: var(--surface-hover); }
 
 .wrisk-answer p,
-.wrisk-status p { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--text-secondary); }
+.wrisk-status p { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-secondary); }
 .wrisk-status { display: flex; flex-direction: column; gap: 0.3rem; }
 .wrisk-status:empty { display: none; }
 
-.wrisk-hidden { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
+.wrisk-hidden { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.95rem; color: var(--text-secondary); }
 .wrisk-hidden p { margin: 0; }
 
 .wrisk-checker { display: flex; flex-direction: column; gap: 0.6rem; }

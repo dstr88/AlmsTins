@@ -66,11 +66,10 @@ describe('the screens', () => {
 		expect(page).toContain('linkToBook(cells[3], tx.to_address || tx.to);');
 		expect(page).toContain('link.textContent = code.textContent;');
 	});
-	it('Bookkeeping, the wallet cards, the Vault, Net Worth and Research link too', () => {
+	it('Bookkeeping, the Vault, Net Worth and Research link too', () => {
 		const drawer = src('src/components/bookkeeping/TransactionDrawer.tsx');
 		expect(drawer.match(/<AddressBookLink address=/g)).toHaveLength(3);
 		expect(drawer.match(/<Address\b[^>]*\bbook\b/g)).toHaveLength(3);
-		expect(src('src/components/dashboard/WalletOverview.tsx')).toContain('<AddressBookLink address={wallet.address}>');
 		expect(src('src/components/dashboard/NetWorthWalletCard.tsx')).toContain('<AddressBookLink address={walletAddress}>');
 		expect(src('src/components/dashboard/CustomWalletCard.astro')).toMatch(/<AddressText [^>]*\bbook\b/);
 		expect(src('src/pages/dashboard/research.astro')).toContain('addressBookHref(data.address)');

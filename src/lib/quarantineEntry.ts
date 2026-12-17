@@ -37,3 +37,8 @@ export function countsOnButton(e: Pick<QuarantineEntry, 'signal' | 'byUser'>): b
 	return e.signal === 'lookalike' || e.signal === 'both';
 }
 
+/** Look-alikes first, then what the user quarantined, then senders of tiny amounts. The order within each stays. */
+export function mostDangerousFirst<E extends Pick<QuarantineEntry, 'signal' | 'byUser'>>(entries: readonly E[]): E[] {
+	const rank = (e: E) => (countsOnButton(e) ? 0 : e.byUser ? 1 : 2);
+	return [...entries].sort((a, b) => rank(a) - rank(b));
+}

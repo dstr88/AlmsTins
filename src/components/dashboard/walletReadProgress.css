@@ -1,4 +1,4 @@
-/* The read line on a wallet card (WalletReadProgress.tsx). Tokens only. */
+/* The read line in a wallet's Details (WalletReadProgress.tsx). Tokens only. */
 .wallet-read {
 	display: flex;
 	flex-direction: column;
@@ -19,7 +19,7 @@
 .wallet-read__line,
 .wallet-read__balance {
 	margin: 0;
-	font-size: 0.76rem;
+	font-size: 0.88rem;
 	line-height: 1.4;
 	color: var(--text-muted);
 }

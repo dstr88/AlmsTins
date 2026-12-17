@@ -42,7 +42,7 @@ export interface WalletRisksLocale {
 	answeredYes: string;
 	changeAnswer: string;
 	saveFailed: string;
-	// The wallet card and the address book
+	// The Addresses page
 	pill: string;
 	// The checker
 	checkerTitle: (name: string) => string;
@@ -87,7 +87,7 @@ export const en: WalletRisksLocale = {
 			case 'revoke_first':
 				return {
 					what: `${r.count === 1 ? '1 approval' : `${r.count} approvals`} on ${list('en', r.chains.map(riskChainName))} should be canceled first: each one is unlimited, covers a whole collection, or is for a contract nobody has used in a year.`,
-					fix: "Cancel them on revoke.cash. The Approvals section on the wallet's card lists each one.",
+					fix: "Cancel them on revoke.cash. The Approvals section in the wallet's Details on the Addresses page lists each one.",
 				};
 			case 'key_visible':
 				return {
@@ -151,7 +151,7 @@ export const es: WalletRisksLocale = {
 			case 'revoke_first':
 				return {
 					what: `${r.count === 1 ? '1 aprobación' : `${r.count} aprobaciones`} en ${list('es', r.chains.map(riskChainName))} conviene cancelar primero: cada una es ilimitada, cubre una colección entera o es para un contrato que nadie ha usado en un año.`,
-					fix: 'Cancélalas en revoke.cash. La sección Aprobaciones de la tarjeta de la wallet muestra cada una.',
+					fix: 'Cancélalas en revoke.cash. La sección Aprobaciones, en los Detalles de la wallet en la página Direcciones, muestra cada una.',
 				};
 			case 'key_visible':
 				return {
@@ -215,7 +215,7 @@ export const fr: WalletRisksLocale = {
 			case 'revoke_first':
 				return {
 					what: `${r.count === 1 ? '1 autorisation' : `${r.count} autorisations`} sur ${list('fr', r.chains.map(riskChainName))} à annuler en premier : chacune est illimitée, couvre une collection entière ou concerne un contrat que personne n'a utilisé depuis un an.`,
-					fix: 'Annulez-les sur revoke.cash. La section Autorisations de la carte du portefeuille les liste une par une.',
+					fix: 'Annulez-les sur revoke.cash. La section Autorisations, dans les Détails du portefeuille sur la page Adresses, les liste une par une.',
 				};
 			case 'key_visible':
 				return {

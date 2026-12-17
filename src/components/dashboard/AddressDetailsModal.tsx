@@ -26,9 +26,8 @@ import { evmExplorerLinks, explorerAddressUrl, explorerName } from '@/lib/explor
 import type { DirectoryEntry } from '@/lib/addressLabels/directory';
 import { getAddressBook } from '@/i18n/components/addressBook';
 import { getQuarantine } from '@/i18n/components/quarantine';
-import { DiffLine } from '@/components/poisoning/LookalikePrompt';
+import { CopiedLine } from '@/components/poisoning/LookalikePrompt';
 import { reasonOf } from '@/components/poisoning/quarantineText';
-import { differingPositions } from '@/lib/addressPoisoning';
 import { EntryActions, type EntryHandlers } from './addressBook/EntryActions';
 import { entryName } from './addressBook/EntryCard';
 import { networkName } from './addressBook/categoryOptions';
@@ -102,24 +101,24 @@ const sectionStyle: React.CSSProperties = {
 
 const headingStyle: React.CSSProperties = {
 	margin: 0,
-	fontSize: '0.72rem',
+	fontSize: '0.8rem',
 	fontWeight: 700,
 	letterSpacing: '0.1em',
 	textTransform: 'uppercase',
 	color: 'var(--text-muted)',
 };
 
-const mutedText: React.CSSProperties = { margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 };
-const bodyText: React.CSSProperties = { margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 };
-const linkStyle: React.CSSProperties = { color: 'var(--accent)', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' };
+const mutedText: React.CSSProperties = { margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)', lineHeight: 1.5 };
+const bodyText: React.CSSProperties = { margin: 0, fontSize: '0.95rem', color: 'var(--text-secondary)', lineHeight: 1.5 };
+const linkStyle: React.CSSProperties = { color: 'var(--accent)', fontSize: '0.9rem', fontWeight: 600, textDecoration: 'none' };
 
 const smallButton: React.CSSProperties = {
-	padding: '0.25rem 0.65rem',
+	padding: '0.4rem 0.85rem',
 	borderRadius: '7px',
 	border: '1px solid var(--border-bright)',
 	background: 'transparent',
 	color: 'var(--text-secondary)',
-	fontSize: '0.75rem',
+	fontSize: '0.9rem',
 	fontWeight: 600,
 	cursor: 'pointer',
 };
@@ -136,8 +135,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Field({ name, children }: { name: string; children: React.ReactNode }) {
 	return (
 		<div style={{ display: 'flex', gap: '0.75rem', alignItems: 'baseline', flexWrap: 'wrap' }}>
-			<span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', minWidth: '5.5rem' }}>{name}</span>
-			<span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{children}</span>
+			<span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', minWidth: '5.5rem' }}>{name}</span>
+			<span style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{children}</span>
 		</div>
 	);
 }
@@ -491,7 +490,7 @@ function NoSendSection({ entry }: { entry: DirectoryEntry }) {
 			{q && (
 				<div className="ab-window__notice ab-window__notice--red" role="alert">
 					<p className="ab-window__notice-title">{q.byUser ? '☠ ' : '⚠ '}{reasonOf(getQuarantine(lang), q)}</p>
-					{q.imitates && <DiffLine value={entry.address} marks={differingPositions(entry.address, q.imitates.address)} />}
+					{q.imitates && <CopiedLine value={entry.address} original={q.imitates.address} caption={getQuarantine(lang).copiedFrom(q.imitates.label)} />}
 				</div>
 			)}
 			<p style={mutedText}>{t.dangerNoQr}</p>

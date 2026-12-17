@@ -16,6 +16,9 @@ export interface QuarantineLocale {
 	eyebrow: string;
 	heading: string;
 	description: string;
+	close: string;
+	/** Under a look-alike's address, whose copied characters are in red. */
+	copiedFrom: (label: string) => string;
 	emptyWallet: string;
 	emptyAll: string;
 	seeAll: string;
@@ -80,6 +83,8 @@ const en: QuarantineLocale = {
 	heading: 'Quarantine',
 	description:
 		"Addresses that have only ever sent you tiny amounts, or that look like one in your address book but aren't, a common setup for address poisoning, and addresses you quarantined yourself (☠). They are kept apart from your address book. Nothing is deleted, and the transactions stay in your history.",
+	close: 'Close',
+	copiedFrom: (label) => `In red: the characters that match ${label}.`,
 	emptyWallet: 'Nothing in quarantine for this wallet.',
 	emptyAll: 'Nothing in quarantine.',
 	seeAll: 'See all wallets',
@@ -148,6 +153,8 @@ const es: QuarantineLocale = {
 	heading: 'Cuarentena',
 	description:
 		'Direcciones que solo te han enviado cantidades mínimas, o que se parecen a una de tu Address Book sin serlo, una preparación habitual del envenenamiento de direcciones, y las que pusiste tú en cuarentena (☠). Se guardan aparte de tu Address Book. No se borra nada, y las transacciones siguen en tu historial.',
+	close: 'Cerrar',
+	copiedFrom: (label) => `En rojo: los caracteres que coinciden con ${label}.`,
 	emptyWallet: 'No hay nada en cuarentena para esta billetera.',
 	emptyAll: 'No hay nada en cuarentena.',
 	seeAll: 'Ver todas las billeteras',
@@ -216,6 +223,8 @@ const fr: QuarantineLocale = {
 	heading: 'Quarantaine',
 	description:
 		'Les adresses qui ne vous ont jamais envoyé que des montants infimes, ou qui ressemblent à une adresse de votre Address Book sans l’être, une préparation courante de l’empoisonnement d’adresse, et celles que vous avez mises en quarantaine vous-même (☠). Elles sont tenues à l’écart de votre Address Book. Rien n’est supprimé, et les transactions restent dans votre historique.',
+	close: 'Fermer',
+	copiedFrom: (label) => `En rouge : les caractères identiques à ceux de ${label}.`,
 	emptyWallet: 'Rien en quarantaine pour ce portefeuille.',
 	emptyAll: 'Rien en quarantaine.',
 	seeAll: 'Voir tous les portefeuilles',

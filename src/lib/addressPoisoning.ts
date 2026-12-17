@@ -286,3 +286,20 @@ export function differingPositions(a: string, b: string): Set<number> {
 	}
 	return out;
 }
+
+/**
+ * Which characters of `copy` match the address it imitates at each end: the part a look-alike was
+ * made to share. The prefix every address of its kind has (0x, bc1q) is left out, since it tells
+ * the reader nothing. Case is ignored, as in isLookalike.
+ */
+export function copiedPositions(copy: string, original: string): Set<number> {
+	const out = new Set<number>();
+	const a = copy.toLowerCase();
+	const b = original.toLowerCase();
+	const network = addressNetwork(copy);
+	const start = network ? copy.length - body(copy, network).length : 0;
+	let head = start;
+	while (head < a.length && head < b.length && a[head] === b[head]) out.add(head++);
+	for (let n = 1; n <= a.length - head && n <= b.length - head && a[a.length - n] === b[b.length - n]; n++) out.add(a.length - n);
+	return out;
+}
