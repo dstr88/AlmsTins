@@ -1,0 +1,154 @@
+import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+	DEMO_ADDRESSES,
+	DEMO_LABELS,
+	DEMO_QUARANTINE,
+	DEMO_TRANSFERS,
+	DEMO_WALLET_ADDRESSES,
+	demoAddressBookStatements,
+	demoApprovalsReport,
+	demoRiskState,
+} from '../../src/lib/demoAddressBook';
+import { mapOnchainRow } from '../../src/lib/historyRows';
+import { transferFromHistoryRow } from '../../src/lib/poisoningFlags';
+import { buildQuarantine } from '../../src/lib/quarantine';
+import { mostDangerousFirst } from '../../src/lib/quarantineEntry';
+import { isLookalike, type PoisonTransfer } from '../../src/lib/addressPoisoning';
+import { buildAddressBook, EMPTY_DIRECTORY } from '../../src/lib/addressLabels/directory';
+import { risksOf, viewOf } from '../../src/lib/walletRisks/rules';
+
+/** The demo's address book (plan approved by Donnie, Dec 17, 2026). */
+
+vi.mock('../../src/lib/db', () => ({ db: { execute: async () => ({ rows: [] }), batch: async () => [] } }));
+
+const read = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
+const NOW = new Date('2026-12-17T15:20:00Z');
+const VISITOR = `0x${'4f2a9c'.repeat(6)}0b3e`;
+
+/** The transfers as the history reads them back from the rows the demo start writes. */
+function demoTransfers(): PoisonTransfer[] {
+	const stmts = demoAddressBookStatements('demo', { eth: 'w-eth', pol: 'w-pol' }).filter((s) => s.sql.includes('INSERT INTO transactions'));
+	return stmts
+		.map((s) => {
+			const [id, , walletId, chain, hash, timestamp, from, to, value, txType, usd] = s.args;
+			return mapOnchainRow({
+				id, wallet_id: walletId, chain, hash, timestamp, from_address: from, to_address: to, value,
+				token_symbol: 'USDC', token_decimals: 6, tx_type: txType, status: 'success', usd_value: usd,
+				wallet_address: walletId === 'w-eth' ? DEMO_WALLET_ADDRESSES.eth : DEMO_WALLET_ADDRESSES.pol,
+			});
+		})
+		.map(transferFromHistoryRow)
+		.filter((t): t is PoisonTransfer => t !== null);
+}
+
+describe('the demo address book data', () => {
+	it('uses only made-up addresses with an obvious repeated pattern', () => {
+		for (const address of Object.values(DEMO_ADDRESSES)) expect(address).toMatch(/^0x[0-9a-f]{4}([0-9a-f])\1{31}[0-9a-f]{4}$/);
+	});
+
+	it('names roles, never a person', () => {
+		expect(DEMO_LABELS.map((l) => l.label)).toEqual(['Landlord', 'Freelance client', 'Sister', 'Coinbase deposit', 'Old deposit address (closed)']);
+	});
+
+	it('writes only to the demo account', () => {
+		const stmts = demoAddressBookStatements('demo-tenant', { eth: 'w-eth', pol: 'w-pol' });
+		expect(stmts.length).toBeGreaterThan(DEMO_TRANSFERS.length);
+		for (const s of stmts) expect(s.args).toContain('demo-tenant');
+	});
+
+	it('reads back as transfers with the right side and amount', () => {
+		const transfers = demoTransfers();
+		expect(transfers).toHaveLength(DEMO_TRANSFERS.length);
+		const rent = transfers.filter((t) => t.counterparty === DEMO_ADDRESSES.landlord);
+		expect(rent).toHaveLength(5);
+		expect(rent.every((t) => t.direction === 'out' && t.amount === 450)).toBe(true);
+		expect(transfers.filter((t) => t.counterparty === DEMO_ADDRESSES.client).every((t) => t.direction === 'in')).toBe(true);
+	});
+});
+
+describe('the demo Danger zone', () => {
+	const book = DEMO_LABELS.map((l) => ({ address: l.address, label: l.label, source: 'user' }));
+	const own = Object.values(DEMO_WALLET_ADDRESSES);
+	const marks = [{ address: DEMO_QUARANTINE.address, createdAt: DEMO_QUARANTINE.createdAt, reason: DEMO_QUARANTINE.reason, note: DEMO_QUARANTINE.note, saved: null }];
+
+	it("has a look-alike of the landlord's address, first", () => {
+		expect(isLookalike(DEMO_ADDRESSES.lookalike, DEMO_ADDRESSES.landlord)).toBe(true);
+		const list = mostDangerousFirst(buildQuarantine(demoTransfers(), book, own, marks as never));
+		expect(list[0]).toMatchObject({ address: DEMO_ADDRESSES.lookalike, signal: 'both', imitates: { label: 'Landlord' } });
+		expect(list.find((e) => e.address === DEMO_QUARANTINE.address)?.byUser).toBe(true);
+		expect(list).toHaveLength(2);
+	});
+
+	it('puts the look-alike, the quarantined address and the "Do not send" mark there, and the people above it', () => {
+		const quarantine = buildQuarantine(demoTransfers(), book, own, marks as never);
+		const labels = DEMO_LABELS.map((l) => ({
+			id: l.key, address: l.address, label: l.label, source: 'user', category: l.category, chain: l.chain,
+			notes: l.notes, phone_number: null, created_at: l.createdAt, do_not_send: !!l.doNotSend,
+		}));
+		const s = buildAddressBook({ labels, quarantine, data: EMPTY_DIRECTORY });
+		expect(s.danger.map((e) => e.address)).toEqual([DEMO_ADDRESSES.lookalike, DEMO_QUARANTINE.address, DEMO_ADDRESSES.doNotSend]);
+		expect(s.wallets.map((e) => e.name)).toEqual(expect.arrayContaining(['Landlord', 'Freelance client', 'Sister']));
+		expect(s.exchanges.flatMap((g) => g.addresses.map((e) => e.address))).toEqual([DEMO_ADDRESSES.coinbaseDeposit]);
+	});
+});
+
+describe('the demo wallet warnings', () => {
+	it('show one amber approval on Polygon DeFi and no red anywhere', () => {
+		const pol = demoRiskState(DEMO_WALLET_ADDRESSES.pol, NOW)!;
+		expect(risksOf(DEMO_WALLET_ADDRESSES.pol, pol)).toEqual([{ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: ['polygon'], count: 1 }]);
+		for (const address of [DEMO_WALLET_ADDRESSES.eth, DEMO_WALLET_ADDRESSES.avax, DEMO_WALLET_ADDRESSES.btc]) {
+			const state = demoRiskState(address, NOW)!;
+			expect(risksOf(address, state)).toEqual([]);
+			const view = viewOf({ id: 'w', address, label: null }, state, 50);
+			expect(view.checkedAt).toBe('2026-12-17T12:00:00.000Z');
+			expect(view.unfinished).toEqual([]);
+			expect(view.browser).toBeNull();
+		}
+	});
+
+	it('are never made up for a wallet a visitor added', () => {
+		expect(demoRiskState(VISITOR, NOW)).toBeNull();
+		expect(demoApprovalsReport('w', VISITOR, NOW)).toBeNull();
+	});
+
+	it("match the Approvals section's report", () => {
+		const pol = demoApprovalsReport('w-pol', DEMO_WALLET_ADDRESSES.pol, NOW)!;
+		expect(pol.counts).toEqual({ total: 1, revokeFirst: 1, stillARisk: 0, unknown: 0 });
+		expect(pol.approvals[0]).toMatchObject({ chain: 'polygon', group: 'revoke_first', unlimited: true, spender: { address: DEMO_ADDRESSES.oldApp } });
+		expect(pol.chains.every((c) => c.status === 'read')).toBe(true);
+		expect(demoApprovalsReport('w-eth', DEMO_WALLET_ADDRESSES.eth, NOW)!.approvals).toEqual([]);
+	});
+
+	it('are read in place of the stored checks only for the demo account, and the approvals route uses them', () => {
+		expect(read('src/lib/walletRisks/server/views.ts')).toMatch(/demo \? demoRiskState\(w\.address\) : states\.get\(w\.id\)/);
+		expect(read('src/pages/api/wallets/[id]/approvals.ts')).toMatch(/tenantId === DEMO_TENANT_ID\) \{\s+const sample = demoApprovalsReport\(walletId, address\);/);
+	});
+});
+
+describe('the demo start', () => {
+	const start = read('src/pages/api/demo/start.ts');
+
+	it('clears and writes the address book, and ties the staking rewards to the Avalanche wallet', () => {
+		expect(start).toContain('DEMO_ADDRESS_BOOK_TABLES.map');
+		expect(start).toContain('demoAddressBookStatements(DEMO_TENANT_ID, { eth: W_ETH, pol: W_POL })');
+		expect(start).toMatch(/source: 'avalanche', batchId: 'demo-batch-avax-staking-0+', accountId: null, walletId: W_AVAX/);
+		expect(start).not.toMatch(/source: 'wallet'/);
+	});
+
+	it('shows a Demo tag beside the brand on a phone, where the banner is hidden', () => {
+		expect(read('src/layouts/Layout.astro')).toContain('{isDemo && <span class="brand__demo">{tNav.chrome.demoTag}</span>}');
+		expect(read('src/layouts/Layout.css')).toMatch(/@media \(max-width: 720px\) \{\s+\.brand__demo \{ display: inline-block; \}/);
+		expect(read('src/components/DemoBanner.css')).toMatch(/@media \(max-width: 720px\)[\s\S]*\.demo-banner \{ display: none; \}/);
+	});
+});
+
+describe('a change a demo visitor tries to save', () => {
+	it('is refused with words the Addresses page shows, not a bare failure', async () => {
+		const { DEMO_READ_ONLY_MESSAGE } = await import('../../src/middleware/demoMutations');
+		expect(DEMO_READ_ONLY_MESSAGE).toMatch(/shared by every visitor.*Sign up free/);
+		expect(read('src/middleware/app.ts')).toContain('message: DEMO_READ_ONLY_MESSAGE');
+		expect(read('src/components/dashboard/addressBook/useAddressBook.ts')).toContain("typeof data?.message === 'string' ? data.message : null");
+	});
+});

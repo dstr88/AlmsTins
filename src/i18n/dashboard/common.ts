@@ -92,6 +92,8 @@ export interface DashboardCommon {
     /** demo nav */
     demoSignup: string;
     demoExit: string;
+    /** The small tag beside the brand on a phone, where the demo banner is hidden. */
+    demoTag: string;
     /** nav toggle */
     ariaOpenMenu: string;
   };
@@ -169,6 +171,7 @@ const en: DashboardCommon = {
     promoViewPlans: 'View Plans →',
     demoSignup: 'Log in / Sign up free →',
     demoExit: 'Exit demo',
+    demoTag: 'Demo',
     ariaOpenMenu: 'Open menu',
   },
 };
@@ -245,6 +248,7 @@ const es: DashboardCommon = {
     promoViewPlans: "Ver planes →",
     demoSignup: "Iniciar sesión / Registrarse gratis →",
     demoExit: "Salir del demo",
+    demoTag: "Demo",
     ariaOpenMenu: "Abrir menú",
   },
 };
@@ -321,6 +325,7 @@ const fr: DashboardCommon = {
     promoViewPlans: "Voir les plans →",
     demoSignup: "Connexion / Inscription gratuite →",
     demoExit: "Quitter la démo",
+    demoTag: "Démo",
     ariaOpenMenu: "Ouvrir le menu",
   },
 };

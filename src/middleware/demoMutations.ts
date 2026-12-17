@@ -25,6 +25,9 @@ export const DEMO_ALLOWED_MUTATIONS: readonly DemoMutation[] = [
 	{ method: 'POST', path: /^\/api\/demo\/cleanup$/ }, // wipe demo data on page leave
 ];
 
+/** What a refused demo write says where a form shows the answer (the Addresses page's save, for one). */
+export const DEMO_READ_ONLY_MESSAGE = "The demo is shared by every visitor, so it doesn't save changes. Sign up free to keep your own.";
+
 /** True when a demo session may send this write. */
 export function isDemoMutationAllowed(method: string, pathname: string): boolean {
 	const m = method.toUpperCase();

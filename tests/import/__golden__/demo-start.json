@@ -66,13 +66,13 @@
 			"parent_tx_id": null,
 			"price_source": null,
 			"row_hash": "demo-rh-avax-stk-1",
-			"source": "wallet",
+			"source": "avalanche",
 			"tenant_id": "demo-00000000000000000000000000000001",
 			"timestamp_utc": "2024-05-01T00:00:00.000Z",
 			"to_amount": null,
 			"to_currency": null,
 			"tx_hash": null,
-			"wallet_id": null
+			"wallet_id": "<uuid:1>"
 		},
 		{
 			"account_id": null,
@@ -102,16 +102,16 @@
 			"parent_tx_id": null,
 			"price_source": null,
 			"row_hash": "demo-rh-avax-stk-2",
-			"source": "wallet",
+			"source": "avalanche",
 			"tenant_id": "demo-00000000000000000000000000000001",
 			"timestamp_utc": "2024-08-01T00:00:00.000Z",
 			"to_amount": null,
 			"to_currency": null,
 			"tx_hash": null,
-			"wallet_id": null
+			"wallet_id": "<uuid:1>"
 		},
 		{
-			"account_id": "<uuid:1>",
+			"account_id": "<uuid:2>",
 			"amount": 150,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -147,7 +147,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:1>",
+			"account_id": "<uuid:2>",
 			"amount": 65,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -183,7 +183,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:2>",
+			"account_id": "<uuid:3>",
 			"amount": 41.56,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -219,7 +219,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:2>",
+			"account_id": "<uuid:3>",
 			"amount": 38.92,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -255,7 +255,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:2>",
+			"account_id": "<uuid:3>",
 			"amount": 24.12,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -291,7 +291,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:2>",
+			"account_id": "<uuid:3>",
 			"amount": 37.84,
 			"asset_symbol": "USDC",
 			"category": null,
@@ -327,7 +327,7 @@
 			"wallet_id": null
 		},
 		{
-			"account_id": "<uuid:2>",
+			"account_id": "<uuid:3>",
 			"amount": 62.82,
 			"asset_symbol": "USDC",
 			"category": null,

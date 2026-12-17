@@ -87,6 +87,24 @@ body {
 	color: var(--text-muted);
 }
 
+/* Demo: on a phone the demo banner is hidden (its buttons are in the menu), so the brand says it. */
+.brand__demo {
+	display: none;
+	margin-left: 0.6rem;
+	padding: 0.1rem 0.5rem;
+	border-radius: 999px;
+	border: 1px solid var(--accent-dim);
+	background: var(--accent-soft);
+	color: var(--accent);
+	letter-spacing: 0.1em;
+	font-size: 0.7rem;
+	vertical-align: middle;
+}
+
+@media (max-width: 720px) {
+	.brand__demo { display: inline-block; }
+}
+
 .dashboard-link {
 	display: block;
 	margin-top: 0.3rem;

@@ -8,6 +8,7 @@ import { DEMO_TENANT_ID } from '@/lib/demo';
 import { isEvmAddress } from '@/lib/addressFormats';
 import { EMPTY_RISK_STATE, isUtxoAddress, viewOf, type WalletRiskView } from '../rules';
 import { loadRiskStates } from './store';
+import { demoRiskState } from '@/lib/demoAddressBook';
 
 /** Almstins has risk checks for these networks; the others are told so instead of being left blank. */
 export const hasRiskChecks = (address: string): boolean => isEvmAddress(address) || isUtxoAddress(address);
@@ -27,7 +28,8 @@ export async function fundsByWallet(tenantId?: string): Promise<Map<string, numb
 }
 
 export async function loadWalletRisks(tenantId: string): Promise<WalletRiskView[]> {
-	if (tenantId === DEMO_TENANT_ID) return [];
+	// The demo reads sample results for its own wallets (src/lib/demoAddressBook.ts), never the chain.
+	const demo = tenantId === DEMO_TENANT_ID;
 	const [wallets, states, funds] = await Promise.all([
 		db.execute({
 			sql: `SELECT id, address, label FROM wallets
@@ -36,13 +38,13 @@ export async function loadWalletRisks(tenantId: string): Promise<WalletRiskView[
 			       ORDER BY created_at ASC`,
 			args: [tenantId],
 		}),
-		loadRiskStates(tenantId),
+		demo ? new Map() : loadRiskStates(tenantId),
 		fundsByWallet(tenantId),
 	]);
 	return (wallets.rows as Record<string, unknown>[])
 		.map((r) => ({ id: String(r.id), address: String(r.address ?? ''), label: r.label ? String(r.label) : null }))
 		.filter((w) => hasRiskChecks(w.address))
-		.map((w) => viewOf(w, states.get(w.id) ?? EMPTY_RISK_STATE, funds.get(w.id) ?? null));
+		.map((w) => viewOf(w, (demo ? demoRiskState(w.address) : states.get(w.id)) ?? EMPTY_RISK_STATE, funds.get(w.id) ?? null));
 }
 
 /** For a page that must still draw when this can't be read: null, and the page says so. */
