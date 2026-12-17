@@ -85,6 +85,7 @@ function pick(l: Row, withMark: boolean): Row {
 
 import { findDoNotSend, isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
 import { DO_NOT_SEND_DDL } from '@/lib/addressLabels/server/doNotSendColumn';
+import { loadAddressBook } from '@/lib/addressLabels/server/addressBook';
 import { GET, POST, PATCH } from '@/pages/api/address-labels';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
 
@@ -203,6 +204,36 @@ describe('/api/address-labels and the mark', () => {
 		expect((await call(PATCH, 'PATCH', { id: 'l2', doNotSend: true })).status).toBe(503);
 		state.tenant = null;
 		expect((await call(PATCH, 'PATCH', { id: 'l2', doNotSend: true })).status).toBe(401);
+	});
+});
+
+/**
+ * The Addresses page drew the list from a query of its own that never read the mark, so the red
+ * border was gone after a reload and the details window showed the QR code again (found Dec 17,
+ * 2026). The page and GET now share loadAddressBook.
+ */
+describe('the mark after a page reload', () => {
+	it('a mark set with the button is in the list the page loads next', async () => {
+		await call(PATCH, 'PATCH', { id: 'l2', doNotSend: true });
+		expect((await loadAddressBook('tenant-a')).map((r) => [r.id, r.do_not_send])).toEqual([['l1', true], ['l2', true]]);
+	});
+
+	it('keeps the fields the badges read, and only this account\u2019s rows', async () => {
+		const rows = await loadAddressBook('tenant-a');
+		expect(rows).toHaveLength(2);
+		expect(rows[0]).toMatchObject({ address: LTC, label: 'Invented payout wallet', source: 'user', category: 'exchange', chain: 'litecoin', notes: null, phone_number: null });
+	});
+
+	it('still lists the book, unmarked, when the column cannot be added', async () => {
+		state.columnReady = false;
+		expect((await loadAddressBook('tenant-a')).map((r) => r.do_not_send)).toEqual([false, false]);
+	});
+
+	it('the Addresses page has no address book query of its own', () => {
+		const page = readFileSync(join(process.cwd(), 'src/pages/dashboard/wallets.astro'), 'utf8');
+		expect(page).toMatch(/const addressLabels = await loadAddressBook\(tenantId\);/);
+		expect(page).toMatch(/<AddressLabels client:load labels=\{addressLabels\}/);
+		expect(page).not.toMatch(/address_labels/);
 	});
 });
 
