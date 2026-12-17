@@ -555,7 +555,7 @@ ON CONFLICT (wallet_id) DO UPDATE SET tenant_id = excluded.tenant_id, last_defi_
 			] },
 			// AVAX staking income, on the Avalanche DeFi wallet (stored with no wallet, it showed as an
 			// exchange row called "Wallet (unassigned)" on the Addresses page).
-			{ source: 'avalanche', batchId: 'demo-batch-avax-staking-000000000000000', accountId: null, walletId: W_AVAX, rows: [
+			{ source: 'avalanche_cchain', batchId: 'demo-batch-avax-staking-000000000000000', accountId: null, walletId: W_AVAX, rows: [
 				demoImport('demo-itx-avax-stk-1', '2024-05-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.12, 2.16, 'Staking Income', 'demo-rh-avax-stk-1'),
 				demoImport('demo-itx-avax-stk-2', '2024-08-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.10, 1.80, 'Staking Income', 'demo-rh-avax-stk-2'),
 			] },
