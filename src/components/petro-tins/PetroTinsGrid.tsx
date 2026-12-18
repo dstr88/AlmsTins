@@ -4,7 +4,6 @@ import { reloadTins, useTins } from './tinsStore';
 import DebtTin from './DebtTin';
 import CreditCardChargesGrid from './CreditCardChargesGrid';
 import SharedCCGrid from './SharedCCGrid';
-import BudgetTin from './BudgetTin';
 import SlushTin from './SlushTin';
 import QuickCalcTable from './QuickCalcTable';
 import './PetroTinsGrid.css';
@@ -29,9 +28,6 @@ export default function PetroTinsGrid() {
     const tin = tins.find(t => t.id === id);
     if (tin) (window as any).openAddEntry?.(id, tin.type);
   };
-  // Opens the same Add Budget dialog as the page's "＋ Budget" button, so a new register
-  // (budget tin) can be added from under the last one.
-  const handleAddRegister = () => { (window as any).openAddTin?.('budget'); };
 
   if (loading) return <p className="pt-grid__loading">Loading…</p>;
   if (signedOut) {
@@ -43,7 +39,6 @@ export default function PetroTinsGrid() {
   }
 
   const debtTins     = tins.filter(t => t.type === 'debt');
-  const budgetTins   = tins.filter(t => t.type === 'budget' && !t.isSlush);
   const businessTins = tins.filter(t => t.type === 'business');
   const slushTins    = tins.filter(t => t.isSlush);
 
@@ -65,28 +60,10 @@ export default function PetroTinsGrid() {
 
   return (
     <div className="pt-grid">
-      {/* Row 1: budget (left) + summary (right) */}
-      <div className="pt-grid__top">
-        <div className="pt-grid__budget-slot">
-          {budgetTins.length === 0
-            ? <p className="pt-grid__empty-hint">No budget tin yet.</p>
-            : budgetTins.map(tin => (
-              <BudgetTin
-                key={tin.id}
-                tin={tin}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onRefresh={load}
-              />
-            ))
-          }
-          {budgetTins.length > 0 && (
-            <button type="button" className="pt-grid__add-register" onClick={handleAddRegister}>
-              ＋ Add another register
-            </button>
-          )}
-        </div>
-        <div className="pt-grid__summary">
+      {/* The month's totals, and a calculator beside them. Bills and the register are at the top of
+          the page (BillsAndRegister.tsx); a second box with the same entries used to stand here. */}
+      <div className="pt-grid__summary">
+        <div>
           <div className="pt-summary__title">Cash Flow Summary</div>
           <div className="pt-summary__row">
             <span className="pt-summary__label">Total Income</span>
@@ -114,11 +91,11 @@ export default function PetroTinsGrid() {
             <span className="pt-summary__label">Est. Annual Interest</span>
             <span className="pt-summary__val loss">{formatUsd(monthlyInterest * 12)}</span>
           </div>
-          <QuickCalcTable />
         </div>
+        <QuickCalcTable />
       </div>
 
-      {/* Row 2: debt tins */}
+      {/* Debt tins */}
       {debtTins.length > 0 && (
         <div className="pt-grid__zone pt-grid__zone--debt">
           <div className="pt-grid__zone-label">Debt</div>

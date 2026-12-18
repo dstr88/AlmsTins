@@ -11,6 +11,11 @@ export function previousMonth(month: string): string {
   return new Date(Date.UTC(year, mm - 2, 1)).toISOString().slice(0, 7);
 }
 
+export function nextMonth(month: string): string {
+  const [year, mm] = month.split('-').map(Number);
+  return new Date(Date.UTC(year, mm, 1)).toISOString().slice(0, 7);
+}
+
 /**
  * Today where the reader is, YYYY-MM-DD, never later than the server's day. The server refuses a
  * day that has not started for it, and an entry dated in the next month would stop that month's

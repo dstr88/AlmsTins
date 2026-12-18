@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
-import { buildRegister, readAmount, type RegisterRow } from '@/lib/petro-tins/register';
+import { buildRegister, readAmount } from '@/lib/petro-tins/register';
 import { localDay, momentOf, monthOf } from '@/lib/petro-tins/months';
 import { formatDate, formatUsd } from '@/lib/format';
 import { markPaid } from './markPaid';
@@ -51,8 +51,9 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
     if (!result.ok) setError(result.message);
   }
 
-  async function remove({ entry }: RegisterRow) {
-    if (!confirm(`Delete "${entry.description || NO_NAME}", ${formatUsd(entry.amount)}? It also comes out of ${tin.name}.`)) return;
+  async function remove(entry: PetroTinEntry) {
+    const stops = entry.isDefault ? ' It stops repeating, too.' : '';
+    if (!confirm(`Delete "${entry.description || NO_NAME}", ${formatUsd(entry.amount)}?${stops} This can't be undone.`)) return;
     const saved = await writeToApi(`/api/petro-tins/entries?id=${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
     setError(saved.ok ? null : saved.message);
     if (saved.ok) await reloadTins();
@@ -90,7 +91,10 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
                 <td className="pt-reg5__date">{dayLabel(row.date, today)}</td>
                 <td className="pt-reg5__what">
                   {row.leftBefore !== null && <span className="pt-reg5__left">{leftLabel(row.leftBefore)}</span>}
-                  <span className="pt-reg5__desc">{row.entry.description || NO_NAME}</span>
+                  <span className="pt-reg5__desc">
+                    {row.entry.description || NO_NAME}
+                    {row.entry.kind === 'income' && row.entry.isDefault && <span className="pt-reg5__repeats" title="Repeats monthly"> ↻<span className="pt-reg5__sr"> repeats monthly</span></span>}
+                  </span>
                   {/* On a phone the date column gives its room to the description, and the date sits here. */}
                   <small className="pt-reg5__day">{dayLabel(row.date, today)}</small>
                 </td>
@@ -98,7 +102,7 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
                 <td className={`pt-reg5__num pt-reg5__balance${row.balance < 0 ? ' pt-reg5__short' : ''}`}>{formatUsd(row.balance)}</td>
                 <td className="pt-reg5__del">
                   {row.removable && (
-                    <button type="button" aria-label={`Delete ${row.entry.description || NO_NAME}`} onClick={() => void remove(row)}>✕</button>
+                    <button type="button" aria-label={`Delete ${row.entry.description || NO_NAME}`} onClick={() => void remove(row.entry)}>✕</button>
                   )}
                 </td>
               </tr>
@@ -111,7 +115,10 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
       {expected.map((entry) => (
         <div key={entry.id} className="pt-reg5__expected">
           <span>{entry.description || NO_NAME}, {formatUsd(entry.amount)}: not in yet</span>
-          <button type="button" className="pt-pair__btn" onClick={() => void arrived(entry)}>It arrived</button>
+          <span className="pt-reg5__expected-buttons">
+            <button type="button" className="pt-pair__btn" onClick={() => void arrived(entry)}>It arrived</button>
+            <button type="button" className="pt-bills__plain" aria-label={`Delete ${entry.description || NO_NAME}`} onClick={() => void remove(entry)}>Delete</button>
+          </span>
         </div>
       ))}
       <AddLine key={tin.id} tinId={tin.id} today={today} onError={setError} />
@@ -119,9 +126,9 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
   );
 }
 
-const BLANK = { description: '', out: '', in: '' };
+const BLANK = { description: '', out: '', in: '', repeats: false };
 
-/** Money that has already moved, once: it never repeats and cannot be dated ahead. */
+/** Money that has already moved, so it cannot be dated ahead. Only a deposit can repeat monthly. */
 function AddLine({ tinId, today, onError }: { tinId: string; today: string; onError: (message: string | null) => void }) {
   const [date, setDate] = useState(today);
   const [line, setLine] = useState(BLANK);
@@ -138,7 +145,10 @@ function AddLine({ tinId, today, onError }: { tinId: string; today: string; onEr
     const saved = await writeToApi('/api/petro-tins/entries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tinId, kind: line.out ? 'expense' : 'income', amount, entryDate: date, description: line.description.trim(), oneTime: true }),
+      body: JSON.stringify({
+        tinId, kind: line.out ? 'expense' : 'income', amount, entryDate: date, description: line.description.trim(),
+        ...(line.in && line.repeats ? { isDefault: true } : { oneTime: true }),
+      }),
     });
     onError(saved.ok ? null : saved.message);
     if (saved.ok) {
@@ -156,6 +166,11 @@ function AddLine({ tinId, today, onError }: { tinId: string; today: string; onEr
       <input ref={first} className="pt-pair__input pt-reg5__add-desc" placeholder="Description" aria-label="Description" maxLength={120} value={line.description} onChange={(e) => setLine({ ...line, description: e.target.value })} />
       <input className="pt-pair__input pt-pair__input--amount pt-reg5__add-out" placeholder="Out" aria-label="Money out" inputMode="decimal" value={line.out} onChange={(e) => setLine({ ...line, out: e.target.value, in: '' })} />
       <input className="pt-pair__input pt-pair__input--amount pt-reg5__add-in" placeholder="In" aria-label="Money in" inputMode="decimal" value={line.in} onChange={(e) => setLine({ ...line, in: e.target.value, out: '' })} />
+      {line.in && (
+        <label className="pt-reg5__add-repeats">
+          <input type="checkbox" checked={line.repeats} onChange={(e) => setLine({ ...line, repeats: e.target.checked })} /> Repeats monthly
+        </label>
+      )}
       <button type="submit" className="pt-pair__btn pt-reg5__add-btn" disabled={saving}>{saving ? 'Saving…' : 'Add'}</button>
     </form>
   );

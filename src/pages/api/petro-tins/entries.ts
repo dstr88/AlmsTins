@@ -132,7 +132,7 @@ export const DELETE: APIRoute = async ({ request }) => {
   if (!session) return json({ ok: false }, 401);
   const { tenantId } = session;
 
-  // Accept id from query params (BudgetTin sends ?id=...&tinId=...)
+  // Accept id from query params (the bills and register tiles send ?id=...)
   // or fall back to JSON body for other callers
   const url = new URL(request.url);
   let entryId = url.searchParams.get('id') ?? '';

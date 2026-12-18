@@ -78,6 +78,9 @@
   color: var(--text-secondary);
 }
 
+.pt-reg5__expected-buttons { display: flex; gap: 0.25rem; flex-shrink: 0; }
+.pt-reg5__repeats { color: var(--gain); }
+
 .pt-reg5__add {
   display: grid;
   grid-template-columns: 9.5rem minmax(0, 1fr) 5.5rem 5.5rem auto;
@@ -86,6 +89,20 @@
   border-top: 1px solid var(--border-bright);
   background: var(--surface-card-2);
 }
+
+/* Under the line, once there is a deposit on it. */
+.pt-reg5__add-repeats {
+  order: 1;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  font-size: 1rem;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.pt-reg5__add-repeats input { width: 22px; height: 22px; accent-color: var(--gain); cursor: pointer; }
 
 @container (max-width: 620px) {
   .pt-reg5__add { grid-template-columns: repeat(6, minmax(0, 1fr)); }

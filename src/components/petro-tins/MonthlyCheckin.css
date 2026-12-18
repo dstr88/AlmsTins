@@ -58,6 +58,7 @@
 .pt-bills__logged { flex-shrink: 0; color: var(--gain); font-weight: 600; white-space: nowrap; }
 
 @container (max-width: 440px) {
+  .pt-bills__row { gap: 0.4rem; padding: 0 0.6rem 0 0.9rem; }
   .pt-bills__input { flex-basis: 5.5rem; width: 5.5rem; }
   .pt-bills__row .pt-pair__btn { padding: 0 0.7rem; }
 }
@@ -89,3 +90,42 @@
   .pt-bills__fold { display: inline-block; margin-left: auto; }
   .pt-bills__list.done { display: none; }
 }
+
+/* Edit, Cancel and Delete: quiet until pointed at. */
+.pt-bills__plain {
+  flex-shrink: 0;
+  min-height: 2.5rem;
+  padding: 0 0.5rem;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.pt-bills__plain:hover { background: var(--surface-hover); color: var(--text-primary); }
+.pt-bills__plain--delete { margin-left: auto; color: var(--loss); }
+.pt-bills__plain--delete:hover { background: var(--loss-bg); color: var(--loss); }
+
+.pt-bills__edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: 0.5rem;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-card-2);
+}
+.pt-bills__edit > .pt-sure, .pt-bills__edit-link, .pt-bills__edit-buttons { grid-column: 1 / -1; }
+.pt-bills__edit-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+.pt-bills__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border-bright);
+  background: var(--surface-card-2);
+}
+.pt-bills__add > .pt-pair__input { flex: 1 1 9rem; }
+.pt-bills__add > .pt-bills__add-amount { flex: 0 0 7rem; }
