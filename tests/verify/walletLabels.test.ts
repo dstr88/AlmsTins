@@ -316,13 +316,13 @@ describe('Agentics trust', () => {
   });
 });
 
-describe('User Agreement and Privacy Policy v1.28 describe the same labels', () => {
+describe('User Agreement and Privacy Policy v1.29 describe the same labels', () => {
   it('in every language: the website and the test for Verified, the website alone for Listed', async () => {
     const terms = await import('../../src/i18n/termsOfService');
     const policy = await import('../../src/i18n/privacyPolicy');
     for (const lang of LANGS) {
       for (const doc of [terms, policy]) {
-        expect(doc[lang].body).toContain('1.28');
+        expect(doc[lang].body).toContain('1.29');
         expect(doc[lang].body).toContain('<strong>');
         expect(doc[lang].body, lang).toMatch(/Listed/);
       }

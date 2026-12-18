@@ -941,19 +941,19 @@ describe('the owner: report email settings', () => {
     const r = await call(settingsRoute.GET, '/api/agentics/report-settings', 'GET');
     expect(r.res.status).toBe(200);
     expect(r.res.headers.get('Cache-Control')).toBe('private, no-store');
-    expect(r.json).toEqual({ ok: true, settings: { cadence: 'off', establishedAlerts: false }, recipientAvailable: expect.any(Boolean) });
+    expect(r.json).toEqual({ ok: true, settings: { cadence: 'off', establishedAlerts: false, lookalikeAlerts: true }, recipientAvailable: expect.any(Boolean), lookalikeChanges: [] });
     expect(r.raw).not.toMatch(/tenant|@/i);
   });
 
   it('saves what is given and leaves the rest', async () => {
     const first = await call(settingsRoute.PUT, '/api/agentics/report-settings', 'PUT', { cadence: 'weekly' });
     expect(first.res.status).toBe(200);
-    expect(first.json.settings).toEqual({ cadence: 'weekly', establishedAlerts: false });
+    expect(first.json.settings).toEqual({ cadence: 'weekly', establishedAlerts: false, lookalikeAlerts: true });
     const second = await call(settingsRoute.PUT, '/api/agentics/report-settings', 'PUT', { establishedAlerts: true });
-    expect(second.json.settings).toEqual({ cadence: 'weekly', establishedAlerts: true });
-    expect((await call(settingsRoute.GET, '/api/agentics/report-settings', 'GET')).json.settings).toEqual({ cadence: 'weekly', establishedAlerts: true });
+    expect(second.json.settings).toEqual({ cadence: 'weekly', establishedAlerts: true, lookalikeAlerts: true });
+    expect((await call(settingsRoute.GET, '/api/agentics/report-settings', 'GET')).json.settings).toEqual({ cadence: 'weekly', establishedAlerts: true, lookalikeAlerts: true });
     const off = await call(settingsRoute.PUT, '/api/agentics/report-settings', 'PUT', { cadence: 'off', establishedAlerts: false });
-    expect(off.json.settings).toEqual({ cadence: 'off', establishedAlerts: false });
+    expect(off.json.settings).toEqual({ cadence: 'off', establishedAlerts: false, lookalikeAlerts: true });
     expect(fake.rows('agent_report_settings')).toHaveLength(1);
   });
 

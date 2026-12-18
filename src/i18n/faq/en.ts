@@ -916,6 +916,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          When a new look-alike turns up in a wallet's history, you get an email. It says which of your contacts the address imitates, in which wallet and when it arrived, and it says first if you have sent money to it. The address itself is never in the email, so nobody can copy it from there; you see it in the Danger zone. Wallets are read about once a day, so it can take that long. Each look-alike gets one email, and the ones already in your history when a wallet is added get none. You can turn these emails off on the <a href="/dashboard/alerts">Alerts page</a>. Every change of that switch is listed there with the sign-in that made it, and emailed to you. In Almstins Agentics the email has its own switch, with the report emails.
+        </p>
+
+        <p>
           These are warnings, not verdicts: an ordinary airdrop can look the same, and nothing is hidden, blocked or deleted. Addresses are compared with the ones you saved yourself and the ones you really sent money to, and an address you saved is never flagged. The safest habit is to copy an address from your Address Book, not from your history.
         </p>
 

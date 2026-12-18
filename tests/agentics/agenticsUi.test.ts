@@ -119,7 +119,7 @@ const pageData = (over: Partial<ReportsPageData> = {}): ReportsPageData => {
     yesterday: '2026-10-17',
     signing: { available: true },
     tins: [{ id: 'tin-1', label: 'Treasury agent', since: '2026-10-01', reports: [item(c), item(c, { id: 'rep-0', day: '2026-10-16', version: 1, partial: true, signed: false })] }],
-    delivery: { settings: { cadence: 'off', establishedAlerts: false }, recipientAvailable: true },
+    delivery: { settings: { cadence: 'off', establishedAlerts: false, lookalikeAlerts: true }, recipientAvailable: true, lookalikeChanges: [] },
     ...over,
   };
 };
@@ -207,8 +207,8 @@ describe('the Reports page', () => {
 });
 
 describe('the email settings', () => {
-  const html = (over: Partial<{ cadence: 'off' | 'daily' | 'weekly' | 'issues'; established: boolean; recipientAvailable: boolean }> = {}) =>
-    render(React.createElement(DeliverySettings, { settings: { cadence: over.cadence ?? 'off', establishedAlerts: over.established ?? false }, recipientAvailable: over.recipientAvailable ?? true }));
+  const html = (over: Partial<{ cadence: 'off' | 'daily' | 'weekly' | 'issues'; established: boolean; lookalike: boolean | null; recipientAvailable: boolean; changes: ReportsPageData['delivery']['lookalikeChanges'] }> = {}) =>
+    render(React.createElement(DeliverySettings, { settings: { cadence: over.cadence ?? 'off', establishedAlerts: over.established ?? false, lookalikeAlerts: over.lookalike === undefined ? true : over.lookalike }, recipientAvailable: over.recipientAvailable ?? true, lookalikeChanges: over.changes ?? [] }));
 
   it('shows the four choices, with the saved one selected, and says which emails are off until turned on and which always go', () => {
     const h = html({ cadence: 'weekly' });
@@ -217,17 +217,29 @@ describe('the email settings', () => {
     expect(h).toMatch(/<option value="weekly" selected="">/);
     expect((h.match(/<option /g) ?? []).length).toBe(4);
     expect(t).toContain('A check that does not come back proven or established, and an unmatched payment (an agent paying an address not on its list without asking about it first), are always emailed at once, at most one an hour for each address.');
-    expect(t).toContain('The report email and the Established email are off until you turn them on.');
+    expect(t).toContain('The report email and the Established email are off until you turn them on. The look-alike email is on until you turn it off.');
     expect(t).toContain('Emails carry counts, or the name of the answer, and nothing more. Wallet addresses, labels and amounts stay behind your sign-in.');
     expect(t).not.toContain('Emails carry counts only');
   });
 
-  it('the one switch is the Established email, shown as saved: off by default', () => {
-    expect(html()).not.toMatch(/type="checkbox" checked/);
-    expect(html({ established: true })).toMatch(/type="checkbox" checked/);
-    expect((html().match(/type="checkbox"/g) ?? []).length).toBe(1);
+  it('two switches, shown as saved: the Established email off by default, the look-alike email on', () => {
+    const checked = (h: string) => [...h.matchAll(/<input type="checkbox"( checked="")?/g)].map((m) => m[1] !== undefined);
+    expect(checked(html())).toEqual([false, true]);
+    expect(checked(html({ established: true, lookalike: false }))).toEqual([true, false]);
+    expect(textOf(html())).toContain("Email me when an address that looks like one my agents know turns up in an agent's wallet");
     expect(textOf(html())).toContain('Also email me at once when a check comes back Established: an address on the list the agent asked about before (at most one an hour for each address)');
     expect(textOf(html())).not.toMatch(/comes back flagged/);
+  });
+
+  it('a look-alike switch that could not be read is not shown as on or off to change', () => {
+    expect(html({ lookalike: null })).toMatch(/<input type="checkbox" aria-disabled="true"/);
+  });
+
+  it('lists who turned the look-alike email on or off, once somebody has', () => {
+    expect(textOf(html())).not.toContain('Changes to the look-alike email');
+    const t = textOf(html({ changes: [{ id: 'l1', batchId: 'b1', at: '2026-12-18T14:05:00.000Z', email: 'manager@shop.example', change: 'switch', itemId: null, subject: null, from: 'on', to: 'off' }] }));
+    expect(t).toContain('The email about look-alike addresses was turned off.');
+    expect(t).toMatch(/Dec 18, 2026.*UTC, by manager@shop\.example/);
   });
 
   it('warns when there is no address to send to, and says nothing otherwise', () => {
@@ -236,7 +248,7 @@ describe('the email settings', () => {
   });
 
   it('is on the Reports page, after the agents, and every class on it belongs to Agentics', () => {
-    const page = render(React.createElement(ReportsPage, { data: pageData({ delivery: { settings: { cadence: 'daily', establishedAlerts: true }, recipientAvailable: true } }) }));
+    const page = render(React.createElement(ReportsPage, { data: pageData({ delivery: { settings: { cadence: 'daily', establishedAlerts: true, lookalikeAlerts: true }, recipientAvailable: true, lookalikeChanges: [] } }) }));
     expect(page.indexOf('Treasury agent')).toBeLessThan(page.indexOf('Report email'));
     expect(page).toMatch(/<option value="daily" selected="">/);
     for (const c of classes(page)) expect(c, c).toMatch(/^ag-/);

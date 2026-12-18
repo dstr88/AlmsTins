@@ -927,6 +927,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          Quand une nouvelle imitation apparaît dans l'historique d'un portefeuille, vous recevez un e-mail. Il dit lequel de vos contacts l'adresse imite, dans quel portefeuille et quand elle est arrivée, et il dit d'abord si vous lui avez envoyé de l'argent. L'adresse n'est jamais dans l'e-mail, pour que personne ne la copie de là ; vous la voyez dans la Zone de danger. Les portefeuilles sont lus environ une fois par jour, cela peut donc prendre ce temps. Chaque imitation donne un seul e-mail, et celles qui sont déjà dans l'historique quand vous ajoutez un portefeuille n'en donnent aucun. Vous pouvez désactiver ces e-mails sur la <a href="/dashboard/alerts">page Alertes</a>. Chaque changement de ce réglage y est listé avec la connexion qui l'a fait, et vous est envoyé par e-mail. Dans Almstins Agentics, l'e-mail a son propre réglage, avec les e-mails de rapports.
+        </p>
+
+        <p>
           Ce sont des alertes, pas des verdicts : un airdrop ordinaire peut se présenter de la même façon, et rien n'est masqué, bloqué ni supprimé. La comparaison se fait avec les adresses que vous avez enregistrées vous-même et avec celles auxquelles vous avez vraiment envoyé de l'argent, et une adresse que vous avez enregistrée n'est jamais signalée. Le réflexe le plus sûr : copier une adresse depuis votre Address Book, pas depuis votre historique.
         </p>
 

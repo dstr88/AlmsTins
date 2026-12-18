@@ -15,7 +15,7 @@ const utc = (iso: string): string => `${iso.slice(0, 16).replace('T', ' ')} UTC`
 async function send(b: Batch): Promise<boolean> {
 	const email = CHANGE_EMAILS[b.area];
 	const { email: to, lang, userId } = await resolveAlertRecipient(b.tenantId);
-	if (!email || !to) return false;
+	if (!to) return false;
 	const first = b.lines[0];
 	const { subject, text } = email.render({ lines: b.lines, by: first.email, when: utc(first.at), appBase: process.env.AUTH_URL ?? 'https://almstins.com' }, lang);
 	const sent = await deliverAccountMessage({

@@ -16,9 +16,11 @@ import * as subscription from '../../src/i18n/emails/subscriptionWelcome';
 import { renderDrip } from '../../src/i18n/emails/dripTemplate';
 import * as onboarding from '../../src/i18n/emails/onboarding';
 import * as business from '../../src/i18n/emails/business';
+import * as lookalike from '@/i18n/emails/lookalikeAlert';
 import * as verifyWatch from '@/i18n/emails/verifyWatch';
 import * as walletRisk from '@/i18n/emails/walletRisk';
 import * as verifyWelcome from '../../src/i18n/emails/verifyWelcome';
+import type { LookalikeAbout } from '../../src/lib/lookalikeAlerts/rules';
 import { WATCH_PROBLEMS, WATCH_SWITCHES } from '../../src/lib/pageWatching/rules';
 import { MESSAGE_KINDS } from '../../src/lib/accountMessages';
 
@@ -39,6 +41,12 @@ const LANGS = ['en', 'es', 'fr'] as const;
 
 const hashOf = (parts: ReadonlyArray<{ subject: string; text: string }>) =>
 	createHash('sha256').update(JSON.stringify(parts.map((p) => [p.subject, p.text]))).digest('hex').slice(0, 16);
+
+const seen = (over: Partial<LookalikeAbout> = {}): LookalikeAbout => ({ contact: 'Landlord', placeId: 'p1', place: 'Main wallet', arrivedAt: '2026-12-18T14:05:00.000Z', moneySent: false, ...over });
+const LOOKALIKE_CASES: LookalikeAbout[][] = [
+	[seen()], [seen({ contact: null })], [seen({ moneySent: true })],
+	[seen(), seen({ contact: null, placeId: 'p2', place: 'Savings' }), seen({ moneySent: true }), ...Array.from({ length: 9 }, () => seen({ contact: 'Supplier' }))],
+];
 
 const renders: Record<string, () => Array<{ subject: string; text: string }>> = {
 	[liquidation.LIQUIDATION_ALERT_TEMPLATE_VERSION]: () =>
@@ -95,6 +103,12 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 			],
 			appBase: APP,
 		})),
+	[lookalike.LOOKALIKE_ALERT_TEMPLATE_VERSION]: () =>
+		LANGS.flatMap((lang) => LOOKALIKE_CASES.map((about) => lookalike.renderBookLookalikes(about, APP, lang))),
+	[lookalike.AGENT_LOOKALIKE_ALERT_TEMPLATE_VERSION]: () => LOOKALIKE_CASES.map((about) => lookalike.renderAgentLookalikes(about, APP)),
+	[lookalike.LOOKALIKE_CHANGE_TEMPLATE_VERSION]: () =>
+		LANGS.flatMap((lang) => (['book', 'agents'] as const).flatMap((scope) => ['on', 'off'].map((to) =>
+			lookalike.renderLookalikeChange(scope, { lines: [{ to }], by: to === 'on' ? null : 'owner@shop.example', when: '2026-12-18 14:05 UTC', appBase: APP }, lang)))),
 	[verifyWatch.VERIFY_WATCH_ALERT_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => [
 			...WATCH_PROBLEMS.map((problem) => verifyWatch.renderWatchAlert({ notice: { kind: 'problem', problem }, name: 'Front counter', url: 'https://shop.example/pay', appBase: APP }, lang)),
@@ -131,7 +145,7 @@ describe('account message template versions move with their wording', () => {
 		// The receivables kinds are not recorded in account_messages (their own notice log), so every kind maps to a version here.
 		expect(Object.keys(MESSAGE_KINDS).sort()).toEqual([
 			'aave_health', 'aave_liquidation', 'agent_alert', 'agent_digest', 'agentics_opening', 'agentics_welcome',
-			'campaign_drip', 'price_alert', 'promo_expiry', 'setting_change', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
+			'campaign_drip', 'lookalike_alert', 'price_alert', 'promo_expiry', 'setting_change', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
 			'verify_watch_alert',
 			'wallet_risk',
 		]);
@@ -145,6 +159,9 @@ describe('account message template versions move with their wording', () => {
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
 			'verify-alert/3': '65ae4677e6677d0d',
+			'agent-lookalike-alert/1': '7abe81dd78e15a6e',
+			'lookalike-alert/1': '3012acdec66ff9ef',
+			'lookalike-change/1': 'bfde5a364df9380e',
 			'verify-watch-alert/1': 'e60a389d3a8bd9be',
 			'verify-watch-change/1': '55830abc50c23ea4',
 			'verify-plan-notice/2': '7baf217618c4138b',

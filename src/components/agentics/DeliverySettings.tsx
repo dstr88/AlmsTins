@@ -1,6 +1,8 @@
 /**
  * Report email settings: how often to be sent a digest, and whether to be told at once when a check
- * comes back established. Both are off until the owner turns them on. A check that is neither proven
+ * comes back established; both are off until the owner turns them on. And whether to be told when a
+ * look-alike address turns up in an agent's wallet, which is on until it is turned off; who changed that
+ * one is listed below the form. A check that is neither proven
  * nor established is always emailed, so it has no switch here (src/lib/agentVault/alerts.ts). One
  * form for the account, not one per agent: there is one inbox and one digest.
  *
@@ -9,21 +11,21 @@
  * that goes through errorText, which only ever answers with the copy.
  */
 import { useState } from 'react';
-import type { ReportSettings } from '@/lib/agentVault/delivery';
+import { ChangeLog } from '@/components/settingChanges/ChangeLog';
+import { lookalikeChangeSentence } from '@/i18n/emails/lookalikeAlert';
+import type { ReportSettings, SettingsView } from '@/lib/agentVault/delivery';
 import { copy } from './copy';
 import { errorText } from './errors';
 
 const CADENCES = ['off', 'daily', 'weekly', 'issues'] as const;
 
-export interface DeliveryProps {
-  settings: ReportSettings;
-  /** Whether the account has an email address to send to. */
-  recipientAvailable: boolean;
-}
+export type DeliveryProps = SettingsView;
 
-export default function DeliverySettings({ settings, recipientAvailable }: DeliveryProps) {
+export default function DeliverySettings({ settings, recipientAvailable, lookalikeChanges }: DeliveryProps) {
   const [cadence, setCadence] = useState<ReportSettings['cadence']>(settings.cadence);
   const [established, setEstablished] = useState(settings.establishedAlerts);
+  const [lookalike, setLookalike] = useState(settings.lookalikeAlerts);
+  const [changes, setChanges] = useState(lookalikeChanges);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'bad'; text: string } | null>(null);
 
@@ -34,9 +36,10 @@ export default function DeliverySettings({ settings, recipientAvailable }: Deliv
       const res = await fetch('/api/agentics/report-settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ cadence, establishedAlerts: established }),
+        body: JSON.stringify({ cadence, establishedAlerts: established, ...(lookalike === null ? {} : { lookalikeAlerts: lookalike }) }),
       });
-      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown } | null;
+      const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: unknown; lookalikeChanges?: SettingsView['lookalikeChanges'] } | null;
+      if (Array.isArray(body?.lookalikeChanges)) setChanges(body.lookalikeChanges);
       setStatus(res.ok && body?.ok ? { kind: 'ok', text: copy.delivery.saved } : { kind: 'bad', text: errorText(body?.error) });
     } catch {
       setStatus({ kind: 'bad', text: errorText(null) });
@@ -75,6 +78,10 @@ export default function DeliverySettings({ settings, recipientAvailable }: Deliv
           <input type="checkbox" checked={established} onChange={(e) => setEstablished(e.target.checked)} />
           <span>{copy.delivery.establishedLabel}</span>
         </label>
+        <label className="ag-check">
+          <input type="checkbox" checked={lookalike ?? false} aria-disabled={lookalike === null || undefined} onChange={(e) => lookalike !== null && setLookalike(e.target.checked)} />
+          <span>{copy.delivery.lookalikeLabel}</span>
+        </label>
         <button className="ag-btn ag-btn--primary" type="submit" aria-disabled={busy || undefined}>
           {busy ? copy.delivery.saving : copy.delivery.save}
         </button>
@@ -85,6 +92,9 @@ export default function DeliverySettings({ settings, recipientAvailable }: Deliv
         ) : null}
       </form>
       <p className="ag-note">{copy.delivery.countsOnly}</p>
+      {changes.length > 0 ? (
+        <ChangeLog title={copy.delivery.changesTitle} lang="en" lines={changes.map((l) => ({ ...l, sentence: lookalikeChangeSentence(l, 'en') }))} />
+      ) : null}
     </section>
   );
 }

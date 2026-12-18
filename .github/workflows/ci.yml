@@ -122,5 +122,15 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/page_watch_test
           RUN_PG_PAGE_WATCH: '1'
 
+      # The look-alike address emails: the hourly job over a real history and a real agents' ledger, the
+      # two switches, and one email per look-alike. A database of its own for the same reason.
+      - name: Look-alike emails (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres lookalike_alerts_test
+          npx vitest run tests/pgLookalikeAlerts.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/lookalike_alerts_test
+          RUN_PG_LOOKALIKE_ALERTS: '1'
+
       - name: Build
         run: npm run build

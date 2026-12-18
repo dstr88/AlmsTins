@@ -86,6 +86,8 @@ export const MESSAGE_KINDS = {
 	verify_alert: 'verify_alert',
 	/** A problem on a watched page in Verify, or that it is right again; ref "<destination id>:<kind>". Tried again by its own job. */
 	verify_watch_alert: 'verify_watch_alert',
+	/** Look-alike addresses that turned up in a wallet's history; ref 'book' or 'agents'. Tried again hourly (src/lib/lookalikeAlerts/). */
+	lookalike_alert: 'lookalike_alert',
 	/** A setting that can quiet an alert was changed; ref the change's batch id. Tried again hourly (src/lib/settingChanges/). */
 	setting_change: 'setting_change',
 	/** Verify plan-end notice (day 0, 7 or 13 of the 14 days); ref "<day the notice started>:day<n>". */

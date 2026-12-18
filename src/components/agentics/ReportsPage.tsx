@@ -148,7 +148,7 @@ export default function ReportsPage({ data }: { data: ReportsPageData }) {
         </section>
       ))}
 
-      <DeliverySettings settings={data.delivery.settings} recipientAvailable={data.delivery.recipientAvailable} />
+      <DeliverySettings {...data.delivery} />
     </div>
   );
 }

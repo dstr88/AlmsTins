@@ -126,7 +126,7 @@ export const copy = {
 
   delivery: {
     title: 'Email',
-    lede: 'Reports are always made and kept here. Email goes to the email address on your account. A check that does not come back proven or established, and an unmatched payment (an agent paying an address not on its list without asking about it first), are always emailed at once, at most one an hour for each address. The report email and the Established email are off until you turn them on.',
+    lede: 'Reports are always made and kept here. Email goes to the email address on your account. A check that does not come back proven or established, and an unmatched payment (an agent paying an address not on its list without asking about it first), are always emailed at once, at most one an hour for each address. The report email and the Established email are off until you turn them on. The look-alike email is on until you turn it off.',
     cadenceLabel: 'Report email',
     cadence: {
       off: 'Off',
@@ -135,6 +135,8 @@ export const copy = {
       issues: 'Only when something needs a look',
     },
     establishedLabel: 'Also email me at once when a check comes back Established: an address on the list the agent asked about before (at most one an hour for each address)',
+    lookalikeLabel: 'Email me when an address that looks like one my agents know turns up in an agent\'s wallet, so a payment can\'t copy it from the history. This compares with the addresses on your agents\' lists and the ones they have paid',
+    changesTitle: 'Changes to the look-alike email',
     countsOnly: 'Emails carry counts, or the name of the answer, and nothing more. Wallet addresses, labels and amounts stay behind your sign-in. Something needs a look when an address had issues or was not confirmed.',
     save: 'Save',
     saving: 'Saving',
