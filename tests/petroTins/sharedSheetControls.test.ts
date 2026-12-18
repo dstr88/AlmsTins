@@ -93,3 +93,34 @@ describe('housingCost sheet: Delete', () => {
     expect(render(['Person A'])).not.toContain('title="Remove"');
   });
 });
+
+describe('housingCost sheet: nothing is deleted by one press', () => {
+  const read = (f: string) => readFileSync(path.resolve(__dirname, `../../src/components/petro-tins/${f}`), 'utf8');
+
+  it('nothing is outlined and nothing is asked until a delete button is pressed', () => {
+    const html = render(['Person A', 'Person B']);
+    expect(html).not.toContain('pt-going');
+    expect(html).not.toContain('Are you sure?');
+  });
+
+  it('the X says it takes the whole sheet, and Delete says it takes one person', () => {
+    const html = render(['Person A']);
+    expect(html).toContain('aria-label="Delete housingCost and everyone on it"');
+    expect(html).toContain('aria-label="Delete Person A only"');
+  });
+
+  it('both buttons only ask; the delete itself is behind the question', () => {
+    const src = read('SharedSheet.tsx');
+    expect(src).toContain("onClick={() => setAsking('sheet')}");
+    expect(src).toContain('onRemove={() => setAsking({ person: person.id })}');
+    expect(src.match(/onDelete\(tin\.id\)/g)).toHaveLength(1);
+    expect(src.match(/action: 'delete_person'/g)).toHaveLength(1);
+    expect(src.indexOf('onDelete(tin.id)')).toBeGreaterThan(src.indexOf('<DeletePrompt name={tin.name}'));
+    expect(src.indexOf("action: 'delete_person'")).toBeGreaterThan(src.indexOf('<DeletePrompt name={person.name}'));
+  });
+
+  it('the question opens on "Keep it", and the red is the loss color', () => {
+    expect(read('DeletePrompt.tsx')).toContain('keep.current?.focus(');
+    expect(read('DeletePrompt.css')).toMatch(/\.pt-going \{ outline: 3px solid var\(--loss\)/);
+  });
+});

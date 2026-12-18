@@ -205,7 +205,7 @@ export default function ExpenseGrid({
           </td>
           <td className="xg__right">
             {onRemove && (
-              <button type="button" className="xg__del" title="Delete this person and their sheet"
+              <button type="button" className="xg__del" title={`Delete ${title} only`} aria-label={`Delete ${title} only`}
                 onClick={onRemove}>Delete</button>
             )}
           </td>

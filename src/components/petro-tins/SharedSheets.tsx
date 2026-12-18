@@ -8,8 +8,8 @@ import { reloadTins } from './tinsStore';
 
 const reloadAll = async () => { await Promise.all([reloadTins(), reloadSheets()]); };
 
+/** The sheet has already asked "Are you sure?" (DeletePrompt.tsx). */
 async function deleteSheet(id: string) {
-  if (!confirm('Delete this splits tin and all its data?')) return;
   const saved = await writeToApi('/api/petro-tins/splits', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'delete_splits', splitsId: id }),
