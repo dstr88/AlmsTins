@@ -56,12 +56,16 @@ async function ensureTables() {
   await db.execute({ sql: ENSURE_ENTRIES_SQL, args: [] });
   // Safe migrations — .catch(() => {}) means they no-op if column already exists
   await db.execute({ sql: `ALTER TABLE petro_tin_entries ADD COLUMN checked    INTEGER NOT NULL DEFAULT 0`, args: [] }).catch(() => {});
-  await db.execute({ sql: `ALTER TABLE petro_tin_entries ADD COLUMN is_default INTEGER NOT NULL DEFAULT 1`, args: [] }).catch(() => {});
+  // Income does not repeat unless it is marked to, so the income already stored when this column is
+  // added is set to one-time. Both in one transaction: where the column exists, the first statement
+  // fails and the second never runs. On its own the second cleared every mark at each server start.
+  await db.batch([
+    { sql: `ALTER TABLE petro_tin_entries ADD COLUMN is_default INTEGER NOT NULL DEFAULT 1`, args: [] },
+    { sql: `UPDATE petro_tin_entries SET is_default = 0 WHERE kind = 'income'`, args: [] },
+  ], 'write').catch(() => {});
   await db.execute({ sql: `ALTER TABLE petro_tin_entries ADD COLUMN url         TEXT`, args: [] }).catch(() => {});
   await db.execute({ sql: `ALTER TABLE petro_tins        ADD COLUMN surplus_mode TEXT NOT NULL DEFAULT 'none'`, args: [] }).catch(() => {});
   await db.execute({ sql: `ALTER TABLE petro_tins        ADD COLUMN is_slush    INTEGER NOT NULL DEFAULT 0`, args: [] }).catch(() => {});
-  // Income entries added before this migration default is_default=1; fix them to 0
-  await db.execute({ sql: `UPDATE petro_tin_entries SET is_default = 0 WHERE kind = 'income' AND is_default = 1`, args: [] }).catch(() => {});
   await ensurePaidOnColumn();
   tablesEnsured = true;
 }
