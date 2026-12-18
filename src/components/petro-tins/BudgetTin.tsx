@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useRef } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
 import { writeToApi } from './saveResult';
+import { markPaid } from './markPaid';
 import './BudgetTin.css';
 import { formatDate, formatUsd } from '@/lib/format';
 
@@ -105,35 +106,14 @@ export default function BudgetTin({ tin, onEdit, onDelete, onRefresh }: Props) {
   }, []);
 
   const toggleChecked = useCallback(async (entryId: string, current: boolean) => {
-    const saved = await write('/api/petro-tins/entries', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entryId, checked: !current }),
-    });
-    if (!saved) { onRefresh(); return; }
-
-    // After toggling, check if all bills are now paid
-    const updated = curBills.map(e => e.id === entryId ? { ...e, checked: !current } : e);
-    if (updated.length > 0 && updated.every(e => e.checked)) {
+    const result = await markPaid(tin, entryId, !current, curMonth);
+    setError(result.ok ? result.warning : result.message);
+    if (result.ok && result.finished) {
       setAllPaidBanner(true);
       try { localStorage.setItem(allPaidKey, '1'); } catch { /* ignore */ }
-      // Seed next month immediately so it's ready to go
-      await write('/api/petro-tins/rollover', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tinId: tin.id }),
-      });
-      // Sweep surplus to slush if enabled
-      if (tin.surplusMode === 'slush' && surplus > 0) {
-        await write('/api/petro-tins/sweep', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tinId: tin.id }),
-        });
-      }
     }
     onRefresh();
-  }, [write, curBills, tin.id, tin.surplusMode, surplus, onRefresh]);
+  }, [tin, curMonth, allPaidKey, onRefresh]);
 
   const toggleDefault = useCallback(async (entryId: string, current: boolean) => {
     await write('/api/petro-tins/entries', {

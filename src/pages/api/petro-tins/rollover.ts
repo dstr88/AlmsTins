@@ -10,17 +10,11 @@
 import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
-import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { monthOf } from '@/lib/petro-tins/months';
+import { copyRepeatingEntries } from '@/lib/petro-tins/server/copyMonth';
 
 export const prerender = false;
-
-function nextMonthStr(): string {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + 1);
-  return d.toISOString().slice(0, 7);
-}
 
 export const POST: APIRoute = async ({ request }) => {
   const session = await requireTenantSession(request);
@@ -40,7 +34,7 @@ export const POST: APIRoute = async ({ request }) => {
   });
   if (!tinCheck.rows.length) return json({ ok: false, error: 'Tin not found' }, 404);
 
-  const nextMonth = nextMonthStr();
+  const nextMonth = monthOf(new Date(), 1);
 
   // Already seeded?
   const existing = await db.execute({
@@ -51,23 +45,6 @@ export const POST: APIRoute = async ({ request }) => {
     return json({ ok: true, seeded: 0, message: 'Already seeded' });
   }
 
-  // Copy is_default=1 entries from the current month
-  const curMonth = new Date().toISOString().slice(0, 7);
-  const templates = await db.execute({
-    sql: `SELECT kind, amount, description, url FROM petro_tin_entries
-          WHERE tin_id = ? AND tenant_id = ? AND is_default = 1 AND entry_date LIKE ?`,
-    args: [tinId, tenantId, `${curMonth}%`],
-  });
-
-  let seeded = 0;
-  for (const r of templates.rows as any[]) {
-    await db.execute({
-      sql: `INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, checked, is_default, url)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
-      args: [randomUUID(), tinId, tenantId, `${nextMonth}-01`, String(r.kind), Number(r.amount), r.description ?? null, r.url ?? null],
-    });
-    seeded++;
-  }
-
+  const seeded = await copyRepeatingEntries(tinId, tenantId, monthOf(), nextMonth);
   return json({ ok: true, seeded, nextMonth });
 };

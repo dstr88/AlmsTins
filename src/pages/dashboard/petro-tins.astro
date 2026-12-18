@@ -1,8 +1,8 @@
 ---
 import '@/styles/dialog.css';
-import '../../components/petro-tins/MonthlyCheckin.css';
 import Layout from '../../layouts/Layout.astro';
 import NetWorthHero from '../../components/dashboard/NetWorthHero.astro';
+import MonthlyCheckin from '../../components/petro-tins/MonthlyCheckin';
 import PetroTinsGrid from '../../components/petro-tins/PetroTinsGrid';
 import ReceiptRegistry from '../../components/petro-tins/ReceiptRegistry';
 import { requireTenantSession } from '@/lib/requireTenantSession';
@@ -48,17 +48,8 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
         </div>
       </div>
 
-      <!-- Monthly bills check-in panel -->
-      <div class="dt-monthly-panel" id="dt-monthly-panel" style="display:none">
-        <button class="dt-monthly-header" id="dt-monthly-toggle" aria-expanded="false">
-          <span>📋 Monthly Bills Check-In</span>
-          <span class="dt-monthly-meta" id="dt-monthly-meta"></span>
-          <span class="dt-monthly-chevron" id="dt-monthly-chevron">▸</span>
-        </button>
-        <div class="dt-monthly-body" id="dt-monthly-body" style="display:none">
-          <!-- rows rendered by JS -->
-        </div>
-      </div>
+      <!-- This month's bills, each with a box to mark it paid -->
+      <MonthlyCheckin client:load />
 
       <!-- Add Tin buttons -->
       <div class="dt-add-row">
@@ -926,8 +917,14 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
         _tins = data.tins ?? [];
       } catch { _tins = []; }
       renderAll();
-      buildMonthlyCheckin();
     }
+
+    // The check-in and the grid load the tins (tinsStore.ts) and say so here, so the banner
+    // always shows the same figures they do, after every change made in either.
+    window.addEventListener('petro-tins-loaded', e => {
+      _tins = e.detail ?? [];
+      renderAll();
+    });
 
     // ── Summaries ──────────────────────────────────────────────────────────────
     function computeSummary() {
@@ -1626,137 +1623,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       });
     }
 
-    // ── Monthly bills check-in ─────────────────────────────────────────────────
-    function buildMonthlyCheckin() {
-      const panel  = document.getElementById('dt-monthly-panel');
-      const body   = document.getElementById('dt-monthly-body');
-      const meta   = document.getElementById('dt-monthly-meta');
-      const toggle = document.getElementById('dt-monthly-toggle');
-      const chev   = document.getElementById('dt-monthly-chevron');
-      if (!panel || !body) return;
-
-      const now       = new Date();
-      const today     = now.getDate();
-      const thisMonth = now.toISOString().slice(0, 7);           // YYYY-MM
-      const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().slice(0, 7);
-
-      // Collect last month's expense entries across all budget tins
-      // Also collect last month's payment entries across all debt tins
-      const rows = [];
-      for (const tin of _tins) {
-        const isDebt   = tin.type === 'debt';
-        const isBudget = tin.type === 'budget';
-        if (!isDebt && !isBudget) continue;
-
-        const targetKind = isDebt ? 'payment' : 'expense';
-        const lastEntries = (tin.entries ?? []).filter(e =>
-          e.entryDate.startsWith(lastMonth) && e.kind === targetKind
-        );
-
-        // Deduplicate by description within this tin
-        const seen = new Map();
-        for (const e of lastEntries) {
-          const key = (e.description ?? '').toLowerCase().trim() || `__unnamed_${e.id}`;
-          if (!seen.has(key) || e.amount > seen.get(key).amount) seen.set(key, e);
-        }
-
-        for (const e of seen.values()) {
-          rows.push({ tinId: tin.id, tinName: tin.name, kind: targetKind, description: e.description ?? '', lastAmount: e.amount });
-        }
-      }
-
-      if (!rows.length) { panel.style.display = 'none'; return; }
-
-      panel.style.display = '';
-      if (meta) meta.textContent = `${rows.length} recurring item${rows.length === 1 ? '' : 's'} from last month`;
-
-      // Auto-open on the 1st of the month
-      const autoOpen = (today === 1);
-      if (autoOpen) {
-        toggle.setAttribute('aria-expanded', 'true');
-        body.style.display = 'flex';
-        chev.classList.add('open');
-      }
-
-      toggle.addEventListener('click', () => {
-        const expanded = toggle.getAttribute('aria-expanded') === 'true';
-        toggle.setAttribute('aria-expanded', String(!expanded));
-        body.style.display = expanded ? 'none' : 'flex';
-        chev.classList.toggle('open', !expanded);
-      });
-
-      // Check if any of these have already been logged this month
-      const loggedThisMonth = new Set();
-      for (const tin of _tins) {
-        for (const e of (tin.entries ?? [])) {
-          if (e.entryDate.startsWith(thisMonth)) {
-            loggedThisMonth.add(`${tin.id}::${(e.description ?? '').toLowerCase().trim()}`);
-          }
-        }
-      }
-
-      body.innerHTML = rows.length ? rows.map((row, idx) => {
-        const alreadyLogged = loggedThisMonth.has(`${row.tinId}::${row.description.toLowerCase().trim()}`);
-        return `
-          <div class="dt-monthly-row${alreadyLogged ? ' logged' : ''}" id="dt-mrow-${idx}" data-idx="${idx}" data-tin-id="${row.tinId}" data-kind="${row.kind}" data-last="${row.lastAmount}" data-desc="${escHtml(row.description)}">
-            <label class="dt-monthly-check" title="Check to use last month&#39;s amount">
-              <input type="checkbox" class="dt-mrow-chk" data-idx="${idx}" ${alreadyLogged ? '' : 'checked'} />
-              <span class="dt-monthly-desc">${escHtml(row.description || '(no description)')}</span>
-            </label>
-            <span class="dt-monthly-tin-name">${escHtml(row.tinName)}</span>
-            <input type="number" class="dt-monthly-amount-input dt-mrow-amt" data-idx="${idx}"
-              value="${row.lastAmount.toFixed(2)}" step="0.01" min="0.01"
-              ${alreadyLogged ? 'disabled' : ''} />
-            ${alreadyLogged
-              ? '<span class="dt-monthly-logged-badge">✓ Logged</span>'
-              : `<button class="dt-monthly-log-btn dt-mrow-btn" data-idx="${idx}">✓ Log</button>`}
-          </div>`;
-      }).join('') : '<div class="dt-monthly-empty">No recurring bills from last month.</div>';
-
-      // Wire up interactions
-      body.querySelectorAll('.dt-mrow-btn').forEach(btn => {
-        btn.addEventListener('click', () => logMonthlyRow(parseInt(btn.dataset.idx), rows));
-      });
-      // Enter key on amount field triggers log
-      body.querySelectorAll('.dt-mrow-amt').forEach(input => {
-        input.addEventListener('keydown', e => {
-          if (e.key === 'Enter') logMonthlyRow(parseInt(input.dataset.idx), rows);
-        });
-      });
-    }
-
-    async function logMonthlyRow(idx, rows) {
-      const row      = rows[idx];
-      const rowEl    = document.getElementById(`dt-mrow-${idx}`);
-      const amtInput = rowEl?.querySelector('.dt-mrow-amt');
-      const amount   = parseFloat(amtInput?.value ?? row.lastAmount);
-      if (!amount || amount <= 0) { amtInput?.focus(); return; }
-
-      const today = new Date().toISOString().slice(0, 10);
-      await fetch('/api/petro-tins/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tinId: row.tinId, kind: row.kind, amount, entryDate: today, description: row.description || null }),
-      });
-
-      // Mark row as logged without full reload
-      if (rowEl) {
-        rowEl.classList.add('logged');
-        const btn = rowEl.querySelector('.dt-mrow-btn');
-        if (btn) btn.outerHTML = '<span class="dt-monthly-logged-badge">✓ Logged</span>';
-        if (amtInput) amtInput.disabled = true;
-      }
-
-      // Refresh tin data silently
-      try {
-        const res = await fetch('/api/petro-tins');
-        const data = await res.json();
-        _tins = data.tins ?? [];
-        renderSummary();
-        renderAll();
-      } catch {}
-    }
-
     // ── Add tin buttons ────────────────────────────────────────────────────────
     document.querySelectorAll('.dt-add-btn').forEach(btn => {
       btn.addEventListener('click', () => openAddTin(btn.dataset.addType));
@@ -1818,9 +1684,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       window.addEventListener('pagehide', logVisit);
       window.addEventListener('beforeunload', logVisit);
     })();
-
-    // ── Boot ───────────────────────────────────────────────────────────────────
-    loadTins();
   </script>
 
   <script>
