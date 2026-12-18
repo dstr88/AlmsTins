@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { PetroTin, SplitsTin } from './types';
+import type { SplitsTin } from './types';
+import { reloadTins, useTins } from './tinsStore';
 import DebtTin from './DebtTin';
 import CreditCardChargesGrid from './CreditCardChargesGrid';
 import SharedCCGrid from './SharedCCGrid';
@@ -11,51 +12,39 @@ import './PetroTinsGrid.css';
 import { formatUsd } from '@/lib/format';
 
 export default function PetroTinsGrid() {
-  const [tins, setTins] = useState<PetroTin[]>([]);
+  const { tins, status } = useTins();
   const [splitsTins, setSplitsTins] = useState<SplitsTin[]>([]);
-  const [loading, setLoading] = useState(true);
   // The session ended while the page was open: the API answers 401, or 404 while PetroTins is
   // owner-only (the middleware hides it from anyone signed out).
-  const [signedOut, setSignedOut] = useState(false);
+  const [sheetsSignedOut, setSheetsSignedOut] = useState(false);
+  const [sheetsLoaded, setSheetsLoaded] = useState(false);
+  const loading = status === 'loading' || !sheetsLoaded;
+  const signedOut = status === 'signed-out' || sheetsSignedOut;
 
   const scrolledToHash = useRef(false);
-
-  const load = useCallback(async () => {
-    try {
-      const [res, splitsRes] = await Promise.all([
-        fetch('/api/petro-tins'),
-        fetch('/api/petro-tins/splits'),
-      ]);
-      if (res.status === 401 || res.status === 404) {
-        setSignedOut(true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        setTins(data.tins ?? []);
-      }
-      if (splitsRes.ok) {
-        const data = await splitsRes.json();
-        setSplitsTins(data.splits ?? []);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   /** Reloads only the shared sheets, skipping the larger tins read that load() waits on too.
    *  For changes that leave every tin and the budget register as they were. */
   const loadSheets = useCallback(async () => {
-    const res = await fetch('/api/petro-tins/splits');
-    if (res.status === 401 || res.status === 404) {
-      setSignedOut(true);
-      return;
-    }
-    if (res.ok) {
-      const data = await res.json();
-      setSplitsTins(data.splits ?? []);
+    try {
+      const res = await fetch('/api/petro-tins/splits');
+      if (res.status === 401 || res.status === 404) {
+        setSheetsSignedOut(true);
+        return;
+      }
+      if (res.ok) {
+        const data = await res.json();
+        setSplitsTins(data.splits ?? []);
+      }
+    } finally {
+      setSheetsLoaded(true);
     }
   }, []);
+
+  /** Reloads everything on the page: the tins every part of it shares, and the shared sheets. */
+  const load = useCallback(async () => {
+    await Promise.all([reloadTins(), loadSheets()]);
+  }, [loadSheets]);
 
   // Scroll to #splits after data loads if hash is present
   useEffect(() => {
@@ -67,14 +56,13 @@ export default function PetroTinsGrid() {
     }
   }, [loading]);
 
-  useEffect(() => { load(); }, [load]);
-
-  // Listen for tin creation/deletion from modal
+  // The tins load themselves (tinsStore), and again on 'petro-tins-changed'.
+  useEffect(() => { void loadSheets(); }, [loadSheets]);
   useEffect(() => {
-    const handleRefresh = () => { load(); };
+    const handleRefresh = () => { void loadSheets(); };
     window.addEventListener('petro-tins-changed', handleRefresh);
     return () => window.removeEventListener('petro-tins-changed', handleRefresh);
-  }, [load]);
+  }, [loadSheets]);
 
   const handleEdit   = (id: string) => { (window as any).openEditTin?.(id); };
   const handleDelete = (id: string) => { (window as any).deleteTin?.(id); };

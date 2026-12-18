@@ -77,12 +77,23 @@ export const POST: APIRoute = async ({ request }) => {
     });
   }
 
-  // Add surplus as an income entry on the slush tin
+  // One entry per register per month. Unchecking the last bill and checking it again runs this a
+  // second time: the entry is brought up to date, never added again. Entries from before this rule
+  // have a random id; when one is there for this month, the money has been moved already.
   const label = `Surplus from ${thisMonth}`;
+  const sweepId = `sweep-${tinId}-${thisMonth}`;
+  const earlier = await db.execute({
+    sql: `SELECT id FROM petro_tin_entries
+          WHERE tin_id = ? AND tenant_id = ? AND description = ? AND id NOT LIKE 'sweep-%' LIMIT 1`,
+    args: [slushTinId, tenantId, label],
+  });
+  if (earlier.rows.length) return json({ ok: true, swept: false, surplus, slushTinId });
+
   await db.execute({
     sql: `INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, checked, is_default)
-          VALUES (?, ?, ?, ?, 'income', ?, ?, 1, 0)`,
-    args: [randomUUID(), slushTinId, tenantId, `${thisMonth}-01`, surplus, label],
+          VALUES (?, ?, ?, ?, 'income', ?, ?, 1, 0)
+          ON CONFLICT (id) DO UPDATE SET amount = excluded.amount`,
+    args: [sweepId, slushTinId, tenantId, `${thisMonth}-01`, surplus, label],
   });
 
   return json({ ok: true, swept: true, surplus, slushTinId });

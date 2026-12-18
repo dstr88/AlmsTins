@@ -1,11 +1,4 @@
-/*
- * Monthly Bills Check-In (petro-tins.astro).
- *
- * Its rows are built in the browser with innerHTML, so the page's scoped <style> block
- * never reached them: Astro scopes those selectors to markup written in the page, and the
- * rows only had the browser's default look. A plain imported stylesheet is global, so these
- * rules apply to the rows as well as the panel. Every class starts with dt-monthly-.
- */
+/* Monthly Bills Check-In (MonthlyCheckin.tsx). Every class starts with dt-monthly-. */
 .dt-monthly-panel {
   background: var(--surface-card);
   border: 1px solid var(--border-bright);
@@ -52,14 +45,20 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .dt-monthly-row:last-child { border-bottom: none; }
-.dt-monthly-row.logged { opacity: 0.5; pointer-events: none; }
+/* A bill's whole line is the label of its box, so a click anywhere on it counts. Paid lines go
+   quiet but stay clickable: a bill marked by mistake can be unmarked. */
+.dt-monthly-row--bill { cursor: pointer; }
+.dt-monthly-row--bill:hover { background: var(--surface-hover); }
+.dt-monthly-row.paid .dt-monthly-desc,
+.dt-monthly-row.paid .dt-monthly-amount { color: var(--text-muted); }
 .dt-monthly-check {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-  cursor: pointer;
 }
+/* Card payments have no box; their names line up with the bills above. */
+.dt-monthly-check--card { padding-left: calc(18px + 0.6rem); }
 .dt-monthly-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 .dt-monthly-desc {
   font-size: 1.05rem;
@@ -71,7 +70,17 @@
 .dt-monthly-tin-name {
   font-size: 0.9rem;
   color: var(--text-muted);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.dt-monthly-amount {
+  font-size: 1rem;
+  color: var(--text-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 0.6rem;
 }
 .dt-monthly-amount-input {
   background: var(--surface-card-2);
@@ -98,17 +107,22 @@
   flex-shrink: 0;
 }
 .dt-monthly-log-btn:hover { background: var(--accent-glow); }
-.dt-monthly-logged-badge {
+.dt-monthly-log-btn:disabled { cursor: default; }
+.dt-monthly-paid-badge {
+  min-width: 5rem;
+  white-space: nowrap;
   font-size: 0.95rem;
   color: var(--gain);
   font-weight: 600;
   flex-shrink: 0;
 }
-.dt-monthly-empty {
-  padding: 1rem 3rem;
-  font-size: 1rem;
-  color: var(--text-muted);
-  text-align: center;
+.dt-monthly-error {
+  margin: 0;
+  padding: 0.7rem 3rem;
+  border-top: 1px solid var(--loss-border);
+  background: var(--loss-bg);
+  color: var(--text-primary);
+  font-size: 0.95rem;
 }
 
 /* Phones: 3rem a side leaves too little room, so the bill name takes its own line above
@@ -116,10 +130,12 @@
 @media (max-width: 720px) {
   .dt-monthly-header { padding: 0.8rem 1rem; }
   .dt-monthly-row {
-    grid-template-columns: 1fr 7rem auto;
+    grid-template-columns: minmax(0, 1fr) 7rem 5rem;
+    column-gap: 0.75rem;
     row-gap: 0.35rem;
     padding: 0.7rem 1rem;
   }
   .dt-monthly-check { grid-column: 1 / -1; }
-  .dt-monthly-empty { padding: 1rem; }
+  .dt-monthly-meta { white-space: nowrap; }
+  .dt-monthly-error { padding: 0.7rem 1rem; }
 }

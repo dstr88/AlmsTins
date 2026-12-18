@@ -9,6 +9,8 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getPetroSubscription } from '@/lib/petroSubscription';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { monthOf } from '@/lib/petro-tins/months';
+import { copyRepeatingEntries } from '@/lib/petro-tins/server/copyMonth';
 
 const FREE_LIMITS: Record<string, number> = { debt: 1, budget: 1, business: 0 };
 
@@ -62,22 +64,14 @@ async function ensureTables() {
   tablesEnsured = true;
 }
 
-/** Return YYYY-MM for a given offset from today (0 = this month, -1 = last month). */
-function monthStr(offset = 0): string {
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() + offset);
-  return d.toISOString().slice(0, 7);
-}
-
 /**
  * Auto-seed current month's recurring entries for a budget tin.
  * Finds the most recent prior month that has is_default=1 entries and copies them
- * with the current month's date and checked=0. Idempotent — skips if current month
- * already has entries.
+ * with the current month's date and checked=0. Idempotent: skips if current month
+ * already has entries, and copyRepeatingEntries adds each one once.
  */
 async function seedMonthIfNeeded(tinId: string, tenantId: string) {
-  const thisMonth = monthStr(0);
+  const thisMonth = monthOf();
 
   // Already have entries this month?
   const existing = await db.execute({
@@ -98,19 +92,7 @@ async function seedMonthIfNeeded(tinId: string, tenantId: string) {
   const sourceMonth = String((sourceRes.rows[0] as any).entry_date).slice(0, 7);
   if (sourceMonth === thisMonth) return; // safety: don't copy from same month
 
-  const templateEntries = await db.execute({
-    sql: `SELECT kind, amount, description FROM petro_tin_entries
-          WHERE tin_id = ? AND tenant_id = ? AND is_default = 1 AND entry_date LIKE ?`,
-    args: [tinId, tenantId, `${sourceMonth}%`],
-  });
-
-  for (const r of templateEntries.rows as any[]) {
-    await db.execute({
-      sql: `INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, checked, is_default)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)`,
-      args: [randomUUID(), tinId, tenantId, `${thisMonth}-01`, String(r.kind), Number(r.amount), r.description ?? null],
-    });
-  }
+  await copyRepeatingEntries(tinId, tenantId, sourceMonth, thisMonth);
 }
 
 export const GET: APIRoute = async ({ request }) => {
