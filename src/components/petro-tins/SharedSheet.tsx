@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { SplitsTin, PetroTinEntry } from './types';
 import ExpenseGrid, { evalFormula, type GridRow } from './ExpenseGrid';
+import DeletePrompt from './DeletePrompt';
 import { writeToApi } from './saveResult';
 import './SharedSheet.css';
 
@@ -17,6 +18,10 @@ interface Props {
   onRefreshSheets?: () => void;
   onDelete: (id: string) => void;
 }
+
+/** "Ann", "Ann and Ben", "Ann, Ben and Cal". */
+const listNames = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 /**
  * Lays ExpenseGrid out on one row: one grid per person, plus a spare.
@@ -38,6 +43,8 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
   const [hiddenRows, setHiddenRows] = useState<ReadonlySet<string>>(new Set());
   const [hiddenPeople, setHiddenPeople] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  /** The delete being asked about: the whole sheet, or one person by id. Nothing is deleted yet. */
+  const [asking, setAsking] = useState<'sheet' | { person: string } | null>(null);
 
   const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
@@ -72,6 +79,8 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
     }
     return map;
   }, [tin.people, tin.bills]);
+
+  const isAsking = (personId: string) => typeof asking === 'object' && asking?.person === personId;
 
   const month = new Date().toISOString().slice(0, 7);
 
@@ -199,31 +208,45 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
     field?.focus();
   }
 
+  const people = tin.people.filter(person => !hiddenPeople.has(person.id));
+
   return (
-    <div>
+    <div className={asking === 'sheet' ? 'pt-going' : undefined}>
       <div className="sh__head">
         <span className="sh__title">{tin.name}</span>
-        <button className="sh__x" title="Delete this tin" onClick={() => onDelete(tin.id)}>✕</button>
+        <button type="button" className="sh__x" title={`Delete ${tin.name} and everyone on it`} aria-label={`Delete ${tin.name} and everyone on it`}
+          onClick={() => setAsking('sheet')}>✕</button>
       </div>
+
+      {asking === 'sheet' && (
+        <DeletePrompt name={tin.name} onKeep={() => setAsking(null)} onDelete={() => { setAsking(null); onDelete(tin.id); }}>
+          Everything inside the red border will be deleted{people.length > 0 && `: ${listNames(people.map(p => p.name))}, with every row and deposit`}.
+          {people.length > 1 && ' To remove one person, keep it and use the Delete button beside their name.'}
+        </DeletePrompt>
+      )}
 
       {error && <p className="sh__error" role="alert">{error}</p>}
 
       <div className="sh__row" ref={rowRef}>
-        {tin.people.filter(person => !hiddenPeople.has(person.id)).map(person => {
+        {people.map(person => {
           const rows = rowsFor(person.id);
           const lookup = rows.map(r => ({ id: r.id, name: r.name, amount: r.amount }));
           return (
+            <div key={person.id} className={isAsking(person.id) ? 'sh__person pt-going' : 'sh__person'}>
+            {isAsking(person.id) && (
+              <DeletePrompt name={person.name} onKeep={() => setAsking(null)}
+                onDelete={() => { setAsking(null); void removeNow('person', person.id, { action: 'delete_person', personId: person.id }); }}>
+                Only {person.name}, inside the red border, will be deleted: every row, deposit and carried balance here.
+                The rest of {tin.name} and your register stay as they are.
+              </DeletePrompt>
+            )}
             <ExpenseGrid
-              key={person.id}
               title={person.name}
               rows={rows}
               carried={tin.carriedBalances[person.id] ?? 0}
               budgetEntries={budgetEntries}
               onRename={async next => { await api({ action: 'update_person', personId: person.id, name: next }); refreshSheets(); }}
-              onRemove={async () => {
-                if (!confirm(`Delete ${person.name}? This removes their whole sheet: every row, deposit and carried balance on it.`)) return;
-                await removeNow('person', person.id, { action: 'delete_person', personId: person.id });
-              }}
+              onRemove={() => setAsking({ person: person.id })}
               onItemName={async (billId, next) => {
                 const row = rows.find(r => r.id === billId);
                 await api({ action: 'update_bill', billId, name: next, amount: row?.amount ?? 0 });
@@ -237,6 +260,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
                 await removeNow('row', billId, { action: 'delete_bill', billId });
               }}
             />
+            </div>
           );
         })}
 
