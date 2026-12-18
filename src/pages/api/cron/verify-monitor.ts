@@ -260,9 +260,8 @@ export const GET: APIRoute = async ({ request }) => {
     console.error('[cron/verify-monitor] plan-end step failed', err);
   }
 
-  // Heartbeat: this run completed. A separate, frequently-running cron (refresh-threat-lists)
-  // alerts the owner if this heartbeat goes stale — the dead-man's-switch for a silently-stopped
-  // watchman. (Users stay safe regardless: badges fail closed to unverified via the max-stale TTL.)
+  // Heartbeat: this run completed, also when it was started by hand. Every tick of the clock checks
+  // it and emails the owner when it is overdue (src/lib/cron/overdue.ts). (Users stay safe regardless: badges fail closed to unverified via the max-stale TTL.)
   await recordCronSuccess('verify-monitor');
 
   const elapsed_ms = Date.now() - startedAt;
