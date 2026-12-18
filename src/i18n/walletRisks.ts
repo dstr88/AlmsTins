@@ -8,7 +8,10 @@
 
 import type { Lang } from '@/lib/i18n/locale';
 import { CHAINS } from '@/lib/chains';
-import type { WalletRisk } from '@/lib/walletRisks/rules';
+import { shortenAddress } from '@/lib/addressDisplay';
+import { isEvmAddress } from '@/lib/addressFormats';
+import { formatDate, formatQty } from '@/lib/format';
+import type { ChainApprovalToCancel, WalletRisk } from '@/lib/walletRisks/rules';
 
 export interface RiskText {
 	what: string;
@@ -44,6 +47,17 @@ export interface WalletRisksLocale {
 	saveFailed: string;
 	// The Addresses page
 	pill: string;
+	/** The amber pill on a wallet card: what it is, in a few words. */
+	amberPill: (r: WalletRisk) => string;
+	// The approvals to cancel, one by one (a contract's public name, never a person)
+	unnamedContract: (shortAddress: string) => string;
+	/** "can take all your USDC on Polygon" */
+	canTake: (i: ChainApprovalToCancel) => string;
+	/** "Unlimited · contract unused for 16 months · given Jul 30, 2025" (the date in UTC, the same on the server and in the browser) */
+	why: (i: ChainApprovalToCancel) => string;
+	moreToCancel: (n: number) => string;
+	/** A stored check counted them without keeping which ones. */
+	namesMissing: string;
 	// The checker
 	checkerTitle: (name: string) => string;
 	// The Vault
@@ -51,7 +65,8 @@ export interface WalletRisksLocale {
 	vaultAmount: (usd: string) => string;
 	vaultAmountUnknown: string;
 	vaultOpen: string;
-	vaultAmber: (n: number) => string;
+	/** The folded Vault line for one kind of amber warning, with the wallets' names. */
+	vaultAmber: (code: 'revoke_first' | 'key_visible', names: readonly string[]) => string;
 	// The switch on the Alerts page
 	alertHeading: string;
 	alertText: string;
@@ -62,6 +77,22 @@ export interface WalletRisksLocale {
 export const riskChainName = (chain: string): string => CHAINS[chain as keyof typeof CHAINS]?.name ?? chain;
 
 const list = (lang: Lang, items: readonly string[]): string => new Intl.ListFormat(lang, { type: 'conjunction' }).format(items);
+
+/** A token or collection the chain gave no name: its short address. */
+const tokenText = (token: string): string => (isEvmAddress(token) ? shortenAddress(token) : token);
+const qty = (amount: string): string => formatQty(amount, { maxDecimals: 6 });
+const givenOn = (i: ChainApprovalToCancel, lang: Lang): string | null => (i.givenAt ? formatDate(i.givenAt, lang, { timeZone: 'UTC' }) : null);
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+/** The reasons and the date, joined with a dot. */
+function whyParts(i: ChainApprovalToCancel, lang: Lang, w: { unlimited: string; collection: string; unused: (m: number) => string; given: (d: string) => string }): string {
+	const date = givenOn(i, lang);
+	const parts = [
+		i.all ? (i.kind === 'nft_all' ? w.collection : w.unlimited) : null,
+		i.inactiveMonths !== null ? w.unused(i.inactiveMonths) : null,
+		date ? w.given(date) : null,
+	].filter((x): x is string => !!x);
+	return cap(parts.join(' · '));
+}
 
 export const en: WalletRisksLocale = {
 	lang: 'en',
@@ -115,12 +146,32 @@ export const en: WalletRisksLocale = {
 	changeAnswer: 'Change the answer',
 	saveFailed: "Your answer couldn't be saved. Try again.",
 	pill: 'Security warning',
+	amberPill: (r) => (r.code === 'revoke_first' ? (r.count === 1 ? '1 approval to cancel' : `${r.count} approvals to cancel`) : r.code === 'key_visible' ? 'Public key visible' : 'Something to fix'),
+	unnamedContract: (a) => `Unnamed contract ${a}`,
+	canTake: (i) => {
+		const on = ` on ${riskChainName(i.chain)}`;
+		const via = i.kind === 'permit2' ? ' through Uniswap Permit2' : '';
+		const t = tokenText(i.token);
+		if (i.kind === 'nft_all') return `can take every NFT in ${t}${on}`;
+		if (i.kind === 'nft_one') return `can take NFT #${i.tokenId ?? '?'} in ${t}${on}`;
+		if (i.all) return `can take all your ${t}${via}${on}`;
+		return i.amount ? `can take up to ${qty(i.amount)} ${t}${via}${on}` : `can take some of your ${t}${via}${on}`;
+	},
+	why: (i) => whyParts(i, 'en', { unlimited: 'unlimited', collection: 'whole collection', unused: (m) => `contract unused for ${m} months`, given: (d) => `given ${d}` }),
+	moreToCancel: (n) => `and ${n} more`,
+	namesMissing: "Open this wallet's Details and press Check approvals to see which ones.",
 	checkerTitle: (name) => `This is your own wallet, ${name}`,
 	vaultTitle: 'You have coins in a wallet with a security risk',
 	vaultAmount: (usd) => `about ${usd} at the last balance read`,
 	vaultAmountUnknown: 'coins there now',
 	vaultOpen: 'Open this wallet',
-	vaultAmber: (n) => (n === 1 ? '1 wallet has something to fix when it suits you' : `${n} wallets have something to fix when it suits you`),
+	vaultAmber: (code, names) => {
+		const n = names.length;
+		const who = list('en', names);
+		return code === 'revoke_first'
+			? `${n === 1 ? '1 wallet has' : `${n} wallets have`} approvals to cancel: ${who}`
+			: `${n === 1 ? '1 wallet has' : `${n} wallets have`} coins on an address whose public key is visible: ${who}`;
+	},
 	alertHeading: 'Wallet security warnings',
 	alertText: 'One email for each serious risk Almstins finds on a wallet of yours that holds funds, such as an approval for a flagged contract. The same warning shows at the top of the Vault, with or without the email.',
 	alertLabel: 'Email me when one of my wallets gets a red warning',
@@ -179,12 +230,32 @@ export const es: WalletRisksLocale = {
 	changeAnswer: 'Cambiar la respuesta',
 	saveFailed: 'No se pudo guardar tu respuesta. Inténtalo de nuevo.',
 	pill: 'Aviso de seguridad',
+	amberPill: (r) => (r.code === 'revoke_first' ? (r.count === 1 ? '1 aprobación por cancelar' : `${r.count} aprobaciones por cancelar`) : r.code === 'key_visible' ? 'Clave pública visible' : 'Algo que corregir'),
+	unnamedContract: (a) => `Contrato sin nombre ${a}`,
+	canTake: (i) => {
+		const on = ` en ${riskChainName(i.chain)}`;
+		const via = i.kind === 'permit2' ? ' a través de Uniswap Permit2' : '';
+		const t = tokenText(i.token);
+		if (i.kind === 'nft_all') return `puede tomar todos los NFT de ${t}${on}`;
+		if (i.kind === 'nft_one') return `puede tomar el NFT #${i.tokenId ?? '?'} de ${t}${on}`;
+		if (i.all) return `puede tomar todo tu ${t}${via}${on}`;
+		return i.amount ? `puede tomar hasta ${qty(i.amount)} ${t}${via}${on}` : `puede tomar parte de tu ${t}${via}${on}`;
+	},
+	why: (i) => whyParts(i, 'es', { unlimited: 'ilimitada', collection: 'toda la colección', unused: (m) => `contrato sin uso desde hace ${m} meses`, given: (d) => `otorgada el ${d}` }),
+	moreToCancel: (n) => `y ${n} más`,
+	namesMissing: 'Abre los Detalles de esta wallet y pulsa Revisar aprobaciones para ver cuáles.',
 	checkerTitle: (name) => `Esta es tu propia wallet, ${name}`,
 	vaultTitle: 'Tienes monedas en una wallet con un riesgo de seguridad',
 	vaultAmount: (usd) => `unos ${usd} en la última lectura del saldo`,
 	vaultAmountUnknown: 'hay monedas ahí ahora',
 	vaultOpen: 'Abrir esta wallet',
-	vaultAmber: (n) => (n === 1 ? '1 wallet tiene algo que corregir cuando te convenga' : `${n} wallets tienen algo que corregir cuando te convenga`),
+	vaultAmber: (code, names) => {
+		const n = names.length;
+		const who = list('es', names);
+		return code === 'revoke_first'
+			? `${n === 1 ? '1 wallet tiene' : `${n} wallets tienen`} aprobaciones por cancelar: ${who}`
+			: `${n === 1 ? '1 wallet tiene' : `${n} wallets tienen`} monedas en una dirección con la clave pública visible: ${who}`;
+	},
 	alertHeading: 'Avisos de seguridad de tus wallets',
 	alertText: 'Un correo por cada riesgo grave que Almstins encuentre en una wallet tuya con fondos, como una aprobación para un contrato marcado. El mismo aviso aparece arriba en el Vault, con o sin el correo.',
 	alertLabel: 'Envíame un correo cuando una de mis wallets tenga un aviso rojo',
@@ -243,12 +314,32 @@ export const fr: WalletRisksLocale = {
 	changeAnswer: 'Changer la réponse',
 	saveFailed: "Votre réponse n'a pas pu être enregistrée. Réessayez.",
 	pill: 'Avertissement de sécurité',
+	amberPill: (r) => (r.code === 'revoke_first' ? (r.count === 1 ? '1 autorisation à annuler' : `${r.count} autorisations à annuler`) : r.code === 'key_visible' ? 'Clé publique visible' : 'Un point à corriger'),
+	unnamedContract: (a) => `Contrat sans nom ${a}`,
+	canTake: (i) => {
+		const on = ` sur ${riskChainName(i.chain)}`;
+		const via = i.kind === 'permit2' ? ' via Uniswap Permit2' : '';
+		const t = tokenText(i.token);
+		if (i.kind === 'nft_all') return `peut prendre tous les NFT de ${t}${on}`;
+		if (i.kind === 'nft_one') return `peut prendre le NFT #${i.tokenId ?? '?'} de ${t}${on}`;
+		if (i.all) return `peut prendre tous vos ${t}${via}${on}`;
+		return i.amount ? `peut prendre jusqu'à ${qty(i.amount)} ${t}${via}${on}` : `peut prendre une partie de vos ${t}${via}${on}`;
+	},
+	why: (i) => whyParts(i, 'fr', { unlimited: 'illimitée', collection: 'toute la collection', unused: (m) => `contrat inutilisé depuis ${m} mois`, given: (d) => `donnée le ${d}` }),
+	moreToCancel: (n) => `et ${n} de plus`,
+	namesMissing: 'Ouvrez les Détails de ce portefeuille et appuyez sur Vérifier les autorisations pour voir lesquelles.',
 	checkerTitle: (name) => `C'est votre propre portefeuille, ${name}`,
 	vaultTitle: 'Vous avez des fonds dans un portefeuille qui présente un risque de sécurité',
 	vaultAmount: (usd) => `environ ${usd} à la dernière lecture du solde`,
 	vaultAmountUnknown: "des fonds s'y trouvent en ce moment",
 	vaultOpen: 'Ouvrir ce portefeuille',
-	vaultAmber: (n) => (n === 1 ? '1 portefeuille a un point à corriger quand cela vous convient' : `${n} portefeuilles ont un point à corriger quand cela vous convient`),
+	vaultAmber: (code, names) => {
+		const n = names.length;
+		const who = list('fr', names);
+		return code === 'revoke_first'
+			? `${n === 1 ? '1 portefeuille a' : `${n} portefeuilles ont`} des autorisations à annuler : ${who}`
+			: `${n === 1 ? '1 portefeuille a' : `${n} portefeuilles ont`} des fonds sur une adresse dont la clé publique est visible : ${who}`;
+	},
 	alertHeading: 'Avertissements de sécurité sur vos portefeuilles',
 	alertText: "Un e-mail pour chaque risque grave qu'Almstins trouve sur un de vos portefeuilles qui contient des fonds, comme une autorisation donnée à un contrat signalé. Le même avertissement s'affiche en haut du Vault, avec ou sans l'e-mail.",
 	alertLabel: "M'envoyer un e-mail quand un de mes portefeuilles reçoit un avertissement rouge",

@@ -1175,7 +1175,7 @@ export const items: FaqItem[] = [
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Amber: fix this when it suits you</h2>
 
         <p>
-          Approvals listed under <strong>Revoke first</strong> whose contract nobody has flagged, and Bitcoin or Litecoin addresses whose public key is already on the chain while coins are still there. A public key shows once you have spent from an address, and from the start on addresses beginning with bc1p or ltc1p. No computer can use that today; a future quantum computer might. Amber never hides the QR code.
+          Approvals listed under <strong>Revoke first</strong> whose contract nobody has flagged, and Bitcoin or Litecoin addresses whose public key is already on the chain while coins are still there. A public key shows once you have spent from an address, and from the start on addresses beginning with bc1p or ltc1p. No computer can use that today; a future quantum computer might. Amber never hides the QR code. The amber pill on the wallet's card says which it is, such as <strong>3 approvals to cancel</strong> or <strong>Public key visible</strong>. Hold the pointer over it to see who holds each approval, or open <strong>Details</strong> for the full list: the contract's public name (or its address when it has none), what it can take and on which network, why it should be canceled first, and when it was given. The name is the contract's, never a person's.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The question about old wallets</h2>

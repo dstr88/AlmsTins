@@ -73,3 +73,44 @@
 .wrisk-switch label { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.9rem; color: var(--text-primary); cursor: pointer; }
 .wrisk-switch input { margin-top: 0.25rem; accent-color: var(--accent); }
 .wrisk-switch .wrisk-switch__failed { color: var(--loss); }
+
+/* The approvals behind an amber "Revoke first" warning, one by one (ToCancel.tsx). */
+.wrisk__cancel { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.1rem 0 0.2rem; padding: 0 0 0 1.1rem; }
+.wrisk__cancel a { color: var(--text-primary); font-weight: 700; }
+.wrisk__why { display: block; font-size: 0.86rem; color: var(--text-secondary); }
+.wrisk__more { list-style: none; margin-left: -1.1rem; font-size: 0.88rem; color: var(--text-secondary); }
+.wrisk-vault__line { display: inline; }
+.wrisk-vault__line + .wrisk-vault__line::before { content: '; '; }
+
+/* The amber pill on a wallet card, with its list on hover or keyboard focus. */
+.wrisk-pill { position: relative; display: inline-flex; flex-shrink: 0; }
+.wrisk-pill__btn { font-family: inherit; line-height: inherit; cursor: pointer; }
+.wrisk-pill__btn:hover { border-color: var(--warning); }
+.wrisk-pill__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrisk-pill__tip {
+	position: absolute;
+	top: calc(100% + 0.4rem);
+	left: 0;
+	z-index: 20;
+	display: none;
+	flex-direction: column;
+	gap: 0.35rem;
+	width: max-content;
+	max-width: min(24rem, 80vw);
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--warning-border);
+	border-radius: 8px;
+	background: var(--surface-card-2);
+	color: var(--text-primary);
+	font-size: 0.85rem;
+	font-weight: 500;
+	line-height: 1.45;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.wrisk-pill:hover .wrisk-pill__tip,
+.wrisk-pill:focus-within .wrisk-pill__tip { display: flex; }
+@media (hover: none) {
+	.wrisk-pill:hover .wrisk-pill__tip,
+	.wrisk-pill:focus-within .wrisk-pill__tip { display: none; }
+}

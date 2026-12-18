@@ -19,7 +19,7 @@ import { APPROVAL_CHAINS, type ApprovalChain } from './chains';
 import { approvalCheckerUrl, revokeCashUrl } from './approvals/links';
 import type { ApprovalsReport, StandingApproval } from './approvals/types';
 import type { ImportTxRow } from './importRows';
-import type { ApprovalFact, DelegationFact, PerChain, RiskState } from './walletRisks/rules';
+import type { ApprovalFact, ApprovalToCancel, DelegationFact, PerChain, RiskState } from './walletRisks/rules';
 
 type Stmt = { sql: string; args: (string | number | null)[] };
 
@@ -217,6 +217,20 @@ export function demoCheckedAt(now: Date = new Date()): string {
 	return d.toISOString();
 }
 
+/** The one approval to cancel on Polygon DeFi, as the warning keeps it; the same as in demoApprovalsReport. */
+const DEMO_POLYGON_APPROVAL: ApprovalToCancel = {
+	id: `polygon:token:${POLYGON_USDC}:${DEMO_ADDRESSES.oldApp}`,
+	kind: 'token',
+	token: 'USDC',
+	tokenId: null,
+	contract: DEMO_ADDRESSES.oldApp,
+	name: null,
+	all: true,
+	amount: null,
+	inactiveMonths: 16,
+	givenAt: '2025-07-30T19:21:00Z',
+};
+
 const isDemoPolygon = (address: string) => address.toLowerCase() === DEMO_WALLET_ADDRESSES.pol;
 const DEMO_EVM_WALLETS: ReadonlySet<string> = new Set([DEMO_WALLET_ADDRESSES.eth, DEMO_WALLET_ADDRESSES.pol, DEMO_WALLET_ADDRESSES.avax]);
 
@@ -243,7 +257,8 @@ export function demoRiskState(address: string, now: Date = new Date()): RiskStat
 	const approvals: PerChain<ApprovalFact> = {};
 	for (const chain of APPROVAL_CHAINS) {
 		delegations[chain] = { at, contract: null, name: null, flagged: false, checked: true };
-		approvals[chain] = { at, complete: true, flagged: [], revokeFirst: isDemoPolygon(address) && chain === 'polygon' ? 1 : 0 };
+		const sample = isDemoPolygon(address) && chain === 'polygon';
+		approvals[chain] = { at, complete: true, flagged: [], revokeFirst: sample ? 1 : 0, toCancel: sample ? [DEMO_POLYGON_APPROVAL] : [] };
 	}
 	return { delegations, delegationsAt: at, approvals, approvalsAt: at, key: null, firstUsedAt: null, browser: null, told: [] };
 }

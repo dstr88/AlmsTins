@@ -11,6 +11,7 @@ import { explorerAddressUrl, revokeCashUrl } from '@/lib/approvals/links';
 import { formatDate } from '@/lib/format';
 import type { WalletRisk, WalletRiskView } from '@/lib/walletRisks/rules';
 import { answerQuestion } from './riskEvents';
+import { ToCancelList } from './ToCancel';
 import './walletRisks.css';
 
 function RiskLinks({ risk, address, lang }: { risk: WalletRisk; address: string; lang: Lang }) {
@@ -44,6 +45,7 @@ export function RiskBoxes({ view, lang, level }: { view: WalletRiskView; lang: L
 								return (
 									<li key={r.key}>
 										<p>{what}</p>
+										{r.code === 'revoke_first' && <ToCancelList risk={r} lang={lang} />}
 										<p className="wrisk__fix">{fix}</p>
 										<RiskLinks risk={r} address={view.address} lang={lang} />
 									</li>
