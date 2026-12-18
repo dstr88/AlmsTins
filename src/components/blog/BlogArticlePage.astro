@@ -1,0 +1,73 @@
+---
+/*
+ * One blog article (/blog/<slug>): breadcrumbs, title, byline, dates, the "first published"
+ * line, tags and the body. Head: Article, BreadcrumbList and (when the article has questions)
+ * FAQPage JSON-LD, all built from the same BlogArticle the page shows.
+ *
+ * The "Last reviewed" line shows only when the review date differs from the first-published one.
+ */
+import './BlogArticlePage.css';
+import type { BlogArticle } from '@/i18n/blog/types';
+import type { BlogTool } from '@/lib/blog/tools';
+import { absolute, blogArticlePath } from '@/lib/blog/paths';
+import { blogDateLabel } from '@/lib/blog/dates';
+import { blogArticleJsonLd, blogBreadcrumbJsonLd, blogFaqPageJsonLd, ldJson } from '@/lib/blog/jsonLd';
+import { blogUi } from '@/i18n/blog/ui';
+import BlogFrame from './BlogFrame.astro';
+import BlogBreadcrumbs from './BlogBreadcrumbs.astro';
+import BlogTags from './BlogTags.astro';
+import BlogBlocks from './BlogBlocks.astro';
+
+interface Props {
+	article: BlogArticle;
+	tools: BlogTool[];
+}
+const { article: a, tools } = Astro.props;
+const faq = blogFaqPageJsonLd(a);
+const t = blogUi.article;
+---
+<BlogFrame
+	title={a.meta.title}
+	description={a.meta.description}
+	canonical={absolute(blogArticlePath(a.slug))}
+	tools={tools}
+	current={{ kind: 'article', tags: a.tags }}
+	author={a.author}
+>
+	<Fragment slot="head">
+		<script type="application/ld+json" set:html={ldJson(blogArticleJsonLd(a))} />
+		<script type="application/ld+json" set:html={ldJson(blogBreadcrumbJsonLd(a))} />
+		{faq && <script type="application/ld+json" set:html={ldJson(faq)} />}
+	</Fragment>
+
+	<article class="blog-page blog-article">
+		<header class="blog-article__head">
+			<BlogBreadcrumbs article={a} />
+			<h1>{a.h1}</h1>
+			<p class="blog-article__byline">{t.byline(a.author)}</p>
+			<p class="blog-article__dates">
+				<time datetime={a.published}>{t.published(blogDateLabel(a.published))}</time>
+				{a.reviewed !== a.published && <Fragment><span aria-hidden="true"> · </span><time datetime={a.reviewed}>{t.reviewed(blogDateLabel(a.reviewed))}</time></Fragment>}
+			</p>
+			{a.firstPublished && (
+				<p class="blog-article__first">
+					{a.firstPublished.url
+						? <a href={a.firstPublished.url} rel="noopener">{t.firstPublished(a.firstPublished.on, blogDateLabel(a.firstPublished.date))}</a>
+						: t.firstPublished(a.firstPublished.on, blogDateLabel(a.firstPublished.date))}
+				</p>
+			)}
+			<BlogTags tags={a.tags} />
+		</header>
+
+		<div class="blog-article__intro">
+			<BlogBlocks blocks={a.intro} />
+		</div>
+
+		{a.sections.map((s) => (
+			<section class="blog-article__section" id={s.id} aria-labelledby={`${s.id}-h`}>
+				<h2 id={`${s.id}-h`}>{s.h2}</h2>
+				<BlogBlocks blocks={s.blocks} />
+			</section>
+		))}
+	</article>
+</BlogFrame>

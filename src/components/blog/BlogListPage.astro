@@ -1,0 +1,35 @@
+---
+/*
+ * /blog and /blog/<tool>: the frame, a heading and the ranked list. The page passes the list
+ * already ranked for the request's date, so the 12-month split is always current.
+ */
+import type { BlogArticle } from '@/i18n/blog/types';
+import type { BlogTool } from '@/lib/blog/tools';
+import type { RankedList } from '@/lib/blog/rank';
+import { BLOG_RSS_PATH } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+import BlogFrame from './BlogFrame.astro';
+import BlogList from './BlogList.astro';
+
+interface Props {
+	title: string;
+	description: string;
+	canonical: string;
+	h1: string;
+	lede: string;
+	tools: BlogTool[];
+	current: { kind: 'all' } | { kind: 'tool'; slug: string };
+	ranked: RankedList<BlogArticle>;
+}
+const { title, description, canonical, h1, lede, tools, current, ranked } = Astro.props;
+---
+<BlogFrame title={title} description={description} canonical={canonical} tools={tools} current={current}>
+	<div class="blog-page">
+		<header>
+			<h1>{h1}</h1>
+		</header>
+		<p class="blog-page__lede">{lede}</p>
+		<BlogList ranked={ranked} />
+		<p class="blog-page__rss"><a href={BLOG_RSS_PATH}>{blogUi.rssLabel}</a></p>
+	</div>
+</BlogFrame>

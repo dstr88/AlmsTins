@@ -1,0 +1,21 @@
+---
+/* Blog > the article's first tag > the title. The matching BreadcrumbList JSON-LD is in src/lib/blog/jsonLd.ts. */
+import './BlogBreadcrumbs.css';
+import type { BlogArticle } from '@/i18n/blog/types';
+import { blogTool } from '@/lib/blog/tools';
+import { BLOG_PATH, blogToolPath } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+
+interface Props {
+	article: BlogArticle;
+}
+const { article: a } = Astro.props;
+const first = blogTool(a.tags[0]);
+---
+<nav class="blog-crumbs" aria-label={blogUi.breadcrumbLabel}>
+	<ol>
+		<li><a href={BLOG_PATH}>{blogUi.blogLabel}</a></li>
+		{first && <li><a href={blogToolPath(first.slug)}>{first.name}</a></li>}
+		<li><span aria-current="page">{a.h1}</span></li>
+	</ol>
+</nav>

@@ -6,17 +6,21 @@ import sitemap from '@astrojs/sitemap';
 import { sitemapFilter } from './src/lib/seo/sitemapFilter.mjs';
 import { canonicalUrl } from './src/lib/seo/canonical.mjs';
 import { BODY_SIZE_LIMIT_BYTES } from './src/lib/http/bodySizeLimit.mjs';
+import { blogSitemapPages } from './src/lib/blog/paths.ts';
 
 const host = process.env.HOST ?? '0.0.0.0';
 const port = process.env.PORT ? Number(process.env.PORT) : 10000;
+const site = process.env.AUTH_URL ?? 'https://almstins.com';
 
 export default defineConfig({
-	site: process.env.AUTH_URL ?? 'https://almstins.com',
+	site,
 	integrations: [
 		react(),
 		sitemap({
 			// Only include public, indexable pages (see src/lib/seo/sitemapFilter.mjs)
 			filter: sitemapFilter,
+			// The blog's tool pages and articles: one dynamic route serves them (src/pages/blog/[slug].astro).
+			customPages: blogSitemapPages(site),
 			// The address each page's canonical tag names: no trailing slash (src/lib/seo/canonical.mjs).
 			serialize: (item) => ({ ...item, url: canonicalUrl(item.url) }),
 		}),

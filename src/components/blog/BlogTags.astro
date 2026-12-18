@@ -1,0 +1,23 @@
+---
+/*
+ * An article's tool tags in their order, each a link to the tool's blog page. The first tag (the
+ * article's main subject) is highlighted, so a reader can see why the article sits where it does.
+ */
+import './BlogTags.css';
+import { blogTool } from '@/lib/blog/tools';
+import { blogToolPath } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+
+interface Props {
+	tags: readonly string[];
+}
+const tools = Astro.props.tags.flatMap((slug) => {
+	const t = blogTool(slug);
+	return t ? [t] : [];
+});
+---
+<ul class="blog-tags" aria-label={blogUi.tagsLabel}>
+	{tools.map((t, i) => (
+		<li><a class:list={['blog-tags__tag', { 'blog-tags__tag--main': i === 0 }]} href={blogToolPath(t.slug)}>{t.name}</a></li>
+	))}
+</ul>
