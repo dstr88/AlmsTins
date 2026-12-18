@@ -1,0 +1,77 @@
+/* The bills tile and the register tile, side by side, or the register below on a phone. */
+.pt-pair {
+  /* One bill is as tall as one register line; the register shows five of them. */
+  --pt-row: 62px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+@media (min-width: 900px) {
+  .pt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.pt-pair__tile {
+  container-type: inline-size;
+  background: var(--surface-card);
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.pt-pair__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding: 1rem 1.25rem 0.8rem;
+}
+.pt-pair__title { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+.pt-pair__figure {
+  margin-left: auto;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.pt-pair__error {
+  margin: 0;
+  padding: 0.7rem 1.25rem;
+  border-top: 1px solid var(--loss-border);
+  background: var(--loss-bg);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+.pt-pair__empty { margin: 0; padding: 1.25rem; font-size: 1rem; color: var(--text-secondary); }
+
+/* Text boxes in both tiles. 1rem, because a phone zooms in on anything smaller. */
+.pt-pair__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0 0.6rem;
+  background: var(--surface-card-2);
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1rem;
+  color-scheme: dark;
+}
+.pt-pair__input:focus { outline: none; border-color: var(--accent); }
+.pt-pair__input--amount { text-align: right; font-variant-numeric: tabular-nums; }
+.pt-pair__btn {
+  height: 2.5rem;
+  padding: 0 1rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  border-radius: 6px;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pt-pair__btn:hover { background: var(--accent-glow); }
+.pt-pair__btn:disabled { cursor: default; }
