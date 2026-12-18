@@ -9,7 +9,7 @@ import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
-import { isPastOrToday, paidOnDay } from '@/lib/petro-tins/months';
+import { isPastOrToday, momentOf, paidOnDay } from '@/lib/petro-tins/months';
 import { ensurePaidOnColumn } from '@/lib/petro-tins/server/paidOnColumn';
 
 export const prerender = false;
@@ -97,8 +97,8 @@ export const PATCH: APIRoute = async ({ request }) => {
   if (body.checked !== undefined) {
     await ensurePaidOnColumn();
     await db.execute({
-      sql: `UPDATE petro_tin_entries SET checked = ?, paid_on = ? WHERE id = ? AND tenant_id = ?`,
-      args: [body.checked ? 1 : 0, body.checked ? paidOnDay(body.paidOn) : null, entryId, tenantId],
+      sql: `UPDATE petro_tin_entries SET checked = ?, paid_on = ?, paid_at = ? WHERE id = ? AND tenant_id = ?`,
+      args: [body.checked ? 1 : 0, body.checked ? paidOnDay(body.paidOn) : null, body.checked ? momentOf() : null, entryId, tenantId],
     });
   }
 

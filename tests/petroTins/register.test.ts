@@ -36,8 +36,40 @@ describe('the balance', () => {
     expect(rows[1]).toMatchObject({ balance: 540, startsOver: false, leftBefore: null, removable: false });
   });
 
-  it('on one day the deposit comes first', () => {
-    expect(balances([spent('2026-12-03', 25, { createdAt: '1' }), income('2026-12-03', 200, { createdAt: '2' })])).toEqual([200, 175]);
+  it('a deposit just entered is the bottom line and the balance is its amount, after a day of checking bills', () => {
+    const before = [
+      income('2026-12-01', 3000, { createdAt: '2026-12-01 09:00:00' }),
+      bill('2026-12-18', 1000), // checked before the moment was kept
+      bill('2026-12-18', 120, { paidAt: '2026-12-18 15:00:00.000' }), bill('2026-12-18', 60, { paidAt: '2026-12-18 15:01:00.000' }),
+    ];
+    const { rows, balance } = buildRegister([...before, income(TODAY, 1500, { id: 'new', createdAt: '2026-12-18 17:30:00' })], TODAY);
+    expect(rows.at(-1)).toMatchObject({ entry: { id: 'new' }, balance: 1500, leftBefore: 1820, startsOver: true });
+    expect(balance).toBe(1500);
+  });
+
+  it('also when it carries an earlier date: the line keeps its date and stays at the bottom', () => {
+    const { rows, balance } = buildRegister([
+      bill('2026-12-17', 80, { paidAt: '2026-12-17 12:00:00.000' }), income('2026-12-15', 1500, { createdAt: '2026-12-18 17:30:00' }),
+    ], TODAY);
+    expect(rows.at(-1)).toMatchObject({ date: '2026-12-15', balance: 1500 });
+    expect(balance).toBe(1500);
+  });
+
+  it('what is checked or bought after the deposit comes out of it, on the same day too', () => {
+    expect(balances([
+      spent(TODAY, 25, { createdAt: '2026-12-18 18:00:00' }), bill(TODAY, 100, { paidAt: '2026-12-18 17:45:00.250' }),
+      income(TODAY, 1500, { createdAt: '2026-12-18 17:30:00' }),
+    ])).toEqual([1500, 1400, 1375]);
+  });
+
+  it('lines with nothing to tell them apart keep their places, however the server sends them', () => {
+    const same = ['c', 'a', 'b'].map((id) => bill(TODAY, 10, { id, createdAt: '2026-12-01 00:00:10' }));
+    const ids = (list: typeof same) => buildRegister(list, TODAY).rows.map((r) => r.entry.id);
+    expect(ids(same)).toEqual(ids([...same].reverse()));
+  });
+
+  it('income typed ahead takes its place on its own day', () => {
+    expect(balances([income('2026-12-15', 900, { createdAt: '2026-12-01 09:00:00' }), bill('2026-12-10', 40, { paidAt: '2026-12-10 09:00:00.000' })])).toEqual([-40, 900]);
   });
 
   it('runs on from one month into the next', () => {

@@ -8,6 +8,9 @@
  * - A bill counts once it is checked as paid, on the day it was checked.
  * - Income counts on its own date. Repeating income that the server copied into a new month waits
  *   until it is checked, because the copy is dated the 1st whether or not the money is there.
+ * - Lines stand in the order they were written down, like a paper checkbook: what was just entered or
+ *   checked is the last line, whatever its date. So a new deposit is the bottom line and the balance
+ *   is its amount, even on a day when bills were checked before it.
  * - Someone paying back a shared expense adds to the balance. It does not start a new one.
  */
 import type { PetroTin, PetroTinEntry } from '@/components/petro-tins/types';
@@ -46,17 +49,32 @@ function countsOn(e: PetroTinEntry, today: string): string | null {
   return e.checked ? e.paidOn ?? e.entryDate : null;
 }
 
+const inOrder = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * When an entry became a line here: the moment it was checked, or for income typed in, the moment
+ * it was typed (its own day, if it was dated ahead). A bill checked before that moment was kept has
+ * only its day, so it stands before anything entered later that day.
+ */
+function writtenDown(e: PetroTinEntry): string {
+  const typedIn = e.kind === 'income' ? !isCopiedIncome(e) : !e.isDefault && !e.paidOn;
+  if (!typedIn) return e.paidAt ?? e.paidOn ?? e.entryDate;
+  const created = e.createdAt ?? '';
+  return created > e.entryDate ? created : e.entryDate;
+}
+
 export function buildRegister(entries: PetroTinEntry[], today: string): Register {
   const counted = entries
     // A line of 0 moves no money, and a deposit of 0 would wipe the balance.
     .filter((e) => cents(e.amount) !== 0)
     .map((entry) => ({ entry, date: countsOn(entry, today), startsOver: entry.kind === 'income' && !entry.isPayback }))
     .filter((r): r is typeof r & { date: string } => r.date !== null)
-    // On the same day the deposit comes first: what was bought that day came out of it.
     .sort((a, b) =>
-      a.date.localeCompare(b.date)
-      || Number(b.startsOver) - Number(a.startsOver)
-      || (a.entry.createdAt ?? '').localeCompare(b.entry.createdAt ?? ''));
+      inOrder(writtenDown(a.entry), writtenDown(b.entry))
+      || inOrder(a.entry.createdAt ?? '', b.entry.createdAt ?? '')
+      // A month's copied bills share one moment, and the database returns ties in any order. Without
+      // this they changed places after a save, which moved the list away from its newest line.
+      || inOrder(a.entry.id, b.entry.id));
 
   let balance = 0;
   const rows = counted.map(({ entry, date, startsOver }, i): RegisterRow => {
