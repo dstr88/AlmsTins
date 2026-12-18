@@ -4,6 +4,7 @@ import Layout from '../../layouts/Layout.astro';
 import NetWorthHero from '../../components/dashboard/NetWorthHero.astro';
 import BillsAndRegister from '../../components/petro-tins/BillsAndRegister';
 import PetroTinsGrid from '../../components/petro-tins/PetroTinsGrid';
+import Deleted from '@/components/petro-tins/Deleted';
 import ReceiptRegistry from '../../components/petro-tins/ReceiptRegistry';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getPetroSubscription } from '@/lib/petroSubscription';
@@ -82,6 +83,9 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       {isOwner && (
         <ReceiptRegistry client:load isDemo={session.isDemo ?? false} />
       )}
+
+      <!-- Undo, and everything deleted but not deleted forever -->
+      <Deleted client:load />
 
     </div><!-- /dt-content -->
 
@@ -1220,7 +1224,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
             ${sampleBadge}
             <div class="dt-tin__actions">
               <button class="dt-tin__icon-btn" title="Edit" onclick="openEditTin('${tin.id}')">✏️</button>
-              <button class="dt-tin__icon-btn dt-tin__icon-btn--delete" title="Delete" onclick="deleteTin('${tin.id}')">🗑</button>
             </div>
           </div>
           ${progressHTML}
@@ -1327,7 +1330,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
             </span>
             <div class="dt-tin__actions" style="margin-left:auto">
               <button class="dt-tin__icon-btn" title="Edit" onclick="openEditTin('${tin.id}')">✏️</button>
-              <button class="dt-tin__icon-btn dt-tin__icon-btn--delete" title="Delete" onclick="deleteTin('${tin.id}')">🗑</button>
             </div>
           </div>
           <div class="dt-register">
@@ -1489,17 +1491,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
     // Expose to onclick handlers
     window.openEditTin = openEditTin;
     window.openAddTin = openAddTin;
-
-    // ── Delete tin ─────────────────────────────────────────────────────────────
-    async function deleteTin(tinId) {
-      const tin = _tins.find(t => t.id === tinId);
-      if (!tin) return;
-      if (!confirm(`Delete "${tin.name}"? This cannot be undone.`)) return;
-      await fetch(`/api/petro-tins/${tinId}`, { method: 'DELETE' });
-      await loadTins();
-      window.dispatchEvent(new Event('petro-tins-changed'));
-    }
-    window.deleteTin = deleteTin;
 
     // ── Add entry modal ────────────────────────────────────────────────────────
     function openAddEntry(tinId, tinType) {

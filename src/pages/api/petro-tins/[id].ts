@@ -1,12 +1,13 @@
 /**
  * PATCH  /api/petro-tins/:id   — update tin fields
- * DELETE /api/petro-tins/:id   — delete tin + its entries
+ * DELETE /api/petro-tins/:id   — move a tin and its entries to the Deleted list
  */
 
 import type { APIRoute } from 'astro';
 import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { json } from '@/lib/http';
+import { removeTin } from '@/lib/petro-tins/server/deleted';
 
 export const prerender = false;
 
@@ -51,15 +52,5 @@ export const DELETE: APIRoute = async ({ request, params }) => {
   const { tenantId } = session;
   const { id } = params;
 
-  // Delete entries first, then the tin
-  await db.execute({
-    sql: `DELETE FROM petro_tin_entries WHERE tin_id = ? AND tenant_id = ?`,
-    args: [id, tenantId],
-  });
-  await db.execute({
-    sql: `DELETE FROM petro_tins WHERE id = ? AND tenant_id = ?`,
-    args: [id, tenantId],
-  });
-
-  return json({ ok: true });
+  return json({ ok: true, deleted: await removeTin(tenantId, String(id ?? '')) });
 };

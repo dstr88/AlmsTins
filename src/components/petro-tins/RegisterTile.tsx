@@ -3,6 +3,8 @@ import type { PetroTin, PetroTinEntry } from './types';
 import { buildRegister, readAmount } from '@/lib/petro-tins/register';
 import { localDay, momentOf, monthOf } from '@/lib/petro-tins/months';
 import { formatDate, formatUsd } from '@/lib/format';
+import DeletePrompt from './DeletePrompt';
+import { deleteEntry } from './deletedStore';
 import { markPaid } from './markPaid';
 import { writeToApi } from './saveResult';
 import { changeEntry, reloadTins } from './tinsStore';
@@ -51,10 +53,15 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
     if (!result.ok) setError(result.message);
   }
 
+  // One that repeats is asked about first, because the months after it lose it too.
+  const [askingId, setAsking] = useState<string | null>(null);
+  const asking = tin.entries?.find((e) => e.id === askingId);
+  const going = (entry: PetroTinEntry) => (entry.id === askingId ? ' pt-going pt-going--inside' : '');
+  const pressDelete = (entry: PetroTinEntry) => { if (entry.isDefault) setAsking(entry.id); else void remove(entry); };
+
   async function remove(entry: PetroTinEntry) {
-    const stops = entry.isDefault ? ' It stops repeating, too.' : '';
-    if (!confirm(`Delete "${entry.description || NO_NAME}", ${formatUsd(entry.amount)}?${stops} This can't be undone.`)) return;
-    const saved = await writeToApi(`/api/petro-tins/entries?id=${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
+    setAsking(null);
+    const saved = await deleteEntry(entry.id);
     setError(saved.ok ? null : saved.message);
     if (saved.ok) await reloadTins();
   }
@@ -87,7 +94,7 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.entry.id} className={row.startsOver ? 'deposit' : undefined}>
+              <tr key={row.entry.id} className={`${row.startsOver ? 'deposit' : ''}${going(row.entry)}`.trim() || undefined}>
                 <td className="pt-reg5__date">{dayLabel(row.date, today)}</td>
                 <td className="pt-reg5__what">
                   {row.leftBefore !== null && <span className="pt-reg5__left">{leftLabel(row.leftBefore)}</span>}
@@ -102,7 +109,7 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
                 <td className={`pt-reg5__num pt-reg5__balance${row.balance < 0 ? ' pt-reg5__short' : ''}`}>{formatUsd(row.balance)}</td>
                 <td className="pt-reg5__del">
                   {row.removable && (
-                    <button type="button" aria-label={`Delete ${row.entry.description || NO_NAME}`} onClick={() => void remove(row.entry)}>✕</button>
+                    <button type="button" aria-label={`Delete ${row.entry.description || NO_NAME}`} onClick={() => pressDelete(row.entry)}>✕</button>
                   )}
                 </td>
               </tr>
@@ -113,14 +120,19 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
       </div>
 
       {expected.map((entry) => (
-        <div key={entry.id} className="pt-reg5__expected">
+        <div key={entry.id} className={`pt-reg5__expected${going(entry)}`}>
           <span>{entry.description || NO_NAME}, {formatUsd(entry.amount)}: not in yet</span>
           <span className="pt-reg5__expected-buttons">
             <button type="button" className="pt-pair__btn" onClick={() => void arrived(entry)}>It arrived</button>
-            <button type="button" className="pt-bills__plain" aria-label={`Delete ${entry.description || NO_NAME}`} onClick={() => void remove(entry)}>Delete</button>
+            <button type="button" className="pt-bills__plain" aria-label={`Delete ${entry.description || NO_NAME}`} onClick={() => pressDelete(entry)}>Delete</button>
           </span>
         </div>
       ))}
+      {asking && (
+        <DeletePrompt name={asking.description || 'this deposit'} onKeep={() => setAsking(null)} onDelete={() => void remove(asking)}>
+          Only {asking.description || 'this deposit'}, {formatUsd(asking.amount)}, inside the red border, will be deleted. It stops repeating, so it won't be copied into the months after this one.
+        </DeletePrompt>
+      )}
       <AddLine key={tin.id} tinId={tin.id} today={today} onError={setError} />
     </section>
   );

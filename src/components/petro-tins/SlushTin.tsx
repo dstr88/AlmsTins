@@ -1,5 +1,7 @@
 import { useState, useCallback } from 'react';
 import type { PetroTin } from './types';
+import DeletePrompt from './DeletePrompt';
+import { deleteEntry as removeEntry } from './deletedStore';
 import './SlushTin.css';
 import { formatUsd } from '@/lib/format';
 
@@ -45,21 +47,33 @@ export default function SlushTin({ tin, onDelete, onRefresh }: Props) {
     onRefresh();
   }, [amount, desc, mode, tin.id, onRefresh]);
 
+  const [asking, setAsking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const deleteEntry = useCallback(async (entryId: string) => {
-    await fetch(`/api/petro-tins/entries?id=${entryId}&tinId=${tin.id}`, { method: 'DELETE' });
+    const saved = await removeEntry(entryId);
+    setError(saved.ok ? null : saved.message);
     onRefresh();
-  }, [tin.id, onRefresh]);
+  }, [onRefresh]);
 
   return (
-    <div className="pt-slush-tin">
+    <div className={`pt-slush-tin${asking ? ' pt-going' : ''}`}>
       <div className="pt-slush-tin__header">
         <span className="pt-slush-tin__name">🪣 {tin.name}</span>
         <button
           className="pt-slush-tin__del"
           title="Delete slush fund"
-          onClick={() => onDelete(tin.id)}
+          aria-label="Delete slush fund"
+          onClick={() => setAsking(true)}
         >🗑</button>
       </div>
+
+      {asking && (
+        <DeletePrompt name={tin.name} onKeep={() => setAsking(false)} onDelete={() => { setAsking(false); onDelete(tin.id); }}>
+          Everything inside the red border will be deleted: {tin.name}, with its balance and history. Your register stays as it is.
+        </DeletePrompt>
+      )}
+      {error && <p className="pt-pair__error" role="alert">{error}</p>}
 
       {/* Balance */}
       <div className="pt-slush-tin__balance-wrap">

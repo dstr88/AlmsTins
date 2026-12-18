@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { deleteThing } from './deletedStore';
 import { reloadSheets, useSheets } from './sheetsStore';
 import { reloadTins, useTins } from './tinsStore';
 import DebtTin from './DebtTin';
@@ -23,7 +24,12 @@ export default function PetroTinsGrid() {
   }, []);
 
   const handleEdit   = (id: string) => { (window as any).openEditTin?.(id); };
-  const handleDelete = (id: string) => { (window as any).deleteTin?.(id); };
+  /** The card or slush fund has already asked "Are you sure?" (DeletePrompt.tsx). */
+  const handleDelete = async (id: string) => {
+    const saved = await deleteThing(`/api/petro-tins/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!saved.ok) alert(saved.message);
+    await load();
+  };
   const handleAddEntry = (id: string) => {
     const tin = tins.find(t => t.id === id);
     if (tin) (window as any).openAddEntry?.(id, tin.type);

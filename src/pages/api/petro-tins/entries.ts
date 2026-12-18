@@ -1,7 +1,7 @@
 /**
  * POST   /api/petro-tins/entries   — add an entry to a tin
  * PATCH  /api/petro-tins/entries   — toggle checked state on an entry, with the day it was paid
- * DELETE /api/petro-tins/entries   — delete an entry by id
+ * DELETE /api/petro-tins/entries   — move an entry to the Deleted list, by id
  */
 
 import type { APIRoute } from 'astro';
@@ -10,6 +10,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
 import { isPastOrToday, momentOf, paidOnDay } from '@/lib/petro-tins/months';
+import { removeEntry } from '@/lib/petro-tins/server/deleted';
 import { ensurePaidOnColumn } from '@/lib/petro-tins/server/paidOnColumn';
 
 export const prerender = false;
@@ -143,10 +144,5 @@ export const DELETE: APIRoute = async ({ request }) => {
   }
   if (!entryId) return json({ ok: false, error: 'entryId required' }, 400);
 
-  await db.execute({
-    sql: `DELETE FROM petro_tin_entries WHERE id = ? AND tenant_id = ?`,
-    args: [entryId, tenantId],
-  });
-
-  return json({ ok: true });
+  return json({ ok: true, deleted: await removeEntry(tenantId, entryId) });
 };

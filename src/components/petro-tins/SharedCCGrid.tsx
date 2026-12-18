@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import type { PetroTin } from './types';
+import { deleteThing } from './deletedStore';
 import './SharedCCGrid.css';
 import { formatUsd } from '@/lib/format';
 
@@ -20,10 +21,16 @@ export default function SharedCCGrid({ debtTins }: Props) {
   const [saving, setSaving]     = useState(false);
   const [form, setForm]         = useState({ tinId: '', description: '', amount: '' });
 
+  const [error, setError]       = useState<string | null>(null);
+
   useEffect(() => {
-    fetch('/api/petro-tins/shared-cc')
+    const load = () => fetch('/api/petro-tins/shared-cc')
       .then(r => r.json())
-      .then(d => { if (d.ok) setItems(d.items); });
+      .then(d => { if (d.ok) setItems(d.items); })
+      .catch(() => { /* unreachable: keep showing what is on the page */ });
+    void load();
+    window.addEventListener('petro-tins-changed', load);
+    return () => window.removeEventListener('petro-tins-changed', load);
   }, []);
 
   async function add() {
@@ -45,12 +52,13 @@ export default function SharedCCGrid({ debtTins }: Props) {
   }
 
   async function remove(id: string) {
-    await fetch('/api/petro-tins/shared-cc', {
+    const saved = await deleteThing('/api/petro-tins/shared-cc', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'delete', id }),
     });
-    setItems(prev => prev.filter(i => i.id !== id));
+    setError(saved.ok ? null : saved.message);
+    if (saved.ok) setItems(prev => prev.filter(i => i.id !== id));
   }
 
   function getWarning(item: SharedItem) {
@@ -73,6 +81,8 @@ export default function SharedCCGrid({ debtTins }: Props) {
           {adding ? 'Cancel' : '+ Add'}
         </button>
       </div>
+
+      {error && <p className="pt-pair__error" role="alert">{error}</p>}
 
       {adding && (
         <div className="scc-add-form">

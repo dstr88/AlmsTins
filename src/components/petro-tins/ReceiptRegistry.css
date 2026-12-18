@@ -184,7 +184,10 @@
 }
 
 /* Table */
-.rcpt__table-wrap { width: 100%; overflow-x: auto; }
+.rcpt__table-wrap { width: 100%; overflow-x: auto; container-type: inline-size; }
+/* The question stays in view when the table is wider than the screen. */
+.rcpt__table td.rcpt__ask { padding: 0.6rem 0; }
+.rcpt__ask .pt-sure { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; margin: 0; }
 .rcpt__table {
   width: 100%;
   border-collapse: collapse;

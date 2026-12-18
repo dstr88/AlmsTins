@@ -112,6 +112,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/transfer_doubt_test
           RUN_PG_TRANSFER_DOUBT: '1'
 
+      # Deleting in PetroTins and bringing back: every kind of thing, compared row by row. The copy is
+      # made and the rows removed in one statement of Postgres' own SQL, so only a real database runs it.
+      - name: PetroTins Deleted list (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres petro_deleted_test
+          npx vitest run tests/pgPetroDeleted.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/petro_deleted_test
+          RUN_PG_PETRO_DELETED: '1'
+
       # Page watching in Verify: the dashboard's routes, the every-minute job, what is stored and what is
       # emailed. A database of its own for the same reason. Pages, DNS and the mail are stubs.
       - name: Page watching (Postgres)
