@@ -65,6 +65,8 @@ vi.mock('@/lib/db', () => {
 import { PATCH } from '../../src/pages/api/verify/destinations/[id]';
 import { POST } from '../../src/pages/api/verify/destinations/index';
 import { DESTINATION_LABEL_MAX, cleanDestinationLabel, saveDestinationLabel } from '../../src/lib/verifyDestinationLabel';
+import { OWNER_TENANT_ID } from '../../src/lib/owner';
+import { PAGE_WATCH_OPEN, maySetWatchedPage } from '../../src/lib/pageWatch';
 import * as dash from '../../src/i18n/dashboard/verify';
 
 const ME = 't-owner';
@@ -180,7 +182,33 @@ it('a public business name stays when its label is changed or removed', async ()
 });
 
 describe('the monitor URL, on the same route', () => {
-  it('is still set and cleared, and leaves the label alone', async () => {
+  it('is refused from any other account while page watching is closed, and nothing is written', async () => {
+    expect(PAGE_WATCH_OPEN).toBe(false);
+    for (const url of ['https://shop.example/new', 'http://shop.example', ' x ']) {
+      expect(await patch('w1', { monitorUrl: url })).toMatchObject({ status: 403, body: { ok: false, error: 'not_open' } });
+    }
+    expect(row('w1')).toEqual(wallet());
+    expect(mem.writes).toEqual([]);
+  });
+
+  it('any account can still clear a page it saved', async () => {
+    for (const cleared of [null, '', '  ']) {
+      row('w1').monitor_url = WATCHED;
+      expect((await patch('w1', { monitorUrl: cleared })).status).toBe(200);
+      expect(row('w1').monitor_url).toBeNull();
+    }
+  });
+
+  it('one switch opens it to every account', () => {
+    expect(maySetWatchedPage(ME)).toBe(false);
+    expect(maySetWatchedPage(ME, true)).toBe(true);
+    expect(maySetWatchedPage(OWNER_TENANT_ID)).toBe(true);
+    expect(maySetWatchedPage(null)).toBe(false);
+  });
+
+  it('is still set and cleared by the deployment owner, and leaves the label alone', async () => {
+    mem.session = { tenantId: OWNER_TENANT_ID, isDemo: false };
+    mem.rows = [wallet({ tenant_id: OWNER_TENANT_ID })];
     row('w1').label = 'Till';
     expect((await patch('w1', { monitorUrl: 'https://shop.example/new' })).body.destination.monitorUrl).toBe('https://shop.example/new');
     for (const cleared of [null, '']) {

@@ -4,10 +4,13 @@
  *                                        `label` (the owner's own label) or `monitorUrl` (the
  *                                        published-page monitor). Null or '' clears that field;
  *                                        a field the body leaves out is never touched.
+ *                                        Setting a page to watch is open to the deployment owner
+ *                                        only, until PAGE_WATCH_OPEN (src/lib/pageWatch.ts).
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { deleteDestination, setDestinationLabel, setMonitorUrl } from '@/lib/verifyRegistry';
+import { PAGE_WATCH_CLOSED_MESSAGE, maySetWatchedPage } from '@/lib/pageWatch';
 import { reconcileVerifyPlan } from '@/lib/verifyPlanEnd';
 import { json } from '@/lib/http';
 
@@ -46,6 +49,9 @@ export const PATCH: APIRoute = async ({ request, params }) => {
   }
 
   const monitorUrl = body.monitorUrl == null ? null : String(body.monitorUrl);
+  if (monitorUrl !== null && monitorUrl.trim() !== '' && !maySetWatchedPage(session.tenantId)) {
+    return json({ ok: false, error: 'not_open', message: PAGE_WATCH_CLOSED_MESSAGE }, 403);
+  }
   const result = await setMonitorUrl(session.tenantId, id, monitorUrl);
   if (!result.ok) return json(result, result.error === 'not_found' ? 404 : 400);
   return json(result);
