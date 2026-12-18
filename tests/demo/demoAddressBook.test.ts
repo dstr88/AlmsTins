@@ -3,15 +3,20 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
 	DEMO_ADDRESSES,
+	DEMO_BITCOIN_RECEIVES,
+	DEMO_BITCOIN_SENDER,
 	DEMO_LABELS,
 	DEMO_QUARANTINE,
 	DEMO_TRANSFERS,
 	DEMO_WALLET_ADDRESSES,
 	demoAddressBookStatements,
 	demoApprovalsReport,
+	demoBitcoinCounterpartyStatements,
+	demoBitcoinRows,
 	demoRiskState,
 } from '../../src/lib/demoAddressBook';
-import { mapOnchainRow } from '../../src/lib/historyRows';
+import { mapImportRow, mapOnchainRow } from '../../src/lib/historyRows';
+import { loadAddressDirectory } from '../../src/lib/addressLabels/server/addressDirectory';
 import { transferFromHistoryRow } from '../../src/lib/poisoningFlags';
 import { buildQuarantine } from '../../src/lib/quarantine';
 import { mostDangerousFirst } from '../../src/lib/quarantineEntry';
@@ -128,6 +133,56 @@ describe('the demo wallet warnings', () => {
 	});
 });
 
+describe('the demo Bitcoin wallet', () => {
+	/** The rows as the history reads them back from import_transactions, stored as the demo start stores them. */
+	const historyRows = () => {
+		const sender = new Map(demoBitcoinCounterpartyStatements('demo', 'w-btc').map((s) => [s.args[3], s.args[0]]));
+		return demoBitcoinRows().map((r) =>
+			mapImportRow({
+				id: r.id, source: 'bitcoin', account_id: null, wallet_id: 'w-btc', timestamp_utc: r.timestampUtc,
+				description: r.description, currency: r.currency, amount: r.amount, native_currency: r.nativeCurrency,
+				native_usd: r.nativeUsd, kind: r.kind, tx_hash: r.txHash, direction: r.direction, asset_symbol: r.assetSymbol,
+				counterparty_address: sender.get(r.rowHash) ?? null,
+			}),
+		);
+	};
+	const page = {
+		wallets: [{ id: 'w-btc', address: DEMO_WALLET_ADDRESSES.btc, label: 'Bitcoin Cold Storage' }],
+		labels: [],
+		quarantine: [],
+		lang: 'en' as const,
+	};
+
+	it('is paid from a made-up address, and only receives, adding up to its balance', () => {
+		expect(DEMO_BITCOIN_SENDER).toMatch(/^bc1q[0-9a-f]{4}([0-9a-f])\1{29}[0-9a-f]{4}$/);
+		const rows = demoBitcoinRows();
+		expect(rows.every((r) => r.direction === 'in' && r.kind === 'receive')).toBe(true);
+		const updates = demoBitcoinCounterpartyStatements('demo-tenant', 'w-btc');
+		expect(updates.map((u) => u.args)).toEqual(rows.map((r) => [DEMO_BITCOIN_SENDER, 'demo-tenant', 'w-btc', r.rowHash]));
+		expect(updates.every((u) => /WHERE tenant_id = \? AND source = 'bitcoin' AND wallet_id = \? AND row_hash = \? AND counterparty_address IS NULL/.test(u.sql))).toBe(true);
+		expect(rows.reduce((n, r) => n + (r.amount ?? 0), 0)).toBeCloseTo(0.001, 10);
+		// Nothing was ever spent from it, which its sample key check says (no exposed-key warning).
+		const state = demoRiskState(DEMO_WALLET_ADDRESSES.btc, NOW)!;
+		expect(state.key).toMatchObject({ spent: false, balanceSats: 100_000 });
+		expect(rows[0].timestampUtc.slice(0, 10)).toBe(state.firstUsedAt!.slice(0, 10));
+	});
+
+	it("keys its rows on the wallet, not on an exchange account", () => {
+		for (const row of historyRows()) expect(row.ref).toEqual({ kind: 'wallet', walletId: 'w-btc', chain: 'bitcoin' });
+		expect(refOfImportRow({ source: 'bitcoin', wallet_id: 'w-btc', account_id: null }).kind).toBe('wallet');
+	});
+
+	it('is counted on the Addresses page, with the address that paid it', async () => {
+		const data = await loadAddressDirectory('demo', page, { history: Promise.resolve(historyRows()) });
+		expect(data.wallets).toEqual([expect.objectContaining({ id: 'w-btc', count: DEMO_BITCOIN_RECEIVES.length, lastAt: '2021-06-15T14:22:00.000Z' })]);
+		expect(data.accounts).toEqual([]);
+		const s = buildAddressBook({ labels: [], quarantine: [], data });
+		expect(s.wallets[0]).toMatchObject({ name: 'Bitcoin Cold Storage', count: 2 });
+		expect(s.unnamed).toEqual([expect.objectContaining({ address: DEMO_BITCOIN_SENDER, received: 2, in: ['Bitcoin Cold Storage'] })]);
+		expect(s.exchanges).toEqual([]);
+	});
+});
+
 describe('the demo start', () => {
 	const start = read('src/pages/api/demo/start.ts');
 
@@ -141,6 +196,12 @@ describe('the demo start', () => {
 		expect(refOfImportRow({ source: 'avalanche', wallet_id: 'w-avax' }).kind).toBe('account');
 		expect(read('src/pages/api/import/snowtrace-sync.ts')).toContain("source: 'avalanche_cchain'");
 		expect(start).not.toMatch(/source: 'wallet'/);
+		expect(start).toMatch(/source: 'bitcoin', batchId: 'demo-batch-btc-receives-0+', accountId: null, walletId: W_BTC, rows: demoBitcoinRows\(\)/);
+		// The sender is saved after Phase 3 stored the rows, not before.
+		const phase3 = start.indexOf("importBatches('import-transactions'");
+		const fill = start.indexOf('await fillCounterparties(demoBitcoinCounterpartyStatements(DEMO_TENANT_ID, W_BTC))');
+		expect(phase3).toBeGreaterThan(0);
+		expect(fill).toBeGreaterThan(start.indexOf('\t]);', phase3));
 	});
 
 	it('shows a Demo tag beside the brand on a phone, where the banner is hidden', () => {
