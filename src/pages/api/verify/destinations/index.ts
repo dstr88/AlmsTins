@@ -15,7 +15,7 @@ import { getVerifyPlanNotice } from '@/lib/verifyPlanEnd';
 import { verifyBillingAction, verifyIntervalsOnSale } from '@/lib/billing/server/verify';
 import { json } from '@/lib/http';
 import { getLang } from '@/lib/i18n/locale';
-import { registerRefusalText } from '@/i18n/components/addressFormat';
+import { registerRefusalText, wrongNetworkText } from '@/i18n/components/addressFormat';
 
 export const prerender = false;
 
@@ -56,10 +56,13 @@ export const POST: APIRoute = async ({ request }) => {
   });
 
   if (!result.ok) {
-    // A segwit address refused for its format: the sentence in the account's language
+    // An address refused for its format or its network: the sentence in the account's language
     // (registerDestination shows `message` as it comes).
     if (result.error === 'address_format') {
       return json({ ...result, message: registerRefusalText(result.verdict, getLang(request)) }, 400);
+    }
+    if (result.error === 'wrong_network') {
+      return json({ ...result, message: wrongNetworkText(result.networks, getLang(request)) }, 400);
     }
     const status = result.error === 'limit_reached' ? 403
       : result.error === 'claimed_elsewhere' || result.error === 'name_taken' ? 409
