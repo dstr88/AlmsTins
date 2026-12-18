@@ -26,3 +26,6 @@
 .pt-sure__delete { background: transparent; border: 1px solid var(--loss); color: var(--loss); overflow-wrap: anywhere; }
 .pt-sure__buttons button:hover { background: var(--surface-hover); }
 .pt-sure__buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Where the thing fills its tile edge to edge, the border is drawn inside it. */
+.pt-going--inside { outline-offset: -3px; }

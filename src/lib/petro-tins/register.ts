@@ -26,7 +26,7 @@ export interface RegisterRow {
   /** On a deposit that started the balance over: what was left before it. Null on the first one. */
   leftBefore: number | null;
   startsOver: boolean;
-  /** Entered by hand as a one-time line, so it can be deleted from the register. */
+  /** Can be deleted here: a one-time line, or any deposit of your own. A bill is unchecked instead. */
   removable: boolean;
 }
 
@@ -86,7 +86,7 @@ export function buildRegister(entries: PetroTinEntry[], today: string): Register
       change: change / 100,
       balance: balance / 100,
       leftBefore: startsOver && i > 0 ? before / 100 : null,
-      removable: !entry.isDefault && !entry.isPayback && !entry.id.startsWith(COPIED),
+      removable: !entry.isPayback && (entry.kind === 'income' || (!entry.isDefault && !entry.id.startsWith(COPIED))),
     };
   });
 
