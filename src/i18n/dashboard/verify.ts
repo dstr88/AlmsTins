@@ -80,10 +80,6 @@ export interface VerifyDashboardLocale {
   labelNote: string;
   labelSaveError: string;
   // Add form
-  chainAria: string;
-  addrPlaceholder: string;
-  qrPlaceholder: string;
-  labelPlaceholder: string;
   registerBtn: string;
   addingBtn: string;
   addError: string;
@@ -427,10 +423,6 @@ export const en: VerifyDashboardLocale = {
   labelRemoveHint: 'To remove the label, empty the field and save.',
   labelNote: 'A label is your own name for this destination, such as “Front counter”. It is separate from Verified, Claimed and Listed. It is not shown publicly, except a label that matches your proven domain name, which becomes your public business name. That public name stays if you later change or remove the label.',
   labelSaveError: 'Could not save the label. Try again.',
-  chainAria: 'Chain',
-  addrPlaceholder: 'Receiving address',
-  qrPlaceholder: 'Payment link or address the QR encodes',
-  labelPlaceholder: 'Label (optional)',
   registerBtn: 'Register',
   addingBtn: 'Adding…',
   addError: 'Could not add that destination.',
@@ -662,8 +654,8 @@ export const en: VerifyDashboardLocale = {
   howToHeading: 'How to register your own',
   howToWalletTitle: 'Add a wallet address',
   howToWalletSteps: [
-    'Pick the chain — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, or Tron.',
-    'Paste the receiving address your customers actually pay — the same one on your sign, invoice, or checkout — give it a label if you like (you can change it later), and Register.',
+    'Paste the receiving address your customers actually pay, the same one on your sign, invoice, or checkout. You can paste several at once, each on its own line. Verify takes Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, and Tron.',
+    'Almstins shows each address in full with the network it recognized, and asks when an address works on more than one. Give it a label if you like (you can change it later), and add it.',
     'Prove you control it: send the tiny amount we show you, from that wallet. We watch the public chain for it — we never ask you to connect a wallet or sign anything.',
     'Once we see it, the address shows as Claimed and is locked to your account: claimed once, so no one else can list it as theirs.',
     'No keys to that address (a custodial or exchange deposit address)? You can still list it on your own website, and it shows as Listed, with your domain. Until then it stays Registered here, and a check shows No record.',
@@ -671,7 +663,7 @@ export const en: VerifyDashboardLocale = {
   howToStripeTitle: 'Add a Stripe payment link',
   howToStripeSteps: [
     'In Stripe, create a Payment Link (Product catalog → Payment links) and copy its URL — it looks like https://buy.stripe.com/…',
-    'Here, under Payment QR, paste that URL and Register it. Registering a link while signed in locks it to your account the moment you save it (claimed once, no one else can list it), and customers see it as Verified once your domain is proven.',
+    'Here, paste that URL in the same box and add it. Registering a link while signed in locks it to your account the moment you save it (claimed once, no one else can list it), and customers see it as Verified once your domain is proven.',
     'You never log in to Stripe through us, and we never ask for keys. We never see your balance, payouts, customers, or payment rails — there is nothing connected to expose.',
     'Now a customer who scans that QR sees that it’s registered to your account: ✓ Verified with your verified domain once your domain is proven, or Registered with Almstins, with no name, until then. The label you type isn’t shown on the scan card. If a scammer swaps your sticker for a different link, their scan shows ⚠ Not a verified destination, a warning to hold off before paying.',
   ],
@@ -752,10 +744,6 @@ export const es: VerifyDashboardLocale = {
   labelRemoveHint: 'Para quitar la etiqueta, vacía el campo y guarda.',
   labelNote: 'Una etiqueta es el nombre que tú le das a este destino, como «Mostrador». Es aparte de Verificada, Reclamada y Publicada. No se muestra públicamente, salvo una etiqueta que coincida con el nombre de tu dominio comprobado, que se convierte en tu nombre de negocio público. Ese nombre público se mantiene si después cambias o quitas la etiqueta.',
   labelSaveError: 'No se pudo guardar la etiqueta. Inténtalo de nuevo.',
-  chainAria: 'Cadena',
-  addrPlaceholder: 'Dirección de cobro',
-  qrPlaceholder: 'Enlace de pago o dirección que codifica el QR',
-  labelPlaceholder: 'Etiqueta (opcional)',
   registerBtn: 'Registrar',
   addingBtn: 'Añadiendo…',
   addError: 'No se pudo añadir ese destino.',
@@ -987,8 +975,8 @@ export const es: VerifyDashboardLocale = {
   howToHeading: 'Cómo registrar los tuyos',
   howToWalletTitle: 'Agregar una dirección de billetera',
   howToWalletSteps: [
-    'Elige la cadena — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin o Tron.',
-    'Pega la dirección de cobro que tus clientes realmente pagan — la misma de tu letrero, factura o checkout — ponle una etiqueta si quieres (puedes cambiarla después) y Regístrala.',
+    'Pega la dirección de cobro que tus clientes realmente pagan, la misma de tu letrero, factura o checkout. Puedes pegar varias a la vez, cada una en su propia línea. Verify acepta Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin y Tron.',
+    'Almstins muestra cada dirección completa con la red que reconoció, y pregunta cuando una dirección sirve en más de una. Ponle una etiqueta si quieres (puedes cambiarla después) y agrégala.',
     'Demuestra que la controlas: envía el pequeño monto que te mostramos, desde esa billetera. Observamos la cadena pública — nunca te pedimos conectar una billetera ni firmar nada.',
     'En cuanto lo vemos, la dirección aparece como «Reclamada» y queda bloqueada a tu cuenta: reclamada una sola vez, así nadie más puede listarla como suya.',
     '¿No tienes las llaves de esa dirección (es de custodia o de un exchange)? Igual puedes publicarla en tu propio sitio web, y aparece como Publicada, con tu dominio. Hasta entonces sigue aquí como Registrada, y una comprobación muestra «Sin registro».',
@@ -996,7 +984,7 @@ export const es: VerifyDashboardLocale = {
   howToStripeTitle: 'Agregar un enlace de pago de Stripe',
   howToStripeSteps: [
     'En Stripe, crea un Payment Link (Catálogo de productos → Payment links) y copia su URL — se ve como https://buy.stripe.com/…',
-    'Aquí, en QR de pago, pega esa URL y Regístrala. Al registrar un enlace con tu sesión iniciada, queda vinculado a tu cuenta en el momento en que lo guardas (reclamado una sola vez, nadie más puede listarlo), y tus clientes lo ven como Verificado cuando tu dominio quede demostrado.',
+    'Aquí, pega esa URL en el mismo cuadro y agrégala. Al registrar un enlace con tu sesión iniciada, queda vinculado a tu cuenta en el momento en que lo guardas (reclamado una sola vez, nadie más puede listarlo), y tus clientes lo ven como Verificado cuando tu dominio quede demostrado.',
     'Nunca inicias sesión en Stripe a través de nosotros y nunca te pedimos claves. Nunca vemos tu saldo, tus pagos, tus clientes ni tus medios de cobro — no hay nada conectado que exponer.',
     'Ahora, un cliente que escanea ese QR ve que está registrado en tu cuenta: ✓ Verificado con tu dominio verificado cuando tu dominio quede demostrado, o Registrado en Almstins, sin nombre, hasta entonces. La etiqueta que escribes no se muestra en la tarjeta del escaneo. Si un estafador sustituye tu calcomanía por otro enlace, su escaneo muestra ⚠ Destino no verificado, una advertencia para esperar antes de pagar.',
   ],
@@ -1077,10 +1065,6 @@ export const fr: VerifyDashboardLocale = {
   labelRemoveHint: 'Pour supprimer le libellé, videz le champ et enregistrez.',
   labelNote: 'Un libellé est le nom que vous donnez vous-même à cette destination, par exemple « Comptoir ». Il est distinct de Vérifiée, Revendiquée et Publiée. Il n’est pas affiché publiquement, sauf un libellé qui correspond au nom de votre domaine prouvé, qui devient votre nom d’entreprise public. Ce nom public reste si vous modifiez ou supprimez ensuite le libellé.',
   labelSaveError: 'Impossible d’enregistrer le libellé. Réessayez.',
-  chainAria: 'Chaîne',
-  addrPlaceholder: 'Adresse de réception',
-  qrPlaceholder: 'Lien de paiement ou adresse encodée par le QR',
-  labelPlaceholder: 'Libellé (facultatif)',
   registerBtn: 'Enregistrer',
   addingBtn: 'Ajout…',
   addError: 'Impossible d’ajouter cette destination.',
@@ -1312,8 +1296,8 @@ export const fr: VerifyDashboardLocale = {
   howToHeading: 'Comment enregistrer les vôtres',
   howToWalletTitle: 'Ajouter une adresse de portefeuille',
   howToWalletSteps: [
-    'Choisissez la chaîne — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin ou Tron.',
-    'Collez l’adresse de réception que vos clients paient réellement — la même que sur votre panneau, facture ou page de paiement — donnez-lui un libellé si vous le souhaitez (vous pourrez le modifier plus tard), puis Enregistrez-la.',
+    'Collez l’adresse de réception que vos clients paient réellement, la même que sur votre panneau, facture ou page de paiement. Vous pouvez en coller plusieurs à la fois, chacune sur sa ligne. Verify accepte Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin et Tron.',
+    'Almstins montre chaque adresse en entier avec le réseau reconnu, et vous le demande quand une adresse fonctionne sur plusieurs. Donnez-lui un libellé si vous le souhaitez (vous pourrez le modifier plus tard), puis ajoutez-la.',
     'Prouvez que vous la contrôlez : envoyez le petit montant que nous indiquons, depuis ce portefeuille. Nous observons la chaîne publique — nous ne vous demandons jamais de connecter un portefeuille ni de signer quoi que ce soit.',
     'Dès que nous le voyons, l’adresse apparaît comme « Revendiquée » et est verrouillée à votre compte : revendiquée une seule fois, donc personne d’autre ne peut la lister comme sienne.',
     'Pas les clés de cette adresse (une adresse de dépôt en garde ou d’un exchange) ? Vous pouvez quand même la publier sur votre propre site web : elle s’affiche alors comme Publiée, avec votre domaine. D’ici là, elle reste ici comme Enregistrée, et une vérification affiche « Aucun enregistrement ».',
@@ -1321,7 +1305,7 @@ export const fr: VerifyDashboardLocale = {
   howToStripeTitle: 'Ajouter un lien de paiement Stripe',
   howToStripeSteps: [
     'Dans Stripe, créez un Payment Link (Catalogue de produits → Payment links) et copiez son URL — elle ressemble à https://buy.stripe.com/…',
-    'Ici, sous QR de paiement, collez cette URL et Enregistrez-la. Enregistrer un lien en étant connecté le rattache à votre compte dès que vous l’enregistrez (revendiqué une seule fois, personne d’autre ne peut le lister), et vos clients le voient comme Vérifié une fois votre domaine prouvé.',
+    'Ici, collez cette URL dans le même cadre et ajoutez-la. Enregistrer un lien en étant connecté le rattache à votre compte dès que vous l’enregistrez (revendiqué une seule fois, personne d’autre ne peut le lister), et vos clients le voient comme Vérifié une fois votre domaine prouvé.',
     'Vous ne vous connectez jamais à Stripe via nous et nous ne demandons jamais de clés. Nous ne voyons jamais votre solde, vos versements, vos clients ni vos canaux de paiement — il n’y a rien de connecté à exposer.',
     'Désormais, un client qui scanne ce QR voit qu’il est enregistré sur votre compte : ✓ Vérifié avec votre domaine vérifié une fois votre domaine prouvé, ou Enregistré sur Almstins, sans nom, d’ici là. Le libellé que vous saisissez n’apparaît pas sur la carte du scan. Si un fraudeur remplace votre autocollant par un autre lien, son scan affiche ⚠ Destination non vérifiée, un avertissement pour attendre avant de payer.',
   ],

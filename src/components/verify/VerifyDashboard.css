@@ -256,16 +256,12 @@
 .vd-prove > .vd-prove__input { display: block; width: 100%; box-sizing: border-box; }
 
 .vd-add { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-.vd-add__rail, .vd-add__value, .vd-add__label {
-  font-family: inherit; font-size: 0.85rem; padding: 0.5rem 0.65rem;
-  background: var(--surface-card-2); border: 1px solid var(--border-bright);
-  border-radius: 8px; color: var(--text-primary); outline: none;
+.vd-add__value {
+  flex: 1 1 220px; min-width: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.85rem; padding: 0.5rem 0.65rem;
+  background: var(--surface-card-2); border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-primary); outline: none;
 }
-.vd-add__value { flex: 1 1 220px; min-width: 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; }
-.vd-add__label { flex: 0 1 150px; min-width: 0; }
-.vd-add__rail { flex: 0 0 auto; }
-.vd-add__rail:focus, .vd-add__value:focus, .vd-add__label:focus { border-color: var(--accent); }
-.vd-add__value::placeholder, .vd-add__label::placeholder { color: var(--text-muted); }
+.vd-add__value:focus { border-color: var(--accent); }
+.vd-add__value::placeholder { color: var(--text-muted); }
 .vd-add__btn {
   font-family: inherit; font-size: 0.85rem; font-weight: 700; padding: 0.5rem 1.1rem;
   background: var(--accent); color: var(--surface-bg); border: none; border-radius: 8px;

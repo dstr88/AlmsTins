@@ -10,7 +10,7 @@ import type { VerifyDashboardLocale } from '../../i18n/dashboard/verify';
 import { screenSignValue } from '../../lib/verifySignScreen';
 import PoweredByGoPlus from '../PoweredByGoPlus';
 import './VerifyDashboard.css';
-import { VERIFY_ADDRESS_RAILS, VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
+import { VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
@@ -21,10 +21,9 @@ import { ConflictList } from './ConflictList';
 import type { EntityConflictView } from './conflictWords';
 import type { Lang } from '@/lib/i18n/locale';
 import { isVerifyFirstRun, proveGuideFor } from '@/lib/verifyFirstRun';
-import { DESTINATION_LABEL_MAX } from '@/lib/verifyDestinationLabel';
-import { registerDestination } from '@/lib/verifyRegister';
 import { takeCarriedDestination } from '@/lib/carriedDestination';
 import { VerifyFirstRun } from './FirstRunCard';
+import { PaymentAddressForm } from './PaymentAddressForm';
 import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
@@ -76,7 +75,6 @@ interface KeepProps {
   onKeep: (ids: string[]) => void;
 }
 
-const ADDRESS_RAILS: readonly string[] = VERIFY_ADDRESS_RAILS;
 /** The Free plan's caps, the fallback until the destinations API answers with the account's own
  *  (verifyEntitlements.ts; null is no limit). The write enforces them; this only words them. */
 const LIMITS: PlanLimits = { address: 2, qr: 1, total: null };
@@ -324,6 +322,12 @@ export function VerifyDashboardView({
 
       {!loading && destinations.length > 0 && !isDemo && <AlertEmailRow t={t} />}
       {!loading && destinations.length > 0 && <VerifySign t={t} />}
+
+      {/* One form for both kinds. Not in the demo: registering is a real-account action. */}
+      {!isDemo && (
+        <PaymentAddressForm t={t} limitText={limitText} onChange={onChange}
+          full={planFull || (atKindLimit(limits.address, addresses.length) && atKindLimit(limits.qr, qrs.length))} />
+      )}
 
       <DestSection title={t.addressesTitle} kind="address" limit={limits.address}
         full={planFull} limitText={limitText('address')} upgradeHref={upgradeHref} keep={keepProps}
@@ -647,6 +651,9 @@ function EntityCard({ e, t, onChange, approved }: {
   );
 }
 
+/** True when a plan's cap on one kind is reached; a null cap never is. */
+const atKindLimit = (limit: number | null, held: number): boolean => limit !== null && held >= limit;
+
 function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, keep = null, items, loading, onChange, t, isDemo, proveRequest = null }: {
   title: string; kind: 'address' | 'qr'; limit: number | null; full: boolean; limitText: string;
   /** Verify's Billing & Plan page when a larger plan can be bought; null on the largest plan. */
@@ -656,9 +663,9 @@ function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, 
   items: Destination[]; loading: boolean; onChange: () => void; t: VerifyDashboardLocale; isDemo?: boolean;
   proveRequest?: ProveRequest | null;
 }) {
-  // A null limit is a plan with no cap on this kind: the count stands alone, and the add form
-  // closes only when the plan's total over both kinds is reached (`full`).
-  const atLimit = full || (limit !== null && items.length >= limit);
+  // A null limit is a plan with no cap on this kind: the count stands alone, and the section is
+  // full only when the plan's total over both kinds is reached (`full`).
+  const atLimit = full || atKindLimit(limit, items.length);
   return (
     <section className="vd-sec">
       <div className="vd-sec__head">
@@ -696,10 +703,9 @@ function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, 
         {loading && items.length === 0 && <p className="vd-sec__empty">{t.loading}</p>}
       </div>
       {kind === 'address' && items.length > 0 && <VerifyLabelKey lang={t.lang} owner />}
-      {/* Live add-form is hidden in the demo — registering is a real-account action. */}
-      {!isDemo && (atLimit
-        ? <p className="vd-sec__limit">{limitText}{upgradeHref && <> <a className="vd-sec__upgrade" href={upgradeHref}>{t.upgradeLink}</a></>}</p>
-        : <AddForm kind={kind} limitText={limitText} onChange={onChange} t={t} />)}
+      {!isDemo && atLimit && (
+        <p className="vd-sec__limit">{limitText}{upgradeHref && <> <a className="vd-sec__upgrade" href={upgradeHref}>{t.upgradeLink}</a></>}</p>
+      )}
     </section>
   );
 }
@@ -1403,45 +1409,6 @@ function ProvePanel({ d, t, onProven, mode = 'prove', requested = null }: {
         </>
       )}
     </div>
-  );
-}
-
-function AddForm({ kind, limitText, onChange, t }: { kind: 'address' | 'qr'; limitText: string; onChange: () => void; t: VerifyDashboardLocale }) {
-  const [rail, setRail] = useState(kind === 'qr' ? 'url' : 'ethereum');
-  const [value, setValue] = useState('');
-  const [label, setLabel] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  // The one registration call and its refusals (src/lib/verifyRegister.ts), shared with the first-run card.
-  async function submit() {
-    if (!value.trim()) return;
-    setBusy(true); setErr(null);
-    const res = await registerDestination({ kind, rail, value: value.trim(), label: label.trim() || null }, t, limitText);
-    if (res.ok) { setValue(''); setLabel(''); onChange(); }
-    else setErr(res.text);
-    setBusy(false);
-  }
-
-  return (
-    <form className="vd-add" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      {kind === 'address' && (
-        <select className="vd-add__rail" value={rail} onChange={e => setRail(e.target.value)} aria-label={t.chainAria}>
-          {ADDRESS_RAILS.map(r => <option key={r} value={r}>{railLabel(r, t)}</option>)}
-        </select>
-      )}
-      <input className="vd-add__value" value={value} onChange={e => setValue(e.target.value)}
-        placeholder={kind === 'qr' ? t.qrPlaceholder : t.addrPlaceholder}
-        spellCheck={false} autoComplete="off" />
-      <input className="vd-add__label" value={label} onChange={e => setLabel(e.target.value)}
-        placeholder={t.labelPlaceholder} maxLength={DESTINATION_LABEL_MAX} />
-      <button className="vd-add__btn" type="submit" disabled={busy || !value.trim()}>
-        {busy ? t.addingBtn : t.registerBtn}
-      </button>
-      {err && <span className="vd-add__err">{err}</span>}
-      {/* A bc1…/ltc1… typo or broken address, said while pasting; the server refuses it too. */}
-      {kind === 'address' && <AddressFormatWarning address={value} lang={t.lang} compact />}
-    </form>
   );
 }
 

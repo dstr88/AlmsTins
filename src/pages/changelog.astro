@@ -31,6 +31,7 @@ const t = getChangelog(lang);
           <time class="entry-date">December 18, 2026</time>
           <div class="entry-body">
             <p>Almstins Verify now refuses an address that doesn't belong on the network you chose, and says what is wrong. Until now it checked Tron addresses and Bitcoin and Litecoin addresses starting with bc1 or ltc1, and saved almost anything else: a Tron address filed as Ethereum, or a 0x address with a character missing. An entry like that could never pass the satoshi test, but it used one of your plan's places and looked set up. Most typing mistakes are caught too, because most addresses carry a built-in check. A Solana address doesn't, and neither does a 0x address written all in small letters, so compare those with your wallet. Addresses you already registered are unchanged.</p>
+            <p>The Verify dashboard has one form for adding addresses and payment links. Paste one, or several on separate lines, with or without names, quotes or commas around them. Almstins shows every address in full with the network it recognized, and asks only when an address works on more than one. It never changes an address: a line it can't read stays in the box with the reason, and the others still go through.</p>
           </div>
         </article>
 
