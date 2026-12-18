@@ -23,7 +23,9 @@ import type { HistoryRow } from './historyRows';
 import { nativeSymbol } from './chains';
 import {
 	findLookalike,
+	findPaidLookalike,
 	isTrustedSource,
+	paidAddresses,
 	poisoningFindings,
 	sameAddressKey,
 	type AddressBookEntry,
@@ -38,7 +40,7 @@ export interface PoisonFlag {
 	 * verdict wins over the automatic signals and is drawn with ☠.
 	 */
 	signal: PoisonSignal | 'quarantined';
-	/** The label of the saved address it imitates (signals B and C). */
+	/** The label of the saved address it imitates (signals B and C). Null with either signal: it imitates an address the user sent money to. */
 	imitates: string | null;
 }
 
@@ -67,6 +69,7 @@ export function transferFromHistoryRow(row: HistoryRow): PoisonTransfer | null {
 		valueUnknown: !!native && row.asset.toUpperCase() === native.toUpperCase(),
 		at: row.sortKey || null,
 		wallet: row.ref?.kind === 'wallet' ? row.ref.walletId : null,
+		...(row.doubt === 'fake' ? { spam: true } : row.doubt === 'undecided' ? { undecided: true } : {}),
 	};
 }
 
@@ -110,7 +113,9 @@ export function flagsFor(
 		const key = sameAddressKey(t.counterparty);
 		return !!key && wanted.has(key);
 	});
-	const findings = poisoningFindings(relevant, book, { notDustSenders });
+	// Paid addresses come from every transfer: the one imitated is usually not on this screen.
+	const paid = paidAddresses(transfers);
+	const findings = poisoningFindings(relevant, book, { notDustSenders, paid });
 	const trusted = new Set(
 		book.filter((e) => isTrustedSource(e.source)).map((e) => sameAddressKey(e.address)).filter((k): k is string => !!k),
 	);
@@ -129,7 +134,7 @@ export function flagsFor(
 		// was read, or history too large to read) can still be a look-alike.
 		if (trusted.has(key)) continue;
 		const imitates = findLookalike(key, book);
-		if (imitates) out.set(key, { signal: 'lookalike', imitates: imitates.label });
+		if (imitates || findPaidLookalike(key, paid)) out.set(key, { signal: 'lookalike', imitates: imitates?.label ?? null });
 	}
 	return out;
 }
@@ -161,6 +166,19 @@ export async function loadPoisoningFlags(
 	} catch (err) {
 		console.error('[poisoningFlags]', err instanceof Error ? err.message : 'failed');
 		return new Map();
+	}
+}
+
+/**
+ * The address the account sent money to that `address` looks like, or null. Never throws: when the
+ * history cannot be read, the save it guards goes on as it would without this check.
+ */
+export async function paidLookalike(tenantId: string, address: string): Promise<string | null> {
+	try {
+		return findPaidLookalike(address, paidAddresses((await accountTransfers(tenantId)) ?? []));
+	} catch (err) {
+		console.error('[poisoningFlags] paid', err instanceof Error ? err.name : 'failed');
+		return null;
 	}
 }
 

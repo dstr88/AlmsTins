@@ -11,8 +11,8 @@ export interface QuarantineEntry {
 	address: string;
 	/** Why the rules flagged it; null when it is here only because the user quarantined it. */
 	signal: PoisonSignal | null;
-	/** The saved entry it looks like (signals B and C). */
-	imitates: { address: string; label: string } | null;
+	/** The address it looks like (signals B and C): a saved entry, or, with no label, one the user sent money to. */
+	imitates: { address: string; label: string | null } | null;
 	/** The user quarantined it themselves (shown with ☠). */
 	byUser: boolean;
 	/** When it first appeared in the history (ISO), or when the user quarantined it. */

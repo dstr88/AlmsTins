@@ -19,7 +19,7 @@ import { differingPositions } from '@/lib/addressPoisoning';
 import { mostDangerousFirst, type QuarantineEntry } from '@/lib/quarantineEntry';
 import { CopiedLine, DiffLine } from './LookalikePrompt';
 import { emitQuarantine, emitReleased } from './quarantineEvents';
-import { metaOf, reasonOf } from './quarantineText';
+import { copiedCaption, metaOf, reasonOf } from './quarantineText';
 import './poisonWarning.css';
 import './quarantine.css';
 
@@ -41,7 +41,7 @@ function ReleasePrompt({
 	const keepRef = useRef<HTMLButtonElement>(null);
 	useEffect(() => keepRef.current?.focus(), []);
 	const marks = entry.imitates ? differingPositions(entry.address, entry.imitates.address) : null;
-	const text = entry.imitates ? t.confirmLookalike(entry.imitates.label) : entry.byUser ? t.confirmByUser : t.confirmDustOnly;
+	const text = entry.imitates ? t.confirmLookalike(entry.imitates.label ?? t.sentTo) : entry.byUser ? t.confirmByUser : t.confirmDustOnly;
 	const tone = entry.byUser ? ' poison-warning--skull' : entry.signal === 'dust-only' ? '' : ' poison-warning--red';
 
 	return (
@@ -55,7 +55,7 @@ function ReleasePrompt({
 				<div className="addr-diff">
 					<span className="addr-diff__caption">{t.thisAddress}</span>
 					<DiffLine value={entry.address} marks={marks} />
-					<span className="addr-diff__caption">{t.savedAs(entry.imitates.label)}</span>
+					<span className="addr-diff__caption">{entry.imitates.label === null ? t.sentToCaption : t.savedAs(entry.imitates.label)}</span>
 					<DiffLine value={entry.imitates.address} marks={marks} />
 				</div>
 			)}
@@ -133,7 +133,7 @@ export function QuarantineList({
 				return (
 					<li key={e.address} className={`q-row${tone}`}>
 						{e.imitates
-							? <CopiedLine value={e.address} original={e.imitates.address} caption={t.copiedFrom(e.imitates.label)} />
+							? <CopiedLine value={e.address} original={e.imitates.address} caption={copiedCaption(t, e.imitates)} />
 							: <code className="q-row__address">{e.address}</code>}
 						<span className="q-row__reason">{e.byUser ? '☠ ' : '⚠ '}{reasonOf(t, e)}</span>
 						{e.saved && (

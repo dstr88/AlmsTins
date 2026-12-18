@@ -68,6 +68,9 @@ export function factOf(row: HistoryRow): HistoryFact | null {
 	// A token transfer of zero is how look-alike addresses are planted in a history: anyone can
 	// write one, in the user's name. It is never counted as the user's own use of an address.
 	if (amount === 0 && wallet && !isNative) return null;
+	// The same trick with a made-up token and a real-looking amount, or a send nothing shows the
+	// user made (src/lib/transferDoubt.ts).
+	if (row.direction === 'out' && row.doubt) return null;
 	return {
 		walletId: row.ref.kind === 'wallet' ? row.ref.walletId : null,
 		accountKey: row.ref.kind === 'account' ? cexWalletKey(row.ref.source, row.ref.accountId) : null,

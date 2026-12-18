@@ -87,6 +87,7 @@ export function StageCard({ card }: { card: Card }) {
           <p className="ag-feed__line">{usdLine(tx)}</p>
           <p className="ag-feed__line ag-mono">{row.label ? `${row.label} · ${short}` : short}</p>
           {row.unmatched ? <p className="ag-feed__line">{copy.ledger.unmatched}</p> : null}
+          {row.doubt ? <p className="ag-feed__line">{copy.ledger.doubt[row.doubt]}</p> : null}
           <p className="ag-feed__line ag-mono">
             {copy.ledger.hash(shortenAddress(tx.hash))}
             {href ? (

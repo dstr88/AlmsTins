@@ -36,6 +36,7 @@
  * Read-only. It lists transfers; it never signs, sends or holds anything.
  */
 import type { VaultChain } from './addresses';
+import { transferDoubt } from '../transferDoubt';
 import { counterpartyOf, isUnmatched, registryOf, type CounterpartyStatus } from './counterparty';
 import { insertTransactionEvent, listChecksForLink, transactionEventExists, transactionEventId } from './events';
 import { defaultExplorer, type ExplorerDeps } from './explorer';
@@ -232,6 +233,22 @@ async function scanAction(
   return { action: q.action, rows: kept, complete: false, reachedSec: cutSec - 1, reason: ended };
 }
 
+/**
+ * Whether the wallet sent a transfer's transaction, from the listing of the transactions it sent or
+ * received. Null when that listing can't say: the chain has none here (Base reads only token
+ * transfers), or the read stopped before the transfer.
+ */
+function sentTransactions(address: string, scans: readonly ActionScan[]): (t: Transfer) => boolean | null {
+  const scan = scans.find((s) => s.action === 'txlist');
+  if (!scan) return () => null;
+  const me = address.toLowerCase();
+  const hashes = new Set(scan.rows.filter((r) => String(r.from ?? '').toLowerCase() === me).map((r) => String(r.hash ?? '').toLowerCase()));
+  return (t) => {
+    if (hashes.has(t.hash)) return true;
+    return scan.complete || (scan.reachedSec !== null && t.atSec <= scan.reachedSec) ? false : null;
+  };
+}
+
 interface WalletContext {
   tenantId: string;
   tin: Tin;
@@ -299,6 +316,7 @@ async function watchWallet(ctx: WalletContext): Promise<WalletReport> {
   if (unreadable > 0) console.warn('[agent-vault] explorer rows could not be read', { chain: wallet.chain, rows: unreadable });
   transfers.sort((a, b) => a.atSec - b.atSec || (a.hash < b.hash ? -1 : a.hash > b.hash ? 1 : a.leg < b.leg ? -1 : a.leg > b.leg ? 1 : 0));
 
+  const sent = sentTransactions(wallet.address, scans);
   for (const t of transfers) {
     // The wallet's history begins at its registration; the explorer's block range is coarser than that.
     if (t.atSec * 1000 < ctx.startMs && t.atSec * 1000 < storedMs(wallet.createdAt)) continue;
@@ -328,7 +346,10 @@ async function watchWallet(ctx: WalletContext): Promise<WalletReport> {
       limit: LINK_LOOKUP_LIMIT,
     });
     const link = linkTransactionToCheck(atMs, checks);
-    const unmatched = isUnmatched({ direction: t.direction, counterparty, linked: link.linked });
+    // A made-up token can write "500 USDC, from this wallet" into its history. It is recorded as listed,
+    // marked, and never counted or emailed as a payment the agent made.
+    const doubt = transferDoubt({ chain: t.chain, symbol: t.asset, contract: t.assetContract, direction: t.direction, signed: sent(t) });
+    const unmatched = isUnmatched({ direction: t.direction, counterparty, linked: link.linked, doubt });
     if (counterparty === 'unregistered') report.unregistered += 1;
     if (unmatched) report.unmatched += 1;
 
@@ -356,6 +377,7 @@ async function watchWallet(ctx: WalletContext): Promise<WalletReport> {
         // The other side as the registry stood at writing (./counterparty.ts), and the unmatched mark.
         counterparty,
         unmatched,
+        ...(doubt ? { doubt } : {}),
         // Whether the other side is a contract, as far as the listing could say (./transfers.ts).
         contract: t.contract,
         destinationId: destination ? destination.id : null,

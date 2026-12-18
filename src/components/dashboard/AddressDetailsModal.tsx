@@ -27,7 +27,7 @@ import type { DirectoryEntry } from '@/lib/addressLabels/directory';
 import { getAddressBook } from '@/i18n/components/addressBook';
 import { getQuarantine } from '@/i18n/components/quarantine';
 import { CopiedLine } from '@/components/poisoning/LookalikePrompt';
-import { reasonOf } from '@/components/poisoning/quarantineText';
+import { copiedCaption, reasonOf } from '@/components/poisoning/quarantineText';
 import { EntryActions, type EntryHandlers } from './addressBook/EntryActions';
 import { entryName } from './addressBook/EntryCard';
 import { networkName } from './addressBook/categoryOptions';
@@ -490,7 +490,7 @@ function NoSendSection({ entry }: { entry: DirectoryEntry }) {
 			{q && (
 				<div className="ab-window__notice ab-window__notice--red" role="alert">
 					<p className="ab-window__notice-title">{q.byUser ? '☠ ' : '⚠ '}{reasonOf(getQuarantine(lang), q)}</p>
-					{q.imitates && <CopiedLine value={entry.address} original={q.imitates.address} caption={getQuarantine(lang).copiedFrom(q.imitates.label)} />}
+					{q.imitates && <CopiedLine value={entry.address} original={q.imitates.address} caption={copiedCaption(getQuarantine(lang), q.imitates)} />}
 				</div>
 			)}
 			<p style={mutedText}>{t.dangerNoQr}</p>

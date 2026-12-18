@@ -11,7 +11,7 @@ import { getAddressBook } from '@/i18n/components/addressBook';
 import { getDoNotSend } from '@/i18n/components/doNotSend';
 import { getQuarantine } from '@/i18n/components/quarantine';
 import { CopiedLine } from '@/components/poisoning/LookalikePrompt';
-import { metaOf, reasonOf } from '@/components/poisoning/quarantineText';
+import { copiedCaption, metaOf, reasonOf } from '@/components/poisoning/quarantineText';
 import type { DirectoryEntry } from '@/lib/addressLabels/directory';
 import { EntryFacts, entryName, type OpenEntry } from './EntryCard';
 
@@ -29,7 +29,7 @@ function DangerRow({ entry, onOpen }: { entry: DirectoryEntry; onOpen: OpenEntry
 				{(entry.label?.do_not_send || q?.saved?.doNotSend) && <span className="dns-pill">⛔ {dT.pill}</span>}
 			</div>
 			{q?.imitates ? (
-				<CopiedLine value={entry.address} original={q.imitates.address} caption={qT.copiedFrom(q.imitates.label)} />
+				<CopiedLine value={entry.address} original={q.imitates.address} caption={copiedCaption(qT, q.imitates)} />
 			) : (
 				<code className="ab-danger__address">{entry.address}</code>
 			)}

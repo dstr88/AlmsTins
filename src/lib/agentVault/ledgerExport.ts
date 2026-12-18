@@ -61,7 +61,7 @@ import { LEAF_SCHEMA_VERSION, orderLeaves, serializeLeaf, toFixedTrimmed, type C
 import { buildMerkleRoot, hashLeaf, toHex } from '@/lib/recordProof/merkle';
 import { canonicalManifestBytes, getPublishedKeys, getSigningKey, signManifestWithKey, verifyManifestSignature } from '@/lib/recordProof/signing';
 import { verifyBundle, type VerifyOutcome } from '@/lib/recordProof/verify';
-import { counterpartyOf, isLinkReason, isUnmatched } from './counterparty';
+import { counterpartyOf, doubtOf, isLinkReason, isUnmatched } from './counterparty';
 import { countEventsInRange, readEventsInRange, type LedgerEvent } from './events';
 import { pendingPriceOf } from './pricePending';
 import { fail, idOf, type Failure } from './errors';
@@ -277,7 +277,7 @@ export function leafOf(e: LedgerEvent): LedgerLeaf | null {
       usd: toFixedTrimmed(e.tx.usd, USD_PLACES),
       block_number: e.tx.blockNumber,
       counterparty,
-      unmatched: isUnmatched({ direction: e.tx.direction, counterparty, linked: !isLinkReason(reason) }),
+      unmatched: isUnmatched({ direction: e.tx.direction, counterparty, linked: !isLinkReason(reason), doubt: doubtOf(e.detail) }),
       contract: typeof contract === 'boolean' ? contract : null,
       ...(e.tx.usd === null && pendingPriceOf(e.detail) ? { price_pending: true as const } : {}),
     };

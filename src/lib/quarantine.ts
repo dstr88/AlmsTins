@@ -72,7 +72,7 @@ export function buildQuarantine(
 		out.set(key, {
 			address: key,
 			signal: f.signal,
-			imitates: f.imitates ? { address: f.imitates.address, label: f.imitates.label } : null,
+			imitates: f.imitates ? { address: f.imitates.address, label: f.imitates.label } : f.imitatesPaid ? { address: f.imitatesPaid, label: null } : null,
 			byUser: false,
 			firstAt: f.firstAt,
 			transfers: f.transfers,
