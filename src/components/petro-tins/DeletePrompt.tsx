@@ -4,7 +4,8 @@ import './DeletePrompt.css';
 /**
  * "Are you sure?", asked inside the thing that will disappear while that has a red border around it
  * (the `pt-going` class), so what goes and what stays can be seen before anything is deleted.
- * It opens on "Keep it", and Escape keeps it too.
+ * It opens on "Keep it", and Escape keeps it too. Part of the page, not a window over it, so the
+ * rest of the page can still be read and used.
  */
 export default function DeletePrompt({ name, children, onDelete, onKeep }: {
   name: string;
@@ -24,7 +25,7 @@ export default function DeletePrompt({ name, children, onDelete, onKeep }: {
   }, []);
 
   return (
-    <div className="pt-sure" ref={box} role="alertdialog" aria-labelledby={`${id}-q`} aria-describedby={`${id}-what`}
+    <div className="pt-sure" ref={box} role="group" aria-labelledby={`${id}-q`} aria-describedby={`${id}-what`}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onKeep(); } }}>
       <p className="pt-sure__q" id={`${id}-q`}>Are you sure?</p>
       <p className="pt-sure__what" id={`${id}-what`}>{children} This can't be undone.</p>
