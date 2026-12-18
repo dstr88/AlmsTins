@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
 import { readAmount } from '@/lib/petro-tins/register';
 import { writeToApi } from './saveResult';
+import { deleteEntry } from './deletedStore';
 import { reloadTins } from './tinsStore';
 import DeletePrompt from './DeletePrompt';
 
@@ -52,7 +53,7 @@ export function BillEditor({ entry, onClose, onError }: { entry: PetroTinEntry; 
   async function remove() {
     setAsking(false);
     setBusy(true);
-    await finish(await writeToApi(`${URL_ENTRIES}?id=${encodeURIComponent(entry.id)}`, { method: 'DELETE' }));
+    await finish(await deleteEntry(entry.id));
   }
 
   return (

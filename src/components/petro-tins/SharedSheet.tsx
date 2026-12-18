@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SplitsTin, PetroTinEntry } from './types';
 import ExpenseGrid, { evalFormula, type GridRow } from './ExpenseGrid';
 import DeletePrompt from './DeletePrompt';
-import { writeToApi } from './saveResult';
+import { deleteThing } from './deletedStore';
 import './SharedSheet.css';
 
 interface Props {
@@ -46,6 +46,16 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
   /** The delete being asked about: the whole sheet, or one person by id. Nothing is deleted yet. */
   const [asking, setAsking] = useState<'sheet' | { person: string } | null>(null);
 
+  // Once the server has caught up, forget what was hidden, so a row brought back shows again.
+  useEffect(() => {
+    const still = (ids: { id: string }[]) => (hidden: ReadonlySet<string>) => {
+      const next = [...hidden].filter(id => ids.some(x => x.id === id));
+      return next.length === hidden.size ? hidden : new Set(next);
+    };
+    setHiddenRows(still(tin.bills));
+    setHiddenPeople(still(tin.people));
+  }, [tin.bills, tin.people]);
+
   const toggle = (set: ReadonlySet<string>, id: string, on: boolean) => {
     const next = new Set(set);
     if (on) next.add(id); else next.delete(id);
@@ -56,7 +66,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
     const hide = kind === 'row' ? setHiddenRows : setHiddenPeople;
     hide(s => toggle(s, id, true));
     setError(null);
-    const r = await writeToApi('/api/petro-tins/splits', {
+    const r = await deleteThing('/api/petro-tins/splits', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
@@ -255,10 +265,7 @@ export default function SharedSheet({ tin, budgetEntries, onRefresh, onRefreshSh
               onAmount={(billId, raw) => saveAmount(person.id, billId, raw, lookup)}
               onDeposit={(billId, amount) => setDeposit(person.id, billId, amount)}
               onAddRow={(name, raw, deposit) => addRow(person.id, name, raw, lookup, deposit)}
-              onRemoveRow={async (billId, name) => {
-                if (!confirm(`Remove "${name}"?`)) return;
-                await removeNow('row', billId, { action: 'delete_bill', billId });
-              }}
+              onRemoveRow={billId => removeNow('row', billId, { action: 'delete_bill', billId })}
             />
             </div>
           );

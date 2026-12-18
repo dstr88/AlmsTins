@@ -9,6 +9,7 @@ import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { removePerson, removeSheet, removeSheetRow } from '@/lib/petro-tins/server/deleted';
 
 export const prerender = false;
 
@@ -240,17 +241,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (action === 'delete_splits') {
     const { splitsId } = body;
     if (!(await ownsSplits(tenantId, splitsId))) return notFound();
-    // cascade
-    await db.execute({ sql: `DELETE FROM petro_splits_payments WHERE splits_id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    await db.execute({ sql: `DELETE FROM petro_splits_carried WHERE splits_id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    const billsRes = await db.execute({ sql: `SELECT id FROM petro_splits_bills WHERE splits_id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    for (const b of billsRes.rows as any[]) {
-      await db.execute({ sql: `DELETE FROM petro_splits_assignments WHERE bill_id = ? AND tenant_id = ?`, args: [String(b.id), tenantId] });
-    }
-    await db.execute({ sql: `DELETE FROM petro_splits_bills WHERE splits_id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    await db.execute({ sql: `DELETE FROM petro_splits_people WHERE splits_id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    await db.execute({ sql: `DELETE FROM petro_splits WHERE id = ? AND tenant_id = ?`, args: [splitsId, tenantId] });
-    return json({ ok: true });
+    return json({ ok: true, deleted: await removeSheet(tenantId, String(splitsId)) });
   }
 
   // ── Add person ─────────────────────────────────────────────────────────────
@@ -270,16 +261,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   // ── Delete person ──────────────────────────────────────────────────────────
   if (action === 'delete_person') {
-    const { personId } = body;
-    // One transaction on one connection: all of it goes or none of it does, and it costs one
-    // trip to the pool instead of four in a row.
-    await db.batch([
-      { sql: `DELETE FROM petro_splits_assignments WHERE person_id = ? AND tenant_id = ?`, args: [personId, tenantId] },
-      { sql: `DELETE FROM petro_splits_payments WHERE person_id = ? AND tenant_id = ?`, args: [personId, tenantId] },
-      { sql: `DELETE FROM petro_splits_carried WHERE person_id = ? AND tenant_id = ?`, args: [personId, tenantId] },
-      { sql: `DELETE FROM petro_splits_people WHERE id = ? AND tenant_id = ?`, args: [personId, tenantId] },
-    ], 'write');
-    return json({ ok: true });
+    return json({ ok: true, deleted: await removePerson(tenantId, String(body.personId ?? '')) });
   }
 
   // ── Add bill ───────────────────────────────────────────────────────────────
@@ -319,14 +301,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   // ── Delete bill ────────────────────────────────────────────────────────────
   if (action === 'delete_bill') {
-    const { billId } = body;
-    // One transaction, as for delete_person above.
-    await db.batch([
-      { sql: `DELETE FROM petro_splits_assignments WHERE bill_id = ? AND tenant_id = ?`, args: [billId, tenantId] },
-      { sql: `DELETE FROM petro_splits_payments WHERE bill_id = ? AND tenant_id = ?`, args: [billId, tenantId] },
-      { sql: `DELETE FROM petro_splits_bills WHERE id = ? AND tenant_id = ?`, args: [billId, tenantId] },
-    ], 'write');
-    return json({ ok: true });
+    return json({ ok: true, deleted: await removeSheetRow(tenantId, String(body.billId ?? '')) });
   }
 
   // ── Set assignment ─────────────────────────────────────────────────────────

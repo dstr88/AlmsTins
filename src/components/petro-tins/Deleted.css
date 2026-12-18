@@ -1,0 +1,75 @@
+/* The Deleted list at the bottom of the page, and the Undo bar at the bottom of the screen. */
+.pt-deleted {
+  margin-top: 2rem;
+  padding: 0.4rem 1.25rem;
+  background: var(--surface-card);
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+  color: var(--text-primary);
+  scroll-margin-top: 8rem;
+}
+.pt-deleted summary { padding: 0.7rem 0; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+.pt-deleted summary:focus-visible,
+.pt-deleted button:focus-visible,
+.pt-undo button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pt-deleted__about { margin: 0 0 0.6rem; font-size: 1rem; line-height: 1.5; color: var(--text-secondary); }
+.pt-deleted__list { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.pt-deleted__line { padding: 0.9rem; border-top: 1px solid var(--border-subtle); }
+.pt-deleted__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.7rem 1.25rem; }
+.pt-deleted__what { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1 1 16rem; }
+.pt-deleted__name { font-size: 1.05rem; font-weight: 600; overflow-wrap: anywhere; }
+.pt-deleted__detail { font-size: 0.95rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.pt-deleted__needs { font-size: 0.95rem; color: var(--warning); overflow-wrap: anywhere; }
+.pt-deleted__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.pt-deleted__buttons button,
+.pt-undo__btn {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pt-deleted__back,
+.pt-undo__btn { border: 1px solid var(--accent); color: var(--accent); }
+.pt-deleted__forever { border: 1px solid var(--loss); color: var(--loss); }
+.pt-deleted button:hover,
+.pt-undo button:hover { background: var(--surface-hover); }
+.pt-deleted button:disabled,
+.pt-undo button:disabled { opacity: 0.6; cursor: default; }
+.pt-deleted__error { margin: 0.6rem 0 0; font-size: 1rem; color: var(--loss); }
+.pt-deleted__line .pt-sure { margin: 0.9rem 0 0; }
+
+.pt-undo {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  max-width: min(34rem, calc(100vw - 2rem));
+  width: max-content;
+  padding: 0.6rem 0.6rem 0.6rem 1.1rem;
+  background: var(--surface-card-2);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.5);
+  color: var(--text-primary);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+/* Out of the way while a question is open, so it never covers the answer. */
+body:has(.pt-sure) .pt-undo { visibility: hidden; }
+.pt-undo__what { min-width: 0; overflow-wrap: anywhere; }
+.pt-undo__btn { flex-shrink: 0; }
+.pt-undo__close { flex-shrink: 0; width: 2.5rem; height: 2.5rem; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font-size: 1rem; cursor: pointer; }
+
+/* Above the Messages and Help pills, which sit in the corner of every page. */
+@media (max-width: 1100px) {
+  .pt-undo { bottom: 4.75rem; }
+}

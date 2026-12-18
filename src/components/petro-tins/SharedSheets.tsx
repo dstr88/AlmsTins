@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { PetroTin } from './types';
 import { registerTins } from '@/lib/petro-tins/register';
 import SharedSheet from './SharedSheet';
-import { writeToApi } from './saveResult';
+import { deleteThing } from './deletedStore';
 import { reloadSheets, useSheets } from './sheetsStore';
 import { reloadTins } from './tinsStore';
 
@@ -10,7 +10,7 @@ const reloadAll = async () => { await Promise.all([reloadTins(), reloadSheets()]
 
 /** The sheet has already asked "Are you sure?" (DeletePrompt.tsx). */
 async function deleteSheet(id: string) {
-  const saved = await writeToApi('/api/petro-tins/splits', {
+  const saved = await deleteThing('/api/petro-tins/splits', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ action: 'delete_splits', splitsId: id }),
   });

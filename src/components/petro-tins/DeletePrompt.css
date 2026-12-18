@@ -8,8 +8,12 @@
   border: 1px solid var(--loss-border);
   border-radius: 8px;
   color: var(--text-primary);
+  text-align: left;
   scroll-margin: 8rem 0 1rem;
 }
+/* A question where nothing goes (bringing back a second register). */
+.pt-sure--plain { background: var(--surface-card-2); border-color: var(--border-bright); }
+.pt-sure--plain .pt-sure__delete { border-color: var(--accent); color: var(--accent); }
 .pt-sure__q { margin: 0 0 0.3rem; font-size: 1.1rem; font-weight: 700; }
 .pt-sure__what { margin: 0 0 0.8rem; font-size: 1rem; line-height: 1.5; }
 .pt-sure__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }

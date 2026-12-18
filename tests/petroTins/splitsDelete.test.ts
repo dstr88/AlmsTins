@@ -6,27 +6,22 @@ const read = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel)
 
 /**
  * Deleting a row or a person on a shared sheet took several seconds to show: the page waited for
- * the delete and a reload of everything. The sheet now hides it at once, and the server runs each
- * delete as one transaction. (The check-in's pins moved to monthlyCheckin.test.ts.)
+ * the delete and a reload of everything. The sheet now hides it at once, and the server moves it to
+ * the Deleted list in one step. (The check-in's pins moved to monthlyCheckin.test.ts.)
  */
 describe('Shared sheet deletes', () => {
   const api = read('src/pages/api/petro-tins/splits.ts');
   const sheet = read('src/components/petro-tins/SharedSheet.tsx');
 
-  const block = (action: string) => {
-    const start = api.indexOf(`if (action === '${action}')`);
-    return api.slice(start, api.indexOf('return json', start));
-  };
-
-  it.each(['delete_bill', 'delete_person'])('%s runs as one db.batch transaction', (action) => {
-    const b = block(action);
-    expect(b).toContain('db.batch(');
-    expect(b).not.toContain('db.execute(');
+  it.each([['delete_bill', 'removeSheetRow('], ['delete_person', 'removePerson('], ['delete_splits', 'removeSheet(']])('%s moves it to the Deleted list, in one step', (action, remove) => {
+    const b = api.slice(api.indexOf(`if (action === '${action}')`)).split('\n  }')[0];
+    expect(b).toContain(remove);
+    expect(b).not.toMatch(/db\.(batch|execute)\(/);
   });
 
   it('hides a deleted row or person before the server answers, and checks the answer', () => {
     expect(sheet).toContain("removeNow('row', billId, { action: 'delete_bill', billId })");
     expect(sheet).toContain("removeNow('person', person.id, { action: 'delete_person', personId: person.id })");
-    expect(sheet).toMatch(/writeToApi\('\/api\/petro-tins\/splits'/);
+    expect(sheet).toMatch(/deleteThing\('\/api\/petro-tins\/splits'/);
   });
 });
