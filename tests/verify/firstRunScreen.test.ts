@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { en, type VerifyDashboardLocale } from '../../src/i18n/dashboard/verify';
+import { getVerifyPaymentForm } from '../../src/i18n/dashboard/verifyPaymentForm';
 import { isVerifyFirstRun } from '../../src/lib/verifyFirstRun';
 import { readDestinationInput } from '../../src/lib/verifyDestinationInput';
 
@@ -24,6 +25,7 @@ import { readDestinationInput } from '../../src/lib/verifyDestinationInput';
  */
 
 const T = en as VerifyDashboardLocale;
+const FORM = getVerifyPaymentForm('en');
 const FREE = { address: 2, qr: 1, total: null };
 const ADDRESS = `bc1q${'qpzry9x8gf2tvdw0s3jn54khce6mua7l'}`;
 const LINK = 'https://buy.example.com/test_made_up_123';
@@ -107,7 +109,7 @@ describe('an empty account: the three steps and one card, nothing else', () => {
     const shown = text(render({}));
     for (const hidden of [
       T.notice, T.addressesTitle, T.qrTitle, T.emptyNone, T.emptyAddrBody, T.emptyQrBody,
-      T.verifyTitle, T.entHeading, T.howToHeading, T.demoBanner, T.labelPlaceholder,
+      T.verifyTitle, T.entHeading, T.howToHeading, T.demoBanner, FORM.title,
     ]) expect(shown).not.toContain(hidden);
   });
 
@@ -297,9 +299,9 @@ describe('the demo and accounts that already have destinations are unchanged', (
     const shown = text(html);
     for (const part of [T.notice, T.addressesTitle, T.qrTitle, T.verifyTitle, T.entHeading, T.statusClaimed, 'Front counter'])
       expect(shown).toContain(part);
-    // Its add forms are the dashboard's own: chain picker, label field, Register.
-    expect(html).toContain('class="vd-add__rail"');
-    expect(html).toContain(`placeholder="${T.labelPlaceholder}"`);
+    // One form takes addresses and payment links.
+    expect(html.match(/<textarea/g)).toHaveLength(1);
+    expect(html).toContain(`aria-label="${FORM.boxLabel}"`);
   });
 
   it('a platform account with no destination keeps the dashboard and its list controls', () => {
