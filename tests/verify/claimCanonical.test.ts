@@ -993,10 +993,11 @@ describe('registration', () => {
   });
 
   it('rejects an address on an unsupported rail', async () => {
-    for (const rail of ['btc', 'base', 'tron']) {
+    for (const rail of ['btc', 'base']) {
       const res = await createDestination('attacker', { kind: 'address', rail, value: BTC });
       expect(res).toMatchObject({ ok: false, error: 'invalid' });
     }
+    expect(await createDestination('attacker', { kind: 'address', rail: 'tron', value: BTC })).toMatchObject({ ok: false, error: 'wrong_network', networks: ['Bitcoin'] });
     expect(store.rows).toHaveLength(0);
   });
 
@@ -1240,8 +1241,8 @@ describe('Tron (added December 2026): registered, proven by the domain file, ans
     expect(res.ok).toBe(true);
     expect(store.rows[0]).toMatchObject({ rail: 'tron', value: TRON, proof_status: 'unproven' });
     const typo = TRON.slice(0, -1) + (TRON.endsWith('A') ? 'B' : 'A');
-    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: typo })).toMatchObject({ ok: false, error: 'invalid' });
-    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: `41${'ab'.repeat(20)}` })).toMatchObject({ ok: false, error: 'invalid' });
+    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: typo })).toMatchObject({ ok: false, error: 'address_format', verdict: 'typo' });
+    expect(await createDestination('merchant', { kind: 'address', rail: 'tron', value: `41${'ab'.repeat(20)}` })).toMatchObject({ ok: false, error: 'address_format', verdict: 'broken' });
     expect(store.rows).toHaveLength(1);
   });
 

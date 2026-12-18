@@ -13,10 +13,10 @@
  *   - Checked addresses are NEVER logged or persisted to the database
  */
 
-import { createHash } from 'node:crypto';
 import { EVM_ADDRESS, SOLANA_ADDRESS, SUI_ADDRESS, bech32Pattern } from './addressFormats';
 import { lookupSanctionedAddress } from './threatLists';
 import { segwitVerdict, type SegwitVerdict } from './segwitAddress';
+import { base58CheckVersion, base58Decode } from './addressChecksum';
 import { fetchEvmActivity } from './evmActivity';
 import { etherscanGate, GATE_PRIORITY } from './explorerGates';
 import { emptyActivity, isUnread, summarizeChains, type ActivityChain, type WalletActivity } from './walletActivity';
@@ -47,36 +47,6 @@ const ACCEPTED_SHAPES = [
   /^([LM][a-km-zA-HJ-NP-Z1-9]{26,33}|3[a-km-zA-HJ-NP-Z1-9]{25,34}|ltc1[a-zA-HJ-NP-Z0-9]{6,87})$/,
   /^(1[a-km-zA-HJ-NP-Z1-9]{25,34}|3[a-km-zA-HJ-NP-Z1-9]{25,34}|bc1[a-zA-HJ-NP-Z0-9]{6,87})$/,
 ];
-
-const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-
-/** Decode a base58 string to bytes (leading '1's are leading zero bytes). Null if not base58. */
-function base58Decode(s: string): Uint8Array | null {
-  let n = 0n;
-  for (const ch of s) {
-    const i = BASE58_ALPHABET.indexOf(ch);
-    if (i < 0) return null;
-    n = n * 58n + BigInt(i);
-  }
-  const body: number[] = [];
-  while (n > 0n) { body.unshift(Number(n & 0xffn)); n >>= 8n; }
-  let zeros = 0;
-  while (zeros < s.length && s[zeros] === '1') zeros++;
-  return Uint8Array.from([...new Array<number>(zeros).fill(0), ...body]);
-}
-
-/**
- * Version byte of a valid base58check address (1 version byte + 20-byte hash + 4-byte
- * double-SHA-256 checksum), or null when the length or checksum is wrong.
- */
-function base58CheckVersion(bytes: Uint8Array): number | null {
-  if (bytes.length !== 25) return null;
-  const payload = bytes.subarray(0, 21);
-  const once = createHash('sha256').update(payload).digest();
-  const twice = createHash('sha256').update(once).digest();
-  for (let i = 0; i < 4; i++) if (twice[i] !== bytes[21 + i]) return null;
-  return bytes[0];
-}
 
 // base58check version bytes → chain. BTC P2SH (0x05, '3…') was also Litecoin's legacy
 // P2SH prefix; it is reported as Bitcoin, the far more common owner (Litecoin moved to 'M…').

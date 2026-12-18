@@ -19,8 +19,15 @@ export interface AddressFormatLocale {
 	registerRefusal: (reason: string) => string;
 	/** Adding a wallet: the sentence the form prints when the server refuses the address. */
 	walletRefusal: Record<Problem, string>;
+	/** Verify refusing an address filed under a network it isn't on. `names` are the networks it is on. */
+	wrongNetwork: (names: readonly string[]) => string;
 	/** The short reason inside registerRefusal, per verdict that Verify refuses. */
 	reason: Record<'typo' | 'broken' | 'open', string>;
+}
+
+/** "A", "A or B", "A, B or C". */
+function listOf(names: readonly string[], or: string): string {
+	return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${or} ${names[names.length - 1]}`;
 }
 
 const en: AddressFormatLocale = {
@@ -37,6 +44,9 @@ const en: AddressFormatLocale = {
 		'unused-version': 'Don’t send to it unless you know exactly why you are.',
 	},
 	registerRefusal: (reason) => `This address can’t be registered: ${reason}. Copy it again from your wallet and paste it here.`,
+	wrongNetwork: (names) => names.length === 1
+		? `This is a ${names[0]} address. Choose ${names[0]} and add it again.`
+		: `This address is for ${listOf(names, 'or')}. Choose the one you’re paid on and add it again.`,
 	reason: {
 		open: 'its format lets anyone take coins sent to it',
 		typo: 'it has a typo',
@@ -64,6 +74,9 @@ const es: AddressFormatLocale = {
 		'unused-version': 'No envíes a ella a menos que sepas exactamente por qué lo haces.',
 	},
 	registerRefusal: (reason) => `Esta dirección no se puede registrar: ${reason}. Cópiala otra vez desde tu billetera y pégala aquí.`,
+	wrongNetwork: (names) => names.length === 1
+		? `Esta es una dirección de ${names[0]}. Elige ${names[0]} y agrégala otra vez.`
+		: `Esta dirección es de ${listOf(names, 'o')}. Elige la red en la que te pagan y agrégala otra vez.`,
 	reason: {
 		open: 'su formato permite a cualquiera tomar las monedas enviadas',
 		typo: 'tiene un error de escritura',
@@ -91,6 +104,9 @@ const fr: AddressFormatLocale = {
 		'unused-version': 'N’y envoyez rien sauf si vous savez exactement pourquoi.',
 	},
 	registerRefusal: (reason) => `Cette adresse ne peut pas être enregistrée : ${reason}. Copiez-la de nouveau depuis votre portefeuille et collez-la ici.`,
+	wrongNetwork: (names) => names.length === 1
+		? `C’est une adresse ${names[0]}. Choisissez ${names[0]} et ajoutez-la de nouveau.`
+		: `Cette adresse est pour ${listOf(names, 'ou')}. Choisissez le réseau sur lequel on vous paie et ajoutez-la de nouveau.`,
 	reason: {
 		open: 'son format permet à n’importe qui de prendre les fonds envoyés',
 		typo: 'elle contient une faute de frappe',
@@ -114,6 +130,11 @@ export function getAddressFormat(lang: Lang): AddressFormatLocale {
 export function registerRefusalText(verdict: 'typo' | 'broken' | 'open', lang: Lang): string {
 	const t = getAddressFormat(lang);
 	return t.registerRefusal(t.reason[verdict]);
+}
+
+/** Verify refusing an address filed under the wrong network: "This is a Tron address. …" */
+export function wrongNetworkText(names: readonly string[], lang: Lang): string {
+	return getAddressFormat(lang).wrongNetwork(names);
 }
 
 /** Adding a wallet refusing an address: the sentence the add form prints. */

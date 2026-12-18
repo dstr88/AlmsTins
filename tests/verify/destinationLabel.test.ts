@@ -104,6 +104,41 @@ beforeEach(() => {
   mem.writes = [];
 });
 
+describe('an address that does not fit its network', () => {
+  // Public, well-known examples: EIP-55's own test address, Bitcoin's first block, Tether's Tron contract.
+  const EVM = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
+  const TRON = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
+  const GENESIS = '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa';
+  const add = (rail: string, value: string) => call(POST, '', { kind: 'address', rail, value, label: null });
+
+  it.each([
+    ['a Tron address filed as Ethereum', 'ethereum', TRON, 'wrong_network'],
+    ['a 0x address filed as Solana', 'solana', EVM, 'wrong_network'],
+    ['a 0x address with a character missing', 'ethereum', EVM.slice(0, -1), 'address_format'],
+    ['a 0x address with one letter wrong', 'ethereum', EVM.replace('aAeb', 'aAec'), 'address_format'],
+    ['a mistyped Bitcoin address starting with 1', 'bitcoin', `${GENESIS.slice(0, -1)}b`, 'address_format'],
+    ['two addresses at once', 'ethereum', `${EVM} ${EVM}`, 'address_format'],
+    ['plain words', 'ethereum', 'hello there', 'address_format'],
+  ])('%s is refused, and nothing is saved', async (_what, rail, value, error) => {
+    mem.rows = [];
+    const res = await add(rail, value);
+    expect(res).toMatchObject({ status: 400, body: { ok: false, error } });
+    expect(mem.rows).toEqual([]);
+  });
+
+  it('says which network it is on', async () => {
+    expect((await add('ethereum', TRON)).body.message).toBe('This is a Tron address. Choose Tron and add it again.');
+    expect((await add('solana', EVM)).body.message).toContain('Ethereum, Polygon or Avalanche');
+  });
+
+  it('a good address is saved exactly as typed', async () => {
+    mem.rows = [];
+    expect((await add('polygon', EVM)).status).toBe(200);
+    expect((await add('bitcoin', GENESIS)).status).toBe(200);
+    expect(mem.rows.map((r) => r.value)).toEqual([EVM, GENESIS]);
+  });
+});
+
 describe.each([['a wallet', 'w1'], ['a payment link', 'q1']])('the label on %s', (_what, id) => {
   it('is added, changed and removed, and nothing else on the row moves', async () => {
     const { label: _l, updated_at: _u, ...before } = { ...row(id) };

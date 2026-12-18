@@ -30,6 +30,13 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 18, 2026</time>
           <div class="entry-body">
+            <p>Almstins Verify now refuses an address that doesn't belong on the network you chose, and says what is wrong. Until now it checked Tron addresses and Bitcoin and Litecoin addresses starting with bc1 or ltc1, and saved almost anything else: a Tron address filed as Ethereum, or a 0x address with a character missing. An entry like that could never pass the satoshi test, but it used one of your plan's places and looked set up. Most typing mistakes are caught too, because most addresses carry a built-in check. A Solana address doesn't, and neither does a 0x address written all in small letters, so compare those with your wallet. Addresses you already registered are unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
             <p>A fake payment no longer hides an address-poisoning warning. Anyone can make a token called "USDC" and have it write "500 USDC, sent by you" into your wallet's history, although nothing left your wallet. Almstins counted that line as a payment, so it removed the warning on the address that had sent you dust, and the address book listed the address as one you had paid. Now a token transfer counts as your payment only when the token is the real one, or when your own wallet sent the transaction. The line stays in your history.</p>
             <p>Almstins also compares new addresses with every address you have sent money to. Until now it compared them only with the ones you had saved, so a copy of an address you never named went unnoticed. A look-alike goes to Quarantine, and you are asked before you save one.</p>
             <p>In Agentics, the same kind of fake transfer could send you an "unmatched payment" email about money your agent never sent. It no longer does. The row stays in the ledger and says why it isn't counted.</p>

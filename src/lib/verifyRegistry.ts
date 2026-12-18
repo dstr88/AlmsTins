@@ -36,8 +36,8 @@ import { BECH32_ADDRESS, EVM_ADDRESS_LOWER, findEvmAddress } from './addressForm
 import { VERIFY_ADDRESS_RAILS, VERIFY_RECEIVER_RAILS } from './chains';
 import { normalizeTronAddress } from './tron/address';
 import { cleanDestinationLabel } from './verifyDestinationLabel';
-import { isUnsafeVerdict, segwitVerdict } from './segwitAddress';
-import { registerRefusalText } from '../i18n/components/addressFormat';
+import { registerRefusalText, wrongNetworkText } from '../i18n/components/addressFormat';
+import { railNames, verifyAddressFit } from './verifyAddressFit';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -946,8 +946,10 @@ export async function compareToDestinations(tenantId: string, rawValue: string):
 export type CreateResult =
   | { ok: true; destination: Destination }
   | { ok: false; error: 'limit_reached' | 'duplicate' | 'invalid' | 'claimed_elsewhere' | 'name_taken'; message: string }
-  /** A bc1…/ltc1… address whose own format makes it unsafe to pay (src/lib/segwitAddress.ts). */
-  | { ok: false; error: 'address_format'; verdict: 'typo' | 'broken' | 'open'; message: string };
+  /** Not a whole address, or one whose own format makes it unsafe to pay (src/lib/verifyAddressFit.ts). */
+  | { ok: false; error: 'address_format'; verdict: 'typo' | 'broken' | 'open'; message: string }
+  /** A good address, filed under a network it isn't on. `networks` are the names of the ones it is on. */
+  | { ok: false; error: 'wrong_network'; networks: string[]; message: string };
 
 export async function createDestination(
   tenantId: string,
@@ -979,19 +981,16 @@ export async function createDestination(
     if (!(ADDRESS_RAILS as readonly string[]).includes(rail)) {
       return { ok: false, error: 'invalid', message: 'Choose a supported network for this address.' };
     }
-    // A Tron address must be the T… form with a correct checksum: a typo would otherwise be
-    // registered, and the hex form (41…) would never match what a payer pastes.
-    if (rail === 'tron' && !normalizeTronAddress(rawValue)) {
-      return { ok: false, error: 'invalid', message: 'Enter the Tron address that starts with T, exactly as your wallet shows it.' };
-    }
-    // A Bitcoin or Litecoin segwit address must decode: a typo (bad checksum), a broken one, or a
-    // version 1 output that is not 32 bytes (anyone can spend it, BIP 341) would be published for
-    // payers to trust. A version not in use yet (2 to 16) is valid, so it is registered; the card
-    // and the payer's check warn about it instead. The API route words the message in the
-    // account's language.
-    const verdict = segwitVerdict(rawValue);
-    if (isUnsafeVerdict(verdict)) {
-      return { ok: false, error: 'address_format', verdict, message: registerRefusalText(verdict, 'en') };
+    // The address must be a whole one for that network (src/lib/verifyAddressFit.ts): a Tron address
+    // filed as Ethereum, a typo its checksum catches, a version 1 output that is not 32 bytes
+    // (anyone can spend it, BIP 341) or plain words would otherwise be published for payers to
+    // trust. A segwit version not in use yet (2 to 16) is valid, so it is registered; the card and
+    // the payer's check warn about it instead. The API route words the message in the account's language.
+    const fit = verifyAddressFit(rail, rawValue);
+    if (!fit.ok) {
+      return fit.why === 'network'
+        ? { ok: false, error: 'wrong_network', networks: railNames(fit.rails), message: wrongNetworkText(railNames(fit.rails), 'en') }
+        : { ok: false, error: 'address_format', verdict: fit.fault, message: registerRefusalText(fit.fault, 'en') };
     }
   }
   // QR/payment-link destinations are stored canonicalized so the claim-once index and
