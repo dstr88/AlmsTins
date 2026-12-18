@@ -33,7 +33,7 @@ const nav = [
       <div class="pt-toc__title">Contents</div>
       <ul class="pt-toc__list">
         <li><a href="#debt-tins">Debt Tins — tracking what you owe</a></li>
-        <li><a href="#budget-tin">Budget Register — your checkbook</a></li>
+        <li><a href="#budget-tin">Bills and Register: what is paid, and what is left</a></li>
         <li><a href="#splits-tin">Splits Tin — shared expenses</a></li>
         <li><a href="#slush-tin">Slush Fund — pooled money</a></li>
         <li><a href="#summary">Cash Flow Summary</a></li>
@@ -84,24 +84,29 @@ const nav = [
 
     <section class="pt-section" id="budget-tin">
       <div class="pt-section__label">Feature</div>
-      <h2 class="pt-section__title">📒 Budget Register</h2>
+      <h2 class="pt-section__title">📒 Bills and Register</h2>
       <div class="pt-section__body">
-        <p>The Budget Register works like a physical checkbook. Every income deposit and every expense gets a row. The running balance updates as you go.</p>
-        <p>Ten blank rows are always ready for new entries. Type a date, description, and amount — tab to the next field. Hit <strong>Enter</strong> or click away and the row saves automatically. Saved rows show a ✕ to delete them.</p>
-        <p>Income rows are green. Expense rows are red. The running balance at the bottom tells you exactly where you stand.</p>
+        <p>Two tiles sit at the top of your dashboard: this month's bills on the left, and a register beside them. On a phone the register comes below the bills.</p>
+        <p><strong>Bills.</strong> Every bill in your Budget tins is copied into each new month for you. Check one when you've paid it, and the money comes out of the register that day. Uncheck it and the money goes back. Click an amount to change it. Bills you still owe from earlier months fold into one line at the bottom.</p>
+        <p><strong>Register.</strong> It works like a checkbook, with the oldest line at the top and a balance after every line. <strong>The balance starts over at each deposit</strong>, so it tells you what is left of your latest one. A green line marks the deposit and says how much was left before it. This balance won't match your bank's.</p>
+        <p>When someone pays you back on a shared sheet, that money adds to the balance without starting it over.</p>
       </div>
       <div class="pt-steps">
         <div class="pt-step">
           <div class="pt-step__num">1</div>
-          <div class="pt-step__text">Click <strong>+ Add Tin</strong> → choose <strong>Budget</strong>. Give it a name like "Home Budget" or "October."</div>
+          <div class="pt-step__text">Click <strong>+ Budget</strong> and give it a name like "Home Budget." Type your bills and income into the blank rows; <strong>Enter</strong> saves a row.</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">2</div>
-          <div class="pt-step__text">Use the blank rows to log income (paycheck, freelance, refunds) and expenses (rent, groceries, bills). The kind (Income / Expense) is set by a toggle on each row.</div>
+          <div class="pt-step__text">Check each bill at the top of the dashboard as you pay it. When you check the last one, next month's bills are set up for you.</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">3</div>
-          <div class="pt-step__text">The <strong>Cash Flow Summary</strong> panel (top right of your dashboard) aggregates this month's income and expenses across all your tins automatically.</div>
+          <div class="pt-step__text">Use the line under the register for everything else that has come in or gone out, such as groceries. Those lines don't repeat next month.</div>
+        </div>
+        <div class="pt-step">
+          <div class="pt-step__num">4</div>
+          <div class="pt-step__text">Income you set to repeat waits under the register until you click <strong>It arrived</strong>.</div>
         </div>
       </div>
     </section>

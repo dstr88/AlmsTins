@@ -12,6 +12,7 @@
  */
 import type { PetroTin, PetroTinEntry } from '@/components/petro-tins/types';
 import { previousMonth } from './months';
+import { registerTins } from './register';
 
 export interface BillRow {
   tin: PetroTin;
@@ -30,17 +31,30 @@ export interface CardPaymentRow {
 
 const nameKey = (description: string | null | undefined) => (description ?? '').toLowerCase().trim();
 
-const isRegister = (tin: PetroTin) => tin.type === 'budget' && !tin.isSlush;
-
 /** This month's bills in one register. */
 export function monthBills(tin: PetroTin, month: string): PetroTinEntry[] {
   return (tin.entries ?? []).filter((e) => e.kind === 'expense' && e.entryDate.startsWith(month));
 }
 
-/** This month's bills across every register, in register order. */
-export function billRows(tins: PetroTin[], month: string): BillRow[] {
-  return tins.filter(isRegister).flatMap((tin) => monthBills(tin, month).map((entry) => ({ tin, entry })));
-}
+const openFirstThenLargest = (a: BillRow, b: BillRow) =>
+  Number(a.entry.checked) - Number(b.entry.checked) || b.entry.amount - a.entry.amount;
+
+const bills = (tins: PetroTin[], keep: (e: PetroTinEntry) => boolean): BillRow[] =>
+  registerTins(tins)
+    .flatMap((tin) => (tin.entries ?? []).filter((e) => e.kind === 'expense' && keep(e)).map((entry) => ({ tin, entry })))
+    .sort(openFirstThenLargest);
+
+/** This month's bills across every register: open ones first, largest first. A one-time expense
+ *  typed into the register is money already spent, not a bill. */
+export const billRows = (tins: PetroTin[], month: string) =>
+  bills(tins, (e) => e.isDefault && e.entryDate.startsWith(month));
+
+/** Bills from earlier months: the open ones, and those paid this month, so a wrong check can be undone. */
+export const earlierBillRows = (tins: PetroTin[], month: string) =>
+  bills(tins, (e) => e.entryDate.slice(0, 7) < month && (!e.checked || !!e.paidOn?.startsWith(month)));
+
+export const openTotal = (rows: BillRow[]) =>
+  rows.reduce((sum, r) => (r.entry.checked ? sum : sum + Math.round(r.entry.amount * 100)), 0) / 100;
 
 /** Card payments made last month, each with whether it is logged this month. */
 export function cardPaymentRows(tins: PetroTin[], month: string): CardPaymentRow[] {

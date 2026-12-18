@@ -2,7 +2,7 @@
 import '@/styles/dialog.css';
 import Layout from '../../layouts/Layout.astro';
 import NetWorthHero from '../../components/dashboard/NetWorthHero.astro';
-import MonthlyCheckin from '../../components/petro-tins/MonthlyCheckin';
+import BillsAndRegister from '../../components/petro-tins/BillsAndRegister';
 import PetroTinsGrid from '../../components/petro-tins/PetroTinsGrid';
 import ReceiptRegistry from '../../components/petro-tins/ReceiptRegistry';
 import { requireTenantSession } from '@/lib/requireTenantSession';
@@ -48,8 +48,8 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
         </div>
       </div>
 
-      <!-- This month's bills, each with a box to mark it paid -->
-      <MonthlyCheckin client:load />
+      <!-- This month's bills, and the register they are paid from -->
+      <BillsAndRegister client:load />
 
       <!-- Add Tin buttons -->
       <div class="dt-add-row">

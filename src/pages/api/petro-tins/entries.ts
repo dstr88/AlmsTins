@@ -1,6 +1,6 @@
 /**
  * POST   /api/petro-tins/entries   — add an entry to a tin
- * PATCH  /api/petro-tins/entries   — toggle checked state on an entry
+ * PATCH  /api/petro-tins/entries   — toggle checked state on an entry, with the day it was paid
  * DELETE /api/petro-tins/entries   — delete an entry by id
  */
 
@@ -9,6 +9,8 @@ import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { isPastOrToday, paidOnDay } from '@/lib/petro-tins/months';
+import { ensurePaidOnColumn } from '@/lib/petro-tins/server/paidOnColumn';
 
 export const prerender = false;
 
@@ -39,19 +41,28 @@ export const POST: APIRoute = async ({ request }) => {
   if (!tinCheck.rows.length) return json({ ok: false, error: 'Tin not found' }, 404);
 
   const tin = tinCheck.rows[0] as any;
+
+  // A line from the register: money that has already moved, once. It never repeats, and it cannot
+  // be dated ahead, because an entry in a coming month stops that month's bills from being copied.
+  const oneTime = body.oneTime === true;
+  if (oneTime) {
+    if (tin.type !== 'budget' || !['income', 'expense'].includes(kind)) return json({ ok: false, error: 'Invalid tinId or kind' }, 400);
+    if (!isPastOrToday(body.entryDate)) return json({ ok: false, error: 'The date must be today or earlier' }, 400);
+  }
   const id = randomUUID();
 
-  // Bills (expense/payment) always recur; income is one-time unless explicitly marked
-  const isDefault = kind === 'income'
-    ? (body.isDefault ? 1 : 0)
+  // Bills (expense/payment) always recur unless sent as one-time; income is one-time unless marked
+  const isDefault = oneTime ? 0
+    : kind === 'income' ? (body.isDefault ? 1 : 0)
     : 1;
 
   await db.execute({
-    sql: `INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, splits_json, is_default, url)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, splits_json, checked, is_default, url)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [id, tinId, tenantId, entryDate, kind, amount,
            body.description ?? null,
            body.splitsJson ?? null,
+           oneTime ? 1 : 0,
            isDefault,
            body.url ?? null],
   });
@@ -84,9 +95,10 @@ export const PATCH: APIRoute = async ({ request }) => {
 
   // Toggle checked state
   if (body.checked !== undefined) {
+    await ensurePaidOnColumn();
     await db.execute({
-      sql: `UPDATE petro_tin_entries SET checked = ? WHERE id = ? AND tenant_id = ?`,
-      args: [body.checked ? 1 : 0, entryId, tenantId],
+      sql: `UPDATE petro_tin_entries SET checked = ?, paid_on = ? WHERE id = ? AND tenant_id = ?`,
+      args: [body.checked ? 1 : 0, body.checked ? paidOnDay(body.paidOn) : null, entryId, tenantId],
     });
   }
 

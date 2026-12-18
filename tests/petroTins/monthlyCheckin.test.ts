@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { billRows, cardPaymentRows, finishesMonth, monthSurplus } from '@/lib/petro-tins/checkin';
+import { billRows, cardPaymentRows, earlierBillRows, finishesMonth, monthSurplus, openTotal } from '@/lib/petro-tins/checkin';
 import { monthOf, previousMonth } from '@/lib/petro-tins/months';
 import { dueTin, entry, tin } from './fixtures';
 
@@ -38,6 +38,33 @@ describe('bills', () => {
   it('two bills with the same name stay two lines', () => {
     const home = tin({ entries: [entry({ id: 'a', description: 'Insurance' }), entry({ id: 'b', description: 'Insurance' })] });
     expect(billRows([home], MONTH)).toHaveLength(2);
+  });
+});
+
+describe('order and totals', () => {
+  it('open bills first, largest first, and what is left counts only those', () => {
+    const home = tin({ entries: [
+      entry({ description: 'Internet', amount: 60 }), entry({ description: 'Rent', amount: 1000, checked: true }),
+      entry({ description: 'Electric', amount: 120.1 }), entry({ description: 'Water', amount: 30.2, checked: true }),
+    ] });
+    const rows = billRows([home], MONTH);
+    expect(rows.map((r) => r.entry.description)).toEqual(['Electric', 'Internet', 'Rent', 'Water']);
+    expect(openTotal(rows)).toBe(180.1);
+  });
+
+  it('groceries typed into the register are not a bill', () => {
+    expect(billRows([tin({ entries: [entry({ isDefault: false, checked: true })] })], MONTH)).toEqual([]);
+  });
+
+  it('earlier months: the open bills, and those paid this month so a wrong check can be undone', () => {
+    const home = tin({ entries: [
+      entry({ id: 'open', entryDate: '2026-11-01' }),
+      entry({ id: 'now', entryDate: '2026-10-01', checked: true, paidOn: '2026-12-09' }),
+      entry({ id: 'then', entryDate: '2026-11-01', checked: true, paidOn: '2026-11-03' }),
+      entry({ id: 'older', entryDate: '2026-11-01', checked: true }),
+      entry({ id: 'this', entryDate: '2026-12-01' }),
+    ] });
+    expect(earlierBillRows([home], MONTH).map((r) => r.entry.id)).toEqual(['open', 'now']);
   });
 });
 
@@ -84,32 +111,41 @@ describe('card payments', () => {
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, '../..', rel), 'utf8');
 
-describe('the check-in on the page', () => {
+describe('the two tiles on the page', () => {
   const page = read('src/pages/dashboard/petro-tins.astro');
-  const tsx = read('src/components/petro-tins/MonthlyCheckin.tsx');
-  const css = read('src/components/petro-tins/MonthlyCheckin.css');
+  const bills = read('src/components/petro-tins/MonthlyCheckin.tsx');
+  const register = read('src/components/petro-tins/RegisterTile.tsx');
+  const css = ['BillsAndRegister', 'MonthlyCheckin', 'RegisterTile'].map((n) => read(`src/components/petro-tins/${n}.css`));
 
-  it('is the component, and the page has no second copy of it', () => {
-    expect(page).toContain('<MonthlyCheckin client:load />');
+  it('are components, and the page has no second copy of the check-in', () => {
+    expect(page).toContain('<BillsAndRegister client:load />');
     expect(page).not.toMatch(/dt-monthly-(panel|body|row)|buildMonthlyCheckin|dt-mrow/);
   });
 
-  it('never locks a line', () => {
-    expect(css).not.toContain('pointer-events');
+  it('never lock a line', () => {
+    expect(css.join('')).not.toContain('pointer-events');
   });
 
   it('a box shows the paid mark and saves it', () => {
-    expect(tsx).toContain('checked={row.entry.checked} onChange={(e) => setPaid(row, e.target.checked)}');
-    expect(tsx).toContain('markPaid(tin, entry.id, paid, month)');
+    expect(bills).toContain('checked={entry.checked} onChange={(e) => setPaid(e.target.checked)}');
+    expect(bills).toContain('markPaid(tin, entry.id, paid, month)');
   });
 
   it('every write reports a refusal, shown as an alert', () => {
-    expect(tsx).not.toMatch(/\bfetch\(/);
-    expect(tsx).toContain('role="alert"');
+    for (const source of [bills, register]) {
+      expect(source).not.toMatch(/\bfetch\(/);
+      expect(source).toContain('role="alert"');
+    }
   });
 
-  it('uses design tokens only', () => {
-    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+  it('use design tokens only', () => {
+    for (const sheet of css) expect(sheet).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
+  });
+
+  it('the register shows five lines as tall as a bill, stacked on a phone', () => {
+    expect(css[2]).toContain('5 * var(--pt-row)');
+    expect(css[1]).toContain('min-height: var(--pt-row)');
+    expect(css[0]).toContain('@media (min-width: 900px)');
   });
 
   it('the banner follows every load of the tins', () => {
