@@ -1,5 +1,6 @@
 import type { PetroTin } from './types';
 import { finishesMonth, monthSurplus } from '@/lib/petro-tins/checkin';
+import { localDay } from '@/lib/petro-tins/months';
 import { writeToApi } from './saveResult';
 
 /** `warning`: the bill is marked, but a step that follows the month's last bill did not finish. */
@@ -14,7 +15,7 @@ const send = (url: string, method: string, body: unknown) =>
  * the register is set to.
  */
 export async function markPaid(tin: PetroTin, entryId: string, paid: boolean, month: string): Promise<MarkPaidOutcome> {
-  const saved = await send('/api/petro-tins/entries', 'PATCH', { entryId, checked: paid });
+  const saved = await send('/api/petro-tins/entries', 'PATCH', { entryId, checked: paid, paidOn: paid ? localDay() : null });
   if (!saved.ok) return saved;
   if (!paid || !finishesMonth(tin, entryId, month)) return { ok: true, finished: false, warning: null };
 

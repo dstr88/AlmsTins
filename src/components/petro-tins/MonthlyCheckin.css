@@ -1,141 +1,91 @@
-/* Monthly Bills Check-In (MonthlyCheckin.tsx). Every class starts with dt-monthly-. */
-.dt-monthly-panel {
-  background: var(--surface-card);
-  border: 1px solid var(--border-bright);
-  border-radius: 10px;
-  overflow: hidden;
-}
-.dt-monthly-header {
+/* The bills tile (MonthlyCheckin.tsx). Shared tile, box and button rules: BillsAndRegister.css. */
+.pt-bills__count { font-size: 1rem; font-weight: 600; color: var(--gain); }
+
+.pt-bills__progress {
+  appearance: none;
+  display: block;
   width: 100%;
-  background: none;
-  border: none;
-  padding: 0.9rem 3rem;
+  height: 5px;
+  border: 0;
+  background: var(--surface-hover);
+}
+.pt-bills__progress::-webkit-progress-bar { background: var(--surface-hover); }
+.pt-bills__progress::-webkit-progress-value { background: var(--gain); }
+.pt-bills__progress::-moz-progress-bar { background: var(--gain); }
+
+.pt-bills__row {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  color: var(--text-primary);
-  font-size: 1.1rem;
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-.dt-monthly-header:hover { background: var(--surface-hover); }
-.dt-monthly-meta {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  font-weight: 400;
-  flex: 1;
-}
-.dt-monthly-chevron { color: var(--text-muted); font-size: 1rem; transition: transform 0.2s; }
-.dt-monthly-chevron.open { transform: rotate(90deg); }
-.dt-monthly-body {
-  display: flex;
-  flex-direction: column;
+  min-height: var(--pt-row);
+  padding: 0 1.25rem;
   border-top: 1px solid var(--border-subtle);
 }
-/* Columns sit side by side from the left (bill, tin, amount, Log) rather than the bill name
-   stretching to push the rest against the right edge. */
-.dt-monthly-row {
-  display: grid;
-  grid-template-columns: minmax(10rem, 18rem) minmax(6rem, 9rem) 8rem auto;
-  justify-content: start;
-  align-items: center;
-  column-gap: 1.25rem;
-  padding: 0.7rem 3rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.dt-monthly-row:last-child { border-bottom: none; }
-/* A bill's whole line is the label of its box, so a click anywhere on it counts. Paid lines go
-   quiet but stay clickable: a bill marked by mistake can be unmarked. */
-.dt-monthly-row--bill { cursor: pointer; }
-.dt-monthly-row--bill:hover { background: var(--surface-hover); }
-.dt-monthly-row.paid .dt-monthly-desc,
-.dt-monthly-row.paid .dt-monthly-amount { color: var(--text-muted); }
-.dt-monthly-check {
+.pt-bills__row:hover { background: var(--surface-hover); }
+
+/* The label fills its line up to the amount, so a click almost anywhere on the line counts. */
+.pt-bills__check {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.9rem;
   min-width: 0;
-}
-/* Card payments have no box; their names line up with the bills above. */
-.dt-monthly-check--card { padding-left: calc(18px + 0.6rem); }
-.dt-monthly-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
-.dt-monthly-desc {
-  font-size: 1.05rem;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dt-monthly-tin-name {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dt-monthly-amount {
-  font-size: 1rem;
-  color: var(--text-primary);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  padding-right: 0.6rem;
-}
-.dt-monthly-amount-input {
-  background: var(--surface-card-2);
-  border: 1px solid var(--border-bright);
-  border-radius: 6px;
-  padding: 0.35rem 0.6rem;
-  color: var(--text-primary);
-  font-size: 1rem;
-  width: 100%;
-  text-align: right;
-  box-sizing: border-box;
-}
-.dt-monthly-amount-input:focus { outline: 2px solid var(--accent-glow); border-color: var(--accent); }
-.dt-monthly-log-btn {
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-glow);
-  color: var(--accent);
-  border-radius: 6px;
-  padding: 0.35rem 0.8rem;
-  font-size: 0.95rem;
-  font-weight: 600;
+  min-height: calc(var(--pt-row) - 1px);
   cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
 }
-.dt-monthly-log-btn:hover { background: var(--accent-glow); }
-.dt-monthly-log-btn:disabled { cursor: default; }
-.dt-monthly-paid-badge {
-  min-width: 5rem;
-  white-space: nowrap;
-  font-size: 0.95rem;
-  color: var(--gain);
-  font-weight: 600;
+.pt-bills__check input { flex-shrink: 0; width: 24px; height: 24px; accent-color: var(--gain); cursor: pointer; }
+.pt-bills__check--card { cursor: default; }
+.pt-bills__name { min-width: 0; padding: 0.4rem 0; overflow-wrap: anywhere; line-height: 1.3; font-size: 1.05rem; color: var(--text-primary); }
+.pt-bills__name small { display: block; font-size: 0.85rem; color: var(--text-secondary); }
+
+.pt-bills__pay { flex-shrink: 0; font-size: 0.95rem; color: var(--accent); }
+.pt-bills__amount {
   flex-shrink: 0;
-}
-.dt-monthly-error {
-  margin: 0;
-  padding: 0.7rem 3rem;
-  border-top: 1px solid var(--loss-border);
-  background: var(--loss-bg);
+  padding: 0.5rem 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed transparent;
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.pt-bills__amount:hover { border-bottom-color: var(--text-muted); }
+.pt-bills__input { flex: 0 0 7rem; width: 7rem; }
+.pt-bills__logged { flex-shrink: 0; color: var(--gain); font-weight: 600; white-space: nowrap; }
+
+@container (max-width: 440px) {
+  .pt-bills__input { flex-basis: 5.5rem; width: 5.5rem; }
+  .pt-bills__row .pt-pair__btn { padding: 0 0.7rem; }
 }
 
-/* Phones: 3rem a side leaves too little room, so the bill name takes its own line above
-   the tin, amount and Log. */
-@media (max-width: 720px) {
-  .dt-monthly-header { padding: 0.8rem 1rem; }
-  .dt-monthly-row {
-    grid-template-columns: minmax(0, 1fr) 7rem 5rem;
-    column-gap: 0.75rem;
-    row-gap: 0.35rem;
-    padding: 0.7rem 1rem;
-  }
-  .dt-monthly-check { grid-column: 1 / -1; }
-  .dt-monthly-meta { white-space: nowrap; }
-  .dt-monthly-error { padding: 0.7rem 1rem; }
+/* Paid lines go quiet but stay clickable: a bill marked by mistake can be unmarked. */
+.pt-bills__row.paid .pt-bills__name,
+.pt-bills__row.paid .pt-bills__amount { color: var(--text-secondary); font-weight: 400; }
+
+.pt-bills__group {
+  margin: 0;
+  padding: 0.7rem 1.25rem 0.5rem;
+  border-top: 1px solid var(--border-bright);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.pt-bills__earlier summary {
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border-bright);
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* Stacked, a finished month folds to its header so the register comes up. Side by side it stays
+   open: folding would leave a hole beside the register. */
+.pt-bills__fold { display: none; }
+@media (max-width: 899px) {
+  .pt-bills__fold { display: inline-block; margin-left: auto; }
+  .pt-bills__list.done { display: none; }
 }
