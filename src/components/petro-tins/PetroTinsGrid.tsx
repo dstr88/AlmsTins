@@ -1,68 +1,27 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { SplitsTin } from './types';
+import { useCallback } from 'react';
+import { reloadSheets, useSheets } from './sheetsStore';
 import { reloadTins, useTins } from './tinsStore';
 import DebtTin from './DebtTin';
 import CreditCardChargesGrid from './CreditCardChargesGrid';
 import SharedCCGrid from './SharedCCGrid';
 import BudgetTin from './BudgetTin';
 import SlushTin from './SlushTin';
-import SharedSheet from './SharedSheet';
 import QuickCalcTable from './QuickCalcTable';
 import './PetroTinsGrid.css';
 import { formatUsd } from '@/lib/format';
 
 export default function PetroTinsGrid() {
   const { tins, status } = useTins();
-  const [splitsTins, setSplitsTins] = useState<SplitsTin[]>([]);
+  const { sheets } = useSheets();
+  const loading = status === 'loading';
   // The session ended while the page was open: the API answers 401, or 404 while PetroTins is
   // owner-only (the middleware hides it from anyone signed out).
-  const [sheetsSignedOut, setSheetsSignedOut] = useState(false);
-  const [sheetsLoaded, setSheetsLoaded] = useState(false);
-  const loading = status === 'loading' || !sheetsLoaded;
-  const signedOut = status === 'signed-out' || sheetsSignedOut;
-
-  const scrolledToHash = useRef(false);
-
-  /** Reloads only the shared sheets, skipping the larger tins read that load() waits on too.
-   *  For changes that leave every tin and the budget register as they were. */
-  const loadSheets = useCallback(async () => {
-    try {
-      const res = await fetch('/api/petro-tins/splits');
-      if (res.status === 401 || res.status === 404) {
-        setSheetsSignedOut(true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        setSplitsTins(data.splits ?? []);
-      }
-    } finally {
-      setSheetsLoaded(true);
-    }
-  }, []);
+  const signedOut = status === 'signed-out';
 
   /** Reloads everything on the page: the tins every part of it shares, and the shared sheets. */
   const load = useCallback(async () => {
-    await Promise.all([reloadTins(), loadSheets()]);
-  }, [loadSheets]);
-
-  // Scroll to #splits after data loads if hash is present
-  useEffect(() => {
-    if (!loading && !scrolledToHash.current && window.location.hash === '#splits') {
-      scrolledToHash.current = true;
-      setTimeout(() => {
-        document.getElementById('splits')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    }
-  }, [loading]);
-
-  // The tins load themselves (tinsStore), and again on 'petro-tins-changed'.
-  useEffect(() => { void loadSheets(); }, [loadSheets]);
-  useEffect(() => {
-    const handleRefresh = () => { void loadSheets(); };
-    window.addEventListener('petro-tins-changed', handleRefresh);
-    return () => window.removeEventListener('petro-tins-changed', handleRefresh);
-  }, [loadSheets]);
+    await Promise.all([reloadTins(), reloadSheets()]);
+  }, []);
 
   const handleEdit   = (id: string) => { (window as any).openEditTin?.(id); };
   const handleDelete = (id: string) => { (window as any).deleteTin?.(id); };
@@ -206,27 +165,12 @@ export default function PetroTinsGrid() {
         </div>
       ))}
 
-      {/* Splits tins — shared expense calculator */}
-      {splitsTins.length > 0 && (
-        <div id="splits" className="pt-grid__zone pt-grid__zone--splits">
+      {/* Card charges shared with the people on a sheet. The sheets themselves are under the
+          register at the top of the page (SharedSheets.tsx). */}
+      {sheets.length > 0 && (
+        <div className="pt-grid__zone pt-grid__zone--splits">
           <div className="pt-grid__zone-label">Shared Expenses</div>
           <SharedCCGrid debtTins={debtTins} />
-          <div className="pt-grid__splits-grid">
-            {splitsTins.map(tin => (
-              <SharedSheet
-                key={tin.id}
-                tin={tin}
-                budgetEntries={tins.filter(t => t.type === 'budget' && !t.isSlush).flatMap(t => t.entries ?? [])}
-                onRefresh={load}
-                onRefreshSheets={loadSheets}
-                onDelete={async (id) => {
-                  if (!confirm('Delete this splits tin and all its data?')) return;
-                  await fetch('/api/petro-tins/splits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_splits', splitsId: id }) });
-                  load();
-                }}
-              />
-            ))}
-          </div>
         </div>
       )}
 
