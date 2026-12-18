@@ -867,7 +867,8 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
         )}
         {canMonitor && (
           // Watching a pay-to page is not open to owners yet: disabled + "coming soon" (the docs say
-          // the same, Dec 14, 2026). The panel and the backend stay built behind it.
+          // the same, Dec 14, 2026). The panel and the backend stay built behind it; the API refuses
+          // a page from anyone but the deployment owner (src/lib/pageWatch.ts).
           <button className="vd-row__prove" disabled title={t.monitorSoonTitle}
             style={{ opacity: 0.55, cursor: 'not-allowed' }}>
             {t.monitorSoonBtn}
