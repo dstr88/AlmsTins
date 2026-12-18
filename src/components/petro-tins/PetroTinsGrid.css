@@ -158,16 +158,6 @@
   color: var(--accent);
   margin-bottom: 0.75rem;
 }
-.pt-grid__splits-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  /* Wide enough to seat three expense grids abreast (3 x 16rem + gaps). */
-  max-width: 1080px;
-  margin: 0 auto;
-  width: 100%;
-}
-
 /* Quick Calculator table */
 .qct-wrap { width: 100%; }
 .qct-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

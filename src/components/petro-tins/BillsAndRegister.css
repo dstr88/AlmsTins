@@ -1,4 +1,4 @@
-/* The bills tile and the register tile, side by side, or the register below on a phone. */
+/* The bills tile, and beside it the register with the shared sheets under it; all stacked on a phone. */
 .pt-pair {
   /* One bill is as tall as one register line; the register shows five of them. */
   --pt-row: 62px;
@@ -10,6 +10,14 @@
 @media (min-width: 900px) {
   .pt-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* The right half, and the sheets inside it. */
+.pt-pair__side, .pt-pair__sheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; min-width: 0; }
+/* A link to #splits stops clear of the site's fixed header. */
+.pt-pair__sheets { scroll-margin-top: 8rem; }
+.pt-pair__sheet { padding: 1rem 1.25rem 1.25rem; }
+.pt-pair__sheet .sh__title { font-size: 1.25rem; }
+@media (max-width: 480px) { .pt-pair__sheet { padding: 1rem 0.6rem; } }
 
 .pt-pair__tile {
   container-type: inline-size;
