@@ -28,6 +28,15 @@ const t = getChangelog(lang);
 
       <div class="entries">
         <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
+            <p>A fake payment no longer hides an address-poisoning warning. Anyone can make a token called "USDC" and have it write "500 USDC, sent by you" into your wallet's history, although nothing left your wallet. Almstins counted that line as a payment, so it removed the warning on the address that had sent you dust, and the address book listed the address as one you had paid. Now a token transfer counts as your payment only when the token is the real one, or when your own wallet sent the transaction. The line stays in your history.</p>
+            <p>Almstins also compares new addresses with every address you have sent money to. Until now it compared them only with the ones you had saved, so a copy of an address you never named went unnoticed. A look-alike goes to Quarantine, and you are asked before you save one.</p>
+            <p>In Agentics, the same kind of fake transfer could send you an "unmatched payment" email about money your agent never sent. It no longer does. The row stays in the ledger and says why it isn't counted.</p>
+          </div>
+        </article>
+
+        <article class="entry">
           <time class="entry-date">December 17, 2026</time>
           <div class="entry-body">
             <p>The Addresses page is wider, its text is larger, and it has a new order. Your own wallets come first, on a phone too, each with Copy, QR and Details. On a computer the exchanges are beside them. The people and wallets you named follow. Addresses you haven't named yet and apps stay closed until you open them, and the Danger zone is always last.</p>

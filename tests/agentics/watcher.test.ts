@@ -338,6 +338,32 @@ describe('the unmatched line: an outflow to an address not on the list with no c
     expect(report.unmatched).toBe(3);
   });
 
+  it('a made-up token that writes a payment into the wallet\'s history is recorded and marked, and is no payment', async () => {
+    const tin = await makeTin();
+    await makeWallet(A, tin.id);
+    explorer.add('ethereum', WALLET, 'tokentx',
+      USDC(0, 61, 1500, WALLET, STRANGER, '500', COPYCAT_USDC),                                                          // a fake USDC, sent by somebody else
+      tokenRow({ hash: 62, block: 1510, from: WALLET, to: STRANGER, value: units('7'), contract: ROUTER, symbol: 'NEWCOIN', decimals: 18 }), // a token nobody knows, sent by somebody else
+      tokenRow({ hash: 63, block: 1520, from: WALLET, to: STRANGER, value: units('8'), contract: ROUTER, symbol: 'NEWCOIN', decimals: 18 }), // the same token, sent by the wallet
+      USDC(0, 64, 1530, WALLET, STRANGER, '20'));                                                                        // the real USDC, sent through a relayer
+    explorer.add('ethereum', WALLET, 'txlist', nativeRow({ hash: 63, block: 1520, from: WALLET, to: ROUTER, value: '0' }));
+    const report = await watcher.runTinPass(A, tin, deps());
+    const seen = ledger().map((r) => [r.block_number, detailOf(r).doubt ?? null, detailOf(r).unmatched]).sort((a, b) => Number(a[0]) - Number(b[0]));
+    expect(seen).toEqual([[1500, 'fake', false], [1510, 'undecided', false], [1520, null, true], [1530, null, true]]);
+    expect(report.unmatched).toBe(2);
+  });
+
+  it('on Base, where the listing does not say who sent a transaction, only a fake of a known token is doubted', async () => {
+    const tin = await makeTin();
+    await makeWallet(A, tin.id, WALLET, 0, 'base');
+    explorer.add('base', WALLET, 'tokentx',
+      USDC(0, 71, 1500, WALLET, STRANGER, '500', COPYCAT_USDC),
+      tokenRow({ hash: 72, block: 1510, from: WALLET, to: STRANGER, value: units('7'), contract: ROUTER, symbol: 'NEWCOIN', decimals: 18 }));
+    await watcher.runTinPass(A, tin, deps());
+    const seen = ledger().map((r) => [r.block_number, detailOf(r).doubt ?? null, detailOf(r).unmatched]).sort((a, b) => Number(a[0]) - Number(b[0]));
+    expect(seen).toEqual([[1500, 'fake', false], [1510, null, true]]);
+  });
+
   it('an outflow to an unregistered address the agent asked about first is not unmatched: the check stands behind it, even answered unknown', async () => {
     const w = await world();
     stockExplorer();

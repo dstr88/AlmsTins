@@ -186,6 +186,7 @@ const walletPayload = JSON.stringify(wallets);
 		poisonDustOnly: pw.dustOnly,
 		poisonLookalike: pw.lookalike(POISON_LABEL),
 		poisonBoth: pw.both(POISON_LABEL),
+		poisonSentTo: pw.sentTo,
 		poisonTagDustOnly: pw.tagDustOnly,
 		poisonTagLookalike: pw.tagLookalike,
 		poisonTagBoth: pw.tagBoth,
@@ -445,11 +446,12 @@ const walletPayload = JSON.stringify(wallets);
 			if (!cell || !flag) return;
 			const skull = flag.signal === 'quarantined';
 			const red = !skull && flag.signal !== 'dust-only';
-			const label = flag.imitates || '';
+			// No name: it looks like an address the user sent money to.
+			const label = flag.imitates || _s('poisonSentTo');
 			const sentence =
 				skull ? _s('poisonQuarantined')
-				: flag.signal === 'both' && label ? _s('poisonBoth').replace('{label}', () => label)
-				: flag.signal === 'lookalike' && label ? _s('poisonLookalike').replace('{label}', () => label)
+				: flag.signal === 'both' ? _s('poisonBoth').replace('{label}', () => label)
+				: flag.signal === 'lookalike' ? _s('poisonLookalike').replace('{label}', () => label)
 				: _s('poisonDustOnly');
 			const tag = document.createElement('span');
 			tag.className = 'poison-tag';

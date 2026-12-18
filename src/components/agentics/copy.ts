@@ -418,6 +418,10 @@ export const copy = {
     registryIs: (what: string) => `Registry: ${what}`,
     counterparty: { trusted: 'Other side: trusted', pending: 'Other side: pending', flagged: 'Other side: flagged', unregistered: 'Other side: not on the list' } as Record<string, string>,
     unmatched: 'Unmatched: this payment went to an address not on the list, and no check was asked about it in the hour before.',
+    doubt: {
+      fake: 'Not counted as a payment: this token uses the name of a known coin, but it is not that coin. Anyone can write a line like this into a wallet\'s history.',
+      undecided: 'Not counted as a payment: Almstins does not know this token, and this wallet did not send the transaction.',
+    } as Record<string, string>,
     contractCall: 'Paid through a contract: the other side is the contract, not whoever is behind it.',
     hash: (short: string) => `Transaction ${short}`,
     filterUnregistered: 'Not on the list only',

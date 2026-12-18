@@ -26,10 +26,20 @@ vi.mock('../../src/lib/requireTenantSession', () => ({
 	requireTenantSession: async () => ({ tenantId: 'tenant-a', userId: 'user-a' }),
 }));
 
+const paid = vi.hoisted(() => ({ like: null as string | null, asked: 0 }));
+vi.mock('../../src/lib/poisoningFlags', () => ({
+	paidLookalike: async () => {
+		paid.asked++;
+		return paid.like;
+	},
+}));
+
 import { POST } from '../../src/pages/api/address-labels';
 
 beforeEach(() => {
 	calls.length = 0;
+	paid.like = null;
+	paid.asked = 0;
 	book = [{ address: COINBASE, label: 'Coinbase deposit', source: 'user' }];
 });
 
@@ -62,6 +72,21 @@ describe('saving a look-alike to the address book', () => {
 	it('only takes a literal true as the confirmation', async () => {
 		const res = await save({ address: POISON, label: 'Coinbase', confirmLookalike: 'yes' });
 		expect(res.status).toBe(409);
+	});
+
+	it('asks too when it looks like an address the user sent money to, which has no name', async () => {
+		book = [];
+		paid.like = COINBASE;
+		const res = await save({ address: POISON, label: 'Coinbase' });
+		expect(res.status).toBe(409);
+		expect((await res.json()).lookalike).toEqual({ address: COINBASE, label: null });
+		expect(writes()).toHaveLength(0);
+	});
+
+	it('does not read the history for an address already in the book, or once confirmed', async () => {
+		await save({ address: COINBASE, label: 'New name' });
+		await save({ address: STRANGER, label: 'Friend', confirmLookalike: true });
+		expect(paid.asked).toBe(0);
 	});
 
 	it('saves an ordinary new address without asking', async () => {

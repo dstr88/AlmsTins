@@ -20,7 +20,8 @@
  * where the chain's listing could tell.
  */
 import type { VaultChain } from './addresses';
-import { counterpartyOf, isLinkReason, isUnmatched, type CounterpartyStatus, type LinkReason } from './counterparty';
+import type { TransferDoubt } from '../transferDoubt';
+import { counterpartyOf, doubtOf, isLinkReason, isUnmatched, type CounterpartyStatus, type LinkReason } from './counterparty';
 import { pendingPriceOf } from './pricePending';
 import type { RegistryVerdict, VaultAnswer } from './events';
 import { basisOf, hasLimitMarker, screeningOfDetail, type ScreeningRecord } from './report';
@@ -63,6 +64,8 @@ export interface LedgerRow {
   counterparty: CounterpartyStatus | null;
   /** For a transfer: it left the wallet for an address not on the list, with no check before it. Always false for a check. */
   unmatched: boolean;
+  /** For a transfer: nothing shows the wallet made it (../transferDoubt.ts), so it is not counted as a payment. Null when there is no doubt, and for a check. */
+  doubt: TransferDoubt | null;
   /** For a transfer: whether the other side is a contract, where the chain's listing could tell; null when it could not, and for a check. */
   contract: boolean | null;
   /** For a check: whether it is the one that found the agent's daily limit of recorded checks used up. Checks after it that day were answered and not recorded, except flagged ones. */
@@ -113,6 +116,7 @@ export function toLedgerRow(event: Partial<EventView> | null | undefined): Ledge
   const registry = has(REGISTRIES, event.registry) ? (event.registry as RegistryVerdict) : null;
   const linkReason = !isCheck && isLinkReason(reason) ? reason : null;
   const counterparty = isCheck ? null : counterpartyOf(registry);
+  const doubt = tx === null ? null : doubtOf(detail);
   return {
     id,
     at,
@@ -124,7 +128,8 @@ export function toLedgerRow(event: Partial<EventView> | null | undefined): Ledge
     basis: isCheck ? basisOf(detail) : null,
     linkReason,
     counterparty,
-    unmatched: tx !== null && isUnmatched({ direction: tx.direction, counterparty, linked: linkReason === null }),
+    unmatched: tx !== null && isUnmatched({ direction: tx.direction, counterparty, linked: linkReason === null, doubt }),
+    doubt,
     contract: !isCheck && typeof detail?.contract === 'boolean' ? detail.contract : null,
     limitReached: isCheck && hasLimitMarker(detail),
     keyState: isCheck && event.keyId ? (has(KEY_STATES, event.keyStatus) ? (event.keyStatus as KeyState) : 'unknown') : null,

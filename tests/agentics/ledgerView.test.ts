@@ -27,7 +27,7 @@ describe('a check', () => {
   it('becomes a row with what a screen reads and nothing else', () => {
     expect(toLedgerRow(check())).toEqual({
       id: '00000000-0000-4000-8000-000000000001', at: AT, kind: 'checked', address: addr(1), chain: 'ethereum', answer: 'flagged', registry: 'flagged',
-      basis: 'registry_flagged', linkReason: null, counterparty: null, unmatched: false, contract: null, limitReached: false, keyState: 'active', tx: null, screening: null,
+      basis: 'registry_flagged', linkReason: null, counterparty: null, unmatched: false, doubt: null, contract: null, limitReached: false, keyState: 'active', tx: null, screening: null,
     });
   });
 
@@ -76,7 +76,7 @@ describe('a transfer', () => {
   it('becomes a row with its facts, and the reason it has no check behind it', () => {
     expect(toLedgerRow(move())).toEqual({
       id: '00000000-0000-4000-8000-000000000002', at: AT, kind: 'transaction', address: addr(2), chain: 'polygon', answer: 'unknown', registry: 'trusted',
-      basis: null, linkReason: 'no_preceding_check', counterparty: 'trusted', unmatched: false, contract: null, limitReached: false, keyState: null, tx: { hash: HASH, direction: 'out', amount: '12.5', asset: 'POL', usd: 9.75, pricePending: false }, screening: null,
+      basis: null, linkReason: 'no_preceding_check', counterparty: 'trusted', unmatched: false, doubt: null, contract: null, limitReached: false, keyState: null, tx: { hash: HASH, direction: 'out', amount: '12.5', asset: 'POL', usd: 9.75, pricePending: false }, screening: null,
     });
   });
 
@@ -86,6 +86,12 @@ describe('a transfer', () => {
     expect(toLedgerRow(move({ registry: 'unregistered' as never }))?.counterparty).toBeNull();
     expect(toLedgerRow(move({ registry: null }))?.counterparty).toBeNull();
     expect(toLedgerRow(check({ registry: 'none' }))?.counterparty).toBeNull(); // a check is about an address, not a transfer's other side
+  });
+
+  it('a transfer nothing shows the wallet made says so, and is never the unmatched line', () => {
+    const fake = toLedgerRow(move({ registry: 'none', detail: { reason: 'no_preceding_check', doubt: 'fake' } }));
+    expect(fake).toMatchObject({ doubt: 'fake', unmatched: false });
+    expect(toLedgerRow(move({ registry: 'none', detail: { reason: 'no_preceding_check', doubt: 'something new' } }))).toMatchObject({ doubt: null, unmatched: true });
   });
 
   it('marks the unmatched line: an outflow to an address not on the list with no check behind it, and nothing else', () => {

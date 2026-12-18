@@ -11,7 +11,7 @@
  *   A. dust-only: every transfer between the counterparty and this wallet came IN, and every one
  *      was dust. The user never sent to it.
  *   B. look-alike: it shares the first 4 and last 4 characters (after any fixed network prefix)
- *      with an address the user saved themselves, and is not that address.
+ *      with an address the user saved themselves, or really sent money to, and is not that address.
  *   C. both: the classic poisoning pattern.
  *
  * The signals warn; they never block, hide or delete anything. They say what a pattern suggests,
@@ -92,16 +92,17 @@ export function isLookalike(a: string | null | undefined, b: string | null | und
 	const keyA = sameAddressKey(a);
 	const keyB = sameAddressKey(b);
 	if (!keyA || !keyB || keyA === keyB) return false;
-	const netA = addressNetwork(keyA);
-	const netB = addressNetwork(keyB);
-	if (!netA || netA !== netB) return false;
-	const bodyA = body(keyA, netA).toLowerCase();
-	const bodyB = body(keyB, netB).toLowerCase();
-	if (bodyA.length < LOOKALIKE_HEAD + LOOKALIKE_TAIL || bodyB.length < LOOKALIKE_HEAD + LOOKALIKE_TAIL) return false;
-	return (
-		bodyA.slice(0, LOOKALIKE_HEAD) === bodyB.slice(0, LOOKALIKE_HEAD) &&
-		bodyA.slice(-LOOKALIKE_TAIL) === bodyB.slice(-LOOKALIKE_TAIL)
-	);
+	const endsA = endsOf(keyA);
+	return endsA !== null && endsA === endsOf(keyB);
+}
+
+/** What two look-alikes share: the network and both ends of the address, without case. Takes a same-address key. */
+function endsOf(key: string): string | null {
+	const network = addressNetwork(key);
+	if (!network) return null;
+	const rest = body(key, network).toLowerCase();
+	if (rest.length < LOOKALIKE_HEAD + LOOKALIKE_TAIL) return null;
+	return `${network}:${rest.slice(0, LOOKALIKE_HEAD)}:${rest.slice(-LOOKALIKE_TAIL)}`;
 }
 
 export interface AddressBookEntry {
@@ -141,6 +142,11 @@ export interface PoisonTransfer {
 	 */
 	spam?: boolean;
 	/**
+	 * Nothing shows whether the wallet made this transfer (src/lib/transferDoubt.ts). It is no
+	 * payment, and no sign of poisoning either.
+	 */
+	undecided?: boolean;
+	/**
 	 * A coin Almstins can value (the chain's own coin, or a token at its known contract), but no
 	 * value was recorded for this transfer. Not the same as an unpriced token: it is not dust
 	 * unless it moved nothing.
@@ -175,6 +181,49 @@ function isZeroValue(t: PoisonTransfer): boolean {
 	return !Number.isFinite(amount) || amount === 0;
 }
 
+/** Money the user really sent: something moved, in a coin and a transaction that are not in doubt. */
+export function isPayment(t: PoisonTransfer): boolean {
+	return String(t.direction ?? '').toLowerCase() === 'out' && !isZeroValue(t) && !t.spam && !t.undecided;
+}
+
+/** The addresses the user really sent money to, found by the ends a look-alike would copy. */
+export interface PaidAddresses {
+	/** Same-address key to when it was first paid ('' when no payment has a date). */
+	firstPaid: ReadonlyMap<string, string>;
+	byEnds: ReadonlyMap<string, readonly string[]>;
+}
+
+export function paidAddresses(transfers: readonly PoisonTransfer[]): PaidAddresses {
+	const firstPaid = new Map<string, string>();
+	for (const t of transfers) {
+		if (!isPayment(t)) continue;
+		const key = sameAddressKey(t.counterparty);
+		if (!key) continue;
+		const at = t.at ?? '';
+		const known = firstPaid.get(key);
+		if (known === undefined || (at && (!known || at < known))) firstPaid.set(key, at);
+	}
+	const byEnds = new Map<string, string[]>();
+	for (const key of firstPaid.keys()) {
+		const ends = endsOf(key);
+		if (ends) byEnds.set(ends, [...(byEnds.get(ends) ?? []), key]);
+	}
+	return { firstPaid, byEnds };
+}
+
+/**
+ * The address the user paid that `address` looks like, or null. When both were paid, the one paid
+ * first is the original: a look-alike is made after the address it copies has been used.
+ */
+export function findPaidLookalike(address: string | null | undefined, paid: PaidAddresses): string | null {
+	const key = sameAddressKey(address);
+	const ends = key && endsOf(key);
+	if (!key || !ends) return null;
+	const mine = paid.firstPaid.get(key);
+	const originals = (paid.byEnds.get(ends) ?? []).filter((p) => p !== key && (mine === undefined || paid.firstPaid.get(p)! < mine));
+	return originals.sort((a, b) => paid.firstPaid.get(a)!.localeCompare(paid.firstPaid.get(b)!))[0] ?? null;
+}
+
 export type PoisonSignal = 'dust-only' | 'lookalike' | 'both';
 
 export interface PoisonFinding<E extends AddressBookEntry = AddressBookEntry> {
@@ -183,6 +232,8 @@ export interface PoisonFinding<E extends AddressBookEntry = AddressBookEntry> {
 	signal: PoisonSignal;
 	/** The trusted entry it imitates (signals B and C). */
 	imitates: E | null;
+	/** With no such entry: the address the user paid that it imitates (signals B and C). */
+	imitatesPaid?: string;
 	/** Transfers with this counterparty. */
 	transfers: number;
 	/** The earliest `at` among them, when known. */
@@ -198,31 +249,37 @@ export interface PoisonFinding<E extends AddressBookEntry = AddressBookEntry> {
  * is left out. The wallet's own address book is the reference for look-alikes.
  *
  * Signal A needs every transfer to be IN and dust (a zero-value outgoing transfer counts as
- * nothing moved, since poisoners fake those too): one real payment the user sent to the address, or
- * one real amount from it, clears it. Signal B applies whichever way the money went, since a
- * payment sent to a look-alike is the loss the warning exists for. An address the user saved
+ * nothing moved, since poisoners fake those too, and so does one in a fake token): one real payment
+ * the user sent to the address, or one real amount from it, clears it. A transfer nobody can vouch
+ * for (`undecided`) neither clears it nor counts toward it. Signal B applies whichever way the
+ * money went, since a payment sent to a look-alike is the loss the warning exists for. An address the user saved
  * themselves gets no signal. Known token contracts, and the addresses in `opts.notDustSenders`
  * (same-address form; the callers pass Almstins' own labeled addresses), never count as dust-only.
  */
 export function poisoningFindings<E extends AddressBookEntry>(
 	transfers: readonly PoisonTransfer[],
 	book: readonly E[],
-	opts: { notDustSenders?: ReadonlySet<string> } = {},
+	opts: {
+		notDustSenders?: ReadonlySet<string>;
+		/** Every address the account paid, when `transfers` is only part of its history. */
+		paid?: PaidAddresses;
+	} = {},
 ): Map<string, PoisonFinding<E>> {
-	type Tally = { address: string; total: number; dustIn: number; firstAt: string | null; usdIn: number; wallets: Set<string> };
+	type Tally = { address: string; total: number; dustIn: number; undecided: number; firstAt: string | null; usdIn: number; wallets: Set<string> };
 	const byAddress = new Map<string, Tally>();
 
 	for (const t of transfers) {
 		const key = sameAddressKey(t.counterparty);
 		if (!key) continue;
-		const tally = byAddress.get(key) ?? { address: key, total: 0, dustIn: 0, firstAt: null, usdIn: 0, wallets: new Set<string>() };
+		const tally = byAddress.get(key) ?? { address: key, total: 0, dustIn: 0, undecided: 0, firstAt: null, usdIn: 0, wallets: new Set<string>() };
 		tally.total += 1;
 		if (t.wallet) tally.wallets.add(String(t.wallet));
 		const incoming = String(t.direction ?? '').toLowerCase() === 'in';
 		if (incoming && isDustTransfer(t)) tally.dustIn += 1;
-		// A zero-value "send" moved nothing: it is the fake outgoing transfer poisoners make appear
-		// in a victim's history, not a payment, so it does not clear signal A.
-		else if (!incoming && isZeroValue(t)) tally.dustIn += 1;
+		// A "send" of nothing, or of a fake token, is the outgoing transfer poisoners make appear in a
+		// victim's history, not a payment, so it does not clear signal A.
+		else if (!incoming && (isZeroValue(t) || t.spam)) tally.dustIn += 1;
+		else if (t.undecided) tally.undecided += 1;
 		if (incoming && t.usd !== null && t.usd !== undefined && Number.isFinite(Number(t.usd))) {
 			tally.usdIn += Math.abs(Number(t.usd));
 		}
@@ -238,6 +295,7 @@ export function poisoningFindings<E extends AddressBookEntry>(
 		if (key) trusted.add(key);
 	}
 
+	const paid = opts.paid ?? paidAddresses(transfers);
 	const findings = new Map<string, PoisonFinding<E>>();
 	for (const [key, tally] of byAddress) {
 		if (trusted.has(key)) continue;
@@ -245,13 +303,16 @@ export function poisoningFindings<E extends AddressBookEntry>(
 		// never a dust sender: scam airdrops fake the real token contract as the sender, and a
 		// zero-value call to a protocol reads as "nothing moved". Its look-alike check still applies.
 		const dustOnly =
-			tally.total > 0 && tally.dustIn === tally.total && !isKnownTokenContract(key) && !opts.notDustSenders?.has(key);
+			tally.dustIn > 0 && tally.dustIn + tally.undecided === tally.total && !isKnownTokenContract(key) && !opts.notDustSenders?.has(key);
 		const imitates = findLookalike(key, book);
-		if (!dustOnly && !imitates) continue;
+		const imitatesPaid = imitates ? null : findPaidLookalike(key, paid);
+		const lookalike = !!imitates || !!imitatesPaid;
+		if (!dustOnly && !lookalike) continue;
 		findings.set(key, {
 			address: key,
-			signal: dustOnly && imitates ? 'both' : imitates ? 'lookalike' : 'dust-only',
+			signal: dustOnly && lookalike ? 'both' : lookalike ? 'lookalike' : 'dust-only',
 			imitates,
+			...(imitatesPaid ? { imitatesPaid } : {}),
 			transfers: tally.total,
 			firstAt: tally.firstAt,
 			usdIn: tally.usdIn,

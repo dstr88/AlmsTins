@@ -1,6 +1,6 @@
 /**
  * "Did you mean …?" (phase 3 of the poisoning plan): shown when the user saves an address that
- * starts and ends like one already in their address book. The two addresses are stacked with the
+ * starts and ends like one already in their address book, or one they sent money to. The two addresses are stacked with the
  * differing characters highlighted, so the user sees the difference instead of being asked to
  * trust it. Cancel is the default; saving anyway resends with confirmLookalike: true.
  * The label is the user's own text and is rendered as text only.
@@ -14,7 +14,8 @@ import './poisonWarning.css';
 
 export interface LookalikeMatch {
 	address: string;
-	label: string;
+	/** The user's name for it; null when they never named it but sent money to it. */
+	label: string | null;
 }
 
 /** One address with the characters at `marks` highlighted. Shared with the quarantine release prompt. */
@@ -70,13 +71,13 @@ export function LookalikePrompt({
 		<div className="poison-warning poison-warning--red lookalike-prompt" role="alert">
 			<p className="lookalike-prompt__title">
 				<span className="poison-warning__lead">⚠ </span>
-				{t.didYouMean(match.label)}
+				{t.didYouMean(match.label ?? t.sentTo)}
 			</p>
-			<p className="lookalike-prompt__text">{t.lookalikeExplain(match.label)}</p>
+			<p className="lookalike-prompt__text">{t.lookalikeExplain(match.label ?? t.sentTo)}</p>
 			<div className="addr-diff">
 				<span className="addr-diff__caption">{t.youEntered}</span>
 				<DiffLine value={entered} marks={marks} />
-				<span className="addr-diff__caption">{t.savedAs(match.label)}</span>
+				<span className="addr-diff__caption">{match.label === null ? t.sentToCaption : t.savedAs(match.label)}</span>
 				<DiffLine value={match.address} marks={marks} />
 			</div>
 			<div className="lookalike-prompt__actions">

@@ -24,6 +24,7 @@
  * writer in historyExport.ts escapes each cell.
  */
 
+import { signedFromFee, transferDoubt, type TransferDoubt } from './transferDoubt';
 import { db } from './db';
 import { getImportTransactionColumns, selectImportColumn, selectImportNotes } from './importTransactionsSchema';
 import { isChainSource, normalizeChain, parseWalletKey } from './walletKey';
@@ -69,6 +70,8 @@ export interface HistoryRow {
 	category: string;
 	notes: string;
 	failed: boolean;
+	/** A token transfer that may not be what it says (src/lib/transferDoubt.ts). Absent when there is no doubt. Never exported. */
+	doubt?: TransferDoubt;
 }
 
 export interface HistoryQuery {
@@ -208,6 +211,12 @@ function parseMeta(v: unknown): Record<string, unknown> | null {
 	}
 }
 
+/** A yes or no from the database, however the driver spells it; null when the query didn't ask. */
+function storedFlag(v: unknown): boolean | null {
+	if (v === null || v === undefined) return null;
+	return v === true || v === 1 || v === 't' || v === 'true' || v === '1';
+}
+
 export function mapOnchainRow(r: DbRow): HistoryRow {
 	const chain = normalizeChain(r.chain);
 	const walletAddress = lower(r.wallet_address);
@@ -250,6 +259,9 @@ export function mapOnchainRow(r: DbRow): HistoryRow {
 	const feeAsset = fee ? nativeSymbol(chain) : '';
 
 	const { date, sortKey } = toUtcDate(r.timestamp);
+	const doubt = isManual
+		? null
+		: transferDoubt({ chain, symbol: symbolRaw, contract: str(r.contract_address).trim(), direction, signed: signedFromFee(storedFlag(r.wallet_paid_fee), sortKey) });
 	return {
 		origin: 'onchain',
 		id: str(r.id),
@@ -269,6 +281,7 @@ export function mapOnchainRow(r: DbRow): HistoryRow {
 		category: (str(r.annotation_category) || str(meta?.kind) || str(r.tx_type)).trim(),
 		notes: (str(r.annotation_note) || str(meta?.notes)).trim(),
 		failed,
+		...(doubt ? { doubt } : {}),
 	};
 }
 
@@ -363,6 +376,16 @@ export class HistoryTooLargeError extends Error {
 		this.name = 'HistoryTooLargeError';
 	}
 }
+
+/**
+ * The wallet sent this row's transaction: one of the transaction's rows for the same wallet holds
+ * the network fee it paid (src/lib/sync/evmSyncRows.ts writes it once, on the coin row or on a row
+ * of its own). A token row's own fee is not asked: the token's listing says nothing about who paid.
+ */
+const WALLET_PAID_FEE = `EXISTS (
+			          SELECT 1 FROM transactions s
+			          WHERE s.tenant_id = t.tenant_id AND s.hash = t.hash AND s.chain = t.chain AND s.wallet_id = t.wallet_id
+			            AND s.contract_address IS NULL AND s.fee_paid IS NOT NULL AND lower(s.from_address) = lower(w.address))`;
 
 function yearBounds(year: number | undefined): [string, string] | null {
 	if (year === undefined) return null;
@@ -462,6 +485,8 @@ async function historyStatements(tenantId: string, query: HistoryQuery): Promise
 			from: 'transactions t',
 			select: `t.id, t.wallet_id, t.chain, t.hash, t.timestamp, t.from_address, t.to_address, t.value,
 			        t.token_symbol, t.token_decimals, t.tx_type, t.status, t.fee_paid, t.usd_value, t.metadata_json,
+			        t.contract_address,
+			        CASE WHEN t.contract_address IS NULL THEN NULL ELSE ${WALLET_PAID_FEE} END AS wallet_paid_fee,
 			        w.address AS wallet_address,
 			        a.note AS annotation_note, a.category AS annotation_category`,
 			joins: `LEFT JOIN wallets w ON w.id = t.wallet_id AND w.tenant_id = t.tenant_id

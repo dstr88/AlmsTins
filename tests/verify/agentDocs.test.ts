@@ -396,7 +396,7 @@ describe('/agentics/docs: your vault', () => {
     expect(faq).toContain("It reads only the wallets you register as your agent's own.");
     // The rules the answers describe are the ones the code applies.
     const counterparty = read('src/lib/agentVault/counterparty.ts');
-    expect(counterparty).toContain("return t.direction === 'out' && t.counterparty === 'unregistered' && !t.linked;");
+    expect(counterparty).toContain("return t.direction === 'out' && t.counterparty === 'unregistered' && !t.linked && t.doubt === null;");
     expect(read('src/lib/agentVault/link.ts')).toContain('export const LINK_WINDOW_MS = 60 * 60 * 1000;');
     expect(faq).not.toMatch(/\bwatch(es|ing)?\b/i);
   });

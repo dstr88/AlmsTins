@@ -132,6 +132,7 @@ export function LedgerItem({ row, agent, label, recorded }: { row: LedgerRow; ag
           </p>
           <p className="ag-event__line">{row.linkReason ? copy.ledger.linkReason[row.linkReason] : copy.ledger.inheritedFrom}</p>
           {row.unmatched ? <p className="ag-event__line ag-event__line--warn">{copy.ledger.unmatched}</p> : null}
+          {row.doubt ? <p className="ag-event__line">{copy.ledger.doubt[row.doubt]}</p> : null}
           {row.contract ? <p className="ag-event__line">{copy.ledger.contractCall}</p> : null}
           <p className="ag-event__line ag-mono">
             {copy.ledger.hash(shortenAddress(tx.hash))}

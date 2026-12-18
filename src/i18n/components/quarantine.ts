@@ -19,6 +19,10 @@ export interface QuarantineLocale {
 	close: string;
 	/** Under a look-alike's address, whose copied characters are in red. */
 	copiedFrom: (label: string) => string;
+	/** The same three for an address the user never named but sent money to. */
+	copiedFromSentTo: string;
+	sentTo: string;
+	sentToCaption: string;
 	emptyWallet: string;
 	emptyAll: string;
 	seeAll: string;
@@ -76,15 +80,18 @@ export interface QuarantineLocale {
 const en: QuarantineLocale = {
 	button: 'Quarantine',
 	buttonCount: (n) => `Quarantine · ${n}`,
-	buttonTitle: 'Addresses kept apart for this wallet: look-alikes of addresses you saved, senders of tiny amounts, and any you quarantined',
+	buttonTitle: 'Addresses kept apart for this wallet: look-alikes of addresses you saved or sent money to, senders of tiny amounts, and any you quarantined',
 	modalTitle: (wallet) => `Quarantine · ${wallet}`,
 	pageTitle: 'Quarantine | Almstins',
 	eyebrow: 'Kept apart',
 	heading: 'Quarantine',
 	description:
-		"Addresses that have only ever sent you tiny amounts, or that look like one in your address book but aren't, a common setup for address poisoning, and addresses you quarantined yourself (☠). They are kept apart from your address book. Nothing is deleted, and the transactions stay in your history.",
+		"Addresses that have only ever sent you tiny amounts, or that look like one in your address book or one you have sent money to but aren't, a common setup for address poisoning, and addresses you quarantined yourself (☠). They are kept apart from your address book. Nothing is deleted, and the transactions stay in your history.",
 	close: 'Close',
 	copiedFrom: (label) => `In red: the characters that match ${label}.`,
+	copiedFromSentTo: 'In red: the characters that match an address you have sent money to.',
+	sentTo: 'an address you have sent money to',
+	sentToCaption: 'You have sent money to',
 	emptyWallet: 'Nothing in quarantine for this wallet.',
 	emptyAll: 'Nothing in quarantine.',
 	seeAll: 'See all wallets',
@@ -117,7 +124,7 @@ const en: QuarantineLocale = {
 	backToAddresses: 'Back to Addresses',
 	needsAttentionHidden: (n) => (n === 1 ? '1 item with a quarantined address is hidden' : `${n} items with quarantined addresses are hidden`),
 	show: 'Show',
-	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ You quarantined this address' : signal === 'dust-only' ? '⚠ Address only ever sent you tiny amounts' : '⚠ Address looks like one you saved'),
+	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ You quarantined this address' : signal === 'dust-only' ? '⚠ Address only ever sent you tiny amounts' : '⚠ Address looks like one you saved or sent money to'),
 	promptTitle: 'Why are you quarantining this address?',
 	promptOptional: 'You can skip this. Your answer stays in your account.',
 	promptKept: 'If it is in your address book, its name and notes are kept and come back if you release it.',
@@ -146,15 +153,18 @@ const en: QuarantineLocale = {
 const es: QuarantineLocale = {
 	button: 'Cuarentena',
 	buttonCount: (n) => `Cuarentena · ${n}`,
-	buttonTitle: 'Direcciones apartadas para esta billetera: imitaciones de direcciones que guardaste, remitentes de cantidades mínimas y las que pusiste en cuarentena',
+	buttonTitle: 'Direcciones apartadas para esta billetera: imitaciones de direcciones que guardaste o a las que enviaste dinero, remitentes de cantidades mínimas y las que pusiste en cuarentena',
 	modalTitle: (wallet) => `Cuarentena · ${wallet}`,
 	pageTitle: 'Cuarentena | Almstins',
 	eyebrow: 'Aparte',
 	heading: 'Cuarentena',
 	description:
-		'Direcciones que solo te han enviado cantidades mínimas, o que se parecen a una de tu Address Book sin serlo, una preparación habitual del envenenamiento de direcciones, y las que pusiste tú en cuarentena (☠). Se guardan aparte de tu Address Book. No se borra nada, y las transacciones siguen en tu historial.',
+		'Direcciones que solo te han enviado cantidades mínimas, o que se parecen a una de tu Address Book o a una a la que has enviado dinero sin serlo, una preparación habitual del envenenamiento de direcciones, y las que pusiste tú en cuarentena (☠). Se guardan aparte de tu Address Book. No se borra nada, y las transacciones siguen en tu historial.',
 	close: 'Cerrar',
 	copiedFrom: (label) => `En rojo: los caracteres que coinciden con ${label}.`,
+	copiedFromSentTo: 'En rojo: los caracteres que coinciden con una dirección a la que has enviado dinero.',
+	sentTo: 'una dirección a la que has enviado dinero',
+	sentToCaption: 'Has enviado dinero a',
 	emptyWallet: 'No hay nada en cuarentena para esta billetera.',
 	emptyAll: 'No hay nada en cuarentena.',
 	seeAll: 'Ver todas las billeteras',
@@ -187,7 +197,7 @@ const es: QuarantineLocale = {
 	backToAddresses: 'Volver a Direcciones',
 	needsAttentionHidden: (n) => (n === 1 ? '1 elemento con una dirección en cuarentena está oculto' : `${n} elementos con direcciones en cuarentena están ocultos`),
 	show: 'Mostrar',
-	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Pusiste esta dirección en cuarentena' : signal === 'dust-only' ? '⚠ La dirección solo te ha enviado cantidades mínimas' : '⚠ La dirección se parece a una que guardaste'),
+	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Pusiste esta dirección en cuarentena' : signal === 'dust-only' ? '⚠ La dirección solo te ha enviado cantidades mínimas' : '⚠ La dirección se parece a una que guardaste o a la que enviaste dinero'),
 	promptTitle: '¿Por qué pones esta dirección en cuarentena?',
 	promptOptional: 'Puedes saltarte esto. Tu respuesta se queda en tu cuenta.',
 	promptKept: 'Si está en tu Address Book, su nombre y sus notas se guardan y vuelven si la devuelves.',
@@ -216,15 +226,18 @@ const es: QuarantineLocale = {
 const fr: QuarantineLocale = {
 	button: 'Quarantaine',
 	buttonCount: (n) => `Quarantaine · ${n}`,
-	buttonTitle: 'Adresses tenues à l’écart pour ce portefeuille : imitations d’adresses enregistrées, expéditeurs de montants infimes, et celles que vous avez mises en quarantaine',
+	buttonTitle: 'Adresses tenues à l’écart pour ce portefeuille : imitations d’adresses enregistrées ou auxquelles vous avez envoyé de l’argent, expéditeurs de montants infimes, et celles que vous avez mises en quarantaine',
 	modalTitle: (wallet) => `Quarantaine · ${wallet}`,
 	pageTitle: 'Quarantaine | Almstins',
 	eyebrow: 'À l’écart',
 	heading: 'Quarantaine',
 	description:
-		'Les adresses qui ne vous ont jamais envoyé que des montants infimes, ou qui ressemblent à une adresse de votre Address Book sans l’être, une préparation courante de l’empoisonnement d’adresse, et celles que vous avez mises en quarantaine vous-même (☠). Elles sont tenues à l’écart de votre Address Book. Rien n’est supprimé, et les transactions restent dans votre historique.',
+		'Les adresses qui ne vous ont jamais envoyé que des montants infimes, ou qui ressemblent à une adresse de votre Address Book ou à une adresse à laquelle vous avez envoyé de l’argent sans l’être, une préparation courante de l’empoisonnement d’adresse, et celles que vous avez mises en quarantaine vous-même (☠). Elles sont tenues à l’écart de votre Address Book. Rien n’est supprimé, et les transactions restent dans votre historique.',
 	close: 'Fermer',
 	copiedFrom: (label) => `En rouge : les caractères identiques à ceux de ${label}.`,
+	copiedFromSentTo: 'En rouge : les caractères identiques à ceux d’une adresse à laquelle vous avez envoyé de l’argent.',
+	sentTo: 'une adresse à laquelle vous avez envoyé de l’argent',
+	sentToCaption: 'Vous avez envoyé de l’argent à',
 	emptyWallet: 'Rien en quarantaine pour ce portefeuille.',
 	emptyAll: 'Rien en quarantaine.',
 	seeAll: 'Voir tous les portefeuilles',
@@ -257,7 +270,7 @@ const fr: QuarantineLocale = {
 	backToAddresses: 'Retour aux Adresses',
 	needsAttentionHidden: (n) => (n === 1 ? '1 élément avec une adresse en quarantaine est masqué' : `${n} éléments avec des adresses en quarantaine sont masqués`),
 	show: 'Afficher',
-	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Vous avez mis cette adresse en quarantaine' : signal === 'dust-only' ? '⚠ L’adresse ne vous a jamais envoyé que des montants infimes' : '⚠ L’adresse ressemble à une adresse enregistrée'),
+	hiddenReason: (signal) => (signal === 'quarantined' ? '☠ Vous avez mis cette adresse en quarantaine' : signal === 'dust-only' ? '⚠ L’adresse ne vous a jamais envoyé que des montants infimes' : '⚠ L’adresse ressemble à une adresse enregistrée ou à laquelle vous avez envoyé de l’argent'),
 	promptTitle: 'Pourquoi mettez-vous cette adresse en quarantaine ?',
 	promptOptional: 'Vous pouvez passer cette question. Votre réponse reste dans votre compte.',
 	promptKept: 'Si elle est dans votre Address Book, son nom et ses notes sont conservés et reviennent si vous la remettez.',

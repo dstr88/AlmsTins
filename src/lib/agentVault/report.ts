@@ -38,7 +38,7 @@
  * so rebuilding it from the same ledger gives the same content, byte for byte.
  */
 import type { AnswerBasis } from './checkLog';
-import { counterpartyOf, isLinkReason, isUnmatched, type CounterpartyStatus } from './counterparty';
+import { counterpartyOf, doubtOf, isLinkReason, isUnmatched, type CounterpartyStatus } from './counterparty';
 import type { LedgerEvent, RegistryVerdict, VaultAnswer } from './events';
 import { addTransfer, emptySums, toSideTotal, type SideTotal } from './money';
 
@@ -344,7 +344,7 @@ export class ReportBuilder {
     // The other side as the registry stood at writing; a word the report does not know is not counted anywhere.
     const counterparty = counterpartyOf(event.registry);
     if (counterparty) this.byCounterparty[counterparty] += 1;
-    if (isUnmatched({ direction: tx.direction, counterparty, linked: !isLinkReason(event.detail?.reason) })) this.unmatched += 1;
+    if (isUnmatched({ direction: tx.direction, counterparty, linked: !isLinkReason(event.detail?.reason), doubt: doubtOf(event.detail) })) this.unmatched += 1;
   }
 
   /** The report. Call once all events are in; calling it again after more events is allowed and gives the report so far. */

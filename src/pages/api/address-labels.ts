@@ -4,7 +4,8 @@ import { requireTenantSession } from '../../lib/requireTenantSession';
 import { canonicalAddress } from '../../lib/wallets-service';
 import { normalizeLabelCategory } from '../../lib/addressLabelCategory';
 import { json } from '@/lib/http';
-import { saveLookalike, SOURCE_RELEASED } from '@/lib/addressPoisoning';
+import { sameAddressKey, saveLookalike, SOURCE_RELEASED } from '@/lib/addressPoisoning';
+import { paidLookalike } from '@/lib/poisoningFlags';
 import { clearQuarantineMark, savedEntriesOf } from '@/lib/quarantine';
 import { doNotSendReady, loadAddressBook } from '@/lib/addressLabels/server/addressBook';
 import { isMarkedDoNotSend } from '@/lib/addressLabels/doNotSend';
@@ -68,8 +69,8 @@ export const POST: APIRoute = async ({ request }) => {
 		// Normalise phone to null so COALESCE(phone_number, '') comparison is consistent
 		const phone = phoneNumber || null;
 
-		// A new address that looks like one the user saved (same first 4 and last 4 characters,
-		// src/lib/addressPoisoning.ts) is not saved until the user confirms it: 409 with the entry it
+		// A new address that looks like one the user saved or sent money to (same first 4 and last 4
+		// characters, src/lib/addressPoisoning.ts) is not saved until the user confirms it: 409 with the entry it
 		// looks like, then the form asks "Did you mean …?" and resends with confirmLookalike: true.
 		if (body.confirmLookalike !== true && !fromQuarantine) {
 			const bookRes = await db.execute({
@@ -88,6 +89,18 @@ export const POST: APIRoute = async ({ request }) => {
 						error: true,
 						lookalike: { address: imitates.address, label: imitates.label },
 						message: 'This address looks like one in your address book.',
+					},
+					409,
+				);
+			}
+			const key = sameAddressKey(address);
+			const paid = key && !book.some((e) => sameAddressKey(e.address) === key) ? await paidLookalike(tenantId, key) : null;
+			if (paid) {
+				return json(
+					{
+						error: true,
+						lookalike: { address: paid, label: null },
+						message: 'This address looks like one you have sent money to.',
 					},
 					409,
 				);
