@@ -128,7 +128,9 @@
   background: transparent; color: var(--accent); border: 1px solid var(--border-bright);
   border-radius: 6px; cursor: pointer; white-space: nowrap; transition: border-color 0.15s, background 0.15s;
 }
-.vd-row__prove:hover { border-color: var(--accent); background: var(--accent-soft); }
+.vd-row__prove--problem { color: var(--loss); border-color: var(--loss-border); background: var(--loss-bg); }
+.vd-row__prove--soon, .vd-row__prove--soon:hover { opacity: 0.55; cursor: not-allowed; border-color: var(--border-bright); background: transparent; }
+.vd-row__prove:not(.vd-row__prove--soon):hover { border-color: var(--accent); background: var(--accent-soft); }
 
 /* ── Prove ownership (domain attestation) ─────────────────────────────────────── */
 .vd-prove {

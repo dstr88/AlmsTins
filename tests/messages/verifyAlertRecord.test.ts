@@ -24,7 +24,6 @@ vi.mock('@/lib/verifyRegistry', async (importOriginal) => {
     releaseDomainAnchor: async () => {},
     markDomainProofRechecked: async () => {},
     markDomainProofFailed: async () => {},
-    listMonitoredDestinations: async () => [],
     provenHoldersOf: async () => [],
     clearStalePlatformListed: async () => 0,
   };
@@ -87,7 +86,7 @@ describe('the watchman records each alert', () => {
     expect(inserts()).toHaveLength(1);
     const [, tenantId, userId, kind, ref, , subject, text, lang, templateVersion, sentTo, status, , , messageId, error] = inserts()[0].args;
     expect([tenantId, userId, kind, ref, lang, templateVersion, sentTo, status, messageId, error]).toEqual([
-      'merchant', 'user-m', 'verify_alert', 'revoked:merchant.example', 'fr', 'verify-alert/2', 'owner@shop.test', 'sent', '<v1@mail.example.test>', null,
+      'merchant', 'user-m', 'verify_alert', 'revoked:merchant.example', 'fr', 'verify-alert/3', 'owner@shop.test', 'sent', '<v1@mail.example.test>', null,
     ]);
     expect(`${subject}\n${text}`).toContain('bc1qdropped');
   }, 10_000);

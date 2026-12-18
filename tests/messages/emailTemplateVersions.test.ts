@@ -16,8 +16,10 @@ import * as subscription from '../../src/i18n/emails/subscriptionWelcome';
 import { renderDrip } from '../../src/i18n/emails/dripTemplate';
 import * as onboarding from '../../src/i18n/emails/onboarding';
 import * as business from '../../src/i18n/emails/business';
+import * as verifyWatch from '@/i18n/emails/verifyWatch';
 import * as walletRisk from '@/i18n/emails/walletRisk';
 import * as verifyWelcome from '../../src/i18n/emails/verifyWelcome';
+import { WATCH_PROBLEMS, WATCH_SWITCHES } from '../../src/lib/pageWatching/rules';
 import { MESSAGE_KINDS } from '../../src/lib/accountMessages';
 
 /**
@@ -61,7 +63,7 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 			promo.getPromoExpiry(lang).render({ days: 7, expiryDisplay: 'June 30, 2026', urgency: '🚨', billingUrl: `${APP}/dashboard/billing`, dashboardUrl: `${APP}/dashboard` }),
 		]),
 	[verify.VERIFY_ALERT_TEMPLATE_VERSION]: () => {
-		const kinds: verify.VerifyAlertKind[] = ['revoked', 'unreachable', 'proof_changed', 'destination_swap', 'list_conflict', 'listed_by_platform'];
+		const kinds: verify.VerifyAlertKind[] = ['revoked', 'unreachable', 'proof_changed', 'list_conflict', 'listed_by_platform'];
 		return LANGS.flatMap((lang) => kinds.map((kind) => verify.getVerifyAlert(lang).render({ kind, domain: 'shop.example', items: ['bc1qexample', '0x' + 'cd'.repeat(20)], appBase: APP })));
 	},
 	[agent.AGENT_DIGEST_TEMPLATE_VERSION]: () => [
@@ -93,6 +95,22 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 			],
 			appBase: APP,
 		})),
+	[verifyWatch.VERIFY_WATCH_ALERT_TEMPLATE_VERSION]: () =>
+		LANGS.flatMap((lang) => [
+			...WATCH_PROBLEMS.map((problem) => verifyWatch.renderWatchAlert({ notice: { kind: 'problem', problem }, name: 'Front counter', url: 'https://shop.example/pay', appBase: APP }, lang)),
+			verifyWatch.renderWatchAlert({ notice: { kind: 'right_again' }, name: 'Front counter', url: 'https://shop.example/pay', appBase: APP }, lang),
+		]),
+	[verifyWatch.VERIFY_WATCH_CHANGE_TEMPLATE_VERSION]: () =>
+		LANGS.map((lang) => verifyWatch.renderWatchChange({
+			lines: [
+				...WATCH_SWITCHES.flatMap((s) => [{ change: `switch_${s}` as const, subject: null, from: 'on', to: 'off' }, { change: `switch_${s}` as const, subject: null, from: 'off', to: 'on' }]),
+				{ change: 'watch_on', subject: 'Front counter', from: null, to: 'https://shop.example/pay' },
+				{ change: 'page', subject: 'Front counter', from: 'https://shop.example/pay', to: 'https://shop.example/new' },
+				{ change: 'every', subject: 'Front counter', from: '15', to: '1380' },
+				{ change: 'watch_off', subject: 'Front counter', from: 'https://shop.example/new', to: null },
+			],
+			by: 'owner@shop.example', when: '2026-12-18 14:05 UTC', appBase: APP,
+		}, lang)),
 	[verifyPlanNotice.VERIFY_PLAN_NOTICE_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => [0, 7, 13].flatMap((day) => [
 			verifyPlanNotice.getVerifyPlanNotice(lang).render({ day, planName: 'Free', limits: { address: 2, qr: 1, total: null }, held: 7, pauseOn: '2026-12-15', appBase: APP }),
@@ -113,7 +131,8 @@ describe('account message template versions move with their wording', () => {
 		// The receivables kinds are not recorded in account_messages (their own notice log), so every kind maps to a version here.
 		expect(Object.keys(MESSAGE_KINDS).sort()).toEqual([
 			'aave_health', 'aave_liquidation', 'agent_alert', 'agent_digest', 'agentics_opening', 'agentics_welcome',
-			'campaign_drip', 'price_alert', 'promo_expiry', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
+			'campaign_drip', 'price_alert', 'promo_expiry', 'setting_change', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
+			'verify_watch_alert',
 			'wallet_risk',
 		]);
 	});
@@ -125,7 +144,9 @@ describe('account message template versions move with their wording', () => {
 			'health-alert/1': '7172e0d6e34031c4',
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
-			'verify-alert/2': '06174c26e3feaa5f',
+			'verify-alert/3': '65ae4677e6677d0d',
+			'verify-watch-alert/1': 'e60a389d3a8bd9be',
+			'verify-watch-change/1': '55830abc50c23ea4',
 			'verify-plan-notice/2': '7baf217618c4138b',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',

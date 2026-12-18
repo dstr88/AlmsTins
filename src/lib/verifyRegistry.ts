@@ -38,6 +38,7 @@ import { normalizeTronAddress } from './tron/address';
 import { cleanDestinationLabel } from './verifyDestinationLabel';
 import { registerRefusalText, wrongNetworkText } from '../i18n/components/addressFormat';
 import { railNames, verifyAddressFit } from './verifyAddressFit';
+import { PAGE_WATCH_COLUMNS } from './pageWatching/ddl';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -375,6 +376,7 @@ const ENSURE_MONITOR_COLS = [
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_url TEXT`,
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_status TEXT`,
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_checked_at TEXT`,
+  ...PAGE_WATCH_COLUMNS,
   // Fail-closed TTL: the last time the watchman POSITIVELY re-confirmed this destination
   // (an address: its domain proof still vouches it; a payment link: its published page still
   // shows it). The public lookup treats a domain-anchored destination as 'verified' only
@@ -1165,110 +1167,6 @@ export async function deleteDestination(tenantId: string, id: string): Promise<v
     sql: `DELETE FROM verify_deposit_challenges WHERE destination_id = ? AND tenant_id = ?`,
     args: [id, tenantId],
   });
-}
-
-// ── Phase 5: published-source swap monitor ───────────────────────────────────
-
-export type SetMonitorResult =
-  | { ok: true; destination: Destination }
-  | { ok: false; error: 'not_found' | 'invalid_url'; message: string };
-
-/**
- * Set (or clear, with null) the public page URL we watch for a swap of this
- * destination. Tenant-scoped. The URL is validated as a fetchable public https URL by
- * the monitor's SSRF guard at check time; here we only enforce the basic shape so the
- * owner gets immediate feedback. Clearing the URL also clears the last status.
- */
-export async function setMonitorUrl(tenantId: string, id: string, url: string | null): Promise<SetMonitorResult> {
-  await ensureVerifyTables();
-  const dest = await getDestination(tenantId, id);
-  if (!dest) return { ok: false, error: 'not_found', message: 'Destination not found.' };
-
-  let monitorUrl: string | null = null;
-  if (url != null && url.trim() !== '') {
-    const s = url.trim();
-    if (!/^https:\/\//i.test(s) || s.length > 512) {
-      return { ok: false, error: 'invalid_url', message: 'Enter the full https:// address of the page where you publish this.' };
-    }
-    try { new URL(s); } catch { return { ok: false, error: 'invalid_url', message: 'That doesn’t look like a valid URL.' }; }
-    monitorUrl = s;
-  }
-
-  const now = nowUtc();
-  await db.execute({
-    sql: `UPDATE verify_destinations
-          SET monitor_url = ?, monitor_status = NULL, monitor_checked_at = NULL, updated_at = ?
-          WHERE id = ? AND tenant_id = ?`,
-    args: [monitorUrl, now, id, tenantId],
-  });
-  const updated = await getDestination(tenantId, id);
-  return updated ? { ok: true, destination: updated } : { ok: false, error: 'not_found', message: 'Destination not found.' };
-}
-
-export interface MonitorTarget {
-  tenantId: string;
-  id: string;
-  kind: DestinationKind;
-  rail: string;
-  value: string;
-  label: string | null;
-  monitorUrl: string;
-}
-
-/**
- * Cross-tenant enumeration for the watchman cron — every destination that has a
- * monitor URL set. NOT tenant-scoped: a privileged maintenance job. Only proven
- * destinations are returned (an unproven value isn't a confirmed source of truth yet).
- */
-export async function listMonitoredDestinations(): Promise<MonitorTarget[]> {
-  await ensureVerifyTables();
-  const res = await db.execute({
-    sql: `SELECT tenant_id, id, kind, rail, value, label, monitor_url
-          FROM verify_destinations
-          WHERE monitor_url IS NOT NULL AND proof_status = 'proven' AND ${NOT_PAUSED}`,
-    args: [],
-  });
-  return (res.rows as any[]).map((r) => ({
-    tenantId: String(r.tenant_id),
-    id: String(r.id),
-    kind: String(r.kind) === 'qr' ? 'qr' : 'address',
-    rail: String(r.rail),
-    value: String(r.value),
-    label: r.label ? String(r.label) : null,
-    monitorUrl: String(r.monitor_url),
-  }));
-}
-
-/**
- * Stamp the latest monitor outcome (tenant-scoped). For a payment link, a 'present' outcome
- * is a positive re-confirmation, so it also advances last_confirmed_at (keeps the public
- * badge fresh). For an ADDRESS it never does: an address is 'verified' only through its
- * domain anchor, and a published page proves nothing about the domain (any https page, on
- * any site, can show the address). Only a domain proof re-confirms an anchor (Pass B, or the
- * owner's own proof), so a domain whose file is gone lets the address lapse to 'claimed' via
- * the max-stale TTL even while its page check keeps passing. Every other outcome
- * ('unreachable' / 'missing' / 'swapped' / 'invalid_url') records the attempt but NEVER
- * advances last_confirmed_at, so a persistently blind monitor lets the badge lapse too.
- * Fail-closed by construction.
- */
-export async function recordMonitorResult(tenantId: string, id: string, status: string): Promise<void> {
-  await ensureVerifyTables();
-  const now = nowUtc();
-  if (status === 'present') {
-    await db.execute({
-      sql: `UPDATE verify_destinations
-            SET monitor_status = ?, monitor_checked_at = ?,
-                last_confirmed_at = CASE WHEN kind = 'qr' THEN ? ELSE last_confirmed_at END, updated_at = ?
-            WHERE id = ? AND tenant_id = ?`,
-      args: [status, now, now, now, id, tenantId],
-    });
-  } else {
-    await db.execute({
-      sql: `UPDATE verify_destinations SET monitor_status = ?, monitor_checked_at = ?, updated_at = ?
-            WHERE id = ? AND tenant_id = ?`,
-      args: [status, now, now, id, tenantId],
-    });
-  }
 }
 
 // ── Phase 3: proof of control (domain attestation) ───────────────────────────

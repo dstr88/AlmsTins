@@ -58,7 +58,6 @@ vi.mock('@/lib/verifyRegistry', async (importOriginal) => {
     ...orig,
     ensureVerifyTables: async () => {},
     listProvenDomainsForMonitor: async () => [],
-    listMonitoredDestinations: async () => [],
     provenHoldersOf: async () => [],
     clearStalePlatformListed: async () => 0,
   };

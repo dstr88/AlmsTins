@@ -253,19 +253,6 @@ vi.mock('@/lib/db', () => {
       Object.assign(row, { domain_anchored_at: row.domain_anchored_at ?? row.proven_at, last_confirmed_at: confirmedAt });
       return { rows: [], rowsAffected: 1 };
     }
-    // The published-page check (Pass C): 'present' advances the confirmation of a payment
-    // link only (the CASE on kind); every other outcome records the attempt only.
-    if (sql.startsWith('UPDATE verify_destinations SET monitor_status = ?, monitor_checked_at = ?')) {
-      const [id, tenantId] = args.slice(-2) as string[];
-      const row = store.rows.find((r) => r.id === id && r.tenant_id === tenantId);
-      if (!row) return { rows: [], rowsAffected: 0 };
-      if (sql.includes("last_confirmed_at = CASE WHEN kind = 'qr' THEN ? ELSE last_confirmed_at END")) {
-        if (row.kind === 'qr') row.last_confirmed_at = String(args[2]);
-      } else if (sql.includes('last_confirmed_at = ?')) {
-        row.last_confirmed_at = String(args[2]);
-      }
-      return { rows: [], rowsAffected: 1 };
-    }
     throw new Error(`fake db: unexpected SQL: ${sql}`);
   };
   // createDestination's capped insert: the account lock, then INSERT ... SELECT ... WHERE the count is
@@ -305,7 +292,7 @@ vi.mock('../../src/lib/verifyDeposit', () => ({
 import {
   claimFamily, claimIdentity, sameClaimIdentity, canAnchor, isClaimedElsewhere, ensureVerifyTables,
   recordProofResult, verifyMicroDeposit, createDestination, issueDepositChallenge, getDepositChallenge,
-  listDestinationsForOwner, recordMonitorResult, addressKey, compareToDestinations,
+  listDestinationsForOwner, addressKey, compareToDestinations,
   getProvenAddressDestinations, recheckDomainListing,
 } from '../../src/lib/verifyRegistry';
 import { walletStanding } from '../../src/lib/verifyAnchor';
@@ -840,31 +827,6 @@ describe('a legacy claim takes the satoshi test again in place', () => {
     ];
     expect(await verifyMicroDeposit('merchant', 'legacy')).toEqual({ outcome: 'claimed_elsewhere' });
     expect(store.rows[0]).toMatchObject({ proof_status: 'proven', legacy_unbound: true });
-  });
-});
-
-describe('a published-page check never keeps an address anchor fresh (Pass C)', () => {
-  const CUTOFF = '2026-09-23 00:00:00';
-  const assurance = (r: Row) => walletStanding([{
-    proofMethod: r.proof_method, proofDomain: r.proof_domain, provenAt: r.proven_at,
-    domainAnchoredAt: r.domain_anchored_at, lastConfirmedAt: r.last_confirmed_at,
-    lastTestedAt: r.last_tested_at,
-  }], CUTOFF);
-
-  it('a stale anchor plus a "present" page check stays Claimed', async () => {
-    store.rows = [row({
-      id: 'eth', tenant_id: 'merchant', rail: 'ethereum', value: CHECKSUM, proof_status: 'proven', proof_method: 'micro_deposit',
-      proof_domain: 'merchant.example', domain_anchored_at: '2026-09-01 00:00:00', last_confirmed_at: '2026-09-10 00:00:00',
-    })];
-    await recordMonitorResult('merchant', 'eth', 'present');
-    expect(store.rows[0].last_confirmed_at).toBe('2026-09-10 00:00:00');
-    expect(assurance(store.rows[0]).level).toBe('claimed');
-  });
-
-  it('a payment link’s "present" check still confirms it', async () => {
-    store.rows = [row({ id: 'q', tenant_id: 'merchant', kind: 'qr', rail: 'url', value: 'https://buy.example.com/x', proof_status: 'proven' })];
-    await recordMonitorResult('merchant', 'q', 'present');
-    expect(store.rows[0].last_confirmed_at).not.toBeNull();
   });
 });
 

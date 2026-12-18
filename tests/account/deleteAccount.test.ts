@@ -304,6 +304,7 @@ const VERIFY_TABLES = [
   'verify_agent_keys',
   'verified_entities',
   'verified_address_mirror',
+  'verify_watch_settings',
 ];
 /** The tenant-only receivable steps. */
 const RECEIVABLE_TABLES = ['receivable_invites', 'receivable_seen', 'receivable_email_statements', 'cairn_invites', 'cairn_share_links'];
@@ -338,6 +339,7 @@ function seedTenant(tenant: string, user: string, tag: string, wallet: string, m
   });
   add('verify_agent_keys', { id: `k-${tag}`, tenant_id: tenant, domain: `shop-${tag}.example`, key_hash: sha256(key), status: 'active' });
   add('verified_entities', { id: `e-${tag}`, tenant_id: tenant, domain: `platform-${tag}.example`, proven_at: '2026-09-01 00:00:00' });
+  add('verify_watch_settings', { tenant_id: tenant, email_changed: 0, updated_at: '2026-12-18T00:00:00.000Z' });
   add('verified_address_mirror', {
     id: `m-${tag}`, entity_id: `e-${tag}`, tenant_id: tenant, address: mirror, chain: 'ethereum',
     entity_domain: `platform-${tag}.example`, status: 'verified', refreshed_at: nowStamp(),

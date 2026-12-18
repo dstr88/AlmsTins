@@ -646,7 +646,7 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   if (!normalized) return null;
   await ensureVerifyTables();
   const dest = await db.execute({
-    sql: `SELECT tenant_id, rail, value, proven_at, monitor_url, last_confirmed_at FROM verify_destinations
+    sql: `SELECT tenant_id, rail, value, proven_at, monitor_url, monitor_every_minutes, last_confirmed_at FROM verify_destinations
           WHERE kind = 'qr' AND proof_status = 'proven' AND ${NOT_PAUSED}`,
     args: [],
   });
@@ -656,10 +656,11 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   // A claimed link is control-proven (account_claim — and D6 already requires the account
   // to have had a proven domain before that could happen; see createDestination). Verified
   // only when the operating merchant is ITSELF domain-verified (an accountable anchor);
-  // otherwise Claimed. Fail-closed: if the link is monitored (Pass C watches its published
+  // otherwise Claimed. Fail-closed: if the link is watched (src/lib/pageWatching reads its published
   // page) and that check has gone stale, downgrade verified→claimed rather than keep
   // vouching a link we can no longer confirm is live.
-  const monitored = hit.monitor_url != null;
+  // A page saved before page watching had a schedule is not read any more, so it decides nothing.
+  const monitored = hit.monitor_url != null && hit.monitor_every_minutes != null;
   const confirmedAt = hit.last_confirmed_at ? String(hit.last_confirmed_at) : (hit.proven_at ? String(hit.proven_at) : null);
   const fresh = confirmedAt !== null && confirmedAt >= staleCutoffUtc();
   const level: 'verified' | 'claimed' = (vn?.domain && (!monitored || fresh)) ? 'verified' : 'claimed';

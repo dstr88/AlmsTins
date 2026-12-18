@@ -32,7 +32,6 @@ vi.mock('@/lib/verifyRegistry', async (importOriginal) => {
     releaseDomainAnchor: reg.releaseDomainAnchor,
     markDomainProofRechecked: reg.markDomainProofRechecked,
     markDomainProofFailed: reg.markDomainProofFailed,
-    listMonitoredDestinations: async () => [],
     provenHoldersOf: async () => [],
     clearStalePlatformListed: async () => 0,
   };

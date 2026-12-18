@@ -24,6 +24,8 @@ export interface PaymentMark {
 	network: string;
 	/** What is inside the mark: the address, or the link it points to. '' when it is empty. */
 	value: string;
+	/** On a link element, where it points; null otherwise. */
+	href: string | null;
 	/** Where the mark starts and ends in the text it was read from. */
 	start: number;
 	end: number;
@@ -113,7 +115,7 @@ export function readPaymentMarks(html: string): PaymentMark[] {
 		if (!open) return;
 		const inside = textOf(open.text + source.slice(open.from, textEnd));
 		const value = open.network === PAYMENT_MARK_LINK && open.href ? open.href.trim() : inside;
-		marks.push({ network: open.network, value, start: open.start, end });
+		marks.push({ network: open.network, value, href: open.href, start: open.start, end });
 		open = null;
 	};
 
@@ -145,7 +147,7 @@ export function readPaymentMarks(html: string): PaymentMark[] {
 		if (network === null) continue;
 		const mark = network.trim().toLowerCase();
 		if (VOID.has(name)) {
-			marks.push({ network: mark, value: (attribute(tag.attributes, 'value') ?? '').replace(INVISIBLE, '').trim(), start: at, end: after });
+			marks.push({ network: mark, value: (attribute(tag.attributes, 'value') ?? '').replace(INVISIBLE, '').trim(), href: null, start: at, end: after });
 			continue;
 		}
 		open = { name, network: mark, href: name === 'a' ? attribute(tag.attributes, 'href') : null, depth: 1, start: at, text: '', from: after };
