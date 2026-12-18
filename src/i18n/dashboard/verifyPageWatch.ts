@@ -54,8 +54,6 @@ export interface VerifyPageWatchLocale {
 	offYes: string;
 	offNo: string;
 	logTitle: string;
-	logEmpty: string;
-	logBy: (by: string | null, time: string) => string;
 }
 
 const en: VerifyPageWatchLocale = {
@@ -127,8 +125,6 @@ const en: VerifyPageWatchLocale = {
 	offYes: 'Turn it off',
 	offNo: 'Keep it on',
 	logTitle: 'Changes to page watching',
-	logEmpty: 'No changes yet.',
-	logBy: (by, time) => `${time}, by ${by ?? 'a sign-in we could not name'}`,
 };
 
 const es: VerifyPageWatchLocale = {
@@ -200,8 +196,6 @@ const es: VerifyPageWatchLocale = {
 	offYes: 'Desactivarlo',
 	offNo: 'Dejarlo activado',
 	logTitle: 'Cambios en la vigilancia de páginas',
-	logEmpty: 'Todavía no hay cambios.',
-	logBy: (by, time) => `${time}, por ${by ?? 'una cuenta que no pudimos identificar'}`,
 };
 
 const fr: VerifyPageWatchLocale = {
@@ -273,8 +267,6 @@ const fr: VerifyPageWatchLocale = {
 	offYes: 'Le désactiver',
 	offNo: 'Le garder',
 	logTitle: 'Modifications de la surveillance',
-	logEmpty: 'Aucune modification pour le moment.',
-	logBy: (by, time) => `${time}, par ${by ?? 'un compte que nous n’avons pas pu nommer'}`,
 };
 
 const MAP: Record<Lang, VerifyPageWatchLocale> = { en, es, fr };

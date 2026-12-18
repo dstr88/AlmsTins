@@ -38,10 +38,7 @@
 .vpw-set__title { font-size: 1.05rem; font-weight: 700; margin: 0; color: var(--text-primary); }
 .vpw-set__subtitle { font-size: 0.95rem; font-weight: 700; margin: 0.5rem 0 0; color: var(--text-primary); }
 .vpw-set__text { font-size: 0.95rem; line-height: 1.55; color: var(--text-secondary); max-width: 62ch; }
-.vpw-set__switches, .vpw-set__log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
+.vpw-set__switches { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.7rem; }
 .vpw-set__switch { display: flex; gap: 0.7rem; align-items: flex-start; font-size: 0.95rem; color: var(--text-primary); cursor: pointer; }
 .vpw-set__switch input { margin-top: 0.25rem; width: 1.1rem; height: 1.1rem; flex: none; accent-color: var(--accent); }
 .vpw-set__switch span span { display: block; }
-.vpw-set__log { max-height: 20rem; overflow-y: auto; }
-.vpw-set__log li { display: grid; gap: 0.1rem; border-top: 1px solid var(--border-subtle); padding-top: 0.55rem; }
-.vpw-set__what { font-size: 0.95rem; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }

@@ -3,6 +3,7 @@
  * who changed what. Turning off "The address was changed" asks first.
  */
 import { useState } from 'react';
+import { ChangeLog } from '@/components/settingChanges/ChangeLog';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { getVerifyPageWatch } from '@/i18n/dashboard/verifyPageWatch';
 import { changeSentence, switchNames } from '@/i18n/emails/verifyWatch';
@@ -10,7 +11,6 @@ import type { Lang } from '@/lib/i18n/locale';
 import { WATCH_SWITCHES, type WatchSwitch } from '@/lib/pageWatching/rules';
 import { markOf, type Markable } from './markOf';
 import type { OpenWatchView, PageWatch } from './usePageWatch';
-import { utcTime } from './WatchPanel';
 import './PageWatch.css';
 
 /** For a given state: no requests and no state of its own. */
@@ -59,17 +59,7 @@ export function WatchSettingsView({ view, items, lang, busy, failed, asking, onT
       {failed && <p className="vpw__status vpw__status--problem" role="alert">{t.error.failed}</p>}
       <p className="vpw__note">{t.emailsNote}</p>
 
-      <h3 className="vpw-set__subtitle">{t.logTitle}</h3>
-      {view.log.length === 0 ? <p className="vpw__note">{t.logEmpty}</p> : (
-        <ul className="vpw-set__log">
-          {view.log.map((l) => (
-            <li key={l.id}>
-              <span className="vpw-set__what">{changeSentence(l, lang)}</span>
-              <span className="vpw__note">{t.logBy(l.email, utcTime(l.at, lang))}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ChangeLog title={t.logTitle} lang={lang} lines={view.log.map((l) => ({ ...l, sentence: changeSentence(l, lang) }))} />
     </section>
   );
 }

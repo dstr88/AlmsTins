@@ -5,18 +5,11 @@
 import { useId, useState, type FormEvent } from 'react';
 import { getVerifyPageWatch, type VerifyPageWatchLocale } from '@/i18n/dashboard/verifyPageWatch';
 import type { Lang } from '@/lib/i18n/locale';
-import { formatDateTime } from '@/lib/format';
+import { utcTime } from '@/components/settingChanges/utcTime';
 import { needsPaidPlan, WATCH_EVERY_DEFAULT, WATCH_EVERY_MINUTES } from '@/lib/pageWatching/rules';
 import type { WatchPageView } from '@/lib/pageWatching/server/view';
 import type { PageWatch, WatchAnswer } from './usePageWatch';
 import './PageWatch.css';
-
-/** A stored UTC time ("2026-12-18 14:05:00" or ISO) as the reader's language writes it, in UTC. */
-export function utcTime(value: string | null, lang: Lang): string {
-  if (!value) return '';
-  const iso = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
-  return `${formatDateTime(iso, lang, { timeZone: 'UTC' })} UTC`;
-}
 
 /** What the last read found, in words. Text taken from the page is shown as text and never linked. */
 export function WatchStatus({ page, t, lang }: { page: WatchPageView; t: VerifyPageWatchLocale; lang: Lang }) {

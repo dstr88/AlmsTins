@@ -919,6 +919,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          Cuando aparece una imitación nueva en el historial de una billetera, recibes un correo. Dice a cuál de tus contactos imita la dirección, en qué billetera y cuándo llegó, y dice primero si le enviaste dinero. La dirección nunca está en el correo, para que nadie la copie de ahí; la ves en la Zona de peligro. Las billeteras se leen una vez al día más o menos, así que puede tardar eso. Cada imitación recibe un solo correo, y las que ya están en el historial cuando añades una billetera no reciben ninguno. Puedes desactivar estos correos en la <a href="/dashboard/alerts">página Alertas</a>. Cada cambio de ese interruptor aparece allí con el inicio de sesión que lo hizo, y se te envía por correo. En Almstins Agentics el correo tiene su propio interruptor, junto a los correos de informes.
+        </p>
+
+        <p>
           Son avisos, no veredictos: un airdrop normal puede verse igual, y nada se oculta, se bloquea ni se borra. Se comparan con las direcciones que guardaste tú mismo y con aquellas a las que de verdad enviaste dinero, y una dirección que guardaste nunca se marca. El hábito más seguro es copiar una dirección de tu Address Book, no de tu historial.
         </p>
 

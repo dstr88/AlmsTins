@@ -1,0 +1,40 @@
+name: Lookalike Alerts
+
+on:
+  schedule:
+    # Hourly, at 10 past. Accounts whose wallets were read since the last look (src/lib/lookalikeAlerts/).
+    - cron: '10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lookalike-alerts:
+    # The Render clock runs this job on time since Dec 2026 (src/lib/cron/clockSchedule.ts). Once the
+    # repository variable CRON_CLOCK is "render", this schedule stands down; a run by hand still works.
+    if: ${{ github.event_name != 'schedule' || vars.CRON_CLOCK != 'render' }}
+    runs-on: ubuntu-latest
+    steps:
+      # Only the curl wrapper. It retries a request that never reached the server, nothing else.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/cron-curl.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Trigger lookalike-alerts
+        env:
+          SYNC_URL:    ${{ secrets.SYNC_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SYNC_URL" ]; then
+            echo "SYNC_URL secret missing."
+            exit 1
+          fi
+          bash scripts/cron-curl.sh -sS --fail --max-time 900 \
+            -o "$RUNNER_TEMP/cron-response.json" -w 'HTTP %{http_code}\n' \
+            "$SYNC_URL/api/cron/lookalike-alerts" \
+            -H "x-cron-secret: $CRON_SECRET"
+          # Print only numbers and true/false fields (counts, ok): this repo's Actions logs are public.
+          jq -c 'with_entries(select(.value | type == "number" or type == "boolean"))' "$RUNNER_TEMP/cron-response.json" 2>/dev/null || echo "(response was not JSON)"
