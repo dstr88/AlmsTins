@@ -22,6 +22,9 @@ export function localDay(now: Date = new Date()): string {
   return local < utc ? local : utc;
 }
 
+/** A moment as the database writes one, in UTC: YYYY-MM-DD HH:MM:SS.mmm. Sorts beside created_at. */
+export const momentOf = (now: Date = new Date()): string => now.toISOString().replace('T', ' ').slice(0, 23);
+
 const isDay = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toString() !== 'Invalid Date';
 

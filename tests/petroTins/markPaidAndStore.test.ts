@@ -75,6 +75,8 @@ describe('changeEntry', () => {
     expect(paid('electric')).toBe(false);
     finish({ ok: true });
     await saving;
+    await mod.reloadTins(); // the load that follows the save ends before the page is taken away
+    await Promise.resolve();
   });
 
   it('goes back to what the server has when the save is refused', async () => {

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
 import { buildRegister, readAmount, type RegisterRow } from '@/lib/petro-tins/register';
-import { localDay, monthOf } from '@/lib/petro-tins/months';
+import { localDay, momentOf, monthOf } from '@/lib/petro-tins/months';
 import { formatDate, formatUsd } from '@/lib/format';
 import { markPaid } from './markPaid';
 import { writeToApi } from './saveResult';
@@ -47,7 +47,7 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
 
   async function arrived(entry: PetroTinEntry) {
     setError(null);
-    const result = await changeEntry(entry.id, { checked: true, paidOn: today }, () => markPaid(tin, entry.id, true, monthOf()));
+    const result = await changeEntry(entry.id, { checked: true, paidOn: today, paidAt: momentOf() }, () => markPaid(tin, entry.id, true, monthOf()));
     if (!result.ok) setError(result.message);
   }
 
@@ -73,7 +73,7 @@ export default function RegisterTile({ registers }: { registers: PetroTin[] }) {
       </div>
       {error && <p className="pt-pair__error" role="alert">{error}</p>}
 
-      <div className="pt-reg5" ref={list} tabIndex={0} role="region" aria-label="Register entries, oldest first">
+      <div className="pt-reg5" ref={list} tabIndex={0} role="region" aria-label="Register entries, newest at the bottom">
         <table>
           <thead>
             <tr>

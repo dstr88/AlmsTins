@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { PetroTin } from './types';
 import { billRows, cardPaymentRows, earlierBillRows, openTotal, type BillRow, type CardPaymentRow } from '@/lib/petro-tins/checkin';
-import { localDay, monthOf } from '@/lib/petro-tins/months';
+import { localDay, momentOf, monthOf } from '@/lib/petro-tins/months';
 import { readAmount } from '@/lib/petro-tins/register';
 import { formatDate, formatUsd } from '@/lib/format';
 import { markPaid } from './markPaid';
@@ -83,7 +83,7 @@ function Bill({ row: { tin, entry }, month, showMonth, onError }: BillProps) {
     if (saving.current) return;
     saving.current = true;
     onError(null);
-    const change = { checked: paid, paidOn: paid ? localDay() : null };
+    const change = { checked: paid, paidOn: paid ? localDay() : null, paidAt: paid ? momentOf() : null };
     const result = await changeEntry(entry.id, change, () => markPaid(tin, entry.id, paid, month));
     saving.current = false;
     const message = result.ok ? result.warning : result.message;

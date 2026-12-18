@@ -155,7 +155,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   // Load all entries for this tenant, grouped by tin
   const entriesRes = await db.execute({
-    sql: `SELECT id, tin_id, entry_date, kind, amount, description, splits_json, checked, paid_on, is_default, url, created_at
+    sql: `SELECT id, tin_id, entry_date, kind, amount, description, splits_json, checked, paid_on, paid_at, is_default, url, created_at
           FROM petro_tin_entries
           WHERE tenant_id = ?
           ORDER BY entry_date ASC, created_at ASC`,
@@ -177,6 +177,7 @@ export const GET: APIRoute = async ({ request }) => {
       splitsJson:  r.splits_json ? String(r.splits_json) : null,
       checked:     Number(r.checked ?? 0) === 1,
       paidOn:      r.paid_on ? String(r.paid_on) : null,
+      paidAt:      r.paid_at ? String(r.paid_at) : null,
       isDefault:   Number(r.is_default ?? 1) === 1,
       isPayback:   paybacks.has(String(r.id)),
       url:         r.url ? String(r.url) : null,
