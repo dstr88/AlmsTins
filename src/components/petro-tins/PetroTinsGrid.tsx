@@ -102,7 +102,7 @@ export default function PetroTinsGrid() {
       if (e.kind === 'expense') totalExpense += e.amount;
     }
   }
-  const net = totalIncome - totalExpense;
+  const net = Math.round((totalIncome - totalExpense) * 100) / 100;
 
   return (
     <div className="pt-grid">
@@ -140,7 +140,7 @@ export default function PetroTinsGrid() {
           <div className="pt-summary__divider" />
           <div className="pt-summary__row pt-summary__row--net">
             <span className="pt-summary__label">Net Cash Flow</span>
-            <span className={`pt-summary__val ${net >= 0 ? 'gain' : 'loss'}`}>{formatUsd(Math.abs(net))}</span>
+            <span className={`pt-summary__val ${net >= 0 ? 'gain' : 'loss'}`}>{formatUsd(net)}</span>
           </div>
           <div className="pt-summary__divider" />
           <div className="pt-summary__row">

@@ -901,7 +901,7 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
     // ── Utilities ──────────────────────────────────────────────────────────────
     const $ = (sel, ctx = document) => ctx.querySelector(sel);
     const $$ = (sel, ctx = document) => [...ctx.querySelectorAll(sel)];
-    const fmt  = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmt  = n => (n < 0 ? '-' : '') + '$' + Math.abs(Number(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fmtPct = n => (Number(n) * 100).toFixed(2) + '%';
 
     let _tins = [];
@@ -949,7 +949,7 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
           }
         }
       }
-      return { totalDebt, monthlyInterest, annualInterest, netCashflow: totalIncome - totalExpense };
+      return { totalDebt, monthlyInterest, annualInterest, netCashflow: Math.round((totalIncome - totalExpense) * 100) / 100 };
     }
 
     function renderSummary() {
@@ -963,7 +963,7 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       if (miEl)   miEl.textContent   = fmt(monthlyInterest);
       if (aiEl)   aiEl.textContent   = fmt(annualInterest);
       if (cfEl) {
-        cfEl.textContent = fmt(Math.abs(netCashflow));
+        cfEl.textContent = fmt(netCashflow);
         cfEl.classList.toggle('gain', netCashflow >= 0);
         cfEl.classList.toggle('loss', netCashflow < 0);
       }
@@ -992,7 +992,7 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       if (incEl)  incEl.textContent  = fmt(totalIncome);
       if (expEl)  expEl.textContent  = fmt(totalExpense);
       if (netEl) {
-        netEl.textContent = fmt(Math.abs(netCashflow));
+        netEl.textContent = fmt(netCashflow);
         netEl.className = 'dt-summary-side__val ' + (netCashflow >= 0 ? 'gain' : 'loss');
       }
       if (sdEl) sdEl.textContent  = fmt(totalDebt);
