@@ -24,7 +24,8 @@ import { PETRO_TINS_PUBLIC, isPetroTinsOwnerSession, isPetroTinsPath } from '../
 import { ensureWalletIdentityTable } from '../../../lib/walletIdentity';
 import { walletKeysFromChains } from '../../../lib/walletOwnerLabel';
 import { cexWalletKey } from '../../../lib/walletKey';
-import { DEMO_ADDRESS_BOOK_TABLES, DEMO_WALLET_ADDRESSES, demoAddressBookStatements } from '../../../lib/demoAddressBook';
+import { DEMO_ADDRESS_BOOK_TABLES, DEMO_WALLET_ADDRESSES, demoAddressBookStatements, demoBitcoinCounterpartyStatements, demoBitcoinRows } from '../../../lib/demoAddressBook';
+import { fillCounterparties } from '../../../lib/counterpartyColumn';
 import { ensureQuarantineDetails, ensureQuarantineTable } from '../../../lib/quarantineMarks';
 import { ensureDoNotSendColumn } from '../../../lib/addressLabels/server/doNotSendColumn';
 
@@ -559,6 +560,9 @@ ON CONFLICT (wallet_id) DO UPDATE SET tenant_id = excluded.tenant_id, last_defi_
 				demoImport('demo-itx-avax-stk-1', '2024-05-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.12, 2.16, 'Staking Income', 'demo-rh-avax-stk-1'),
 				demoImport('demo-itx-avax-stk-2', '2024-08-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.10, 1.80, 'Staking Income', 'demo-rh-avax-stk-2'),
 			] },
+			// The Bitcoin cold storage wallet's two receives, under the wallet as a Bitcoin sync stores
+			// them (with none, the wallet read "Not in your history" on the Addresses page).
+			{ source: 'bitcoin', batchId: 'demo-batch-btc-receives-00000000000000', accountId: null, walletId: W_BTC, rows: demoBitcoinRows() },
 			// Crypto.com 2025 continuation
 			{ source: 'crypto_com', batchId: BATCH_CRY_2025, accountId: ACCT_CRY, rows: [
 				demoImport('demo-itx-cry-2025-1', '2025-02-01T00:00:00.000Z', 'Earn Interest', 'USDC', 41.56, 41.56, 'crypto_earn_interest_paid', 'demo-rh-cry-2025-1'),
@@ -585,6 +589,9 @@ ON CONFLICT (wallet_id) DO UPDATE SET tenant_id = excluded.tenant_id, last_defi_
 			}] },
 		]),
 	]);
+
+	// The Bitcoin rows' sender, now that they are stored. Never throws.
+	await fillCounterparties(demoBitcoinCounterpartyStatements(DEMO_TENANT_ID, W_BTC));
 
 	// ── Phase 4: Analytics (fire and forget) ──────────────────────────────────
 	// A salted hash of the browser string, and the referring page without its query or

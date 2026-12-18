@@ -8,7 +8,8 @@
  *
  * Every address here is made up with an obvious repeated pattern, so no real person's address is
  * ever shown; the names are roles, never a person's name (as the demo's "Me" and "Spouse").
- * The amounts are small USDC transfers at $1, so they add no gain or loss anywhere.
+ * The amounts are small USDC transfers at $1, so they add no gain or loss anywhere. The Bitcoin
+ * wallet's two receives (DEMO_BITCOIN_RECEIVES) are bought coins arriving, never sold.
  *
  * Pure: no database access. The demo start runs the statements; the warnings and approvals
  * readers ask for the sample state of a demo wallet.
@@ -17,6 +18,7 @@
 import { APPROVAL_CHAINS, type ApprovalChain } from './chains';
 import { approvalCheckerUrl, revokeCashUrl } from './approvals/links';
 import type { ApprovalsReport, StandingApproval } from './approvals/types';
+import type { ImportTxRow } from './importRows';
 import type { ApprovalFact, DelegationFact, PerChain, RiskState } from './walletRisks/rules';
 
 type Stmt = { sql: string; args: (string | number | null)[] };
@@ -46,6 +48,9 @@ export const DEMO_ADDRESSES = {
 	/** The app the Polygon wallet once approved, unused for over a year. */
 	oldApp: pattern('a99e', 'c', '01d1'),
 } as const;
+
+/** The made-up Bitcoin address that paid into the cold storage wallet, in the same repeated pattern. */
+export const DEMO_BITCOIN_SENDER = `bc1qc01d${'e'.repeat(30)}5a7f`;
 
 /** Tables the demo start clears for the demo account before writing this, beyond its own list. */
 export const DEMO_ADDRESS_BOOK_TABLES = ['transaction_annotations', 'address_labels', 'address_quarantine'] as const;
@@ -100,6 +105,59 @@ export const DEMO_LABELS: readonly SampleLabel[] = [
 	{ key: 'coinbase', address: A.coinbaseDeposit, label: 'Coinbase deposit', category: 'exchange', chain: 'ethereum', notes: null, createdAt: '2026-10-15T16:00:00Z' },
 	{ key: 'closed', address: A.doNotSend, label: 'Old deposit address (closed)', category: 'counterparty', chain: 'polygon', notes: 'The account was closed. Coins sent here are lost.', createdAt: '2025-06-10T11:30:00Z', doNotSend: true },
 ];
+
+/**
+ * The Bitcoin cold storage wallet's history: two receives that add up to its 0.001 BTC balance.
+ * Receives only: the wallet's sample key check (demoRiskState) says nothing was ever spent from
+ * it, and a send would put its public key on the chain. The first is on the wallet's first-use
+ * date there, valued at $59,000 a coin; the second on the day of the demo's BTC buy, at the
+ * demo's own price for that day ($28,500). Nothing is sold, so they add no gain or loss.
+ */
+export const DEMO_BITCOIN_RECEIVES: readonly { at: string; btc: number; usd: number }[] = [
+	{ at: '2021-03-14T16:40:00Z', btc: 0.0004, usd: 23.6 },
+	{ at: '2021-06-15T14:22:00Z', btc: 0.0006, usd: 17.1 },
+];
+
+/**
+ * The Bitcoin wallet's rows, as a Bitcoin sync stores them (src/lib/sync/syncBtcAddress.ts): kind
+ * receive, in BTC, valued in USD. The demo start stores them with source 'bitcoin' and the
+ * wallet's id, so the history keys them on the wallet (refOfImportRow); without them the wallet
+ * read "Not in your history". The sender is saved by demoBitcoinCounterpartyStatements.
+ */
+export function demoBitcoinRows(): ImportTxRow[] {
+	return DEMO_BITCOIN_RECEIVES.map((r, i) => {
+		const n = String(i + 1).padStart(2, '0');
+		return {
+			id: `demo-itx-btc-rcv-${n}`,
+			timestampUtc: r.at,
+			description: `receive from ${DEMO_BITCOIN_SENDER.slice(0, 12)}…`,
+			currency: 'BTC',
+			amount: r.btc,
+			nativeCurrency: 'USD',
+			nativeUsd: r.usd,
+			kind: 'receive',
+			txHash: `${'b'.repeat(56)}${n.padStart(8, '0')}`,
+			direction: 'in',
+			assetSymbol: 'BTC',
+			rowHash: `demo-rh-btc-rcv-${n}`,
+			createdAt: r.at,
+		};
+	});
+}
+
+/**
+ * Saves the sender on the Bitcoin rows, so the address book can say who paid the wallet. The shared
+ * writer (src/lib/importRows.ts) saves a counterparty only for rows filed under an exchange
+ * account, as a Bitcoin sync's are; the demo files them under the wallet alone, so an account
+ * of its own does not show up on Year Summary and Annual Records. Run after the rows are stored.
+ */
+export function demoBitcoinCounterpartyStatements(tenantId: string, walletId: string): { sql: string; args: string[] }[] {
+	return demoBitcoinRows().map((r) => ({
+		sql: `UPDATE import_transactions SET counterparty_address = ?
+		      WHERE tenant_id = ? AND source = 'bitcoin' AND wallet_id = ? AND row_hash = ? AND counterparty_address IS NULL`,
+		args: [DEMO_BITCOIN_SENDER, tenantId, walletId, r.rowHash],
+	}));
+}
 
 /** The address quarantined as if by the visitor. */
 export const DEMO_QUARANTINE = {
