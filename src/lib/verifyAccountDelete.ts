@@ -70,6 +70,8 @@ const STEPS: ReadonlyArray<{ table: string; sql: string }> = [
   // Domain proofs (the watchman stops re-checking them), then the destinations themselves.
   { table: 'verify_domain_proofs', sql: `DELETE FROM verify_domain_proofs WHERE tenant_id = ?` },
   { table: 'verify_destinations', sql: `DELETE FROM verify_destinations WHERE tenant_id = ?` },
+  // Page watching: the email switches. The record of who changed them is setting_changes (accountDeleteTables.ts).
+  { table: 'verify_watch_settings', sql: `DELETE FROM verify_watch_settings WHERE tenant_id = ?` },
   // Receivable desk: close the tenant's own open requests, drop its read markers.
   {
     table: 'receivable_invites',

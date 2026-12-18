@@ -40,6 +40,7 @@ const HANDLERS: Record<string, () => Promise<CronModule>> = {
   'purge-documents': () => import('./purge-documents'),
   'sync-due-wallets': () => import('./sync-due-wallets'),
   'check-wallet-risks': () => import('./check-wallet-risks'),
+  'watch-pages': () => import('./watch-pages'),
   'refresh-threat-lists': () => import('./refresh-threat-lists'),
   'verify-monitor': () => import('./verify-monitor'),
   'aave-liquidations': () => import('./aave-liquidations'),

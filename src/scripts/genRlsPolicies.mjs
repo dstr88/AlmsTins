@@ -16,12 +16,12 @@ const TENANT = [
   'monthly_digests','nft_hidden','nft_whitelist','own_address_suggestions','petro_shared_cc','petro_splits','petro_splits_assignments',
   'petro_splits_bills','petro_splits_carried','petro_splits_payments','petro_splits_people','petro_subscriptions',
   'petro_tin_entries','petro_tins','petro_visits','portfolio_reconciliation','portfolio_reconciliation_assets',
-  'price_alert_preferences','promo_redemptions','protocol_positions','receivables_subscriptions','reconciliation_notes','subscriptions',
+  'price_alert_preferences','promo_redemptions','protocol_positions','receivables_subscriptions','reconciliation_notes','setting_changes','subscriptions',
   'sui_transactions','support_messages','tax_1099_reconciliation','tax_1099_uploads','tax_classifications',
   'tax_disposals','tax_documents','tax_lot_pins','tax_lots','tax_pipeline_runs','tax_review_items',
   'tax_wash_sales','tenant_intake','tenant_memberships','tenant_settings','tradfi_loan_payments',
   'transaction_annotations','transaction_costs','transaction_screenshots','transactions','transfer_matches','user_scam_contracts',
-  'user_settings','users','vault_notes','verify_subscriptions','wallet_claims','wallet_defi_sync','wallet_holdings_snapshot','wallet_risk_checks',
+  'user_settings','users','vault_notes','verify_subscriptions','verify_watch_settings','wallet_claims','wallet_defi_sync','wallet_holdings_snapshot','wallet_risk_checks',
   'wallet_nft_snapshot','wallet_snapshots','wallet_sync_state','wallets',
 ];
 

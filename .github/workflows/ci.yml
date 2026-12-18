@@ -112,5 +112,15 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/transfer_doubt_test
           RUN_PG_TRANSFER_DOUBT: '1'
 
+      # Page watching in Verify: the dashboard's routes, the every-minute job, what is stored and what is
+      # emailed. A database of its own for the same reason. Pages, DNS and the mail are stubs.
+      - name: Page watching (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres page_watch_test
+          npx vitest run tests/pgPageWatch.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/page_watch_test
+          RUN_PG_PAGE_WATCH: '1'
+
       - name: Build
         run: npm run build

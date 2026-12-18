@@ -2,8 +2,8 @@
  * Watching a page where an address or payment link is published (the swap monitor).
  *
  * Not open yet: the dashboard shows it as coming soon, and until this switch is on the API lets
- * only the deployment owner's account set a page. Clearing one is always allowed. The watchman
- * keeps checking any page already saved.
+ * only the deployment owner's account set a page. Clearing one is always allowed. The rules, the
+ * check and the records are in src/lib/pageWatching/.
  */
 import { isOwner } from './owner';
 

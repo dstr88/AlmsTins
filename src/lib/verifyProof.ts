@@ -150,6 +150,18 @@ async function hostResolvesPublic(host: string): Promise<boolean> {
   }
 }
 
+/** A user-supplied address we're willing to fetch, before its host is resolved: https, a dotted public name. */
+function publicHttpsUrl(raw: string, base?: URL): URL | null {
+  try {
+    const s = (raw ?? '').trim();
+    if (!base && !/^https?:\/\//i.test(s)) return null;
+    const u = new URL(s, base);
+    return u.protocol === 'https:' && normalizeProofDomain(u.hostname) ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SafeFetchResult =
   | { ok: true; text: string }
   | { ok: false; code: 'invalid_url' | 'unreachable' };
@@ -166,18 +178,8 @@ export async function safeFetchPublicUrl(
 ): Promise<SafeFetchResult> {
   const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
   const maxBytes = opts.maxBytes ?? MAX_BYTES;
-  let u: URL;
-  try {
-    const s = (rawUrl ?? '').trim();
-    if (!/^https?:\/\//i.test(s)) return { ok: false, code: 'invalid_url' };
-    u = new URL(s);
-  } catch {
-    return { ok: false, code: 'invalid_url' };
-  }
-  if (u.protocol !== 'https:') return { ok: false, code: 'invalid_url' }; // https only
-  const host = normalizeProofDomain(u.hostname);
-  if (!host) return { ok: false, code: 'invalid_url' };
-  if (!(await hostResolvesPublic(host))) return { ok: false, code: 'invalid_url' };
+  const u = publicHttpsUrl(rawUrl);
+  if (!u || !(await hostResolvesPublic(u.hostname))) return { ok: false, code: 'invalid_url' };
   try {
     const res = await fetch(u.toString(), {
       redirect: 'error', // a redirect could bounce us to an internal host — refuse it
@@ -189,6 +191,72 @@ export async function safeFetchPublicUrl(
     return { ok: true, text: body.length > maxBytes ? body.slice(0, maxBytes) : body };
   } catch {
     return { ok: false, code: 'unreachable' };
+  }
+}
+
+export type SafePageResult =
+  /** `truncated`: the page is longer than maxBytes and `text` is only its start. */
+  | { ok: true; text: string; truncated: boolean }
+  | { ok: false; code: 'invalid_url' | 'unreachable' | 'redirects' };
+
+/**
+ * The same guarded GET for a web page a customer would open, which may redirect (http://shop.com to
+ * https://www.shop.com/pay). Each step is a new user-controlled address, so each one passes the
+ * whole guard before it is fetched: https, a public name, and public IPs only. At most
+ * `maxRedirects` steps, one deadline for all of them, and the body is read only up to maxBytes.
+ */
+export async function safeFetchPublicPage(
+  rawUrl: string,
+  opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number } = {},
+): Promise<SafePageResult> {
+  const maxBytes = opts.maxBytes ?? MAX_BYTES;
+  const maxRedirects = opts.maxRedirects ?? 3;
+  const signal = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+  let u = publicHttpsUrl(rawUrl);
+  for (let step = 0; ; step++) {
+    if (!u || !(await hostResolvesPublic(u.hostname))) return { ok: false, code: step === 0 ? 'invalid_url' : 'unreachable' };
+    try {
+      const res: Response = await fetch(u.toString(), {
+        redirect: 'manual', // followed here, so every step is checked first
+        signal,
+        headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AlmstinsVerify/1.0 (+https://almstins.com/verify)' },
+      });
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (to) {
+        await res.body?.cancel().catch(() => undefined);
+        if (step >= maxRedirects) return { ok: false, code: 'redirects' };
+        u = publicHttpsUrl(to, u);
+        continue;
+      }
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined);
+        return { ok: false, code: 'unreachable' };
+      }
+      return { ok: true, ...(await readUpTo(res, maxBytes)) };
+    } catch {
+      return { ok: false, code: 'unreachable' };
+    }
+  }
+}
+
+/** The first maxBytes of a body, and whether there was more. The rest is never downloaded. */
+async function readUpTo(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
+  const reader = res.body?.getReader();
+  if (!reader) return { text: '', truncated: false };
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return { text: text + decoder.decode(), truncated: false };
+    const room = maxBytes - size;
+    if (value.byteLength > room) {
+      text += decoder.decode(value.subarray(0, room));
+      await reader.cancel().catch(() => undefined);
+      return { text, truncated: true };
+    }
+    size += value.byteLength;
+    text += decoder.decode(value, { stream: true });
   }
 }
 

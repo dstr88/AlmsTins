@@ -55,6 +55,9 @@ export const CLOCK_JOBS: readonly ClockJob[] = [
   { id: 'sync-due-wallets', path: '/api/cron/sync-due-wallets', schedule: every(60, 25), timeoutSeconds: 3000 },
   // Security warnings on the user's own wallets (src/lib/walletRisks/due.ts).
   { id: 'check-wallet-risks', path: '/api/cron/check-wallet-risks', schedule: every(60, 50), timeoutSeconds: 1800 },
+  // Pages watched in Verify: each has its own next check time, and a change is read again after a
+  // minute before its owner is told (src/lib/pageWatching/rules.ts).
+  { id: 'watch-pages', path: '/api/cron/watch-pages', schedule: every(1, 0), timeoutSeconds: 240 },
   { id: 'refresh-threat-lists', path: '/api/cron/refresh-threat-lists', schedule: every(180, 17), timeoutSeconds: 600 },
   { id: 'verify-monitor', path: '/api/cron/verify-monitor', schedule: every(360, 30), timeoutSeconds: 600 },
   { id: 'aave-liquidations', path: '/api/cron/aave-liquidations', schedule: daily(6, 23), timeoutSeconds: 900 },

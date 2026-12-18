@@ -35,7 +35,6 @@ vi.mock('@/lib/verifyRegistry', async (importOriginal) => {
     ...orig,
     ensureVerifyTables: async () => {},
     listProvenDomainsForMonitor: async () => [],
-    listMonitoredDestinations: async () => [],
     provenHoldersOf: async (address: string) => reg.holders[address.toLowerCase()] ?? [],
     clearStalePlatformListed: async () => { if (reg.sweepThrows) throw new Error('db down'); return reg.swept; },
   };

@@ -314,16 +314,6 @@ describe('when a plan ends', () => {
     expect(await reg.isClaimedElsewhere(B, 'address', addr(1), { shownOnly: true })).toBe(true);
   });
 
-  it('the page monitor leaves a paused destination alone', async () => {
-    businessWithSeven();
-    for (const r of dests(A)) r.monitor_url = 'https://shop.example/pay';
-    setRow(A, { plan: 'business', status: 'canceled' });
-    await end.reconcileVerifyPlan(A);
-    at('2026-12-15');
-    await end.reconcileVerifyPlan(A);
-    expect((await reg.listMonitoredDestinations()).map((t) => t.value).sort()).toEqual(live(A));
-  });
-
   it('a new plan restores every paused destination at once, with no re-proving, and clears the notice', async () => {
     businessWithSeven();
     setRow(A, { plan: 'business', status: 'canceled' });

@@ -24,6 +24,11 @@ import { isVerifyFirstRun, proveGuideFor } from '@/lib/verifyFirstRun';
 import { takeCarriedDestination } from '@/lib/carriedDestination';
 import { VerifyFirstRun } from './FirstRunCard';
 import { PaymentAddressForm } from './PaymentAddressForm';
+import { usePageWatch, type PageWatch } from './watch/usePageWatch';
+import { WatchPanel } from './watch/WatchPanel';
+import { WatchSettings } from './watch/WatchSettings';
+import { markOf } from './watch/markOf';
+import { getVerifyPageWatch } from '@/i18n/dashboard/verifyPageWatch';
 import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
@@ -52,9 +57,6 @@ interface Destination {
    *  (verifyRegistry.ts listDestinationsForOwner). */
   wallet?: WalletStanding;
   registeredAt: string;
-  monitorUrl: string | null;
-  monitorStatus: string | null;
-  monitorCheckedAt: string | null;
   /** A platform's published list also carries this proven address (guard PR B, spec 3e). */
   platformListedAt?: string | null;
   /** The claim was made under the old self-send check: the satoshi test must be taken again
@@ -226,12 +228,14 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
     void load();
   }
 
+  const watch = usePageWatch(!isDemo && loaded, destinations);
+
   return (
     <VerifyDashboardView
       t={t} isDemo={isDemo} entitiesApproved={entitiesApproved} firstRun={firstRun}
       destinations={destinations} limits={limits} planName={planName} planId={planId} loading={loading} error={error}
       notice={notice} keepBusy={keepBusy} onKeep={keep} billing={billing}
-      firstId={firstId} proveRequest={proveRequest} carried={carried}
+      firstId={firstId} proveRequest={proveRequest} carried={carried} watch={watch}
       onChange={load} onRegisteredFirst={registeredFirst}
       onStartProof={(method) => { if (firstId) setProveRequest({ id: firstId, method, n: Date.now() }); }}
     />
@@ -252,7 +256,7 @@ function planCanGrow(id: string | null): boolean {
 export function VerifyDashboardView({
   t, isDemo = false, entitiesApproved = false, firstRun, destinations, limits, planName, planId = null, loading, error,
   notice = null, keepBusy = false, onKeep = () => {}, billing = null,
-  firstId = null, proveRequest = null, carried = null, onChange, onRegisteredFirst, onStartProof,
+  firstId = null, proveRequest = null, carried = null, watch = null, onChange, onRegisteredFirst, onStartProof,
 }: {
   t: VerifyDashboardLocale; isDemo?: boolean; entitiesApproved?: boolean; firstRun: boolean;
   destinations: Destination[]; limits: PlanLimits; planName: string; loading: boolean; error: string | null;
@@ -265,6 +269,8 @@ export function VerifyDashboardView({
   firstId?: string | null; proveRequest?: ProveRequest | null;
   /** What the visitor checked on the public Verify page before signing in; the first-run card starts with it. */
   carried?: string | null;
+  /** Page watching (usePageWatch.ts); its `view` is null where it isn't open. */
+  watch?: PageWatch | null;
   onChange: () => void; onRegisteredFirst: (destination: Destination) => void; onStartProof: (method: ProveMethod) => void;
 }) {
   const addresses = destinations.filter(d => d.kind === 'address');
@@ -331,10 +337,12 @@ export function VerifyDashboardView({
 
       <DestSection title={t.addressesTitle} kind="address" limit={limits.address}
         full={planFull} limitText={limitText('address')} upgradeHref={upgradeHref} keep={keepProps}
-        items={addresses} loading={loading} onChange={onChange} t={t} isDemo={isDemo} proveRequest={proveRequest} />
+        items={addresses} loading={loading} onChange={onChange} t={t} isDemo={isDemo} watch={watch} proveRequest={proveRequest} />
       <DestSection title={t.qrTitle} kind="qr" limit={limits.qr}
         full={planFull} limitText={limitText('qr')} upgradeHref={upgradeHref} keep={keepProps}
-        items={qrs} loading={loading} onChange={onChange} t={t} isDemo={isDemo} />
+        items={qrs} loading={loading} onChange={onChange} t={t} isDemo={isDemo} watch={watch} />
+
+      {watch && !isDemo && destinations.length > 0 && <WatchSettings watch={watch} items={destinations} lang={t.lang} />}
 
       {isDemo ? <HowToAdd t={t} /> : <EntitiesSection t={t} approved={entitiesApproved} />}
     </div>
@@ -654,13 +662,14 @@ function EntityCard({ e, t, onChange, approved }: {
 /** True when a plan's cap on one kind is reached; a null cap never is. */
 const atKindLimit = (limit: number | null, held: number): boolean => limit !== null && held >= limit;
 
-function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, keep = null, items, loading, onChange, t, isDemo, proveRequest = null }: {
+function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, keep = null, items, loading, onChange, t, isDemo, watch = null, proveRequest = null }: {
   title: string; kind: 'address' | 'qr'; limit: number | null; full: boolean; limitText: string;
   /** Verify's Billing & Plan page when a larger plan can be bought; null on the largest plan. */
   upgradeHref?: string | null;
   /** While a plan-end notice runs: each row gets the Keep box (PlanNotice.tsx). */
   keep?: KeepProps | null;
   items: Destination[]; loading: boolean; onChange: () => void; t: VerifyDashboardLocale; isDemo?: boolean;
+  watch?: PageWatch | null;
   proveRequest?: ProveRequest | null;
 }) {
   // A null limit is a plan with no cap on this kind: the count stands alone, and the section is
@@ -675,7 +684,7 @@ function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, 
       <div className="vd-list">
         {items.map(d => {
           const row = (
-            <DestRow key={d.id} d={d} onChange={onChange} t={t} isDemo={isDemo}
+            <DestRow key={d.id} d={d} onChange={onChange} t={t} isDemo={isDemo} watch={watch}
               proveRequest={proveRequest?.id === d.id ? proveRequest : null} />
           );
           return keep
@@ -764,8 +773,9 @@ function PaymentQr({ d, t }: { d: Destination; t: VerifyDashboardLocale }) {
   );
 }
 
-function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
+function DestRow({ d, onChange, t, isDemo, watch = null, proveRequest = null }: {
   d: Destination; onChange: () => void; t: VerifyDashboardLocale; isDemo?: boolean;
+  watch?: PageWatch | null;
   /** The proving guide asked for this row's proof (Verify first run, Part C); null otherwise. */
   proveRequest?: ProveRequest | null;
 }) {
@@ -783,7 +793,7 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
   }, [proveRequest?.n]);
   const [showBadge, setShowBadge] = useState(false);
   const [showPay, setShowPay] = useState(false);
-  const [monitoring, setMonitoring] = useState(false);
+  const [watching, setWatching] = useState(false);
   const [labeling, setLabeling] = useState(false);
   const labelButton = useRef<HTMLButtonElement | null>(null);
   // Domain attestation proves a domain vouches for an address — only meaningful for
@@ -807,7 +817,12 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
   // A proven address can show its shareable QR badge.
   const canBadge = d.kind === 'address' && d.proofStatus === 'proven';
   // Any proven destination can be watched on its published page for a swap.
-  const canMonitor = d.proofStatus === 'proven';
+  const canWatch = d.proofStatus === 'proven' && !d.pausedAt;
+  // Page watching, when it is open to this account: the mark to put on a page, and the page watched now.
+  const pw = getVerifyPageWatch(t.lang);
+  const watchView = watch?.view ?? null;
+  const mark = watchView ? markOf(d) : null;
+  const watched = watchView?.pages.find((p) => p.destinationId === d.id) ?? null;
   // A printable payment QR is available the moment a destination is registered
   // (no proof needed — it's the vendor's own address/link). Not for PIX/UPI (hashed).
   const canPayQr = qrPayload(d) !== null;
@@ -871,14 +886,23 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
             {t.qrBadgeBtn}
           </button>
         )}
-        {canMonitor && (
-          // Watching a pay-to page is not open to owners yet: disabled + "coming soon" (the docs say
-          // the same, Dec 14, 2026). The panel and the backend stay built behind it; the API refuses
-          // a page from anyone but the deployment owner (src/lib/pageWatch.ts).
-          <button className="vd-row__prove" disabled title={t.monitorSoonTitle}
-            style={{ opacity: 0.55, cursor: 'not-allowed' }}>
-            {t.monitorSoonBtn}
-          </button>
+        {mark && (
+          <CopyButton className="vd-row__prove" value={mark} kind="value" label={pw.copyMarkFor(d.label ?? d.displayHint ?? d.value)} lang={t.lang}
+            words={{ idle: pw.copyMark, copied: pw.copied, failed: pw.copyFailed }} />
+        )}
+        {canWatch && (watchView
+          ? mark && (
+            <button className={watched?.problem ? 'vd-row__prove vd-row__prove--problem' : 'vd-row__prove'} onClick={() => setWatching(w => !w)} aria-expanded={watching}>
+              {watched?.problem ? pw.problemBtn : watched ? pw.watchingBtn : pw.watchBtn}
+            </button>
+          )
+          // Watching a page is not open to owners yet: disabled + "coming soon" (the docs say the same,
+          // Dec 14, 2026). The API refuses a page from any account it isn't open to (src/lib/pageWatch.ts).
+          : (
+            <button className="vd-row__prove vd-row__prove--soon" disabled title={t.monitorSoonTitle}>
+              {t.monitorSoonBtn}
+            </button>
+          )
         )}
         {!isDemo && (
           <button ref={labelButton} className="vd-row__prove" onClick={() => setLabeling(l => !l)} aria-expanded={labeling}
@@ -917,70 +941,7 @@ function DestRow({ d, onChange, t, isDemo, proveRequest = null }: {
       )}
       {showPay && canPayQr && <PaymentQr d={d} t={t} />}
       {showBadge && canBadge && <QrBadge d={d} t={t} />}
-      {monitoring && canMonitor && (
-        isDemo
-          ? <div className="vd-prove"><p className="vd-prove__hint">{t.monitorDemoNote}</p></div>
-          : <MonitorPanel d={d} t={t} onSaved={onChange} />
-      )}
-    </div>
-  );
-}
-
-// Published-source swap monitor — the merchant gives the public page where this
-// destination appears; the watchman cron re-fetches it and alerts on a swap.
-function MonitorPanel({ d, t, onSaved }: { d: Destination; t: VerifyDashboardLocale; onSaved: () => void }) {
-  const [url, setUrl] = useState(d.monitorUrl ?? '');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-
-  async function save(next: string | null) {
-    setBusy(true); setErr(null);
-    try {
-      const res = await fetch(`/api/verify/destinations/${encodeURIComponent(d.id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ monitorUrl: next }),
-      });
-      const data = await res.json();
-      if (data.ok) onSaved();
-      else setErr(data.message ?? t.monitorError);
-    } catch {
-      setErr(t.monitorError);
-    } finally { setBusy(false); }
-  }
-
-  // Last-check readout: 'swapped' is the only alarm state; the rest are informational.
-  const status = d.monitorStatus;
-  const statusText =
-    status === 'swapped' ? t.monitorStatusSwapped
-    : status === 'present' ? t.monitorStatusPresent
-    : status === 'missing' ? t.monitorStatusMissing
-    : status === 'unreachable' || status === 'invalid_url' ? t.monitorStatusUnreachable
-    : null;
-
-  return (
-    <div className="vd-prove">
-      <p className="vd-prove__hint">{t.monitorHint}</p>
-      <div className="vd-prove__row">
-        <input
-          className="vd-prove__input"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder={t.monitorPlaceholder}
-          spellCheck={false}
-          autoComplete="off"
-        />
-        <button className="vd-prove__verify" onClick={() => save(url.trim() || null)} disabled={busy || !url.trim()}>
-          {busy ? t.monitorSavingBtn : t.monitorSaveBtn}
-        </button>
-        {d.monitorUrl && (
-          <button className="vd-prove__copy" onClick={() => { setUrl(''); void save(null); }} disabled={busy}>
-            {t.monitorStopBtn}
-          </button>
-        )}
-      </div>
-      {statusText && <p className="vd-prove__hint" data-monitor={status ?? ''}>{statusText}</p>}
-      {err && <span className="vd-add__err">{err}</span>}
+      {watching && canWatch && watchView && mark && <WatchPanel id={d.id} kind={d.kind} lang={t.lang} watch={watch!} />}
     </div>
   );
 }

@@ -38,6 +38,8 @@ export const TENANT_TABLES = [
   'tenant_outbound_emails',
   // The account's copy of each email Almstins sent it (the liquidation notice first)
   'account_messages',
+  // Who changed a setting that can quiet an alert; nothing else removes these lines
+  'setting_changes',
   // Community contributions, support, billing and the operator's activity log. The receivables
   // plan row is the account's own (which plan, and whether its free plan is locked), not a record
   // another party relies on, so it goes with the account. So do the Verify and Agentics plan rows.

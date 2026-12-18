@@ -47,11 +47,9 @@ import { listEntitiesForMonitor, monitorEntity } from '@/lib/verifyEntities';
 import { ENTITY_NOT_APPROVED } from '@/lib/verifyEntityAccess';
 import {
   listProvenDomainsForMonitor, getProvenAddressDestinations,
-  releaseDomainAnchor, recheckDomainListing, markDomainProofFailed, markDomainProofRechecked,
-  listMonitoredDestinations, recordMonitorResult, provenHoldersOf, clearStalePlatformListed,
+  releaseDomainAnchor, recheckDomainListing, markDomainProofFailed, markDomainProofRechecked, provenHoldersOf, clearStalePlatformListed,
 } from '@/lib/verifyRegistry';
 import { verifyDomainProof, verifyRosterDocument } from '@/lib/verifyProof';
-import { checkPublishedSource } from '@/lib/verifyPublishedSource';
 import { recordCronSuccess } from '@/lib/cronHeartbeat';
 import { runVerifyPlanEndStep, type PlanEndStepCounts } from '@/lib/verifyPlanEnd';
 import { json } from '@/lib/http';
@@ -206,37 +204,6 @@ export const GET: APIRoute = async ({ request }) => {
     console.error('[cron/verify-monitor] domain pass failed', err);
   }
 
-  // ── Pass C: Published-source swap monitor ─────────────────────────────────────
-  // For each destination the owner attached a public page to, re-fetch that page and
-  // check the registered value is still the one shown. A definitive 'swapped' (the
-  // value is gone and a conflicting same-kind value is present) alerts the owner. An
-  // ambiguous 'missing' / transient 'unreachable' is recorded but never alerted. A
-  // 'present' keeps a payment link's badge fresh, never an address's: an address stays
-  // 'verified' only while Pass B finds it in its domain's file (recordMonitorResult).
-  const watch = { checked: 0, swapAlerts: 0, errors: 0 };
-  try {
-    const targets = await listMonitoredDestinations();
-    for (const t of targets) {
-      watch.checked++;
-      try {
-        const r = await checkPublishedSource(t.kind, t.rail, t.value, t.monitorUrl);
-        await recordMonitorResult(t.tenantId, t.id, r.outcome);
-        if (r.outcome === 'swapped') {
-          const label = t.label || t.value;
-          if (await alert(t.tenantId, 'destination_swap', label, [t.value, ...r.found])) {
-            watch.swapAlerts++;
-          }
-        }
-      } catch (err) {
-        watch.errors++;
-        console.error(`[cron/verify-monitor] monitor ${t.id} failed`, err);
-      }
-      await sleep(500);
-    }
-  } catch (err) {
-    console.error('[cron/verify-monitor] watch pass failed', err);
-  }
-
   // ── Pass D: the guard's sweep ─────────────────────────────────────────────────
   // A merchant row keeps "Listed by a platform" only while some other account's mirror still
   // lists the address. A withdrawn listing or a deleted platform clears it here (spec 3i).
@@ -265,6 +232,6 @@ export const GET: APIRoute = async ({ request }) => {
   await recordCronSuccess('verify-monitor');
 
   const elapsed_ms = Date.now() - startedAt;
-  console.log(`[cron/verify-monitor] done in ${elapsed_ms}ms — entity:`, entity, 'merchant:', merchant, 'watch:', watch, 'sweep:', sweep, 'planEnd:', planEnd);
-  return json({ ok: true, elapsed_ms, entity, merchant, watch, sweep, planEnd }, 200, { pretty: true });
+  console.log(`[cron/verify-monitor] done in ${elapsed_ms}ms — entity:`, entity, 'merchant:', merchant, 'sweep:', sweep, 'planEnd:', planEnd);
+  return json({ ok: true, elapsed_ms, entity, merchant, sweep, planEnd }, 200, { pretty: true });
 };
