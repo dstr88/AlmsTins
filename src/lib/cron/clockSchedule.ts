@@ -14,6 +14,9 @@
  * run by hand; the workflow's schedule stands down once the repository variable CRON_CLOCK is
  * "render" (tests/cron/clockSchedule.test.ts checks both sides).
  *
+ * A second starter, .github/workflows/job-clock-backup.yml, makes the same call about once an hour
+ * (Dec 18, 2026), so the jobs go on if Render's clock stops. Its schedule never stands down.
+ *
  * Pure: no imports, no clock of its own. Times are UTC.
  */
 

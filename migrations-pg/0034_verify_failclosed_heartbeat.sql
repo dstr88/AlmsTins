@@ -10,9 +10,9 @@
 -- vouching a destination it can no longer see.
 ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS last_confirmed_at TEXT;
 
--- cron_heartbeat: each scheduled job records a success here; a different, frequently-running job
--- (refresh-threat-lists) checks these and emails the owner when one goes quiet. last_alerted_at
--- latches the alert so a stale job is reported once per window, and is cleared on the next success.
+-- cron_heartbeat: each job the clock runs records a success here; every tick checks them and emails
+-- the owner when one is overdue (src/lib/cron/overdue.ts). last_alerted_at holds the next email about
+-- the same job back for a day. updated_at is the last success, or when the job was first watched.
 CREATE TABLE IF NOT EXISTS cron_heartbeat (
   name            TEXT PRIMARY KEY,
   last_success_at TEXT,

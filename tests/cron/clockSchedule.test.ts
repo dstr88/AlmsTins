@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLOCK_JOBS, isDue, lastSlot, type ClockJob } from '../../src/lib/cron/clockSchedule';
-import { countsOnly, runClockTick, type ClockDeps } from '../../src/lib/cron/server/clock';
+import { countsOnly, runClockTick, succeeded, type ClockDeps } from '../../src/lib/cron/server/clock';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const read = (r: string) => fs.readFileSync(path.join(ROOT, r), 'utf8');
@@ -79,6 +79,16 @@ describe('the clock and the GitHub workflows agree', () => {
     expect(withSwitch.sort()).toEqual([...ids].sort());
   });
 
+  it('the backup starter calls the tick every hour, says who it is, and its schedule never stands down', () => {
+    const wf = read('.github/workflows/job-clock-backup.yml');
+    expect(wf).toMatch(/- cron: '\d+ \* \* \* \*'/);
+    expect(wf).toContain('"$SYNC_URL/api/cron/tick?starter=backup"');
+    expect(wf).toContain('-H "x-cron-secret: $CRON_SECRET"');
+    expect(wf).not.toContain('?secret=');
+    expect(wf).not.toMatch(/^\s+if:/m);
+    expect(read('src/pages/api/cron/tick.ts')).toContain("searchParams.get('starter') !== 'backup'");
+  });
+
   it('the tick endpoint has a handler for every job, and no other', () => {
     const src = read('src/pages/api/cron/tick.ts');
     const handlers = [...src.matchAll(/'([a-z-]+)': \(\) => import\('\.\/([a-z-]+)'\)/g)];
@@ -101,16 +111,18 @@ describe('one tick', () => {
     const last = { ...(over.last ?? {}) };
     const lines: string[] = [];
     const released: string[] = [];
+    const succeededJobs: string[] = [];
     const d: ClockDeps = {
       now: () => at('2026-12-05T10:16:00Z'),
       readLastStart: async (id) => (id in last ? last[id] : null),
       writeLastStart: async (id, ms) => { last[id] = ms; },
       acquire: async (id) => async () => { released.push(id); },
       call: async () => ({ status: 200, body: { ok: true, sent: 2, label: 'Main wallet', ids: ['a'] } }),
+      recordSuccess: async (id) => { succeededJobs.push(id); },
       log: (l) => lines.push(l),
       ...over,
     };
-    return { d, last, lines, released };
+    return { d, last, lines, released, succeededJobs };
   }
 
   it('a job never started is noted, not run', async () => {
@@ -175,6 +187,44 @@ describe('one tick', () => {
     const r = await runClockTick(d, [job('a'), job('b')]);
     await Promise.all(r.runs);
     expect(r.started).toEqual(['b']);
+  });
+
+  it('two starters at once run a due job once: the second sees the first one\'s start after taking the lock', async () => {
+    const { d, last, released } = deps({ last: { a: at('2026-12-05T09:50:00Z') } });
+    // The first starter runs the whole job between this tick's first read and its lock.
+    let reads = 0;
+    const call = vi.fn(d.call);
+    const r = await runClockTick({
+      ...d, call,
+      readLastStart: async () => (++reads === 1 ? at('2026-12-05T09:50:00Z') : at('2026-12-05T10:15:58Z')),
+    }, [job('a')]);
+    expect(reads).toBe(2);
+    expect(r.started).toEqual([]);
+    expect(call).not.toHaveBeenCalled();
+    expect(last.a).toBe(at('2026-12-05T09:50:00Z'));
+    expect(released).toEqual(['a']);
+  });
+
+  it('a start that cannot be recorded runs nothing and gives the lock back', async () => {
+    const { d, released, lines } = deps({ last: { a: at('2026-12-05T09:50:00Z') }, writeLastStart: async () => { throw new Error('db down'); } });
+    const r = await runClockTick(d, [job('a')]);
+    expect(r.started).toEqual([]);
+    expect(released).toEqual(['a']);
+    expect(lines).toEqual(['[clock] a could not be started: Error']);
+  });
+
+  it.each([
+    ['2xx and ok', { status: 200, body: { ok: true } }, ['a']],
+    ['2xx with no ok field', { status: 200, body: { checked: 3 } }, ['a']],
+    ['2xx that says ok: false', { status: 200, body: { ok: false } }, []],
+    ['an error status', { status: 503, body: { ok: true } }, []],
+    ['2xx that is not JSON', { status: 200, body: null }, []],
+  ])('a run counts as a success, or not: %s', async (_what, answer, expected) => {
+    const { d, succeededJobs } = deps({ last: { a: at('2026-12-05T09:50:00Z') }, call: async () => answer });
+    const r = await runClockTick(d, [job('a')]);
+    await Promise.all(r.runs);
+    expect(succeededJobs).toEqual(expected);
+    expect(succeeded(answer.status, answer.body)).toBe(expected.length === 1);
   });
 
   it('countsOnly keeps numbers and true/false, nothing else', () => {
