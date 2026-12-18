@@ -5,8 +5,10 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { en, es, fr, getWalletRisks } from '@/i18n/walletRisks';
 import { getWalletRiskEmail } from '@/i18n/emails/walletRisk';
-import type { WalletRisk, WalletRiskView } from '@/lib/walletRisks/rules';
+import type { ChainApprovalToCancel, WalletRisk, WalletRiskView } from '@/lib/walletRisks/rules';
 import { WalletRiskNotice } from '@/components/walletRisks/WalletRiskNotice';
+import { AmberPill, tipLines, TIP_ITEMS } from '@/components/walletRisks/ToCancel';
+import { shortenAddress } from '@/lib/addressDisplay';
 import { VaultWalletRisksView } from '@/components/walletRisks/VaultWalletRisks';
 
 /**
@@ -19,23 +21,41 @@ const LOCALES = { en, es, fr };
 const SAFE = /\bsafe|\bsafety|\bsecure(d|ly)?\b|\bsegur[oa]s?\b|\bsûr(e|s|es)?\b|\bsécurisé/i;
 const PROTECT = /protect|proteg|protèg|protég/i;
 const BAD = `0x${'bb'.repeat(20)}`;
+const FINE = `0x${'cc'.repeat(20)}`;
+const item = (over: Partial<ChainApprovalToCancel>): ChainApprovalToCancel => ({
+	id: 'x', chain: 'ethereum', kind: 'token', token: 'USDC', tokenId: null, contract: FINE, name: null, all: false, amount: null, inactiveMonths: null, givenAt: null, ...over,
+});
+/** One of each shape: a named unlimited token, a limited amount, a whole collection, one NFT, a Permit2 allowance, an unnamed token. */
+const ITEMS: ChainApprovalToCancel[] = [
+	item({ id: 'a', name: 'Uniswap V3 Router', all: true, givenAt: '2024-03-12T23:30:00Z' }),
+	item({ id: 'b', chain: 'arbitrum', amount: '250.5', inactiveMonths: 16 }),
+	item({ id: 'c', kind: 'nft_all', token: 'Bored Apes', all: true, inactiveMonths: 14, givenAt: '2023-01-02T00:00:00Z' }),
+	item({ id: 'd', kind: 'nft_one', token: 'Bored Apes', tokenId: '12' }),
+	item({ id: 'e', kind: 'permit2', name: 'Uniswap Permit2', all: true }),
+	item({ id: 'f', token: `0x${'dd'.repeat(20)}` }),
+];
 const RISKS: WalletRisk[] = [
 	{ key: 'd', level: 'red', code: 'delegation', chain: 'polygon', contract: BAD, name: 'Claim at evil.example' },
 	{ key: 'a', level: 'red', code: 'approval', chain: 'ethereum', contract: BAD, name: null, tokens: ['USDC', 'Visit evil.example'] },
 	{ key: 'browser', level: 'red', code: 'browser' },
-	{ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: ['ethereum', 'arbitrum'], count: 4 },
+	{ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: ['ethereum', 'arbitrum'], count: 7, items: ITEMS },
 	{ key: 'key_visible', level: 'amber', code: 'key_visible' },
 ];
 const VIEW: WalletRiskView = {
 	walletId: 'w1', address: `0x${'a1'.repeat(20)}`, label: 'Main', risks: RISKS, browser: 'ask', checkedAt: '2026-12-17T10:00:00.000Z', unfinished: ['avalanche'], fundsUsd: 1234.5, hasFunds: true,
 };
 
-function strings(value: unknown): string[] {
+/** Every string a locale can produce, each function called with the inputs it takes. */
+function strings(value: unknown, key = ''): string[] {
 	if (typeof value === 'string') return [value];
-	if (typeof value === 'function') return value.length >= 1 && /\.code/.test(String(value))
-		? RISKS.flatMap((r) => Object.values((value as (r: WalletRisk) => Record<string, string>)(r)))
-		: [1, 3].map((n) => String((value as (x: unknown) => unknown)(n)));
-	if (value && typeof value === 'object') return Object.values(value).flatMap(strings);
+	if (typeof value === 'function') {
+		const f = value as (...args: unknown[]) => unknown;
+		if (key === 'risk' || key === 'amberPill') return RISKS.flatMap((r) => { const out = f(r); return typeof out === 'string' ? [out] : Object.values(out as Record<string, string>); });
+		if (key === 'canTake' || key === 'why') return ITEMS.map((i) => String(f(i)));
+		if (key === 'vaultAmber') return (['revoke_first', 'key_visible'] as const).flatMap((c) => [String(f(c, ['Main'])), String(f(c, ['Main', 'Cold']))]);
+		return [1, 3].map((n) => String(f(n)));
+	}
+	if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => strings(v, k));
 	return [];
 }
 const emailOf = (lang: 'en' | 'es' | 'fr', view = VIEW) => getWalletRiskEmail(lang).render({ view, risks: RISKS.slice(0, 2), appBase: 'https://almstins.com' });
@@ -43,6 +63,11 @@ const emailOf = (lang: 'en' | 'es' | 'fr', view = VIEW) => getWalletRiskEmail(la
 for (const lang of ['en', 'es', 'fr'] as const) {
 	describe(`wallet warnings, ${lang}`, () => {
 		const all = [...strings(LOCALES[lang]), ...Object.values(emailOf(lang))];
+
+		it('dates are drawn in UTC, the same on the server and in the browser', () => {
+			expect(getWalletRisks(lang).why(ITEMS[0])).toMatch(/12/);
+			expect(getWalletRisks(lang).why(ITEMS[0])).not.toMatch(/13/);
+		});
 
 		it('never says safe, secure or protected, and has no em dashes', () => {
 			expect(all.length).toBeGreaterThan(35);
@@ -66,6 +91,40 @@ for (const lang of ['en', 'es', 'fr'] as const) {
 			expect(html).toContain('https://revoke.cash/address/');
 		});
 
+		it('names who holds each approval to cancel, what it can take and why, with a link to the contract', () => {
+			const t = getWalletRisks(lang);
+			const html = renderToStaticMarkup(React.createElement(WalletRiskNotice, { view: VIEW, lang })).replace(/&#x27;/g, "'");
+			for (const i of ITEMS) {
+				expect(html).toContain(t.canTake(i));
+				expect(html).toContain(t.why(i));
+			}
+			expect(html).toContain('Uniswap Permit2');
+			expect(html).toContain(t.unnamedContract(shortenAddress(FINE)));
+			expect(html).toContain(`/address/${FINE}`);
+			expect(html).toContain(t.moreToCancel(1));
+		});
+
+		it('a stored check with only a count says how to see which ones', () => {
+			const t = getWalletRisks(lang);
+			const view = { ...VIEW, risks: [{ ...RISKS[3], items: null } as WalletRisk] };
+			const html = renderToStaticMarkup(React.createElement(WalletRiskNotice, { view, lang })).replace(/&#x27;/g, "'");
+			expect(html).toContain(t.namesMissing);
+		});
+
+		it('the pill says what it is and its hover list matches the warning', () => {
+			const t = getWalletRisks(lang);
+			const html = renderToStaticMarkup(React.createElement(AmberPill, { risks: RISKS, walletId: 'w1', lang, onOpen: () => {} })).replace(/&#x27;/g, "'");
+			expect(html).toContain(t.amberPill(RISKS[3]));
+			expect(t.amberPill(RISKS[3])).toMatch(/7/);
+			expect(html).toContain('role="tooltip"');
+			expect(html).toContain('aria-describedby="wrisk-tip-w1"');
+			const lines = tipLines(RISKS[3], lang);
+			expect(lines).toHaveLength(TIP_ITEMS + 1);
+			expect(lines.at(-1)).toBe(t.moreToCancel(7 - TIP_ITEMS));
+			for (const line of lines) expect(html).toContain(line);
+			expect(html).toContain(t.risk(RISKS[4]).what);
+		});
+
 		it('the email leaves out contract and token names, and links only to Almstins', () => {
 			const { subject, text } = emailOf(lang);
 			expect(subject + text).not.toContain('evil.example');
@@ -81,9 +140,11 @@ describe('the Vault', () => {
 		expect(html([VIEW])).toContain('$1,234.50');
 		expect(html([VIEW])).toContain(en.vaultTitle);
 	});
-	it('folds amber ones into one line, and draws nothing without funds or without a warning', () => {
+	it('folds amber ones into one line that names the wallets, and draws nothing without funds or without a warning', () => {
 		const amber = { ...VIEW, risks: RISKS.slice(3) };
 		expect(html([amber])).toContain('<details');
+		expect(html([amber, { ...amber, walletId: 'w2', label: 'Cold', risks: [RISKS[4]] }])).toContain('1 wallet has approvals to cancel: Main');
+		expect(html([amber, { ...amber, walletId: 'w2', label: 'Cold', risks: [RISKS[4]] }])).toContain('2 wallets have coins on an address whose public key is visible: Main and Cold');
 		expect(html([amber])).not.toContain(en.vaultTitle);
 		expect(html([{ ...VIEW, hasFunds: false }])).toBe('');
 		expect(html([{ ...VIEW, risks: [] }])).toBe('');

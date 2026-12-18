@@ -19,7 +19,7 @@
 
 import { APPROVAL_CHAINS, type ApprovalChain } from '@/lib/chains';
 import { addressNetwork } from '@/lib/addressNetwork';
-import type { ApprovalSpender, ApprovalsReport, StandingApproval } from '@/lib/approvals/types';
+import type { ApprovalKind, ApprovalSpender, ApprovalsReport, StandingApproval } from '@/lib/approvals/types';
 
 /** What one read of a wallet's code said on one chain. */
 export interface DelegationFact {
@@ -41,6 +41,37 @@ export interface FlaggedApproval {
 	name: string | null;
 }
 
+/**
+ * One "Revoke first" approval no source flags (an amber warning), kept so the warning can say who
+ * holds it and what it can take (owner decision, Dec 17, 2026). `name` is the contract's public name
+ * (the known-contracts list or the explorer's verified name), never a person.
+ */
+export interface ApprovalToCancel {
+	/** The approval's id in the report (chain, kind, token, spender). */
+	id: string;
+	kind: ApprovalKind;
+	/** The token's symbol, or for an NFT approval the collection's name; the token's address when it has neither. */
+	token: string;
+	/** For a single NFT: its id. */
+	tokenId: string | null;
+	/** The contract that can spend. */
+	contract: string;
+	name: string | null;
+	/** An unlimited amount or a whole collection. */
+	all: boolean;
+	/** The amount in whole tokens, when it is limited and known. */
+	amount: string | null;
+	/** Months since the contract last did anything, when that is a reason. */
+	inactiveMonths: number | null;
+	/** When the approval was given (ISO). */
+	givenAt: string | null;
+}
+
+export type ChainApprovalToCancel = ApprovalToCancel & { chain: ApprovalChain };
+
+/** At most this many are kept per network; the count is kept in full. */
+export const TO_CANCEL_CAP = 50;
+
 /** What one approvals read said on one chain. */
 export interface ApprovalFact {
 	at: string;
@@ -49,6 +80,8 @@ export interface ApprovalFact {
 	flagged: FlaggedApproval[];
 	/** The other approvals in "Revoke first". */
 	revokeFirst: number;
+	/** Those approvals, one by one (up to TO_CANCEL_CAP). Missing on a check stored before Dec 17, 2026. */
+	toCancel?: ApprovalToCancel[];
 }
 
 /** A Bitcoin or Litecoin address, from the answer the wallet's own sync receives. */
@@ -87,7 +120,11 @@ export type WalletRisk =
 	| { key: string; level: 'red'; code: 'delegation'; chain: ApprovalChain; contract: string; name: string | null }
 	| { key: string; level: 'red'; code: 'approval'; chain: ApprovalChain; contract: string; name: string | null; tokens: string[] }
 	| { key: 'browser'; level: 'red'; code: 'browser' }
-	| { key: 'revoke_first'; level: 'amber'; code: 'revoke_first'; chains: ApprovalChain[]; count: number }
+	| {
+		key: 'revoke_first'; level: 'amber'; code: 'revoke_first'; chains: ApprovalChain[]; count: number;
+		/** Each approval, or null when a stored check has only the count (it is checked again soon). */
+		items: ChainApprovalToCancel[] | null;
+	}
 	| { key: 'key_visible'; level: 'amber'; code: 'key_visible' };
 
 /** Browser wallets made weak keys between 2011 and 2015. */
@@ -120,6 +157,7 @@ export function risksOf(address: string, state: RiskState): WalletRisk[] {
 	}
 	let revokeFirst = 0;
 	const revokeChains: ApprovalChain[] = [];
+	let items: ChainApprovalToCancel[] | null = [];
 	for (const chain of APPROVAL_CHAINS) {
 		const a = state.approvals[chain];
 		if (!a) continue;
@@ -131,15 +169,23 @@ export function risksOf(address: string, state: RiskState): WalletRisk[] {
 		if (a.revokeFirst > 0) {
 			revokeFirst += a.revokeFirst;
 			revokeChains.push(chain);
+			items = a.toCancel && items ? [...items, ...a.toCancel.map((i) => ({ ...i, chain }))] : null;
 		}
 	}
 	if (state.browser === 'yes' && isUtxoAddress(address)) red.push({ key: 'browser', level: 'red', code: 'browser' });
 
 	const amber: WalletRisk[] = [];
-	if (revokeFirst > 0) amber.push({ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: revokeChains, count: revokeFirst });
+	if (revokeFirst > 0) amber.push({ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: revokeChains, count: revokeFirst, items });
 	if (keyVisible(address, state.key)) amber.push({ key: 'key_visible', level: 'amber', code: 'key_visible' });
 	return [...red, ...amber];
 }
+
+/** A stored check counted approvals to cancel but didn't keep which ones: check it again soon. */
+export const approvalNamesMissing = (state: RiskState): boolean =>
+	APPROVAL_CHAINS.some((chain) => {
+		const a = state.approvals[chain];
+		return !!a && a.revokeFirst > 0 && !a.toCancel;
+	});
 
 /** The chains where the newest check of the wallet couldn't read or look up everything. */
 export function unfinishedChains(state: RiskState): ApprovalChain[] {
@@ -171,6 +217,26 @@ export function delegationFact(contract: ApprovalSpender | null, at: string, bef
 }
 
 const tokenName = (a: StandingApproval): string => a.token.symbol || a.token.name || a.token.address;
+const collectionName = (a: StandingApproval): string => a.token.name || a.token.symbol || a.token.address;
+
+/** One "Revoke first" approval as the warning keeps it. */
+export function toCancelOf(a: StandingApproval): ApprovalToCancel {
+	const nft = a.kind === 'nft_all' || a.kind === 'nft_one';
+	const all = a.kind === 'nft_all' || (a.kind !== 'nft_one' && a.unlimited);
+	const inactive = a.reasons.find((r) => r.code === 'inactive');
+	return {
+		id: a.id,
+		kind: a.kind,
+		token: nft ? collectionName(a) : tokenName(a),
+		tokenId: a.kind === 'nft_one' ? a.tokenId : null,
+		contract: a.spender.address,
+		name: a.spender.name,
+		all,
+		amount: all || nft ? null : a.amountText,
+		inactiveMonths: inactive && inactive.code === 'inactive' ? inactive.months : null,
+		givenAt: a.givenAt,
+	};
+}
 
 /** The delegations in a report, chain by chain. A chain it couldn't read keeps what was known. */
 export function delegationsFromReport(report: ApprovalsReport, before: PerChain<DelegationFact>): PerChain<DelegationFact> {
@@ -201,11 +267,13 @@ export function approvalsFromReport(report: ApprovalsReport, before: PerChain<Ap
 			if (now ? now.group === 'unknown' || !answered(now.spender) : status === 'partial') flagged.push(old);
 		}
 		const kept = new Set(flagged.map((f) => f.id));
+		const toCancel = here.filter((a) => a.group === 'revoke_first' && !kept.has(a.id));
 		out[chain] = {
 			at: report.checkedAt,
 			complete: status === 'read' && here.every((a) => a.group !== 'unknown' && answered(a.spender)),
 			flagged,
-			revokeFirst: here.filter((a) => a.group === 'revoke_first' && !kept.has(a.id)).length,
+			revokeFirst: toCancel.length,
+			toCancel: toCancel.slice(0, TO_CANCEL_CAP).map(toCancelOf),
 		};
 	}
 	return out;

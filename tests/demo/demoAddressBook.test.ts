@@ -22,7 +22,7 @@ import { buildQuarantine } from '../../src/lib/quarantine';
 import { mostDangerousFirst } from '../../src/lib/quarantineEntry';
 import { isLookalike, type PoisonTransfer } from '../../src/lib/addressPoisoning';
 import { buildAddressBook, EMPTY_DIRECTORY } from '../../src/lib/addressLabels/directory';
-import { risksOf, viewOf } from '../../src/lib/walletRisks/rules';
+import { risksOf, toCancelOf, viewOf } from '../../src/lib/walletRisks/rules';
 import { refOfImportRow } from '../../src/lib/tax/walletOfRow';
 
 /** The demo's address book (plan approved by Donnie, Dec 17, 2026). */
@@ -103,7 +103,12 @@ describe('the demo Danger zone', () => {
 describe('the demo wallet warnings', () => {
 	it('show one amber approval on Polygon DeFi and no red anywhere', () => {
 		const pol = demoRiskState(DEMO_WALLET_ADDRESSES.pol, NOW)!;
-		expect(risksOf(DEMO_WALLET_ADDRESSES.pol, pol)).toEqual([{ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: ['polygon'], count: 1 }]);
+		const [amber, ...rest] = risksOf(DEMO_WALLET_ADDRESSES.pol, pol);
+		expect(rest).toEqual([]);
+		expect(amber).toMatchObject({ key: 'revoke_first', level: 'amber', code: 'revoke_first', chains: ['polygon'], count: 1 });
+		// The warning names the same approval the Approvals section lists.
+		const report = demoApprovalsReport('w', DEMO_WALLET_ADDRESSES.pol, NOW)!;
+		expect(amber.code === 'revoke_first' && amber.items).toEqual([{ ...toCancelOf(report.approvals[0]), chain: 'polygon' }]);
 		for (const address of [DEMO_WALLET_ADDRESSES.eth, DEMO_WALLET_ADDRESSES.avax, DEMO_WALLET_ADDRESSES.btc]) {
 			const state = demoRiskState(address, NOW)!;
 			expect(risksOf(address, state)).toEqual([]);

@@ -35,8 +35,13 @@ export function VaultWalletRisksView({ views }: { views: readonly WalletRiskView
 	const red = held.filter((v) => v.risks.some((r) => r.level === 'red'));
 	const amber = held.filter((v) => !red.includes(v) && v.risks.length > 0);
 	if (!red.length && !amber.length) return null;
+	// The folded line names the wallets, by kind of warning.
+	const amberLines = (['revoke_first', 'key_visible'] as const)
+		.map((code) => ({ code, names: amber.filter((v) => v.risks.some((r) => r.code === code)).map((v) => v.label || shortenAddress(v.address)) }))
+		.filter((g) => g.names.length > 0)
+		.map((g) => t.vaultAmber(g.code, g.names));
 	return (
-		<section className="wrisk-vault" aria-label={red.length ? t.vaultTitle : t.vaultAmber(amber.length)}>
+		<section className="wrisk-vault" aria-label={red.length ? t.vaultTitle : amberLines.join('. ')}>
 			{red.length > 0 && (
 				<div className="wrisk-vault__red">
 					<h2 className="wrisk-vault__title">{t.vaultTitle}</h2>
@@ -45,7 +50,10 @@ export function VaultWalletRisksView({ views }: { views: readonly WalletRiskView
 			)}
 			{amber.length > 0 && (
 				<details className="wrisk-vault__amber">
-					<summary><span aria-hidden="true">⚠ </span>{t.vaultAmber(amber.length)}</summary>
+					<summary>
+						<span aria-hidden="true">⚠ </span>
+						{amberLines.map((line, n) => <span key={n} className="wrisk-vault__line">{line}</span>)}
+					</summary>
 					{amber.map((v) => <One key={v.walletId} view={v} level="amber" />)}
 				</details>
 			)}

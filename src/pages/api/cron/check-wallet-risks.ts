@@ -16,7 +16,7 @@ import { cronSecretMatches } from '@/lib/agentVault/cronAuth';
 import { json } from '@/lib/http';
 import { loadWallets } from '@/lib/sync/server/walletUpdates';
 import { pickRiskChecks } from '@/lib/walletRisks/due';
-import { approvalsUnread, EMPTY_RISK_STATE } from '@/lib/walletRisks/rules';
+import { approvalNamesMissing, approvalsUnread, EMPTY_RISK_STATE } from '@/lib/walletRisks/rules';
 import { isRiskCheckable, runRiskChecks, sendRiskNotices } from '@/lib/walletRisks/server/check';
 import { loadRiskStates } from '@/lib/walletRisks/server/store';
 
@@ -36,7 +36,7 @@ export const GET: APIRoute = async ({ request }) => {
 	const picked = pickRiskChecks(
 		wallets.map((w) => {
 			const s = states.get(w.id) ?? EMPTY_RISK_STATE;
-			return { ...w, delegationsAt: s.delegationsAt, approvalsAt: s.approvalsAt, approvalsUnread: approvalsUnread(s) };
+			return { ...w, delegationsAt: s.delegationsAt, approvalsAt: s.approvalsAt, approvalsUnread: approvalsUnread(s), approvalNamesMissing: approvalNamesMissing(s) };
 		}),
 		startedAt,
 	);

@@ -9,6 +9,7 @@ import React from 'react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressBook } from '@/i18n/components/addressBook';
 import { getWalletRisks } from '@/i18n/walletRisks';
+import { AmberPill } from '@/components/walletRisks/ToCancel';
 import type { DirectoryEntry } from '@/lib/addressLabels/directory';
 import type { WalletRiskView } from '@/lib/walletRisks/rules';
 import { NETWORK_NAME, walletNetwork } from '@/lib/walletNetwork';
@@ -39,7 +40,7 @@ export function WalletCard({ entry, chains, risk, onDetails, onQr }: {
 					{entry.name || <span className="ab-card__unnamed">{t.noName}</span>}
 				</button>
 				{red && <span className="ab-pill ab-pill--red">⚠ {rT.pill}</span>}
-				{amber && <span className="ab-pill ab-pill--amber">{rT.amberTitle}</span>}
+				{amber && risk && <AmberPill risks={risk.risks} walletId={risk.walletId} lang={lang} onOpen={onDetails} />}
 				{network && <span className="ab-pill">{NETWORK_NAME[network]}</span>}
 				{entry.badge && <VerifyLabelBadge label={entry.badge} lang={lang} />}
 			</div>

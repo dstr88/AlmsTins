@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-	approvalsFromReport, approvalsUnread, asksBrowserQuestion, delegationFact, delegationsFromReport, EMPTY_RISK_STATE, keyVisible,
-	risksOf, risksToTell, unfinishedChains, viewOf, type RiskState,
+	approvalNamesMissing, approvalsFromReport, approvalsUnread, asksBrowserQuestion, delegationFact, delegationsFromReport, EMPTY_RISK_STATE, keyVisible,
+	risksOf, risksToTell, TO_CANCEL_CAP, unfinishedChains, viewOf, type RiskState,
 } from '@/lib/walletRisks/rules';
 import { pickRiskChecks, type RiskCheckTimes } from '@/lib/walletRisks/due';
 import type { ApprovalSpender, ApprovalsReport, StandingApproval } from '@/lib/approvals/types';
@@ -146,6 +146,42 @@ describe('funds and emails', () => {
 	});
 });
 
+describe('the approvals to cancel, one by one (Dec 17, 2026)', () => {
+	const named = { ...spender(FINE, []), name: 'Uniswap Permit2' };
+	const unlimited = { ...approval('polygon', named, 'revoke_first'), unlimited: true, amountText: null, givenAt: '2024-03-12T08:00:00Z' };
+	const collection: StandingApproval = { ...approval('ethereum', spender(FINE, []), 'revoke_first', 'APE'), kind: 'nft_all', token: { address: '0xt', symbol: 'BAYC', name: 'Bored Apes', decimals: null }, reasons: [{ code: 'inactive', months: 16 }] };
+
+	it('keeps who holds each one, what it can take and why, and leaves out the red and the merely risky', () => {
+		const facts = approvalsFromReport(report(T1, [
+			unlimited, collection,
+			approval('polygon', spender(BAD, ['phishing']), 'revoke_first', 'DAI'),
+			approval('polygon', spender(FINE, []), 'still_a_risk', 'WETH'),
+		]), {});
+		expect(facts.polygon?.toCancel).toEqual([{
+			id: unlimited.id, kind: 'token', token: 'USDC', tokenId: null, contract: FINE, name: 'Uniswap Permit2', all: true, amount: null, inactiveMonths: null, givenAt: '2024-03-12T08:00:00Z',
+		}]);
+		expect(facts.ethereum?.toCancel).toEqual([expect.objectContaining({ kind: 'nft_all', token: 'Bored Apes', all: true, inactiveMonths: 16 })]);
+		const [amber] = risksOf(EVM, state({ approvals: facts, approvalsAt: T1 })).filter((r) => r.level === 'amber');
+		expect(amber).toMatchObject({ code: 'revoke_first', count: 2 });
+		expect(amber.code === 'revoke_first' && amber.items?.map((i) => [i.chain, i.name])).toEqual([['ethereum', null], ['polygon', 'Uniswap Permit2']]);
+	});
+
+	it('keeps at most the cap per network, and the count in full', () => {
+		const many = Array.from({ length: TO_CANCEL_CAP + 7 }, (_, n) => approval('polygon', spender(FINE, []), 'revoke_first', `T${n}`));
+		const facts = approvalsFromReport(report(T1, many), {});
+		expect(facts.polygon?.revokeFirst).toBe(TO_CANCEL_CAP + 7);
+		expect(facts.polygon?.toCancel).toHaveLength(TO_CANCEL_CAP);
+	});
+
+	it('a check stored before the list existed has no names: the warning says so, and the wallet is checked again', () => {
+		const old = state({ approvals: { polygon: { at: T1, complete: true, flagged: [], revokeFirst: 3 } }, approvalsAt: T1 });
+		expect(risksOf(EVM, old)).toEqual([expect.objectContaining({ code: 'revoke_first', count: 3, items: null })]);
+		expect(approvalNamesMissing(old)).toBe(true);
+		expect(approvalNamesMissing(state({ approvals: approvalsFromReport(report(T2, [unlimited]), {}) }))).toBe(false);
+		expect(approvalNamesMissing(state({ approvals: { polygon: { at: T1, complete: true, flagged: [], revokeFirst: 0 } } }))).toBe(false);
+	});
+});
+
 describe('which wallets are checked this hour', () => {
 	const NOW = Date.parse('2026-12-17T12:00:00Z');
 	const ago = (days: number) => new Date(NOW - days * 86_400_000).toISOString();
@@ -164,6 +200,12 @@ describe('which wallets are checked this hour', () => {
 
 	it('an approvals check a network did not answer is tried again after a day', () => {
 		expect(ids(pickRiskChecks([w('x', 0.1, 1.2, '2026-12-16', true), w('y', 0.1, 1.2)], NOW)).approvals).toEqual(['x']);
+	});
+
+	it('a warning that cannot name its approvals is checked again after six hours, ahead of the rest', () => {
+		const missing = (id: string, a: number) => ({ ...w(id, 0.1, a), approvalNamesMissing: true });
+		expect(ids(pickRiskChecks([w('week', 0.1, 8), missing('old', 0.3)], NOW)).approvals).toEqual(['old']);
+		expect(ids(pickRiskChecks([missing('recent', 0.2)], NOW)).approvals).toEqual([]);
 	});
 
 	it('a few at a time, longest wait first', () => {
