@@ -36,6 +36,12 @@ const store = vi.hoisted(() => ({
   provenDomainTenants: new Set<string>(),
 }));
 
+// One account per website has its own tests (websiteGuardRules.test.ts, pgWebsiteGuard.test.ts); here the
+// website is always this account's.
+vi.mock('@/lib/websiteGuard/server/store', async (original) => ({
+  ...(await original<typeof import('@/lib/websiteGuard/server/store')>()), claimWebsite: async () => ({ claim: 'proven' as const, lock: null }),
+}));
+
 vi.mock('@/lib/db', () => {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
   const out = (r: Row) => ({
@@ -332,7 +338,7 @@ const writes = () => store.calls.filter((c) => c.sql.startsWith('UPDATE '));
 const claimedNameCalls = () => store.calls.filter((c) => c.sql.includes('verify_claimed_names'));
 /** recordProofResult's result with every list empty, overridden by `p`. */
 const proof = (p: Partial<Record<'flipped' | 'otherDomain' | 'claimedElsewhere' | 'legacyUnbound', string[]>>) =>
-  ({ flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [], ...p });
+  ({ website: 'proven', flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [], ...p });
 
 // The schema and its cold-start backfills (some of them UPDATEs) run once, here, so no test's
 // statement log depends on which test happened to run first.

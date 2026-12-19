@@ -10,8 +10,6 @@ import type { VerifyDashboardLocale } from '../../i18n/dashboard/verify';
 import { screenSignValue } from '../../lib/verifySignScreen';
 import PoweredByGoPlus from '../PoweredByGoPlus';
 import './VerifyDashboard.css';
-import { VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
-import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { QrImage } from '@/components/ui/QrImage';
 import { DestinationLabelEditor } from './DestinationLabelEditor';
@@ -32,6 +30,9 @@ import { getVerifyPageWatch } from '@/i18n/dashboard/verifyPageWatch';
 import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 import { FirstRunSteps } from './FirstRunSteps';
 import { ProveGuide, type ProveMethod } from './ProveGuide';
+import { SatoshiTest, type SatoshiTestApi } from './SatoshiTest';
+import WebsiteGuard, { openWebsiteGuard } from './website/WebsiteGuard';
+import { websiteOutcomes } from '@/i18n/verifyWebsite';
 import { PlanNotice, KeepRow, type PlanNoticeView } from './PlanNotice';
 import { PlanBilling, type VerifyBillingView } from './PlanBilling';
 import { nextVerifyPlan, VERIFY_PLAN_ORDER, type VerifyPlanId } from '@/lib/verifyPlans';
@@ -231,6 +232,8 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
   const watch = usePageWatch(!isDemo && loaded, destinations);
 
   return (
+    <>
+    {!isDemo && <WebsiteGuard t={t} onChange={load} />}
     <VerifyDashboardView
       t={t} isDemo={isDemo} entitiesApproved={entitiesApproved} firstRun={firstRun}
       destinations={destinations} limits={limits} planName={planName} planId={planId} loading={loading} error={error}
@@ -239,6 +242,7 @@ export default function VerifyDashboard({ t, isDemo = false, entitiesApproved = 
       onChange={load} onRegisteredFirst={registeredFirst}
       onStartProof={(method) => { if (firstId) setProveRequest({ id: firstId, method, n: Date.now() }); }}
     />
+    </>
   );
 }
 
@@ -577,8 +581,10 @@ function EntityCard({ e, t, onChange, approved }: {
       const map: Record<string, string> = {
         proven: t.proofProven, challenge_mismatch: t.proofChallengeMismatch,
         unreachable: t.proofUnreachable, malformed: t.proofMalformed, invalid_domain: t.proofInvalidDomain,
+        ...websiteOutcomes(t.lang),
       };
       setOutcome({ text: data.ok ? (map[data.outcome] ?? t.entError) : t.entError, ok });
+      openWebsiteGuard(data.outcome, e.domain);
       if (ok) setTimeout(onChange, 1200);
     } catch { setOutcome({ text: t.entError, ok: false }); } finally { setBusy(false); }
   }
@@ -598,10 +604,11 @@ function EntityCard({ e, t, onChange, approved }: {
         invalid_endpoint: t.entInvalidEndpoint, no_endpoint: t.entInvalidEndpoint, invalid_domain: t.entInvalidEndpoint,
         not_proven: t.entNotProven, encryption_unavailable: t.entEncUnavailable,
         unauthorized: t.entUnauthorized, unreachable: t.entUnreachable, malformed: t.entMalformed,
+        too_long: t.entTooLong, still_reading: t.entStillReading,
       };
       const text = ok ? t.entPulled.replace('{n}', String(data.count ?? 0)) : (map[data.outcome] ?? t.entError);
       setOutcome({ text, ok });
-      if (ok) { setApiKey(''); setTimeout(onChange, 1400); }
+      if (ok || data.outcome === 'still_reading') { setApiKey(''); setTimeout(onChange, 1400); }
     } catch { setOutcome({ text: t.entError, ok: false }); } finally { setBusy(false); }
   }
 
@@ -946,291 +953,26 @@ function DestRow({ d, onChange, t, isDemo, watch = null, proveRequest = null }: 
   );
 }
 
-// The satoshi test (rule bound_v1): the merchant sends an EXACT amount FROM their
-// registered address TO that same address, from their own wallet app. The amount is
-// issued only when they tap "I'm ready to send" (never on panel open), and the panel
-// never shows an address to send to: only the first 6 / last 4 of their own, to check
-// against their wallet. Read-only: we never ask them to connect or sign, and never move funds.
-interface SelfSendChallenge {
-  amount: string;
-  baseAmount: string;
-  unit: string;
-  baseUnit: string | null;
-  /** Tron: the second address the owner named (Tron refuses a send to yourself). Null elsewhere. */
-  receiver: string | null;
-  issuedAt: string;
-  expiresAt: string;
-  /** End of the 2h after expiry in which a send made in time can still be found. */
-  checkUntil: string;
-  /** Past expiresAt but before checkUntil: we keep checking, and don't ask for a resend. */
-  late: boolean;
-  expired: boolean;
-}
-
-const EVM_RAILS = VERIFY_EVM_RAILS;
-const SS_POLL_MS = 20_000;
-const SS_POLL_FOR_MS = 15 * 60_000;
-// Outcomes after which checking again can't help until the merchant acts. Not
-// 'checking_late': a send made in time can still turn up until checkUntil.
-const SS_FINAL = new Set(['proven', 'already_proven', 'expired', 'no_challenge', 'claimed_elsewhere', 'unsupported_rail', 'not_address']);
-// "I'm ready to send" errors, as panel codes. 'unavailable' here means we couldn't set the
-// test up, not that a test in progress couldn't be checked, so it gets its own code.
-const SS_ISSUE_ERRORS: Record<string, string> = {
-  unsupported_rail: 'unsupported_rail',
-  rate_limited: 'rate_limited', unavailable: 'issue_unavailable', busy: 'busy',
-  receiver_required: 'receiver_required', invalid_receiver: 'invalid_receiver', receiver_is_self: 'receiver_is_self',
-};
-
-/** Replace {tokens} in a copy string. */
-function fill(template: string, vars: Record<string, string>): string {
-  return template.replace(/\{(\w+)\}/g, (m, k: string) => vars[k] ?? m);
-}
-
-/** Replace {tokens} in a copy string, rendering the substituted values in bold. */
-function fillBold(template: string, vars: Record<string, string>): ReactNode[] {
-  return template.split(/(\{\w+\})/).map((part, i) => {
-    const key = /^\{\w+\}$/.test(part) ? part.slice(1, -1) : '';
-    return key && key in vars ? <strong key={i}>{vars[key]}</strong> : part;
-  });
-}
-
-/** An ISO timestamp in the viewer's local time (date + time, or time only). */
-function localTime(iso: string, lang: Lang, timeOnly = false): string {
-  return timeOnly ? formatTime(iso, lang, { seconds: true }) : formatDateTime(iso, lang);
-}
-
+/** The satoshi test of one destination (SatoshiTest.tsx), over this row's own routes. */
 function SelfSendProof({ d, t, again = false, onProven }: {
   d: Destination; t: VerifyDashboardLocale; onProven: () => void;
   /** The wallet has passed the test before: the same test, and only "Last tested" moves. */
   again?: boolean;
 }) {
-  const [challenge, setChallenge] = useState<SelfSendChallenge | null>(null);
-  const [issuing, setIssuing] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [armed, setArmed] = useState(false); // "I've sent it" tapped: also check on tab focus
-  const [polling, setPolling] = useState(false); // the every-20-s window (15 minutes)
-  const [stopped, setStopped] = useState(false);
-  const [lastChecked, setLastChecked] = useState<Date | null>(null);
-  const [outcome, setOutcome] = useState<string | null>(null);
-  const [retryAt, setRetryAt] = useState<string | null>(null); // when a new amount can be drawn
-  // Tron: the second address the test goes to, typed by the owner before the amount is drawn.
-  const toReceiver = VERIFY_RECEIVER_RAILS.has(d.rail);
-  const [receiverInput, setReceiverInput] = useState('');
-  const inFlight = useRef(false);
-  const done = useRef(false);
-  const pollUntil = useRef(0);
   const base = `/api/verify/destinations/${encodeURIComponent(d.id)}`;
-
-  // Resume a test already under way (a reload, another tab). Reading never issues one.
-  useEffect(() => {
-    let live = true;
-    void fetch(`${base}/deposit-challenge`)
-      .then((r) => r.json())
-      .then((data) => { if (live && data?.ok && data.challenge) setChallenge(data.challenge); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [d.id]);
-
-  async function ready() {
-    setIssuing(true); setOutcome(null); setStopped(false);
-    try {
-      const res = await fetch(`${base}/deposit-challenge`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(toReceiver ? { ready: true, receiver: receiverInput.trim() } : { ready: true }),
-      });
-      const data = await res.json().catch(() => null);
-      if (data?.ok && data.challenge) {
-        setChallenge(data.challenge); setArmed(false); setPolling(false); setLastChecked(null);
-      } else {
-        const err = String(data?.error ?? '');
-        setRetryAt(err === 'rate_limited' && typeof data?.retryAt === 'string' ? data.retryAt : null);
-        setOutcome(SS_ISSUE_ERRORS[err] ?? 'error');
-      }
-    } catch {
-      setOutcome('offline');
-    } finally { setIssuing(false); }
-  }
-
-  async function check() {
-    if (inFlight.current || done.current) return;
-    inFlight.current = true; setChecking(true);
-    try {
-      let res: Response;
-      try { res = await fetch(`${base}/deposit-verify`, { method: 'POST' }); }
-      catch { setOutcome('offline'); return; } // the browser couldn't reach us: keep checking
-      const data = await res.json().catch(() => null);
-      setLastChecked(new Date());
-      const code = data?.ok ? String(data.outcome) : 'error';
-      setOutcome(code);
-      if (SS_FINAL.has(code)) { setArmed(false); setPolling(false); }
-      if (code === 'expired') setChallenge((c) => (c ? { ...c, expired: true } : c));
-      if (code === 'checking_late') setChallenge((c) => (c && !c.late ? { ...c, late: true } : c));
-      if (code === 'no_challenge') setChallenge(null);
-      if (code === 'proven' || code === 'already_proven') { done.current = true; setTimeout(onProven, 1400); }
-    } finally { inFlight.current = false; setChecking(false); }
-  }
-
-  function sent() {
-    pollUntil.current = Date.now() + SS_POLL_FOR_MS;
-    setArmed(true); setPolling(true); setStopped(false);
-    void check();
-  }
-
-  // Check every 20 s for 15 minutes after "I've sent it".
-  useEffect(() => {
-    if (!polling) return;
-    const id = window.setInterval(() => {
-      if (Date.now() > pollUntil.current) { setPolling(false); setStopped(true); return; }
-      void check();
-    }, SS_POLL_MS);
-    return () => window.clearInterval(id);
-  }, [polling]);
-
-  // And whenever the tab regains focus (back from the wallet app), even after the 15 minutes.
-  useEffect(() => {
-    if (!armed) return;
-    const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [armed]);
-
-  const chain = railLabel(d.rail, t);
-  const last = d.value.slice(-4);
-  const rLast = challenge?.receiver ? challenge.receiver.slice(-4) : '';
-  const ok = outcome === 'proven' || outcome === 'already_proven';
-  const message = ((): string | null => {
-    switch (outcome) {
-      case null: case 'no_challenge': case 'checking_late': return null; // the late panel says it
-      case 'proven': case 'already_proven': return again ? t.ssProvenAgain : rowLabel(d) === 'listed' ? t.ssProvenListed : t.ssProven;
-      case 'not_yet': return fill(t.ssNotYet, { chain, last });
-      case 'expired': return t.ssExpired;
-      case 'wrong_amount':
-        if (!challenge) return t.proveError;
-        return toReceiver ? fill(t.ssTronWrongAmount, { amount: challenge.amount })
-          : fill(t.ssWrongAmount, { amount: challenge.amount, unit: challenge.unit });
-      case 'wrong_recipient': return toReceiver ? fill(t.ssTronWrongRecipient, { rLast }) : t.ssWrongRecipient;
-      case 'sent_to_not_from': return t.ssSentToNotFrom;
-      case 'claimed_elsewhere': return t.ssClaimedElsewhere;
-      case 'unsupported_rail': return t.ssUnsupported;
-      case 'unavailable': return fill(t.ssUnavailable, { chain });
-      case 'offline': return t.ssOffline;
-      case 'rate_limited': return retryAt ? fill(t.ssRateLimited, { time: localTime(retryAt, t.lang) }) : t.proveError;
-      case 'issue_unavailable': return fill(t.ssIssueUnavailable, { chain });
-      case 'busy': return t.ssBusy;
-      case 'receiver_required': return t.ssTronReceiverRequired;
-      case 'invalid_receiver': return t.ssTronInvalidReceiver;
-      case 'receiver_is_self': return t.ssTronReceiverIsSelf;
-      default: return t.proveError;
-    }
-  })();
-  const outcomeBox = message && (
-    <div className={`vd-prove__outcome ${ok ? 'vd-prove__outcome--ok' : 'vd-prove__outcome--warn'}`} role="status">{message}</div>
-  );
-
-  // No test yet: explain it, and issue the amount only on "I'm ready to send".
-  if (!challenge) {
-    return (
-      <>
-        <p className="vd-prove__hint">{toReceiver ? (again ? t.ssTronIntroAgain : t.ssTronIntro) : (again ? t.ssIntroAgain : t.ssIntro)}</p>
-        {toReceiver && (
-          <label className="vd-ss__receiver">
-            <span className="vd-ss__amount-label">{t.ssTronReceiverLabel}</span>
-            <input className="vd-prove__input" value={receiverInput} onChange={(e) => setReceiverInput(e.target.value)}
-              placeholder="T…" spellCheck={false} autoComplete="off" />
-            <span className="vd-ss__note">{t.ssTronReceiverHint}</span>
-          </label>
-        )}
-        <p className="vd-ss__note">{t.ssNeverNote}</p>
-        <div className="vd-prove__row">
-          <button className="vd-prove__verify" onClick={ready} disabled={issuing || (toReceiver && !receiverInput.trim())}>
-            {issuing ? t.ssIssuingBtn : t.ssReadyBtn}
-          </button>
-        </div>
-        {outcomeBox}
-      </>
-    );
-  }
-
-  // Expired: a new tap draws a NEW amount.
-  if (challenge.expired) {
-    return (
-      <>
-        <div className="vd-prove__outcome vd-prove__outcome--warn" role="status">{t.ssExpired}</div>
-        <div className="vd-prove__row" style={{ marginTop: '0.6rem' }}>
-          <button className="vd-prove__verify" onClick={ready} disabled={issuing}>
-            {issuing ? t.ssIssuingBtn : t.ssNewAmountBtn}
-          </button>
-        </div>
-        {outcome !== 'expired' && outcomeBox}
-      </>
-    );
-  }
-
-  // Past the amount's 24 hours but inside the 2h grace: a send made in time may still be
-  // indexed or confirmed, so keep checking (button, polling, tab focus) and don't ask for a
-  // resend. A merchant who never sent can take a new amount instead.
-  if (challenge.late) {
-    return (
-      <>
-        <div className="vd-prove__outcome vd-prove__outcome--warn" role="status">
-          {fill(t.ssLate, { time: localTime(challenge.checkUntil, t.lang) })}
-        </div>
-        <div className="vd-prove__row" style={{ marginTop: '0.6rem' }}>
-          <button className="vd-prove__verify" onClick={sent} disabled={checking}>
-            {checking ? t.ssCheckingBtn : t.ssCheckAgainBtn}
-          </button>
-          <button className="vd-prove__get" onClick={ready} disabled={issuing}>
-            {issuing ? t.ssIssuingBtn : t.ssNewAmountBtn}
-          </button>
-        </div>
-        {armed && polling && lastChecked && (
-          <p className="vd-ss__note vd-ss__note--status">
-            {fill(t.ssWaiting, { chain, time: localTime(lastChecked.toISOString(), t.lang, true) })}
-          </p>
-        )}
-        {outcomeBox}
-      </>
-    );
-  }
-
-  const validUntil = localTime(challenge.expiresAt, t.lang);
+  const api: SatoshiTestApi = {
+    read: () => fetch(`${base}/deposit-challenge`).then((r) => r.json()),
+    issue: (receiver) => fetch(`${base}/deposit-challenge`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(receiver === null ? { ready: true } : { ready: true, receiver }),
+    }).then((r) => r.json().catch(() => null)),
+    check: () => fetch(`${base}/deposit-verify`, { method: 'POST' }).then((r) => r.json().catch(() => null)),
+  };
   return (
-    <>
-      <p className="vd-ss__heading">{t.ssHeading}</p>
-      <p className="vd-prove__hint">
-        {toReceiver && challenge.receiver
-          ? fillBold(t.ssTronAddressStep, { last, rFirst: challenge.receiver.slice(0, 6), rLast })
-          : fillBold(t.ssAddressStep, { first: d.value.slice(0, 6), last })}
-      </p>
-      <div className="vd-ss__amount">
-        <span className="vd-ss__amount-label">{t.ssAmountLabel}</span>
-        <span className="vd-ss__amount-value">{challenge.amount} {challenge.unit}</span>
-        <CopyButton value={challenge.amount} kind="value" className="vd-prove__copy" lang={t.lang} words={{ idle: t.ssCopyAmountBtn, copied: t.copied }} />
-      </div>
-      {challenge.baseUnit && (
-        <p className="vd-ss__note">
-          {fill(t.ssBaseUnits, { n: Number(challenge.baseAmount).toLocaleString(t.lang), unit: challenge.baseUnit })}
-        </p>
-      )}
-      <p className="vd-ss__note">{t.ssCommaNote}</p>
-      <p className="vd-prove__hint">{toReceiver ? t.ssTronFeeNote : fill(t.ssFeeNote, { coin: challenge.unit })}</p>
-      {EVM_RAILS.has(d.rail) && <p className="vd-prove__hint">{fill(t.ssEvmNote, { chain })}</p>}
-      <p className="vd-ss__note">{t.ssNeverNote}</p>
-      <p className="vd-prove__hint">{fillBold(t.ssValidUntil, { time: validUntil })}</p>
-      <div className="vd-prove__row">
-        <button className="vd-prove__verify" onClick={sent} disabled={checking}>
-          {checking ? t.ssCheckingBtn : armed ? t.ssCheckAgainBtn : t.ssSentBtn}
-        </button>
-      </div>
-      {armed && polling && lastChecked && (
-        <p className="vd-ss__note vd-ss__note--status">
-          {fill(t.ssWaiting, { chain, time: localTime(lastChecked.toISOString(), t.lang, true) })}
-        </p>
-      )}
-      {armed && <p className="vd-ss__note">{t.ssDontResend}</p>}
-      {stopped && <p className="vd-ss__note">{fill(t.ssStopped, { time: validUntil })}</p>}
-      {outcomeBox}
-    </>
+    <SatoshiTest
+      testKey={d.id} rail={d.rail} value={d.value} chain={railLabel(d.rail, t)} t={t} api={api} again={again} onProven={onProven}
+      provenText={again ? t.ssProvenAgain : rowLabel(d) === 'listed' ? t.ssProvenListed : t.ssProven}
+    />
   );
 }
 
@@ -1274,6 +1016,7 @@ function ProvePanel({ d, t, onProven, mode = 'prove', requested = null }: {
     unreachable: t.proofUnreachable,
     malformed: t.proofMalformed,
     invalid_domain: t.proofInvalidDomain,
+    ...websiteOutcomes(t.lang),
   } as Record<string, string>)[code] ?? t.proveError;
 
   async function getFile() {
@@ -1305,6 +1048,7 @@ function ProvePanel({ d, t, onProven, mode = 'prove', requested = null }: {
       const ok = data.outcome === 'proven' || (!domainOnly && data.outcome === 'name_attached');
       setOutcome({ text: data.ok ? proofString(data.outcome) : t.proveError, ok });
       if (ok) setTimeout(onProven, 1400); // let the success show, then refresh the list
+      openWebsiteGuard(data.outcome, domain.trim());
     } catch {
       setOutcome({ text: t.proveError, ok: false });
     } finally { setBusy(false); }

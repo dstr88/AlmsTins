@@ -5,7 +5,8 @@
  * { error: 'not_approved' } for any other account, before reading the body.
  *
  * Returns { ok, outcome }, outcome ∈ pulled | not_proven | invalid_endpoint |
- * encryption_unavailable | no_endpoint | unauthorized | unreachable | malformed.
+ * encryption_unavailable | no_endpoint | unauthorized | unreachable | malformed | too_long |
+ * still_reading (a long list: it goes on being read after the answer).
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
@@ -15,6 +16,8 @@ import { WELL_KNOWN_ADDRESSES_PATH } from '@/lib/verifyProof';
 import { json } from '@/lib/http';
 
 export const prerender = false;
+
+const ANSWER_WITHIN_MS = 22_000;
 
 export const POST: APIRoute = async ({ request, params }) => {
   const session = await requireTenantSession(request);
@@ -39,7 +42,14 @@ export const POST: APIRoute = async ({ request, params }) => {
     }
   } catch { /* leave as typed; validateEntityEndpoint reports invalid_endpoint */ }
 
-  const result = await connectEntity(session.tenantId, String(params.id ?? ''), endpoint, apiKey);
+  // A long list can take longer than a request may (Render ends one at 30 seconds). Reading goes on
+  // after the answer, and the hourly job reads it again in any case.
+  const reading = connectEntity(session.tenantId, String(params.id ?? ''), endpoint, apiKey);
+  const result = await Promise.race([reading, new Promise<null>((done) => { setTimeout(() => done(null), ANSWER_WITHIN_MS).unref?.(); })]);
+  if (!result) {
+    reading.catch((e) => console.error('[verify/connect] list not read:', e instanceof Error ? e.name : e));
+    return json({ ok: true, outcome: 'still_reading' });
+  }
   if (!result.ok && result.code === 'not_found') return json({ ok: false, error: 'not_found' }, 404);
   if (!result.ok && result.code === ENTITY_NOT_APPROVED) return entityNotApprovedResponse();
   return json(result.ok ? { ok: true, outcome: 'pulled', count: result.count, conflicts: result.conflicts } : { ok: true, outcome: result.code });

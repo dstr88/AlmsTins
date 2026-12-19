@@ -140,7 +140,7 @@ function planOf(eventType: string, sub: Stripe.Subscription): VerifyPaidPlanId |
 /**
  * After a row changes: what it means for the account's destinations. A plan that just ended or
  * shrank sends the first notice email at once, as the /admin switch does. A failure here is logged
- * and not retried by Stripe: the row is written, and the Verify cron reconciles every six hours.
+ * and not retried by Stripe: the row is written, and the Verify cron reconciles every hour.
  */
 async function afterChange(tenantId: string | null | undefined): Promise<void> {
   if (!tenantId) return;

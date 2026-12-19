@@ -27,9 +27,10 @@ import {
   validateEntityEndpoint, pullEntityList, type EntityPullCode,
 } from './verifyProof';
 import { encryptSecret, decryptSecret, encryptionAvailable } from './verifyCrypto';
-import { normalizeDestinationValue, addressKey, ensureVerifyTables, NOT_PAUSED } from './verifyRegistry';
+import { normalizeDestinationValue, addressKey, claimForProof, ensureVerifyTables, NOT_PAUSED } from './verifyRegistry';
+import { websiteOutcome } from './websiteGuard/rules';
 import { canPublishEntities, publishingTenantIds, ENTITY_NOT_APPROVED } from './verifyEntityAccess';
-import { restsOnListing, staleCutoffUtc, walletStanding, type MerchantAddressRow } from './verifyAnchor';
+import { LINK_STALE_MS, restsOnListing, staleCutoffUtc, walletStanding, type MerchantAddressRow } from './verifyAnchor';
 import { classifyPulledList, markMerchantsListed, type Classified } from './verifyMirrorGuard';
 
 const nowUtc = (): string => new Date().toISOString().replace('T', ' ').slice(0, 19);
@@ -204,6 +205,9 @@ export async function proveEntity(tenantId: string, id: string): Promise<EntityO
   const result = await verifyDomainProof(entity.domain, entity.challenge);
   if (!result.ok) return { ok: false, code: result.code };
   const now = nowUtc();
+  // One account per website, the same rule as for every other account (src/lib/websiteGuard/).
+  const refused = websiteOutcome(await claimForProof(tenantId, entity.domain, now));
+  if (refused) return { ok: false, code: refused };
   await db.execute({
     sql: `UPDATE verified_entities SET proof_status = 'proven', proven_at = ?, updated_at = ?
           WHERE id = ? AND tenant_id = ?`,
@@ -231,6 +235,36 @@ export async function setEntityEndpoint(
     args: [endpoint.trim(), enc, now, id, tenantId],
   });
   return { ok: true };
+}
+
+/** Rows written by one statement: a list has no limit, so one statement per address would. */
+const MIRROR_BATCH = 500;
+
+/** The inserts for a pulled list, MIRROR_BATCH addresses at a time, each only while the entity is there and proven. */
+function mirrorInserts(
+  to: { id: string; tenantId: string; domain: string; now: string },
+  addresses: readonly { address: string; chain: string }[],
+  classified: readonly Classified[],
+): { sql: string; args: (string | null)[] }[] {
+  const out: { sql: string; args: (string | null)[] }[] = [];
+  for (let from = 0; from < addresses.length; from += MIRROR_BATCH) {
+    const part = addresses.slice(from, from + MIRROR_BATCH);
+    out.push({
+      sql: `INSERT INTO verified_address_mirror (id, entity_id, tenant_id, address, chain, entity_domain, status, source, refreshed_at, conflict_with, conflict_seen_at)
+            SELECT v.id, ?, ?, v.address, v.chain, ?, v.status, 'api_endpoint', ?, v.conflict_with, v.conflict_seen_at
+            FROM (VALUES ${part.map(() => '(?::text, ?::text, ?::text, ?::text, ?::text, ?::text)').join(', ')}) AS v (id, address, chain, status, conflict_with, conflict_seen_at)
+            WHERE EXISTS (SELECT 1 FROM verified_entities WHERE id = ? AND tenant_id = ? AND proof_status = 'proven')`,
+      args: [
+        to.id, to.tenantId, to.domain, to.now,
+        ...part.flatMap((a, i) => {
+          const c = classified[from + i];
+          return [randomUUID(), a.address, a.chain, c.status, c.conflictWith, c.status === 'conflict' ? to.now : null];
+        }),
+        to.id, to.tenantId,
+      ],
+    });
+  }
+  return out;
 }
 
 export type PullResult = { ok: true; count: number; conflicts: number } | { ok: false; code: EntityPullCode | string };
@@ -296,15 +330,7 @@ export async function pullEntity(tenantId: string, id: string): Promise<PullResu
       sql: `DELETE FROM verified_address_mirror WHERE entity_id = ? AND tenant_id = ?`,
       args: [id, tenantId],
     },
-    ...result.addresses.map((a, i) => ({
-      sql: `INSERT INTO verified_address_mirror (id, entity_id, tenant_id, address, chain, entity_domain, status, source, refreshed_at, conflict_with, conflict_seen_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 'api_endpoint', ?, ?, ?
-            WHERE EXISTS (SELECT 1 FROM verified_entities WHERE id = ? AND tenant_id = ? AND proof_status = 'proven')`,
-      args: [
-        randomUUID(), id, tenantId, a.address, a.chain, String(raw.domain), classified[i].status, now,
-        classified[i].conflictWith, classified[i].status === 'conflict' ? now : null, id, tenantId,
-      ],
-    })),
+    ...mirrorInserts({ id, tenantId, domain: String(raw.domain), now }, result.addresses, classified),
   ], 'write');
   if (!Number(replaced[0]?.rowsAffected ?? 0)) return { ok: false, code: 'not_found' };
   // Spec 3e: the merchants whose proof this list collides with learn of it on their own rows.
@@ -502,7 +528,7 @@ export async function lookupVerifiedAddress(rawValue: string): Promise<VerifiedA
     // is withdrawn or the proof released. A stale list stops answering anything, as always.
     const holder = String(matches[0].tenant_id);
     // Both read at once; the business name is used only when the answer is not a dispute.
-    const [listedElsewhere, vn] = await Promise.all([listedByAnotherPlatform(normalized, holder), verifiedNameForTenant(holder)]);
+    const [listedElsewhere, vn] = await Promise.all([listedByAnotherPlatform(normalized, holder), verifiedNameForTenant(holder, staleCutoffUtc())]);
     if (listedElsewhere) return disputedHit(String(matches[0].rail));
     // The answer is the earliest-proven account's (the claim-once holder), in a fixed order so
     // identical calls give identical answers. Within that account, its own rows for the same
@@ -652,7 +678,7 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   });
   const hit = (dest.rows as any[]).find((r) => normalizeDestinationValue(String(r.value)) === normalized);
   if (!hit) return null;
-  const vn = await verifiedNameForTenant(String(hit.tenant_id));
+  const vn = await verifiedNameForTenant(String(hit.tenant_id), staleCutoffUtc(LINK_STALE_MS));
   // A claimed link is control-proven (account_claim — and D6 already requires the account
   // to have had a proven domain before that could happen; see createDestination). Verified
   // only when the operating merchant is ITSELF domain-verified (an accountable anchor);
@@ -662,7 +688,7 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
   // A page saved before page watching had a schedule is not read any more, so it decides nothing.
   const monitored = hit.monitor_url != null && hit.monitor_every_minutes != null;
   const confirmedAt = hit.last_confirmed_at ? String(hit.last_confirmed_at) : (hit.proven_at ? String(hit.proven_at) : null);
-  const fresh = confirmedAt !== null && confirmedAt >= staleCutoffUtc();
+  const fresh = confirmedAt !== null && confirmedAt >= staleCutoffUtc(LINK_STALE_MS);
   const level: 'verified' | 'claimed' = (vn?.domain && (!monitored || fresh)) ? 'verified' : 'claimed';
   // D6: never the link's own host (buy.stripe.com vouches for nobody in particular — it's
   // Stripe's domain, not the merchant's). domain/provingDomain are the SAME thing for a
@@ -682,12 +708,20 @@ export async function lookupVerifiedUrl(rawUrl: string): Promise<VerifiedAddress
  * "Registered to <name> · verified via <domain>" on any of the tenant's proven
  * destinations, regardless of how the destination itself was proven. Returns ONLY the
  * public name + domain — never tenant_id or any key.
+ *
+ * The name comes from the website, so it stops with it: once the account's code has not been seen
+ * there since `seenSince`, there is no name. A proof with no date is from before the date was kept;
+ * the next hourly check gives it one. A name saved before its website was stored with it needs any
+ * website of the account's to be seen; losing the website deletes it (websiteGuard/server/release.ts).
  */
-async function verifiedNameForTenant(tenantId: string): Promise<{ name: string; domain: string | null } | null> {
+async function verifiedNameForTenant(tenantId: string, seenSince: string): Promise<{ name: string; domain: string | null } | null> {
   try {
     const vn = await db.execute({
-      sql: `SELECT display_name, domain FROM verify_claimed_names WHERE tenant_id = ? ORDER BY created_at ASC LIMIT 1`,
-      args: [tenantId],
+      sql: `SELECT n.display_name, n.domain FROM verify_claimed_names n WHERE n.tenant_id = ?
+              AND EXISTS (SELECT 1 FROM verify_domain_proofs p WHERE p.tenant_id = n.tenant_id AND (p.domain = n.domain OR n.domain IS NULL)
+                            AND p.status = 'proven' AND (p.last_seen_at IS NULL OR p.last_seen_at >= ?))
+            ORDER BY n.created_at ASC LIMIT 1`,
+      args: [tenantId, seenSince],
     });
     if (!vn.rows.length) return null;
     const r = vn.rows[0] as any;

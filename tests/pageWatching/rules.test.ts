@@ -3,7 +3,7 @@ import {
 	afterCheck, ALL_ON, CLEAR, effectiveEvery, isConfirmed, isWatchEvery, needsPaidPlan, retryAtMs, toldState, WATCH_EVERY, WATCH_EVERY_MINUTES,
 	type WatchNotice, type WatchOutcome, type WatchState, type WatchSwitches,
 } from '../../src/lib/pageWatching/rules';
-import { MAX_STALE_MS } from '../../src/lib/verifyAnchor';
+import { LINK_STALE_MS } from '../../src/lib/verifyAnchor';
 
 /** When a watched page's owner is told, followed through time. */
 
@@ -131,6 +131,6 @@ describe('how often', () => {
 	});
 
 	it('"once a day" confirms a payment link before its 24 hours are up', () => {
-		expect(WATCH_EVERY.day * MIN).toBeLessThan(MAX_STALE_MS);
+		expect(WATCH_EVERY.day * MIN).toBeLessThan(LINK_STALE_MS);
 	});
 });

@@ -132,6 +132,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/page_watch_test
           RUN_PG_PAGE_WATCH: '1'
 
+      # One account per website in Verify: who keeps it, how it moves, the routes, the page the emailed links open, what is stored and
+      # what is emailed. A database of its own for the same reason. Websites, DNS and the mail are stubs.
+      - name: One account per website (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres website_guard_test
+          npx vitest run tests/pgWebsiteGuard.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/website_guard_test
+          RUN_PG_WEBSITE_GUARD: '1'
+
       # The look-alike address emails: the hourly job over a real history and a real agents' ledger, the
       # two switches, and one email per look-alike. A database of its own for the same reason.
       - name: Look-alike emails (Postgres)

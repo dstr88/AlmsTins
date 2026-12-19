@@ -7,7 +7,7 @@
  * (src/components/verify/VerifyDashboard.tsx), read from verify_destinations:
  *   - Registered: a row with kind = 'address'.
  *   - Claimed: its owner passed the satoshi test.
- *   - Listed: a proven domain lists it, re-confirmed within the last 24 hours, and nobody tested
+ *   - Listed: a proven domain lists it, re-confirmed within the last 6 hours, and nobody tested
  *     the wallet.
  *   - Verified: both.
  * Decided by walletStanding (src/lib/verifyAnchor.ts), the same function the public lookup and

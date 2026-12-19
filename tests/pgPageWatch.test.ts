@@ -292,6 +292,8 @@ d('page watching, on a real Postgres', () => {
 		expect((await dest('lnk')).last_confirmed_at).toBe((await dest('lnk')).monitor_checked_at);
 		expect((await dest('eth')).last_confirmed_at).toBeNull();
 		await run(`INSERT INTO verify_claimed_names (name_key, tenant_id, display_name, domain) VALUES ('shop', ?, 'Shop', 'shop.example') ON CONFLICT DO NOTHING`, [OWNER]);
+		// Its website is seen all the while: a business name is shown only as long as it is.
+		await run(`INSERT INTO verify_domain_proofs (id, tenant_id, domain, challenge_token, status, proven_at, last_seen_at) VALUES ('dp-shop', ?, 'shop.example', 'c', 'proven', '2026-12-01 00:00:00', '2099-01-01 00:00:00')`, [OWNER]);
 		const level = async () => (await lookupUrl(LINK))?.level;
 		expect(await level()).toBe('verified');
 		pages[PAGE] = html(paymentMark('ethereum', EVM));

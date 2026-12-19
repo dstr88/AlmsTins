@@ -66,14 +66,14 @@ const ANSWERS = [
     code: 'unanchored',
     cls: 'warn',
     h: 'Something is on record, but no domain currently vouches for it',
-    p: "level is claimed: the owner passed the satoshi test (a self-send) for a crypto address, or a payment link was registered to an account, but no domain backs it right now. It was never listed, was removed from a listing, was not re-confirmed within the last 24 hours, or (a payment link) the account holds no verified business name. Not fraud: a payee who has not listed the address on a website, or whose listing has gone stale. Hold and confirm the destination with the payee through a channel you already trust.",
+    p: "level is claimed: the owner passed the satoshi test (a self-send) for a crypto address, or a payment link was registered to an account, but no domain backs it right now. It was never listed, was removed from a listing, was not re-confirmed within the last 6 hours, or (a payment link) the account holds no verified business name. Not fraud: a payee who has not listed the address on a website, or whose listing has gone stale. Hold and confirm the destination with the payee through a channel you already trust.",
     sample: '{ "status": "unanchored", "level": "claimed", "domain": null }',
   },
   {
     code: 'unknown',
     cls: 'warn',
     h: 'No current proof on record',
-    p: 'level is null: no current proof of this destination is on record. It was never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 24 hours. Not an accusation, just an absence: treat it the way a browser treats a site with no certificate. Fail closed: hold and escalate.',
+    p: 'level is null: no current proof of this destination is on record. It was never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 6 hours. Not an accusation, just an absence: treat it the way a browser treats a site with no certificate. Fail closed: hold and escalate.',
     sample: '{ "status": "unknown", "level": null, "domain": null }',
   },
 ] as const;
@@ -101,7 +101,7 @@ const WARNING_NOTES = [
 
 const FIELDS = [
   ['status', "proven, mismatch, unanchored or unknown. proven and mismatch come with level verified or listed; unanchored always comes with level claimed; unknown always with level null. The rule below checks level too, so it holds on listed. Treat a status you do not recognize as a hold."],
-  ['level', 'For a crypto address: verified when both proofs stand, the satoshi test passed by its owner and a listing on their proven domain re-confirmed within the last 24 hours; listed when a website lists it but nobody has tested who controls the wallet, which includes an address on a platform\'s published list refreshed within the last 24 hours; claimed when the test was passed but no domain currently vouches for it. For a payment link: verified when it was registered by an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored), claimed otherwise. null when status is unknown. Treat a level you do not recognize as a hold.'],
+  ['level', 'For a crypto address: verified when both proofs stand, the satoshi test passed by its owner and a listing on their proven domain re-confirmed within the last 6 hours; listed when a website lists it but nobody has tested who controls the wallet, which includes an address on a platform\'s published list refreshed within the last 6 hours; claimed when the test was passed but no domain currently vouches for it. For a payment link: verified when it was registered by an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored), claimed otherwise. null when status is unknown. Treat a level you do not recognize as a hold.'],
   ['domain', "The domain that actually vouches for this destination right now — what your expect was matched against — or null when status is unanchored or unknown. Never the payee's business name on its own if it isn't also what anchors this destination, and never a payment link's own host (stripe.com, buy.stripe.com — that names the processor, not the payee)."],
   ['label', "A business name, shown only alongside a proven or mismatch answer, and only when it derives from domain — never the payee's raw freeform text, which we never treat as an identity. null otherwise, including whenever status is unanchored or unknown. Display it if you like, but never decide on it."],
   ['chain', 'The rail the destination is on: usually ethereum, polygon, avalanche, bitcoin, solana, litecoin or tron, though a platform\'s published list may use its own chain names. url for any payment link or payment QR (EMV and UPI payloads included), or null.'],
@@ -323,10 +323,11 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       of them; this is what you rely on when you proceed.
     </p>
     <ul class="pr">
-      <li><b>A crypto address a payee listed.</b> The address is in the address file on a domain the payee's account proved, and that listing was re-confirmed within the last 24 hours. domain is that file's domain. level is verified when the payee also passed the satoshi test (a self-send) on that wallet, in either order, and listed when they have not. When the listing is withdrawn, or not re-confirmed in 24 hours, a tested address reads unanchored and an untested one reads unknown.</li>
-      <li><b>A platform's published list.</b> The address is on the list a platform serves from its own proven domain, refreshed within the last 24 hours. domain is that platform's domain. level is listed, because a list shows whose address it is and not that anyone tested the wallet. It is verified only when the platform's own account has also passed the satoshi test on that address. A list that goes stale reads unknown, not unanchored.</li>
+      <li><b>A crypto address a payee listed.</b> The address is in the address file on a domain the payee's account proved, and that listing was re-confirmed within the last 6 hours. domain is that file's domain. level is verified when the payee also passed the satoshi test (a self-send) on that wallet, in either order, and listed when they have not. When the listing is withdrawn, or not re-confirmed in 6 hours, a tested address reads unanchored and an untested one reads unknown.</li>
+      <li><b>A platform's published list.</b> The address is on the list a platform serves from its own proven domain, refreshed within the last 6 hours. domain is that platform's domain. level is listed, because a list shows whose address it is and not that anyone tested the wallet. It is verified only when the platform's own account has also passed the satoshi test on that address. A list that goes stale reads unknown, not unanchored.</li>
       <li><b>A payment link or payment QR.</b> Weaker today, and the one place domain is still not link-specific: verified means the account that registered the link separately holds a domain-verified business name (not re-checked unless the link is monitored, and never the account's business name on its own — see the next line), and domain is that name's domain. Read it as the account's registration plus its own separate identity proof, not a proof that this exact link belongs to them. If your policy needs a current link-ownership proof, hold payment-link answers for a human for now.</li>
       <li><b>domain itself.</b> Always the domain that actually anchors the destination when status is proven or mismatch — the file's domain for a listed address, the platform's own domain for its list, or (payment links only, see above) the registering account's business-name domain. Never a domain the destination merely happens to share an account with, and never a payment link's own host.</li>
+      <li><b>One account per website.</b> The first account to prove a domain keeps it, and that covers the names under it: pay.shop.com belongs to the account that proved shop.com. The platforms we approve by hand follow the same rule. Another account's addresses and payment links never answer proven for that domain. A website moves to another account only with its control wallet, after 14 days of notice to its owner, and since starts again from that day.</li>
     </ul>
     <p class="body">
       People see the same levels as labels, on the public scanner and beside your agent's address list.
@@ -649,7 +650,7 @@ def may_proceed(value, payee_domain, key=None, tries=3):
       business name, but it lists no addresses, so on its own it leaves your addresses claimed. An
       address you passed the test on goes back to claimed if the file stops listing it. If your dashboard asks
       you to prove a wallet again first, do that, then verify the domain again. An address
-      stays verified only while your listing has been re-confirmed within the last 24 hours, and its
+      stays verified only while your listing has been re-confirmed within the last 6 hours, and its
       since date is when the listing was first confirmed, not your older self-send. Neither proof touches a wallet
       connection or a key:
       <a href="/verify">prove your domain and list your receiving addresses</a>.

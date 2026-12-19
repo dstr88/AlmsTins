@@ -2,7 +2,8 @@
  * Which door /verify/login is serving, decided by the `next` path the visitor is
  * headed to. The page uses it for its heading, blurb, and what sits under the card.
  *
- *   verify       Almstins Verify proper: the merchant dashboard, agent keys, and a bare
+ *   verify       Almstins Verify proper: the merchant dashboard, agent keys, the answer to a
+ *                website question (/verify/website), and a bare
  *                /verify/login with no `next` (what someone types by hand).
  *   financier    the receivables financing desk (/verify/desk or /receivables/desk).
  *   project      the project desk (a financier too, with its own blurb).
@@ -16,7 +17,7 @@
  */
 export type VerifyLoginMode = 'verify' | 'financier' | 'project' | 'receivables' | 'client';
 
-const VERIFY_PATHS = ['/dashboard/verify', '/verify/agent-keys'];
+const VERIFY_PATHS = ['/dashboard/verify', '/verify/agent-keys', '/verify/website'];
 const FINANCIER_PATHS = ['/verify/desk', '/receivables/desk'];
 const PROJECT_PATHS = ['/verify/cairn', '/receivables/milestones'];
 

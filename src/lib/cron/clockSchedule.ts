@@ -61,7 +61,7 @@ export const CLOCK_JOBS: readonly ClockJob[] = [
   // minute before its owner is told (src/lib/pageWatching/rules.ts).
   { id: 'watch-pages', path: '/api/cron/watch-pages', schedule: every(1, 0), timeoutSeconds: 240 },
   { id: 'refresh-threat-lists', path: '/api/cron/refresh-threat-lists', schedule: every(180, 17), timeoutSeconds: 600 },
-  { id: 'verify-monitor', path: '/api/cron/verify-monitor', schedule: every(360, 30), timeoutSeconds: 600 },
+  { id: 'verify-monitor', path: '/api/cron/verify-monitor', schedule: every(60, 30), timeoutSeconds: 1800 },
   { id: 'aave-liquidations', path: '/api/cron/aave-liquidations', schedule: daily(6, 23), timeoutSeconds: 900 },
   { id: 'chase-requests', path: '/api/cron/chase-requests', schedule: daily(9, 20), timeoutSeconds: 600 },
   { id: 'receivables-notices', path: '/api/cron/receivables-notices', schedule: daily(9, 40), timeoutSeconds: 600 },

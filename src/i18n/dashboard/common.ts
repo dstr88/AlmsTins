@@ -78,6 +78,8 @@ export interface DashboardCommon {
     helpSending: string;
     helpSendError: string;
     /** delete-account confirm dialogs (client script) */
+    /** Asked first when the account still has websites in Verify; "{sites}" = their names. */
+    deleteWebsites: string;
     deleteConfirm1: string;
     deleteConfirm2: string;
     deleteFailed: string;
@@ -161,6 +163,7 @@ const en: DashboardCommon = {
     helpLoadError: 'Could not load messages.',
     helpSending: 'Sending…',
     helpSendError: 'Could not send message. Please try again.',
+    deleteWebsites: 'You have proven these websites in Almstins Verify: {sites}. If you delete your account now, each one stays locked until its control wallet releases it, and no other account can prove it until then. To release them first, choose Cancel, open “Your websites” on your Verify dashboard and let each one go (it takes 14 days). Continue without releasing them?',
     deleteConfirm1: 'Are you sure? This permanently deletes your account and its data, except financing-desk records other parties rely on (receivables, projects, claims, confirmations, attestations, and their documents). This cannot be undone.',
     deleteConfirm2: 'Last chance: all your tins, entries, and subscription data will be permanently and irreversibly deleted. Any paid plan is canceled right away, and you will not be charged again. If you use Verify, your public Verify results, your business name, and your agent API keys are removed too. People checking your addresses or payment links will no longer see your results, your keys will stop working, and your business name will be released for anyone to claim. Continue?',
     deleteFailed: 'Could not delete account. Please try again.',
@@ -238,6 +241,7 @@ const es: DashboardCommon = {
     helpLoadError: "No se pudieron cargar los mensajes.",
     helpSending: "Enviando…",
     helpSendError: "No se pudo enviar el mensaje. Por favor, inténtalo de nuevo.",
+    deleteWebsites: 'Demostraste estos sitios web en Almstins Verify: {sites}. Si eliminas tu cuenta ahora, cada uno queda bloqueado hasta que su billetera de control lo libere, y hasta entonces ninguna otra cuenta puede demostrarlo. Para liberarlos primero, elige Cancelar, abre «Tus sitios web» en tu panel de Verify y libera cada uno (tarda 14 días). ¿Continuar sin liberarlos?',
     deleteConfirm1: "¿Estás seguro? Esto elimina de forma permanente tu cuenta y sus datos, excepto los registros de las mesas de financiación de los que dependen otras partes (cuentas por cobrar, proyectos, reclamaciones, confirmaciones, atestaciones y sus documentos). No se puede deshacer.",
     deleteConfirm2: "Última oportunidad: todos tus tins, entradas y datos de suscripción se eliminarán de forma permanente e irreversible. Cualquier plan de pago se cancela de inmediato y no se te volverá a cobrar. Si usas Verify, también se eliminan tus resultados públicos de Verify, tu nombre de negocio y tus claves API de agente. Quienes comprueben tus direcciones o enlaces de pago ya no verán tus resultados, tus claves dejarán de funcionar y tu nombre de negocio quedará libre para que cualquiera lo reclame. ¿Continuar?",
     deleteFailed: "No se pudo eliminar la cuenta. Por favor, inténtalo de nuevo.",
@@ -315,6 +319,7 @@ const fr: DashboardCommon = {
     helpLoadError: "Impossible de charger les messages.",
     helpSending: "Envoi en cours…",
     helpSendError: "Impossible d'envoyer le message. Veuillez réessayer.",
+    deleteWebsites: 'Vous avez prouvé ces sites web dans Almstins Verify : {sites}. Si vous supprimez votre compte maintenant, chacun reste verrouillé jusqu’à ce que son portefeuille de contrôle le libère, et aucun autre compte ne peut le prouver d’ici là. Pour les libérer d’abord, choisissez Annuler, ouvrez « Vos sites web » dans votre tableau de bord Verify et libérez chacun (cela prend 14 jours). Continuer sans les libérer ?',
     deleteConfirm1: "Êtes-vous sûr ? Cela supprime définitivement votre compte et ses données, à l'exception des enregistrements des bureaux de financement sur lesquels d'autres parties s'appuient (créances, projets, revendications, confirmations, attestations et leurs documents). Cette action est irréversible.",
     deleteConfirm2: "Dernière chance : tous vos tins, entrées et données d'abonnement seront supprimés de façon définitive et irréversible. Tout abonnement payant est annulé immédiatement et vous ne serez plus débité. Si vous utilisez Verify, vos résultats publics Verify, votre nom d'entreprise et vos clés API d'agent sont aussi supprimés. Les personnes qui vérifient vos adresses ou vos liens de paiement ne verront plus vos résultats, vos clés ne fonctionneront plus et votre nom d'entreprise pourra être revendiqué par n'importe qui. Continuer ?",
     deleteFailed: "Impossible de supprimer le compte. Veuillez réessayer.",

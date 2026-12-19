@@ -7,7 +7,6 @@
  * (routes, links, plan sizes, the file path, the re-check interval) lives in
  * src/lib/verifyBusiness.ts, which places it into the {placeholders} below:
  *   {address} {qr}   the Free plan's wallet addresses and payment QRs or links
- *   {hours}          how often Almstins re-checks a domain proof
  *   {path}           where the proof file is published on the owner's website
  *   {networks}       the networks the satoshi test works on
  *   {email}          the mailbox that arranges the paid plans
@@ -189,7 +188,7 @@ const en: VerifyBusinessCopy = {
       },
       {
         title: 'After that, Almstins keeps checking',
-        body: 'Almstins re-checks your domain proof every {hours} hours, and emails you if something changes.',
+        body: 'Almstins re-checks your domain proof every hour, and emails you if something changes.',
       },
     ],
     cta: 'Prove your addresses',
@@ -256,7 +255,7 @@ const en: VerifyBusinessCopy = {
       },
       {
         title: 'A change can go unnoticed for hours.',
-        body: 'Almstins re-checks a domain proof every {hours} hours. If a file changes between two checks, a result can be out of date until the next one.',
+        body: 'Almstins re-checks a domain proof every hour. If a file changes between two checks, a result can be out of date until the next one.',
       },
     ],
   },
@@ -270,7 +269,7 @@ const en: VerifyBusinessCopy = {
       items: [
         '{address} wallet addresses and {qr} payment QR or link',
         'The satoshi test and the file on your website',
-        'Re-checks every {hours} hours, with an email if something changes',
+        'Re-checks every hour, with an email if something changes',
       ],
       cta: 'Start free',
     },
@@ -375,7 +374,7 @@ const es: VerifyBusinessCopy = {
       },
       {
         title: 'Después, Almstins sigue comprobando',
-        body: 'Almstins vuelve a comprobar tu prueba de dominio cada {hours} horas, y te avisa por correo si algo cambia.',
+        body: 'Almstins vuelve a comprobar tu prueba de dominio cada hora, y te avisa por correo si algo cambia.',
       },
     ],
     cta: 'Demuestra tus direcciones',
@@ -442,7 +441,7 @@ const es: VerifyBusinessCopy = {
       },
       {
         title: 'Un cambio puede pasar inadvertido durante horas.',
-        body: 'Almstins vuelve a comprobar una prueba de dominio cada {hours} horas. Si un archivo cambia entre dos comprobaciones, un resultado puede estar desactualizado hasta la siguiente.',
+        body: 'Almstins vuelve a comprobar una prueba de dominio cada hora. Si un archivo cambia entre dos comprobaciones, un resultado puede estar desactualizado hasta la siguiente.',
       },
     ],
   },
@@ -456,7 +455,7 @@ const es: VerifyBusinessCopy = {
       items: [
         '{address} direcciones de billetera y {qr} QR o enlace de pago',
         'La prueba del satoshi y el archivo en tu sitio web',
-        'Comprobaciones cada {hours} horas, con un correo si algo cambia',
+        'Comprobaciones cada hora, con un correo si algo cambia',
       ],
       cta: 'Empieza gratis',
     },
@@ -561,7 +560,7 @@ const fr: VerifyBusinessCopy = {
       },
       {
         title: 'Ensuite, Almstins continue de vérifier',
-        body: 'Almstins revérifie votre preuve de domaine toutes les {hours} heures, et vous écrit par e-mail si quelque chose change.',
+        body: 'Almstins revérifie votre preuve de domaine toutes les heures, et vous écrit par e-mail si quelque chose change.',
       },
     ],
     cta: 'Prouvez vos adresses',
@@ -628,7 +627,7 @@ const fr: VerifyBusinessCopy = {
       },
       {
         title: 'Un changement peut passer inaperçu pendant des heures.',
-        body: 'Almstins revérifie une preuve de domaine toutes les {hours} heures. Si un fichier change entre deux vérifications, un résultat peut être dépassé jusqu’à la suivante.',
+        body: 'Almstins revérifie une preuve de domaine toutes les heures. Si un fichier change entre deux vérifications, un résultat peut être dépassé jusqu’à la suivante.',
       },
     ],
   },
@@ -642,7 +641,7 @@ const fr: VerifyBusinessCopy = {
       items: [
         '{address} adresses de portefeuille et {qr} QR ou lien de paiement',
         'Le test du satoshi et le fichier sur votre site web',
-        'Revérifications toutes les {hours} heures, avec un e-mail si quelque chose change',
+        'Revérifications toutes les heures, avec un e-mail si quelque chose change',
       ],
       cta: 'Commencer gratuitement',
     },

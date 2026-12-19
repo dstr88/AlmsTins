@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MIRROR_INSERT, mirrorInsertRows } from './mirrorInsertRows';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -89,12 +90,12 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     mem.tables.verified_address_mirror = t('verified_address_mirror').filter((r) => !(r.entity_id === args[0] && r.tenant_id === args[1]));
     return { rows: [], rowsAffected: before - mem.tables.verified_address_mirror.length };
   }
-  if (sql.startsWith('INSERT INTO verified_address_mirror (id, entity_id, tenant_id, address, chain, entity_domain, status, source, refreshed_at, conflict_with, conflict_seen_at)')) {
-    const [id, entityId, tenantId, address, chain, domain, status, refreshedAt, conflictWith, conflictSeenAt, eId, eTenant] = args;
-    const live = t('verified_entities').some((e) => e.id === eId && e.tenant_id === eTenant && e.proof_status === 'proven');
-    if (!live) return { rows: [], rowsAffected: 0 };
-    t('verified_address_mirror').push({ id, entity_id: entityId, tenant_id: tenantId, address, chain, entity_domain: domain, status, source: 'api_endpoint', refreshed_at: refreshedAt, conflict_with: conflictWith, conflict_seen_at: conflictSeenAt });
-    return { rows: [], rowsAffected: 1 };
+  if (sql.startsWith(MIRROR_INSERT)) {
+    expect(sql).toMatch(/WHERE EXISTS \(SELECT 1 FROM verified_entities WHERE id = \? AND tenant_id = \? AND proof_status = 'proven'\)$/);
+    const { guard, rows } = mirrorInsertRows(sql, args);
+    const live = t('verified_entities').some((e) => e.id === guard.entityId && e.tenant_id === guard.tenantId && e.proof_status === 'proven');
+    if (live) t('verified_address_mirror').push(...rows);
+    return { rows: [], rowsAffected: live ? rows.length : 0 };
   }
   if (sql === 'SELECT address, status FROM verified_address_mirror WHERE entity_id = ? AND tenant_id = ?') {
     return { rows: t('verified_address_mirror').filter((r) => r.entity_id === args[0] && r.tenant_id === args[1]), rowsAffected: 0 };
@@ -150,7 +151,8 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     });
     return { rows: any ? [{ one: 1 }] : [], rowsAffected: 0 };
   }
-  if (sql.startsWith('SELECT display_name, domain FROM verify_claimed_names WHERE tenant_id = ?')) {
+  // Every name in these fixtures is of a website seen just now.
+  if (sql.startsWith('SELECT n.display_name, n.domain FROM verify_claimed_names n WHERE n.tenant_id = ?')) {
     return { rows: t('verify_claimed_names').filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
   }
 
