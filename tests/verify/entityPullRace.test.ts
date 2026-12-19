@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MIRROR_INSERT, mirrorInsertRows } from './mirrorInsertRows';
 
 /**
  * pullEntity reads a platform's entity row, fetches its published address list over the
@@ -39,15 +40,12 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     mem.tables.verified_address_mirror = t('verified_address_mirror').filter((r) => !(r.entity_id === args[0] && r.tenant_id === args[1]));
     return { rows: [], rowsAffected: before - mem.tables.verified_address_mirror.length };
   }
-  if (sql === "INSERT INTO verified_address_mirror (id, entity_id, tenant_id, address, chain, entity_domain, status, source, refreshed_at, conflict_with, conflict_seen_at) SELECT ?, ?, ?, ?, ?, ?, ?, 'api_endpoint', ?, ?, ? WHERE EXISTS (SELECT 1 FROM verified_entities WHERE id = ? AND tenant_id = ? AND proof_status = 'proven')") {
-    const [id, entityId, tenantId, address, chain, domain, status, refreshedAt, conflictWith, conflictSeenAt, eId, eTenant] = args;
-    const live = t('verified_entities').some((e) => e.id === eId && e.tenant_id === eTenant && e.proof_status === 'proven');
-    if (!live) return { rows: [], rowsAffected: 0 };
-    t('verified_address_mirror').push({
-      id, entity_id: entityId, tenant_id: tenantId, address, chain, entity_domain: domain,
-      status, source: 'api_endpoint', refreshed_at: refreshedAt, conflict_with: conflictWith, conflict_seen_at: conflictSeenAt,
-    });
-    return { rows: [], rowsAffected: 1 };
+  if (sql.startsWith(MIRROR_INSERT)) {
+    expect(sql).toMatch(/WHERE EXISTS \(SELECT 1 FROM verified_entities WHERE id = \? AND tenant_id = \? AND proof_status = 'proven'\)$/);
+    const { guard, rows } = mirrorInsertRows(sql, args);
+    const live = t('verified_entities').some((e) => e.id === guard.entityId && e.tenant_id === guard.tenantId && e.proof_status === 'proven');
+    if (live) t('verified_address_mirror').push(...rows);
+    return { rows: [], rowsAffected: live ? rows.length : 0 };
   }
   if (/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS /.test(sql)) return { rows: [], rowsAffected: 0 };
   if (/^ALTER TABLE \w+ ADD COLUMN IF NOT EXISTS /.test(sql)) return { rows: [], rowsAffected: 0 };
@@ -149,13 +147,22 @@ describe('pullEntity: replacing the mirror', () => {
     expect(mem.tables.verified_entities.find((r) => r.id === E)).toMatchObject({ last_pull_status: 'ok', last_pull_count: 2, last_pull_conflicts: 0 });
     for (const r of mirrorOf(T)) expect(r).toMatchObject({ status: 'verified', conflict_with: null, conflict_seen_at: null });
 
-    // One batch: the entity row first (the lock), then the delete, then guarded inserts.
+    // One batch: the entity row first (the lock), then the delete, then the guarded insert of the whole list.
     expect(mem.batches).toHaveLength(1);
     const [first, second, ...inserts] = mem.batches[0];
     expect(first).toMatch(/^UPDATE verified_entities .* WHERE id = \? AND tenant_id = \?$/);
     expect(second).toBe('DELETE FROM verified_address_mirror WHERE entity_id = ? AND tenant_id = ?');
-    expect(inserts).toHaveLength(2);
+    expect(inserts).toHaveLength(1);
     for (const sql of inserts) expect(sql).toMatch(/WHERE EXISTS \(SELECT 1 FROM verified_entities WHERE id = \? AND tenant_id = \? AND proof_status = 'proven'\)$/);
+  });
+
+  it('writes a list of any length, 500 addresses to a statement, still in one transaction', async () => {
+    const addresses = Array.from({ length: 1201 }, (_, i) => ({ address: `0x${i.toString(16).padStart(40, '0')}`, chain: 'ethereum' }));
+    fetchList.mockResolvedValue({ ok: true, addresses });
+    expect(await pullEntity(T, E)).toEqual({ ok: true, count: 1201, conflicts: 0 });
+    expect(mirrorOf(T).map((r) => r.address)).toEqual(addresses.map((a) => a.address));
+    expect(mem.batches).toHaveLength(1);
+    expect(mem.batches[0]).toHaveLength(2 + 3);
   });
 
   it('writes nothing back when the account is deleted while the list is being fetched', async () => {

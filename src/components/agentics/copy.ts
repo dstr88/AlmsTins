@@ -33,6 +33,9 @@ export const copy = {
       'This permanently deletes your whole Almstins account and everything in it, not only what you keep in Agentics. That is your agents, their wallets and registered addresses, the ledger, your reports and your delivery settings here, and whatever you keep in the rest of Almstins: tracked wallets, imported transactions, tax records, PetroTins data and your sign-in. It cannot be undone.',
       'A paid Almstins plan is canceled at once, not at the end of the period. Your agent keys are removed too, so an agent still using one gets an error, not an answer. A signed file you already downloaded stays yours and still verifies against our published signing keys. Records other parties rely on in Almstins Verify (financing claims, confirmations and their documents) are not deleted.',
     ],
+    /** Shown when the account still has websites in Verify. */
+    deleteWebsites: (sites: string) =>
+      `You have proven these websites in Almstins Verify: ${sites}. If you delete your account now, each one stays locked until its control wallet releases it, and no other account can prove it until then. To release them first, open your Verify dashboard and let each one go. It takes 14 days.`,
     deleteButton: 'Delete my account',
     deleteQuestion: 'Delete your whole Almstins account and everything in it, for good?',
     deleteYes: 'Yes, delete everything',

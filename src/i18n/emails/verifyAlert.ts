@@ -4,7 +4,7 @@
 // owner's alert_email. Three kinds:
 //   - revoked        : an address dropped out of a published list (entity revocation
 //                      or a merchant address removed from the .well-known file).
-//   - unreachable    : an entity's verified endpoint can't be reached — the public
+//   - unreachable    : an entity's verified endpoint can't be read in full: the public
 //                      badge will lapse within the max-stale TTL (fail-safe, not stale).
 //   - proof_changed  : a merchant's .well-known proof no longer validates — its
 //                      addresses lose the website's side of their label until re-verified
@@ -66,11 +66,11 @@ export const en: VerifyAlertEmailLocale = {
       return {
         subject: `⚠️ We couldn't re-check your published list: ${domain}`,
         text: [
-          `We couldn't reach the address endpoint for ${domain}.`,
-          `If we still can't reach it, your published addresses will stop showing as listed by`,
-          `you within 24 hours. We don't show a listing we can't confirm.`,
+          `We couldn't read the whole address list for ${domain}.`,
+          `If we still can't read it, your published addresses will stop showing as listed by`,
+          `you within 6 hours. We don't show a listing we can't confirm.`,
           ``,
-          `Check that your endpoint is reachable and the API key you issued us is still valid.`,
+          `Check that every page of your endpoint is reachable and the API key you issued us is still valid.`,
           ``,
           `Manage your endpoint:`,
           `${manage}`,
@@ -160,11 +160,11 @@ export const es: VerifyAlertEmailLocale = {
       return {
         subject: `⚠️ No pudimos volver a comprobar tu lista publicada: ${domain}`,
         text: [
-          `No pudimos conectar con el endpoint de direcciones de ${domain}.`,
-          `Si seguimos sin poder conectar, en 24 horas tus direcciones dejarán de mostrarse como`,
+          `No pudimos leer completa la lista de direcciones de ${domain}.`,
+          `Si seguimos sin poder leerla, en 6 horas tus direcciones dejarán de mostrarse como`,
           `publicadas por ti. No mostramos una publicación que no podemos confirmar.`,
           ``,
-          `Comprueba que tu endpoint sea accesible y que la clave de API que nos diste siga siendo válida.`,
+          `Comprueba que todas las páginas de tu endpoint sean accesibles y que la clave de API que nos diste siga siendo válida.`,
           ``,
           `Gestiona tu endpoint:`,
           `${manage}`,
@@ -254,11 +254,11 @@ export const fr: VerifyAlertEmailLocale = {
       return {
         subject: `⚠️ Nous n'avons pas pu revérifier votre liste publiée : ${domain}`,
         text: [
-          `Nous n'avons pas pu joindre le point d'accès des adresses de ${domain}.`,
-          `Si nous ne parvenons toujours pas à le joindre, vos adresses cesseront sous 24 heures`,
+          `Nous n'avons pas pu lire en entier la liste d'adresses de ${domain}.`,
+          `Si nous ne parvenons toujours pas à la lire, vos adresses cesseront sous 6 heures`,
           `d'apparaître comme publiées par vous. Nous n'affichons pas une publication que nous ne pouvons pas confirmer.`,
           ``,
-          `Vérifiez que votre point d'accès est joignable et que la clé API que vous nous avez fournie est toujours valide.`,
+          `Vérifiez que toutes les pages de votre point d'accès sont joignables et que la clé API que vous nous avez fournie est toujours valide.`,
           ``,
           `Gérez votre point d'accès :`,
           `${manage}`,
@@ -329,4 +329,4 @@ export function getVerifyAlert(lang: Lang): VerifyAlertEmailLocale {
 }
 
 /** The version each sent alert is recorded under (account_messages); moves with the wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
-export const VERIFY_ALERT_TEMPLATE_VERSION = 'verify-alert/3';
+export const VERIFY_ALERT_TEMPLATE_VERSION = 'verify-alert/4';

@@ -95,7 +95,7 @@ describe('verify-monitor Pass B', () => {
     // The cron neither re-confirms nor releases anything on its own.
     expect(reg.markDestinationsConfirmed).not.toHaveBeenCalled();
     expect(reg.releaseDomainAnchor).not.toHaveBeenCalled();
-    expect(reg.markDomainProofRechecked).toHaveBeenCalledWith('merchant', 'merchant.example');
+    expect(reg.markDomainProofRechecked).toHaveBeenCalledWith('merchant', 'merchant.example', true);
     expect(sendMail).toHaveBeenCalledTimes(1);
     const mail = sendMail.mock.calls[0][0] as { to: string; text: string };
     expect(mail.to).toBe('owner@shop.test');

@@ -19,6 +19,12 @@ const mem = vi.hoisted(() => ({
   session: { tenantId: 'merchant', isDemo: false } as any,
 }));
 
+// One account per website has its own tests (websiteGuardRules.test.ts, pgWebsiteGuard.test.ts); here the
+// website is always this account's.
+vi.mock('@/lib/websiteGuard/server/store', async (original) => ({
+  ...(await original<typeof import('@/lib/websiteGuard/server/store')>()), claimWebsite: async () => ({ claim: 'proven' as const, lock: null }),
+}));
+
 vi.mock('@/lib/db', () => {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
   const project = (sql: string, rows: any[]) => {

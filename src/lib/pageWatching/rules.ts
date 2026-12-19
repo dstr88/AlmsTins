@@ -36,7 +36,7 @@ export const switchOf = (problem: WatchProblem): WatchSwitch => (problem === 'to
 
 /**
  * How often a page can be read. "Once a day" is 23 hours: a watched payment link reads Verified
- * only while its page was confirmed in the last 24 (src/lib/verifyAnchor.ts MAX_STALE_MS), and a
+ * only while its page was confirmed in the last 24 (src/lib/verifyAnchor.ts LINK_STALE_MS), and a
  * check every 24 would leave a gap each day.
  */
 export const WATCH_EVERY = { quarter: 15, hour: 60, sixHours: 360, day: 23 * 60 } as const;

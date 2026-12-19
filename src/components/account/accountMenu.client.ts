@@ -76,10 +76,21 @@ document.querySelectorAll<HTMLButtonElement>('.account-menu .copy-btn[data-copy]
   });
 })();
 
-// Delete the account, after two confirmations.
+/** The websites the account has proven in Verify. Empty when they can't be read: deleting never waits on this. */
+async function provenWebsites(): Promise<string[]> {
+  try {
+    const data = await (await fetch('/api/verify/website-guard')).json();
+    return (data?.view?.websites ?? []).map((w: { website: string }) => w.website);
+  } catch { return []; }
+}
+
+// Delete the account, after two confirmations, and one more when it still has websites: they stay
+// locked afterwards, so the owner may want to let them go first.
 document.getElementById('delete-account-btn')?.addEventListener('click', async (e) => {
   const d = (e.currentTarget as HTMLElement).dataset;
   const failed = d.failed || 'Could not delete account. Please try again.';
+  const websites = await provenWebsites();
+  if (websites.length && d.websites && !confirm(d.websites.replace('{sites}', websites.join(', ')))) return;
   if (!confirm(d.confirm1 || 'Are you sure? This cannot be undone.')) return;
   if (!confirm(d.confirm2 || 'Last chance: everything is deleted for good. Continue?')) return;
   try {

@@ -18,6 +18,7 @@ import * as onboarding from '../../src/i18n/emails/onboarding';
 import * as business from '../../src/i18n/emails/business';
 import * as lookalike from '@/i18n/emails/lookalikeAlert';
 import * as verifyWatch from '@/i18n/emails/verifyWatch';
+import * as verifyWebsite from '@/i18n/emails/verifyWebsite';
 import * as walletRisk from '@/i18n/emails/walletRisk';
 import * as verifyWelcome from '../../src/i18n/emails/verifyWelcome';
 import type { LookalikeAbout } from '../../src/lib/lookalikeAlerts/rules';
@@ -46,6 +47,18 @@ const seen = (over: Partial<LookalikeAbout> = {}): LookalikeAbout => ({ contact:
 const LOOKALIKE_CASES: LookalikeAbout[][] = [
 	[seen()], [seen({ contact: null })], [seen({ moneySent: true })],
 	[seen(), seen({ contact: null, placeId: 'p2', place: 'Savings' }), seen({ moneySent: true }), ...Array.from({ length: 9 }, () => seen({ contact: 'Supplier' }))],
+];
+
+const CHANGES = ['move', 'release', 'wallet', 'email'] as const;
+/** Every email about a website, to each address it goes to. */
+const WEBSITE_EMAILS: [verifyWebsite.WebsiteEmailKind, 'main' | 'second' | 'asker', string][] = [
+	['invite', 'second', ''],
+	...(['main', 'second'] as const).flatMap((to): [verifyWebsite.WebsiteEmailKind, 'main' | 'second', string][] => [
+		['confirm', to, 'move'], ['confirm', to, 'release'],
+		...CHANGES.flatMap((c) => (['started', 'week', 'done', 'canceled'] as const).map((k): [verifyWebsite.WebsiteEmailKind, 'main' | 'second', string] => [k, to, c])),
+		['tried', to, ''], ['code_missing', to, ''],
+	]),
+	['canceled', 'asker', 'move'], ['second_stopped', 'main', ''], ['moved_here', 'main', ''],
 ];
 
 const renders: Record<string, () => Array<{ subject: string; text: string }>> = {
@@ -125,6 +138,14 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 			],
 			by: 'owner@shop.example', when: '2026-12-18 14:05 UTC', appBase: APP,
 		}, lang)),
+	[verifyWebsite.VERIFY_WEBSITE_TEMPLATE_VERSION]: () =>
+		LANGS.flatMap((lang) => [
+			...WEBSITE_EMAILS.map(([kind, recipient, about]) => verifyWebsite.renderWebsiteEmail({
+				kind, recipient, about, website: 'shop.example', appBase: APP, endsAt: '2027-01-02T12:00:00Z',
+				link: kind === 'invite' || kind === 'confirm' ? `${APP}/verify/website?t=x` : null,
+				stop: recipient === 'second' ? `${APP}/verify/website?s=x` : null,
+			}, lang)),
+		]),
 	[verifyPlanNotice.VERIFY_PLAN_NOTICE_TEMPLATE_VERSION]: () =>
 		LANGS.flatMap((lang) => [0, 7, 13].flatMap((day) => [
 			verifyPlanNotice.getVerifyPlanNotice(lang).render({ day, planName: 'Free', limits: { address: 2, qr: 1, total: null }, held: 7, pauseOn: '2026-12-15', appBase: APP }),
@@ -146,7 +167,7 @@ describe('account message template versions move with their wording', () => {
 		expect(Object.keys(MESSAGE_KINDS).sort()).toEqual([
 			'aave_health', 'aave_liquidation', 'agent_alert', 'agent_digest', 'agentics_opening', 'agentics_welcome',
 			'campaign_drip', 'lookalike_alert', 'price_alert', 'promo_expiry', 'setting_change', 'subscription_welcome', 'verify_alert', 'verify_plan_notice',
-			'verify_watch_alert',
+			'verify_watch_alert', 'verify_website',
 			'wallet_risk',
 		]);
 	});
@@ -158,12 +179,13 @@ describe('account message template versions move with their wording', () => {
 			'health-alert/1': '7172e0d6e34031c4',
 			'price-alert/1': '5e3bb9aa4e012e9f',
 			'promo-expiry/1': '08a290ce7486e9b9',
-			'verify-alert/3': '65ae4677e6677d0d',
+			'verify-alert/4': 'edcdaf507f2b3b56',
 			'agent-lookalike-alert/1': '7abe81dd78e15a6e',
 			'lookalike-alert/1': '3012acdec66ff9ef',
 			'lookalike-change/1': 'bfde5a364df9380e',
 			'verify-watch-alert/1': 'e60a389d3a8bd9be',
 			'verify-watch-change/1': '55830abc50c23ea4',
+			'verify-website/1': '1ff54646ef4c313d',
 			'verify-plan-notice/2': '7baf217618c4138b',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
 			'agent-alert/1': 'a79f03ae3380fba7',

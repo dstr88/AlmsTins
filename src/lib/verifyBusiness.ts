@@ -57,9 +57,6 @@ export const PLANS_EMAIL = 'support@almstins.com';
 /** Business and Pro are bought on Verify's Billing & Plan page (signed out, it asks the visitor to sign in first). */
 const PLANS_HREF = PLAN_PAGES.verify;
 
-/** How often Almstins re-checks a domain proof, in hours. */
-export const MONITOR_EVERY_HOURS = 6;
-
 /** The language the scanner page renders in today, whatever the visitor's language. */
 export const SCANNER_RENDERS_IN: ScanLang = 'en';
 
@@ -82,7 +79,6 @@ export function verifyBusinessFacts(): Record<string, string> {
   return {
     address: String(free.address),
     qr: String(free.qr),
-    hours: String(MONITOR_EVERY_HOURS),
     path: WELL_KNOWN_PATH,
     networks: selfSendNetworks().join(', '),
     email: PLANS_EMAIL,

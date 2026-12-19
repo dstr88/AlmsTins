@@ -16,7 +16,7 @@ type Dest = {
   proof_status: string; proof_method: string; proof_domain: string | null; proven_at: string | null;
   domain_anchored_at: string | null; last_confirmed_at: string | null; last_tested_at: string | null; monitor_url: string | null;
 };
-type Name = { tenant_id: string; display_name: string; domain: string | null; created_at: string };
+type Name = { tenant_id: string; display_name: string; domain: string | null; created_at: string; seen_at: string };
 
 const mem = vi.hoisted(() => ({
   dests: [] as any[],
@@ -50,8 +50,10 @@ vi.mock('@/lib/db', () => {
       mem.selects.push(sql);
       return { rows: project(sql, mem.dests.filter((d) => d.kind === 'qr' && d.proof_status === 'proven')) };
     }
-    if (sql.startsWith('SELECT display_name, domain FROM verify_claimed_names WHERE tenant_id = ?')) {
-      return { rows: project(sql, mem.names.filter((n) => n.tenant_id === args[0])) };
+    if (sql.startsWith('SELECT n.display_name, n.domain FROM verify_claimed_names n WHERE n.tenant_id = ?')) {
+      // Only while the account's code was seen on that website since the time asked for.
+      expect(sql).toContain("p.tenant_id = n.tenant_id AND (p.domain = n.domain OR n.domain IS NULL) AND p.status = 'proven' AND (p.last_seen_at IS NULL OR p.last_seen_at >= ?)");
+      return { rows: mem.names.filter((n) => n.tenant_id === args[0] && n.seen_at >= args[1]).map((n) => ({ display_name: n.display_name, domain: n.domain })) };
     }
     throw new Error(`unexpected statement: ${sql}`);
   };
@@ -79,8 +81,10 @@ function dest(over: Partial<Dest>): Dest {
 const anchored = (domain: string): Partial<Dest> => ({
   proof_domain: domain, domain_anchored_at: now(), last_confirmed_at: now(),
 });
-const businessName = (name: string, domain: string): Name =>
-  ({ tenant_id: 'merchant', display_name: name, domain, created_at: now() });
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString().replace('T', ' ').slice(0, 19);
+/** A business name, and when the account's code was last seen on its website. */
+const businessName = (name: string, domain: string, seen_at = now()): Name =>
+  ({ tenant_id: 'merchant', display_name: name, domain, created_at: now(), seen_at });
 
 let ip = 0;
 async function lookup(value: string) {
@@ -136,6 +140,17 @@ describe('GET /api/verify/lookup never returns a typed label', () => {
     const { body, text } = await lookup(WALLET);
     expect(body).toMatchObject({ level: 'verified', domain: 'acme.com', provingDomain: 'acme.com', label: 'Acme' });
     expect(text).not.toContain(TYPED);
+  });
+
+  it('the name goes once the code has not been seen on the website for 6 hours (24 for a payment link)', async () => {
+    mem.dests = [dest({ ...anchored('acme.com') }), dest({ kind: 'qr', rail: 'stripe', value: normalizeDestinationValue(LINK)!, proof_method: 'account_claim' })];
+    mem.names = [businessName('Acme', 'acme.com', hoursAgo(5))];
+    expect((await lookup(WALLET)).body.label).toBe('Acme');
+    mem.names = [businessName('Acme', 'acme.com', hoursAgo(7))];
+    expect((await lookup(WALLET)).body.label).toBeNull();
+    expect((await lookup(LINK)).body.label).toBe('Acme');
+    mem.names = [businessName('Acme', 'acme.com', hoursAgo(25))];
+    expect((await lookup(LINK)).body).toMatchObject({ level: 'claimed', label: null });
   });
 
   it('a Claimed address carries neither the business name nor its domain', async () => {

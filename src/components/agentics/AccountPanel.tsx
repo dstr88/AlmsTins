@@ -24,6 +24,8 @@ export interface AccountPanelProps {
   plan?: PlanName;
   /** What the Plan card offers. Absent: the card says how to ask. */
   billing?: PlanBillingProps;
+  /** The websites the account has proven in Verify: they stay locked when it is deleted. */
+  websites?: string[];
 }
 
 /** The account's plan in one line. */
@@ -33,7 +35,7 @@ function planLine(plan: PlanName): string {
   return copy.account.planPaid(AGENTICS_PAID_SIZES[plan].wallets);
 }
 
-export default function AccountPanel({ email, plan = 'free', billing }: AccountPanelProps) {
+export default function AccountPanel({ email, plan = 'free', billing, websites = [] }: AccountPanelProps) {
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -93,6 +95,11 @@ export default function AccountPanel({ email, plan = 'free', billing }: AccountP
             {p}
           </p>
         ))}
+        {websites.length > 0 && (
+          <p className="ag-hint">
+            <strong>{copy.account.deleteWebsites(websites.join(', '))}</strong>
+          </p>
+        )}
         <div className="ag-form">
           <ConfirmRemove
             label={copy.account.deleteButton}

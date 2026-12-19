@@ -12,16 +12,19 @@
  * Returns { ok, outcome }, where outcome is a code the UI maps to localized copy:
  *   proven | name_attached | address_not_listed | anchored_other_domain | claimed_elsewhere
  *   | reprove_required | challenge_mismatch | unreachable | malformed | invalid_domain
+ *   | website_taken | website_setup | website_unknown
  * claimed_elsewhere: the file lists this wallet, but another account already proved it
  * (S5a claim guard); the other account is never named.
  * reprove_required: the file lists this wallet, but this account holds it only through a
  * claim made under the old, unbound self-send rule (legacy_unbound); it stays as it was until
  * the owner takes the satoshi test again on that wallet (in place, see issueDepositChallenge).
+ * website_*: one account per website (src/lib/websiteGuard/rules.ts); nothing was recorded.
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getDestination, getChallenge, recordProofResult, recordRosterProofResult, recordDomainControlProof, markProofChecked } from '@/lib/verifyRegistry';
 import { normalizeProofDomain, verifyDomainProof, verifyRosterDocument, verifyDnsTxt } from '@/lib/verifyProof';
+import { websiteOutcome } from '@/lib/websiteGuard/rules';
 import { json } from '@/lib/http';
 
 export const prerender = false;
@@ -50,11 +53,11 @@ export const POST: APIRoute = async ({ request, params }) => {
   const result = await verifyDomainProof(domain, challenge);
   if (result.ok) {
     const r = await recordProofResult(session.tenantId, domain, result.addresses);
-    const outcome = r.flipped.includes(id) ? 'proven'
+    const outcome = websiteOutcome(r.website) ?? (r.flipped.includes(id) ? 'proven'
       : r.otherDomain.includes(id) ? 'anchored_other_domain'
       : r.claimedElsewhere.includes(id) ? 'claimed_elsewhere'
       : r.legacyUnbound.includes(id) ? 'reprove_required'
-      : 'address_not_listed';
+      : 'address_not_listed');
     return json({ ok: true, outcome, flipped: r.flipped.length });
   }
 
@@ -65,11 +68,11 @@ export const POST: APIRoute = async ({ request, params }) => {
   const roster = await verifyRosterDocument(domain, challenge);
   if (roster.ok) {
     const r = await recordRosterProofResult(session.tenantId, domain, roster.addresses);
-    const outcome = r.flipped.includes(id) ? 'proven'
+    const outcome = websiteOutcome(r.website) ?? (r.flipped.includes(id) ? 'proven'
       : r.otherDomain.includes(id) ? 'anchored_other_domain'
       : r.claimedElsewhere.includes(id) ? 'claimed_elsewhere'
       : r.legacyUnbound.includes(id) ? 'reprove_required'
-      : 'address_not_listed';
+      : 'address_not_listed');
     return json({ ok: true, outcome, flipped: r.flipped.length });
   }
 
@@ -79,8 +82,8 @@ export const POST: APIRoute = async ({ request, params }) => {
   if (!fileOnly) {
     const dns = await verifyDnsTxt(domain, challenge);
     if (dns.ok) {
-      await recordDomainControlProof(session.tenantId, domain);
-      return json({ ok: true, outcome: 'name_attached' });
+      const website = await recordDomainControlProof(session.tenantId, domain);
+      return json({ ok: true, outcome: websiteOutcome(website) ?? 'name_attached' });
     }
   }
 

@@ -8,7 +8,7 @@ vi.mock('../../src/lib/petroTinsFlag.mjs', () => ({ PETRO_TINS_PUBLIC: false }))
 
 import { verifyBusinessCopy, type VerifyBusinessCopy } from '../../src/i18n/verifyBusiness';
 import {
-	AGENT_DOCS_HREF, CHECK_ANSWERS, MONITOR_EVERY_HOURS, PLANS_EMAIL, READER_HREFS, SCANNER_HREF, SCANNER_RENDERS_IN,
+	AGENT_DOCS_HREF, CHECK_ANSWERS, PLANS_EMAIL, READER_HREFS, SCANNER_HREF, SCANNER_RENDERS_IN,
 	VERIFY_BUSINESS_LANGS, VERIFY_SIGNIN_HREF, selfSendNetworks, verifyBusinessFacts, verifyBusinessPage,
 } from '../../src/lib/verifyBusiness';
 import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
@@ -303,7 +303,6 @@ describe('every number comes from the code that enforces it', () => {
 		expect(verifyBusinessFacts()).toEqual({
 			address: String(free.address),
 			qr: String(free.qr),
-			hours: String(MONITOR_EVERY_HOURS),
 			path: WELL_KNOWN_PATH,
 			networks: selfSendNetworks().join(', '),
 			email: PLANS_EMAIL,
@@ -356,12 +355,13 @@ describe('every number comes from the code that enforces it', () => {
 
 	it('the re-check interval is the monitor job\'s schedule', () => {
 		const workflow = read('.github/workflows/verify-monitor.yml');
-		expect(workflow).toContain(`- cron: '30 */${MONITOR_EVERY_HOURS} * * *'`);
+		expect(workflow).toContain("- cron: '30 * * * *'");
 		expect(workflow).toContain('/api/cron/verify-monitor');
+		const everyHour = { en: 'every hour', es: 'cada hora', fr: 'toutes les heures' };
 		for (const lang of LANGS) {
 			const p = page(lang);
-			expect(p.t.limits.items[3].body, lang).toContain(` ${MONITOR_EVERY_HOURS} `);
-			expect(p.t.prove.more[2].body, lang).toContain(` ${MONITOR_EVERY_HOURS} `);
+			expect(p.t.limits.items[3].body, lang).toContain(everyHour[lang]);
+			expect(p.t.prove.more[2].body, lang).toContain(everyHour[lang]);
 		}
 	});
 
@@ -454,7 +454,7 @@ describe('the limits are on the page, as a section of their own', () => {
 		expect(items[0].body).toMatch(/does not show who legally owns the business/);
 		expect(items[1].body).toMatch(/not a promise about any payment/);
 		expect(items[2].body).toMatch(/never in the path of a payment\. It holds no keys and no funds, and it moves and signs nothing\./);
-		expect(items[3].body).toMatch(/every 6 hours/);
+		expect(items[3].body).toMatch(/every hour/);
 	});
 
 	it.each(LANGS)('%s: four limits, each a title and a full sentence', (lang) => {

@@ -160,7 +160,7 @@ export interface SetVerifyPlanInput {
 }
 
 /** The plan-end check after a change. It never fails the change itself: the row is written, and
- *  the Verify cron reconciles every six hours. */
+ *  the Verify cron reconciles every hour. */
 async function planEndAfterSet(tenantId: string): Promise<ReconcileOutcome | null> {
   try {
     return await reconcileVerifyPlan(tenantId);

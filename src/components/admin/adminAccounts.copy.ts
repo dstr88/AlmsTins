@@ -67,7 +67,7 @@ export const ACCOUNTS_BY_COUNTRY_COPY = {
 
 export const VERIFY_STEPS_COPY = {
 	title: 'Verify steps',
-	intro: 'Every account that signed up through Verify or holds a Verify destination. Claimed is an address whose owner passed the Satoshi test. Verified is a claimed address that a proven domain also lists, confirmed in the last 24 hours, so Claimed counts the Verified ones too. Listed is an address a proven domain lists that nobody has tested.',
+	intro: 'Every account that signed up through Verify or holds a Verify destination. Claimed is an address whose owner passed the Satoshi test. Verified is a claimed address that a proven domain also lists, confirmed in the last 6 hours, so Claimed counts the Verified ones too. Listed is an address a proven domain lists that nobody has tested.',
 	failed: 'The table could not be loaded. The reason is in the server log.',
 	empty: 'No Verify accounts yet',
 	shown: 'Showing the newest {n} of {total} accounts. The totals cover all of them.',

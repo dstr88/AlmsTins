@@ -39,6 +39,10 @@ import { cleanDestinationLabel } from './verifyDestinationLabel';
 import { registerRefusalText, wrongNetworkText } from '../i18n/components/addressFormat';
 import { railNames, verifyAddressFit } from './verifyAddressFit';
 import { PAGE_WATCH_COLUMNS } from './pageWatching/ddl';
+import { WEBSITE_GUARD_DDL } from './websiteGuard/ddl';
+import { claimWebsite, pendingControlAmounts } from './websiteGuard/server/store';
+import { tellTried } from './websiteGuard/server/notices';
+import type { WebsiteClaim } from './websiteGuard/rules';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -467,6 +471,10 @@ export async function ensureVerifyTables(): Promise<void> {
     await db.execute({ sql: BACKFILL_ANCHOR_DATE, args: [] });
     await db.execute({ sql: CLEAR_LEFTOVER_DOMAIN, args: [] });
   } catch (e) { console.error('[verify] domain anchor backfill not applied:', e); }
+  for (const sql of WEBSITE_GUARD_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] website guard table not applied:', e); }
+  }
   // Backstop only — never let a pre-existing duplicate-proven row break Verify.
   try { await db.execute({ sql: ENSURE_CLAIM_IDX, args: [] }); }
   catch (e) { console.error('[verify] claim-once index not applied (resolve duplicate proven claims):', e); }
@@ -1212,7 +1220,23 @@ export async function getChallenge(tenantId: string, domain: string): Promise<st
   return res.rows.length ? String((res.rows[0] as any).challenge_token) : null;
 }
 
+/**
+ * One account per website (src/lib/websiteGuard/): asked before any proof is recorded, whichever
+ * method saw the code. Anything but 'proven' records nothing: no listing, no registered address, no
+ * business name, no unlocked payment link. A website somebody else has tells its owner about it.
+ */
+export async function claimForProof(tenantId: string, domain: string, now: string): Promise<WebsiteClaim> {
+  const { claim, lock } = await claimWebsite(tenantId, domain, now);
+  if (claim === 'taken' && lock) await tellTried(lock);
+  return claim;
+}
+
+const notRecorded = (website: WebsiteClaim): ProofRecordResult =>
+  ({ website, flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] });
+
 export interface ProofRecordResult {
+  /** Whether the website is this account's. Anything but 'proven' recorded nothing. */
+  website: WebsiteClaim;
   /** Destinations the published file now anchors to this domain (newly proven, newly
    *  anchored, or re-confirmed). Only ids whose UPDATE actually landed. */
   flipped: string[];
@@ -1225,6 +1249,10 @@ export interface ProofRecordResult {
    *  unbound self-send rule (the row itself, or a canonical twin with no bound proof of its
    *  own): left as they were until a bound re-proof (see decideAnchor). */
   legacyUnbound: string[];
+  /** Encrypted list only: addresses on it this account doesn't have, waiting for the owner's yes. */
+  newAddresses?: RosterCacheEntry[];
+  /** Encrypted list only: addresses the owner said yes to that could not be added (the plan's limit). */
+  notAdded?: string[];
 }
 
 /**
@@ -1279,18 +1307,21 @@ export async function recordProofResult(
   // Read before writing anything: if the legacy claims can't be read, nothing is recorded.
   const dests = await listDestinations(tenantId);
   const legacy = await legacyClaims(tenantId);
-  await db.execute({
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return notRecorded(website);
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', proven_at = ?, last_checked_at = ?, updated_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return notRecorded('retry'); // The website moved in between.
   const heldByLegacy = legacyHoldTest(legacy);
   // Matched on addressKey, like the guard and the public lookup (a listed 'BC1Q…' vouches for a
   // registered 'bc1q…'); the watchman's Pass B matches the same way, so it never releases what
   // this anchored.
   const vouched = new Set(fileAddresses.map(addressKey).filter(Boolean));
-  const out: ProofRecordResult = { flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
+  const out: ProofRecordResult = { website: 'proven', flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
   for (const d of dests) {
     const action = decideAnchor(
       { ...d, legacyUnbound: heldByLegacy(d) }, domain, vouched.has(addressKey(d.value)),
@@ -1457,11 +1488,10 @@ export async function getCachedRoster(
  * The encrypted roster-document method (see verifyProof.ts's verifyRosterDocument). The
  * roster IS the merchant's authoritative list, so this does two things recordProofResult
  * alone doesn't:
- *  - Auto-registers an address that has no matching destination yet (through
- *    createDestination, so the existing free-tier limit still applies), then defers the
- *    actual anchor decision to recordProofResult itself — a freshly-created row is always
- *    unproven, so decideAnchor naturally returns 'flip' for it, same as any other newly
- *    proven address, no special-casing needed.
+ *  - Reports an address that has no matching destination yet, and adds it only when the owner
+ *    said yes to it (`accept`), through createDestination, so the plan's limit still applies. The
+ *    anchor decision stays recordProofResult's own: a freshly-created row is always unproven, so
+ *    decideAnchor returns 'flip' for it, same as any other newly proven address.
  *  - Immediately releases (recheckDomainListing) any destination this same roster/domain
  *    previously anchored that the current list no longer includes — not at the watchman's
  *    next scheduled pass. A destination proven some other way, or anchored to a different
@@ -1474,44 +1504,53 @@ export async function recordRosterProofResult(
   tenantId: string,
   domain: string,
   entries: Array<{ address: string; label: string | null }>,
+  /** Addresses the owner said yes to adding. Only ones the list really carries are added. */
+  accept: readonly string[] = [],
 ): Promise<ProofRecordResult> {
   await ensureVerifyTables();
   const now = nowUtc();
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return notRecorded(website);
   // Sealed or nothing: this write also replaces any older plain-JSON cache.
   const sealed = await sealRosterCache(entries);
-  await db.execute({
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', proven_at = ?, last_checked_at = ?, updated_at = ?,
               roster_cache_json = ?, roster_cached_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, sealed, sealed ? now : null, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return notRecorded('retry'); // The website moved in between.
 
   // Read before writing anything: if the legacy claims can't be read, nothing is recorded
   // (mirrors recordProofResult).
   let dests = await listDestinations(tenantId);
   const legacy = await legacyClaims(tenantId);
 
-  // A roster address with no matching destination yet: register it now (through the
-  // existing free-tier limit — createDestination enforces it exactly as it does for a
-  // manually-added one), then let the decideAnchor loop below flip it like any other newly
-  // proven address — a freshly-created row is always unproven, so decideAnchor always
-  // returns 'flip' for it, no special-casing needed.
+  // A roster address this account doesn't have yet is added only when the owner said so: whoever
+  // can change the website could otherwise put a wallet of their own on this account. It goes
+  // through createDestination, so the plan's limit applies, and the loop below then lists it like
+  // any other. The rest is reported, and the screen asks.
   const existingKeys = new Set(dests.filter((d) => d.kind === 'address').map((d) => addressKey(d.value)));
+  const accepted = new Set(accept.map(addressKey).filter(Boolean));
+  const newAddresses: RosterCacheEntry[] = [];
+  const notAdded: string[] = [];
   for (const e of entries) {
     const key = addressKey(e.address);
     if (!key || existingKeys.has(key)) continue;
+    existingKeys.add(key);
     const chain = detectChain(e.address);
     if (chain === 'unknown') {
       console.warn('[verify] roster entry skipped — unrecognized address format:', domain);
       continue;
     }
+    if (!accepted.has(key)) { newAddresses.push(e); continue; }
     // detectChain tells EVM apart from Bitcoin/Litecoin/Solana/etc. by shape, but an EVM
     // address alone can't say WHICH EVM chain (Ethereum/Polygon/Avalanche share the same
     // format) — defaults to ethereum, same default createDestination already uses.
     const rail = chain === 'evm' ? 'ethereum' : chain;
     const created = await createDestination(tenantId, { kind: 'address', rail, value: e.address, label: e.label });
-    if (!created.ok) console.warn('[verify] roster entry not auto-registered:', domain, created.error);
+    if (!created.ok) { notAdded.push(e.address); console.warn('[verify] roster entry not registered:', domain, created.error); }
   }
   dests = await listDestinations(tenantId); // re-read: newly-created rows must enter the loop below
 
@@ -1520,7 +1559,7 @@ export async function recordRosterProofResult(
   // completely untouched. The only real difference is the 'flip' literal below.
   const heldByLegacy = legacyHoldTest(legacy);
   const vouched = new Set(entries.map((e) => e.address).map(addressKey).filter(Boolean));
-  const out: ProofRecordResult = { flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
+  const out: ProofRecordResult = { website: 'proven', flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [], newAddresses, notAdded };
   for (const d of dests) {
     const action = decideAnchor(
       { ...d, legacyUnbound: heldByLegacy(d) }, domain, vouched.has(addressKey(d.value)),
@@ -1618,15 +1657,18 @@ async function unlockPendingQrLinks(tenantId: string, dests: Destination[]): Pro
  * for any address. Its job is to attach the BUSINESS NAME: mark the domain proven and
  * reserve the domain-anchored name for the tenant's matching labels.
  */
-export async function recordDomainControlProof(tenantId: string, domain: string): Promise<void> {
+export async function recordDomainControlProof(tenantId: string, domain: string): Promise<WebsiteClaim> {
   await ensureVerifyTables();
   const now = nowUtc();
-  await db.execute({
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return website;
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', method = 'dns_txt', proven_at = ?, last_checked_at = ?, updated_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return 'retry'; // The website moved in between.
   const dests = await listDestinations(tenantId);
   for (const d of dests) {
     if (d.label && nameMatchesDomain(d.label, domain)) {
@@ -1634,6 +1676,7 @@ export async function recordDomainControlProof(tenantId: string, domain: string)
     }
   }
   await unlockPendingQrLinks(tenantId, dests);
+  return 'proven';
 }
 
 /**
@@ -1661,6 +1704,8 @@ export interface ProvenDomainTarget {
   domain: string;
   /** The challenge we issued — re-checked against the still-published file. */
   challenge: string;
+  /** When the code was last seen on the website. */
+  lastSeenAt: string | null;
 }
 
 /**
@@ -1672,13 +1717,14 @@ export interface ProvenDomainTarget {
 export async function listProvenDomainsForMonitor(): Promise<ProvenDomainTarget[]> {
   await ensureVerifyTables();
   const res = await db.execute({
-    sql: `SELECT tenant_id, domain, challenge_token FROM verify_domain_proofs WHERE status = 'proven'`,
+    sql: `SELECT tenant_id, domain, challenge_token, last_seen_at FROM verify_domain_proofs WHERE status = 'proven'`,
     args: [],
   });
   return (res.rows as any[]).map(r => ({
     tenantId: String(r.tenant_id),
     domain: String(r.domain),
     challenge: String(r.challenge_token),
+    lastSeenAt: r.last_seen_at ? String(r.last_seen_at) : null,
   }));
 }
 
@@ -1812,14 +1858,22 @@ export async function markDomainProofFailed(tenantId: string, domain: string): P
   });
 }
 
-/** Stamp a clean (or transiently-unreachable) re-check without changing status. */
-export async function markDomainProofRechecked(tenantId: string, domain: string): Promise<void> {
+/**
+ * Stamp a re-check without changing status. `seen`: the account's code was on the website; only
+ * that moves last_seen_at, which the website's name rests on (verifyEntities.ts).
+ */
+export async function markDomainProofRechecked(tenantId: string, domain: string, seen: boolean): Promise<void> {
   await ensureVerifyTables();
   const now = nowUtc();
-  await db.execute({
-    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, updated_at = ?
+  await db.execute(seen ? {
+    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, last_seen_at = ?, missing_told_at = NULL, updated_at = ?
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
+    args: [now, now, now, tenantId, domain],
+  } : {
+    // A proof from before the date was kept counts from its first check.
+    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, last_seen_at = COALESCE(last_seen_at, ?), updated_at = ?
           WHERE tenant_id = ? AND domain = ?`,
-    args: [now, now, tenantId, domain],
+    args: [now, now, now, tenantId, domain],
   });
 }
 
@@ -1945,7 +1999,7 @@ export function checkReceiver(
 }
 
 /** The merchant's view of a test (a bound row, or one just written). */
-function challengeView(
+export function challengeView(
   rail: string,
   w: { status: string; expectedAmount: string; unit: string | null; issuedAt: string; expiresAt: string; receiver?: string | null },
   nowMs: number,
@@ -2175,7 +2229,8 @@ export async function issueDepositChallenge(
     receivers.set(draw, receiver);
     return draw;
   });
-  const held = new Set((heldRes.rows as any[]).map((r) => String(r.expected_amount)));
+  // With the amounts of control-wallet tests on this address (src/lib/websiteGuard/): one send passes one test.
+  const held = new Set([...(heldRes.rows as any[]).map((r) => String(r.expected_amount)), ...await pendingControlAmounts(canonical)]);
   // The amount that passed last time is spent: handed out again inside its window, the send that
   // passed it would pass it a second time, and "Last tested" would move with nothing sent.
   if (current?.status === 'proven' && current.expectedAmount) held.add(current.expectedAmount);

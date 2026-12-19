@@ -187,7 +187,7 @@ describe('/agentics/docs: what each level covers today', () => {
     const covers = section('What each level covers today');
     expect(covers).toContain('a tested address reads unanchored and an untested one reads unknown');
     expect(covers).toContain('A list that goes stale reads unknown, not unanchored.');
-    expect(docsText).toMatch(/code: 'unknown'[\s\S]*?never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 24 hours/);
+    expect(docsText).toMatch(/code: 'unknown'[\s\S]*?never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 6 hours/);
   });
 
   it('says since follows level: a verified or listed address dates from its listing, not an older test', () => {

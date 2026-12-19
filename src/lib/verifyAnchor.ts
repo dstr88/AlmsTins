@@ -152,12 +152,15 @@ export function hasAnchor(row: AnchorFields): boolean {
  * a client component — this file is pure, no DB or Node API, safe to import there) all read
  * it from here, so none can show "Verified" a moment longer than the others do.
  */
-export const MAX_STALE_MS = 24 * 60 * 60 * 1000;
+export const MAX_STALE_MS = 6 * 60 * 60 * 1000;
+
+/** A payment link's own window: its published page is read on the schedule its owner chose (src/lib/pageWatching). */
+export const LINK_STALE_MS = 24 * 60 * 60 * 1000;
 
 /** Same 'YYYY-MM-DD HH:MM:SS' column format as nowUtc(), so a lexical >= compare is
  *  also chronological. */
-export const staleCutoffUtc = (): string =>
-  new Date(Date.now() - MAX_STALE_MS).toISOString().replace('T', ' ').slice(0, 19);
+export const staleCutoffUtc = (windowMs: number = MAX_STALE_MS): string =>
+  new Date(Date.now() - windowMs).toISOString().replace('T', ' ').slice(0, 19);
 
 /** The three labels one account's rows can earn a wallet. Disputed takes two accounts (verifyEntities.ts). */
 export type WalletLevel = 'verified' | 'claimed' | 'listed';

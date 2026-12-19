@@ -23,6 +23,8 @@ const mem = vi.hoisted(() => ({
   challenges: [] as Row[],
   log: [] as Row[],
   seq: 0,
+  /** Amounts waiting in a control wallet's test on an address (src/lib/websiteGuard/). */
+  control: [] as { canonical: string; amount: string }[],
 }));
 
 const uniqueViolation = () => Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
@@ -121,6 +123,9 @@ function run(sqlIn: string, args: any[] = []): { rows: Row[]; rowsAffected: numb
     if (!c) return none;
     Object.assign(c, { status, attempts: c.attempts + 1, last_outcome: outcome, last_checked_at: stamp });
     return { rows: [], rowsAffected: 1 };
+  }
+  if (sql === "SELECT expected_amount FROM verify_control_tests WHERE canonical_address = ? AND status = 'pending'") {
+    return { rows: mem.control.filter((c) => c.canonical === args[0]).map((c) => ({ expected_amount: c.amount })), rowsAffected: 0 };
   }
   // Guard PR B (claimStateElsewhere): no platform list carries any address in these fixtures.
   if (sql.startsWith('SELECT m.address AS address FROM verified_address_mirror m JOIN verified_entities e ON e.id = m.entity_id WHERE lower(m.address) = ?')) return none;
@@ -264,7 +269,7 @@ async function issueOk(tenant: string, destId: string) {
 }
 
 beforeEach(() => {
-  mem.dests = []; mem.challenges = []; mem.log = []; mem.seq = 0;
+  mem.dests = []; mem.challenges = []; mem.log = []; mem.control = []; mem.seq = 0;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(T0);
   chain.detect.mockReset();
@@ -356,6 +361,12 @@ describe('satoshi test issuance: no account can lock the owner out', () => {
     }
     const got = await issueDepositChallenge('owner', addDest('owner', 'bitcoin', BTC));
     expect(got.ok).toBe(true);
+  });
+
+  it('never hands out an amount a control wallet test is waiting for on the address: one send passes one test', async () => {
+    const free = DIGITS_MIN + 41;
+    for (let d = DIGITS_MIN; d <= DIGITS_MAX; d++) if (d !== free) mem.control.push({ canonical: canon, amount: String(d) });
+    expect((await issueOk('owner', addDest('owner', 'bitcoin', BTC))).baseAmount).toBe(String(free));
   });
 
   it('with every amount pending elsewhere, the answer is a clear "busy", not a generic error', async () => {

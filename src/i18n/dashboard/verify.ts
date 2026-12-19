@@ -268,6 +268,10 @@ export interface VerifyDashboardLocale {
   entUnauthorized: string;
   entUnreachable: string;
   entMalformed: string;
+  /** One page of a list is over the size a page may have. */
+  entTooLong: string;
+  /** A long list is still being read when the connect request has to answer. */
+  entStillReading: string;
   entError: string;
   // Platform lists are by approval during early access (verifyEntityAccess.ts).
   entApprovalNotice: string; // "… {email} …", rendered as a mailto link
@@ -570,6 +574,8 @@ export const en: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Your endpoint rejected the key (401/403). Check the key.',
   entUnreachable: "⚠ Couldn't reach your endpoint. Check the URL and that it's live.",
   entMalformed: "⚠ Your endpoint's response wasn't in the expected format.",
+  entTooLong: '⚠ One page of your list is too long. A page can be up to 1 MB. Split the list into pages: each one gives the address of the next in "next".',
+  entStillReading: 'Your list is long, so we’re still reading it. Reload this page in a few minutes to see the count.',
   entError: 'Something went wrong. Try again.',
   entApprovalNotice: 'Platform lists are by approval during early access. To request access, contact {email}.',
   entNotApproved: '⚠ Platform lists are by approval during early access. Contact support@almstins.com to request access.',
@@ -878,6 +884,8 @@ export const es: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Tu endpoint rechazó la clave (401/403). Revisa la clave.',
   entUnreachable: '⚠ No se pudo acceder a tu endpoint. Revisa la URL y que esté activo.',
   entMalformed: '⚠ La respuesta de tu endpoint no tenía el formato esperado.',
+  entTooLong: '⚠ Una página de tu lista es demasiado larga. Cada página puede tener hasta 1 MB. Divide la lista en páginas: cada una da la dirección de la siguiente en "next".',
+  entStillReading: 'Tu lista es larga, así que todavía la estamos leyendo. Vuelve a cargar esta página en unos minutos para ver el total.',
   entError: 'Algo salió mal. Inténtalo de nuevo.',
   entApprovalNotice: 'Las listas de plataformas requieren aprobación durante el acceso anticipado. Para solicitar acceso, escribe a {email}.',
   entNotApproved: '⚠ Las listas de plataformas requieren aprobación durante el acceso anticipado. Escribe a support@almstins.com para solicitar acceso.',
@@ -1186,6 +1194,8 @@ export const fr: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Votre endpoint a rejeté la clé (401/403). Vérifiez la clé.',
   entUnreachable: '⚠ Impossible de joindre votre endpoint. Vérifiez l’URL et qu’il est actif.',
   entMalformed: '⚠ La réponse de votre endpoint n’était pas au format attendu.',
+  entTooLong: '⚠ Une page de votre liste est trop longue. Une page peut faire jusqu’à 1 Mo. Divisez la liste en pages : chacune donne l’adresse de la suivante dans « next ».',
+  entStillReading: 'Votre liste est longue, nous sommes encore en train de la lire. Rechargez cette page dans quelques minutes pour voir le total.',
   entError: 'Une erreur s’est produite. Réessayez.',
   entApprovalNotice: 'Pendant l’accès anticipé, les listes de plateformes sont soumises à approbation. Pour demander l’accès, écrivez à {email}.',
   entNotApproved: '⚠ Pendant l’accès anticipé, les listes de plateformes sont soumises à approbation. Écrivez à support@almstins.com pour demander l’accès.',
