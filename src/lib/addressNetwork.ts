@@ -24,9 +24,7 @@
  * No database or server imports: React islands use this too.
  */
 
-import { BASE58_CHAR, EVM_ADDRESS, SOLANA_ADDRESS, SUI_ADDRESS, TRON_ADDRESS } from './addressFormats';
-
-const LTC_LEGACY = new RegExp(`^[LM]${BASE58_CHAR}{26,33}$`);
+import { EVM_ADDRESS, LITECOIN_LEGACY_ADDRESS, SOLANA_ADDRESS, SUI_ADDRESS, TRON_ADDRESS } from './addressFormats';
 
 export type AddressNetwork = 'evm' | 'btc' | 'ltc' | 'sol' | 'sui' | 'trx';
 
@@ -34,7 +32,7 @@ export function addressNetwork(address: string): AddressNetwork | null {
 	if (typeof address !== 'string' || !address) return null;
 	const a = address.toLowerCase();
 	if (a.startsWith('cex:'))                              return null;
-	if (a.startsWith('ltc1') || LTC_LEGACY.test(address)) return 'ltc';
+	if (a.startsWith('ltc1') || LITECOIN_LEGACY_ADDRESS.test(address)) return 'ltc';
 	if (a.startsWith('bc1') || /^[13][a-z0-9]/i.test(a)) return 'btc';
 	if (SUI_ADDRESS.test(a))                               return 'sui';
 	if (EVM_ADDRESS.test(a))                               return 'evm';
