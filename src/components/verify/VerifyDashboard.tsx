@@ -1128,7 +1128,7 @@ type CheckState =
 // check. 'unclear' = a yellow/partial-coverage result that can't be cleared.
 type SafetyState =
   | { s: 'idle' } | { s: 'checking' } | { s: 'clean' } | { s: 'caution' }
-  | { s: 'unclear' } | { s: 'danger' } | { s: 'error' };
+  | { s: 'unclear' } | { s: 'new' } | { s: 'danger' } | { s: 'error' };
 
 // Scan or paste a payment QR/address and check it against the tenant's OWN
 // registered destinations — "✓ still yours" vs "⚠ swapped". The QR is decoded
@@ -1312,7 +1312,7 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
           'vd-verify__result'
           + (safety.s === 'clean' ? ' vd-verify__result--ok'
             : safety.s === 'danger' ? ' vd-verify__result--err'
-            : (safety.s === 'caution' || safety.s === 'unclear' || safety.s === 'error') ? ' vd-verify__result--warn'
+            : (safety.s === 'caution' || safety.s === 'unclear' || safety.s === 'new' || safety.s === 'error') ? ' vd-verify__result--warn'
             : '')
         }>
           {t.safetyLabel} {
@@ -1320,6 +1320,7 @@ function VerifySign({ t }: { t: VerifyDashboardLocale }) {
             : safety.s === 'clean' ? t.safetyClean
             : safety.s === 'caution' ? t.safetyCaution
             : safety.s === 'unclear' ? t.safetyUnclear
+            : safety.s === 'new' ? t.safetyNew
             : safety.s === 'danger' ? t.safetyDanger
             : t.safetyError
           }

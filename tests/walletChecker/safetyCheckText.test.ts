@@ -44,6 +44,18 @@ describe.each(LOCALES)('%s', (lang, checker) => {
 		expect(urlVerdict({ verdict: 'yellow', limited: false }, t)).toEqual({ tone: 'warn', title: t.url.yellow, note: null });
 	});
 
+	it('a warning and a new site each read as what they are', () => {
+		expect(urlVerdict({ verdict: 'yellow', reason: 'warning' }, t)).toEqual({ tone: 'warn', title: t.url.warning, note: null });
+		expect(urlVerdict({ verdict: 'yellow', reason: 'new' }, t)).toEqual({ tone: 'warn', title: t.url.newSite, note: null });
+	});
+
+	it('an address with a public scam report is never clean', () => {
+		for (const partialCoverage of [true, false]) {
+			expect(addressVerdict({ scamLevel: 'clean', partialCoverage, chainabuseReports: 1 }, t).title).toBe(t.addr.caution);
+		}
+		expect(addressVerdict({ scamLevel: 'danger', chainabuseReports: 1 }, t).title).toBe(t.addr.danger);
+	});
+
 	it('no verdict is a failed check, never a pass', () => {
 		expect(urlVerdict({}, t)).toBeNull();
 		expect(urlVerdict(null, t)).toBeNull();

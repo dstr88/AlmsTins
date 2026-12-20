@@ -26,9 +26,9 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.32, Dec 19, 2026: TronGrid receives a Tron address being checked). */
-const VERSION = '1.32';
-const EFFECTIVE: Record<Lang, string> = { en: 'December 19, 2026', es: '19 de diciembre de 2026', fr: '19 décembre 2026' };
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.33, Dec 20, 2026: a registry receives the name of a website being checked). */
+const VERSION = '1.33';
+const EFFECTIVE: Record<Lang, string> = { en: 'December 20, 2026', es: '20 de diciembre de 2026', fr: '20 décembre 2026' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };
 const termsBodies: Record<Lang, string> = { en: terms.en.body, es: terms.es.body, fr: terms.fr.body };

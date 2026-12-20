@@ -1,0 +1,17 @@
+.site-facts {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1.1rem;
+  border: 1px solid var(--border-bright);
+  border-radius: 12px;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.site-facts p { margin: 0; }
+.site-facts__age { color: var(--text-primary); }
+.site-facts--new { border-color: var(--warning-border); background: var(--warning-bg); }
+.site-facts .site-facts__regulator { margin-top: 0.6rem; }
+.site-facts__regulator a { color: var(--accent); font-weight: 600; text-underline-offset: 3px; }
+.site-facts .site-facts__note { margin-top: 0.25rem; font-size: 0.8rem; }

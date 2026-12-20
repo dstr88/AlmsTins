@@ -10,6 +10,7 @@
  * (src/i18n/walletChecker.ts), repeated here so the element does not load that whole module.
  */
 import { siteVerdictText } from '@/lib/siteVerdict';
+import { addressSafetyVerdict } from '@/lib/verifyPublicCard';
 
 export type SafetyCheckLang = 'en' | 'es' | 'fr';
 
@@ -24,7 +25,7 @@ export type SafetyCheckStrings = {
   unrecognized: string;
   failed: string;
   addr: { danger: string; caution: string; clean: string; limited: string };
-  url: { red: string; yellow: string; green: string; limited: string };
+  url: { red: string; yellow: string; green: string; limited: string; warning: string; newSite: string };
   /** Shown under a clean result: no flag is not a clean bill. */
   cleanNote: { address: string; link: string };
   /** Shown under an address scan that could not run every check. */
@@ -46,10 +47,10 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     unrecognized: 'Not a recognizable wallet address or URL.',
     failed: 'Check failed. Try again.',
     addr: { danger: '🛑 Dangerous address', caution: '⚠ Use caution', clean: '🛡 No flags found', limited: '⚠ Limited check' },
-    url: { red: '🛑 Flagged as dangerous', yellow: '⚠ Insufficient data', green: '✓ No flags found', limited: '⚠ Limited check' },
+    url: { red: '🛑 Flagged as dangerous', yellow: '⚠ Insufficient data', green: '✓ No flags found', limited: '⚠ Limited check', warning: '⚠ A source raised a warning', newSite: '⚠ New website' },
     cleanNote: {
       address: 'A clean result means no source we checked has flagged this address yet, not that it is safe. Lists are incomplete and can lag. You are responsible for the decision to send.',
-      link: 'A clean result means no source we checked has flagged this site yet, not that it is safe. Lists are incomplete and can lag behind new scam sites. You are responsible for the decision to connect your wallet.',
+      link: 'A clean result means no source we checked has flagged this site yet, not that it is safe. Lists are incomplete and can lag behind new scam sites. They mostly cover phishing, so an investment scam is often missing from them. You are responsible for the decision to connect your wallet.',
     },
     limitedNote: 'Some checks could not run for this address, so the absence of a flag here is not a clean result. Verify the address independently before you send.',
     identified: 'Identified: ',
@@ -80,10 +81,10 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     unrecognized: 'No es una dirección de billetera ni una URL reconocible.',
     failed: 'La verificación falló. Inténtalo de nuevo.',
     addr: { danger: '🛑 Dirección peligrosa', caution: '⚠ Ten precaución', clean: '🛡 Sin alertas', limited: '⚠ Comprobación limitada' },
-    url: { red: '🛑 Marcada como peligrosa', yellow: '⚠ Datos insuficientes', green: '✓ Sin alertas', limited: '⚠ Comprobación limitada' },
+    url: { red: '🛑 Marcada como peligrosa', yellow: '⚠ Datos insuficientes', green: '✓ Sin alertas', limited: '⚠ Comprobación limitada', warning: '⚠ Una fuente emitió una advertencia', newSite: '⚠ Sitio web nuevo' },
     cleanNote: {
       address: 'Un resultado limpio significa que ninguna fuente consultada ha señalado esta dirección todavía, no que sea segura. Las listas son incompletas y pueden ir con retraso. La decisión de enviar es tu responsabilidad.',
-      link: 'Un resultado limpio significa que ninguna fuente consultada ha señalado este sitio todavía, no que sea seguro. Las listas son incompletas y pueden ir con retraso frente a los sitios de estafa nuevos. La decisión de conectar tu billetera es tu responsabilidad.',
+      link: 'Un resultado limpio significa que ninguna fuente consultada ha señalado este sitio todavía, no que sea seguro. Las listas son incompletas y pueden ir con retraso frente a los sitios de estafa nuevos. Cubren sobre todo el phishing, así que una estafa de inversión a menudo no aparece en ellas. La decisión de conectar tu billetera es tu responsabilidad.',
     },
     limitedNote: 'Algunas comprobaciones no se pudieron hacer para esta dirección, así que la ausencia de una alerta aquí no es un resultado limpio. Verifica la dirección de forma independiente antes de enviar.',
     identified: 'Identificada: ',
@@ -114,10 +115,10 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     unrecognized: 'Ni une adresse de portefeuille ni une URL reconnaissable.',
     failed: 'Échec de la vérification. Réessayez.',
     addr: { danger: '🛑 Adresse dangereuse', caution: '⚠ Soyez prudent', clean: '🛡 Aucune alerte', limited: '⚠ Vérification limitée' },
-    url: { red: '🛑 Signalée comme dangereuse', yellow: '⚠ Données insuffisantes', green: '✓ Aucune alerte', limited: '⚠ Vérification limitée' },
+    url: { red: '🛑 Signalée comme dangereuse', yellow: '⚠ Données insuffisantes', green: '✓ Aucune alerte', limited: '⚠ Vérification limitée', warning: '⚠ Une source a émis un avertissement', newSite: '⚠ Site web récent' },
     cleanNote: {
       address: 'Un résultat vierge signifie qu’aucune source consultée n’a encore signalé cette adresse, pas qu’elle est sûre. Les listes sont incomplètes et peuvent être en retard. La décision d’envoyer relève de votre responsabilité.',
-      link: 'Un résultat vierge signifie qu’aucune source consultée n’a encore signalé ce site, pas que ce site est sûr. Les listes sont incomplètes et peuvent être en retard sur les nouveaux sites d’arnaque. La décision de connecter votre portefeuille relève de votre responsabilité.',
+      link: 'Un résultat vierge signifie qu’aucune source consultée n’a encore signalé ce site, pas que ce site est sûr. Les listes sont incomplètes et peuvent être en retard sur les nouveaux sites d’arnaque. Elles couvrent surtout le phishing, donc une arnaque à l’investissement en est souvent absente. La décision de connecter votre portefeuille relève de votre responsabilité.',
     },
     limitedNote: 'Certaines vérifications n’ont pas pu être faites pour cette adresse ; l’absence de signalement ici n’est donc pas un résultat vierge. Vérifiez l’adresse de manière indépendante avant d’envoyer.',
     identified: 'Identifiée : ',
@@ -145,14 +146,15 @@ export type SafetyCheckVerdict = { tone: 'bad' | 'warn' | 'ok'; title: string; n
 /**
  * An /api/wallet-check result. 'clean' means no flag at all (calculateScamScore). A clean scan
  * that could not run every check (partialCoverage, e.g. any Solana, Bitcoin or Sui address) is
- * a limited check, never green. An unknown level is a failed check, never a pass.
+ * a limited check, never green. Any public scam report makes it a caution. An unknown level is a failed check, never a pass.
  */
 export function addressVerdict(
-  r: { scamLevel?: unknown; partialCoverage?: unknown },
+  r: { scamLevel?: unknown; partialCoverage?: unknown; chainabuseReports?: unknown },
   t: SafetyCheckStrings,
 ): SafetyCheckVerdict {
   if (r.scamLevel === 'danger') return { tone: 'bad', title: t.addr.danger, note: null };
-  if (r.scamLevel === 'caution') return { tone: 'warn', title: t.addr.caution, note: null };
+  const reports = typeof r.chainabuseReports === 'number' ? r.chainabuseReports : null;
+  if (typeof r.scamLevel === 'string' && addressSafetyVerdict(r.scamLevel, reports) === 'caution') return { tone: 'warn', title: t.addr.caution, note: null };
   if (r.scamLevel !== 'clean') return { tone: 'warn', title: t.failed, note: null };
   if (r.partialCoverage === true) return { tone: 'warn', title: t.addr.limited, note: t.limitedNote };
   return { tone: 'ok', title: t.addr.clean, note: t.cleanNote.address };
@@ -160,7 +162,7 @@ export function addressVerdict(
 
 /** An /api/dapp-check answer; null when it carries no verdict (a failed check, never a pass). */
 export function urlVerdict(
-  data: { verdict?: unknown; limited?: unknown } | null | undefined,
+  data: { verdict?: unknown; limited?: unknown; reason?: unknown } | null | undefined,
   t: SafetyCheckStrings,
 ): SafetyCheckVerdict | null {
   const shown = siteVerdictText(data, {
@@ -168,6 +170,8 @@ export function urlVerdict(
     verdictCaution: t.url.yellow,
     verdictSafe: t.url.green,
     verdictLimited: t.url.limited,
+    verdictWarning: t.url.warning,
+    verdictNew: t.url.newSite,
     cleanNotSafe: t.cleanNote.link,
   });
   if (!shown) return null;

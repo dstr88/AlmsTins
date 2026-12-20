@@ -67,10 +67,15 @@ export interface WalletCheckerLocale {
     tryAgain: string;
     verdictDanger: string;
     verdictCaution: string;
+    /** Yellow because a source raised a warning, or because the site is under six months old. */
+    verdictWarning: string;
+    verdictNew: string;
     verdictSafe: string;
     verdictLimited: string;
     tipRed: string;
     tipYellow: string;
+    tipWarning: string;
+    tipNew: string;
     tipGreen: string;
     tipLimited: string;
     cleanNotSafe: string;
@@ -106,6 +111,9 @@ export interface WalletCheckerLocale {
     scamRiskScore: string;
     scamClean: string;
     scamCaution: string;
+    /** The headline when the only finding is public reports (Chainabuse), and the note under it. */
+    scamReported: string;
+    scamReportedNote: string;
     scamHigh: string;
     scamLimited: string;
     limitedCoverageTitle: string;
@@ -318,8 +326,10 @@ export const en: WalletCheckerLocale = {
       { icon: '🛡️', label: 'GoPlus Security',        body: 'Real-time lookup against GoPlus\'s live web3 phishing API — the same engine used by MetaMask, Trust Wallet, and other major wallets.' },
       { icon: '🔬', label: 'URLScan.io',             body: 'Searches prior security researcher scans of the domain to surface any malicious verdicts from the global security community.' },
       { icon: '🎣', label: 'OpenPhish feed',         body: 'Cross-references against OpenPhish\'s actively-maintained list of live phishing URLs updated in real time.' },
-      { icon: '🔍', label: 'Google Safe Browsing',   body: 'When configured, queries Google\'s threat database — one of the largest phishing and malware URL repositories in the world.' },
+      { icon: '🔍', label: 'Google Web Risk',   body: 'When configured, asks Google\'s business service whether the link is on its lists of suspected phishing, malware or unwanted software.' },
       { icon: '🦠', label: 'VirusTotal',             body: 'When configured, looks up VirusTotal\'s existing results for the link and shows how many of its 70+ security engines flagged it. We never submit a link for scanning.' },
+      { icon: '🗓️', label: 'Website age',            body: 'Shows when the website\'s name was registered. A site under six months old never gets a green result. Older names are sold and reused, so age clears nothing, and some countries\' endings don\'t publish a date.' },
+      { icon: '🏛️', label: 'Regulators\' warnings',   body: 'A link opens the public list where financial regulators share their warnings, with the site\'s name filled in. We don\'t read that list for you, so open it before you invest.' },
       { icon: '⚠️', label: 'Attribution, not verdict', body: 'We report what third-party databases say. We do not independently declare any site a scam. Always verify before connecting your wallet.' },
     ],
   },
@@ -348,8 +358,10 @@ export const en: WalletCheckerLocale = {
     items: [
       { q: 'What is the dApp / Website checker?', a: 'It\'s a free tool that takes any URL or domain and queries up to 7 independent security databases simultaneously — including MetaMask\'s own phishing blocklist, ScamSniffer, GoPlus, URLScan.io, and OpenPhish. It returns a red, yellow, or green result based on what those databases report. We do not make our own determination — we surface what the security community has already flagged.' },
       { q: 'What does a red result mean for a website?', a: 'It means one or more of the security databases we query has reported that domain. It does not mean we are calling it a scam — that determination comes from the third-party database. You should treat a red result as a serious warning, do your own additional research, and not connect your wallet until you are certain the site is legitimate.' },
-      { q: 'What does a yellow result mean?', a: 'Yellow means no source flagged the site, but we cannot clear it either: a source raised a caution, a source could not be reached (shown as a limited check), or the site has little or no security scan history. New sites, obscure domains, or recently registered addresses often show yellow. Proceed with caution and verify the site through official channels before connecting.' },
-      { q: 'Can I trust a site just because it shows green?', a: 'No. A green result means the site hasn\'t been reported to any of the databases we check — not that it\'s definitively safe. Brand-new phishing sites get a few hours before they\'re added to blocklists. Always double-check the exact URL in your browser bar, look for the official social media accounts, and never connect a wallet from a link sent in a DM or email.' },
+      { q: 'What does a yellow result mean?', a: 'Yellow means we can\'t clear the site, and the headline says why. A source raised a warning: for example, one or two of VirusTotal\'s security companies flagged it. That could be a mistake, but treat it as a warning. Or the site is less than six months old. Or a source could not be reached, shown as a limited check. Or the site has little or no scan history. Don\'t connect a wallet or send money until you\'ve checked the site another way.' },
+      { q: 'Can I trust a site just because it shows green?', a: 'No. A green result means the site hasn\'t been reported to any of the databases we check — not that it\'s definitively safe. Brand-new phishing sites get a few hours before they\'re added to blocklists. The lists also mostly cover phishing, the fake copies of real sites. Investment scams have their own names and their own websites, and they are often missing. Always double-check the exact URL in your browser bar, look for the official social media accounts, and never connect a wallet from a link sent in a DM or email.' },
+      { q: 'Why does the checker say how old a website is?', a: 'Many scam sites are only months old, so every answer shows when the site\'s name was registered, and a site under six months old never shows green. The date comes from the public registry for the site\'s ending. An older date clears nothing: names get sold and reused. Some countries\' endings don\'t publish a date, and a site on a shared host has none of its own. The answer then says the age isn\'t available, and nothing else changes.' },
+      { q: 'How do I see if a regulator has warned about a website?', a: 'Each website answer has a link to I-SCAN, the public list where financial regulators around the world share their warnings. It opens with the site\'s name filled in. We don\'t read that list ourselves, so a green result here doesn\'t mean the site isn\'t on it. A warning there can mean a scam, or only that a company has no license in that country, so read what the regulator says. A site that isn\'t listed is not cleared.' },
       { q: 'How do wallet drainer sites work?', a: 'A wallet drainer is a website that mimics a legitimate dApp — a fake NFT mint, a fake token claim, or a fake airdrop. When you connect your MetaMask and sign a transaction, you\'re actually signing a permission that lets the attacker transfer every token out of your wallet in one move. The entire balance can be gone in seconds. The site often disappears within hours.' },
       { q: 'What is a honeypot scam?', a: 'A honeypot is a token you can buy but never sell. The scammer promotes it, you buy in, the price appears to rise — but when you try to sell, the contract blocks you. The scammer then drains the liquidity and disappears with your ETH.' },
       { q: 'What does "too good to be true" actually look like in crypto?', a: 'Guaranteed daily returns of 1–10%, "just stake your tokens in our wallet," airdrop claims that require sending tokens first, or someone in DMs offering to double your crypto. If the return sounds impossible in traditional finance, it\'s a scam in crypto.' },
@@ -371,13 +383,17 @@ export const en: WalletCheckerLocale = {
     tryAgain: 'Try again',
     verdictDanger: 'DANGER — Do not connect your wallet',
     verdictCaution: 'CAUTION — Cannot confirm this site is safe',
+    verdictWarning: 'CAUTION: a source has raised a warning about this site',
+    verdictNew: 'CAUTION: this website is less than six months old',
     verdictSafe: 'NO FLAGS FOUND: no source we checked has flagged this site',
     verdictLimited: 'LIMITED CHECK: some sources could not be reached',
     tipRed: '🛑 One or more security databases have reported this site. We are not making that determination ourselves — always verify independently. Do NOT connect your wallet or sign any transactions until you are certain.',
-    tipYellow: '⚠️ Not enough to call this site safe: it has limited scan history, or a source below raised a caution. A malicious site can drain your wallet once you connect and sign. Only connect your wallet to sites you found yourself — never through a link in a DM or email.',
-    tipGreen: '✅ None of the sources below has flagged this site. Always check the exact URL in your browser bar before you sign anything: look-alike addresses copy real sites.',
-    tipLimited: '⚠️ Some sources below could not be reached, so we cannot clear this site. Nothing has flagged it so far, but that is not a clean result. Try again in a few minutes, and only connect your wallet to sites you found yourself.',
-    cleanNotSafe: 'A clean result means no source we checked has flagged this site yet, not that it is safe. Lists are incomplete and can lag behind new scam sites. You are responsible for the decision to connect your wallet.',
+    tipYellow: '⚠️ Not enough to call this site safe: it has limited scan history. A malicious site can drain your wallet once you connect and sign. Only connect your wallet to sites you found yourself — never through a link in a DM or email.',
+    tipWarning: '⚠️ At least one source above has raised a warning about this site. It could be a mistake, but treat it as a warning. Don’t connect a wallet or send money until you’ve checked the site another way.',
+    tipNew: '⚠️ No source above has flagged this site, but it is too new to clear. Scam lists and regulators often catch up months later, after people have lost money. Don’t connect a wallet or send money until you’ve checked who runs it another way.',
+    tipGreen: '✅ None of the sources above has flagged this site. Always check the exact URL in your browser bar before you sign anything: look-alike addresses copy real sites.',
+    tipLimited: '⚠️ Some sources above could not be reached, so we cannot clear this site. Nothing has flagged it so far, but that is not a clean result. Try again in a few minutes, and only connect your wallet to sites you found yourself.',
+    cleanNotSafe: 'A clean result means no source we checked has flagged this site yet, not that it is safe. Lists are incomplete and can lag behind new scam sites. They mostly cover phishing, so an investment scam is often missing from them. You are responsible for the decision to connect your wallet.',
     rateLimited: 'Too many checks in a short time. Wait a minute, then try again.',
   },
   checker: {
@@ -408,6 +424,8 @@ export const en: WalletCheckerLocale = {
     scamRiskScore: 'Scam Risk Score',
     scamClean: '✅ No known risks detected',
     scamCaution: '⚠️ Exercise caution',
+    scamReported: '⚠️ Exercise caution: reported to a public scam site',
+    scamReportedNote: 'Nothing else we checked flagged this address. Anyone can file a report, even a false one, so this is a warning and not proof.',
     scamHigh: '🚨 High risk — likely a scam',
     scamLimited: '⚠️ Limited check — not a clean bill',
     limitedCoverageTitle: 'Limited check for {chain}',
@@ -615,8 +633,10 @@ export const es: WalletCheckerLocale = {
       { icon: '🛡️', label: 'GoPlus Security',              body: 'Consulta en tiempo real contra la API de phishing web3 en vivo de GoPlus — el mismo motor usado por MetaMask, Trust Wallet y otras billeteras importantes.' },
       { icon: '🔬', label: 'URLScan.io',                    body: 'Busca escaneos previos de investigadores de seguridad del dominio para mostrar cualquier veredicto malicioso de la comunidad global de seguridad.' },
       { icon: '🎣', label: 'Feed de OpenPhish',             body: 'Cruza contra la lista activamente mantenida de OpenPhish de URLs de phishing en vivo actualizada en tiempo real.' },
-      { icon: '🔍', label: 'Google Safe Browsing',          body: 'Cuando está configurado, consulta la base de datos de amenazas de Google — uno de los repositorios de URLs de phishing y malware más grandes del mundo.' },
+      { icon: '🔍', label: 'Google Web Risk',          body: 'Cuando está configurado, pregunta al servicio de Google para empresas si el enlace está en sus listas de posible phishing, malware o software no deseado.' },
       { icon: '🦠', label: 'VirusTotal',                    body: 'Cuando está configurado, consulta los resultados que VirusTotal ya tiene del enlace y muestra cuántos de sus más de 70 motores de seguridad lo señalaron. Nunca enviamos un enlace para que lo analicen.' },
+      { icon: '🗓️', label: 'Antigüedad del sitio web',     body: 'Muestra cuándo se registró el nombre del sitio. Un sitio con menos de seis meses nunca recibe un resultado verde. Los nombres antiguos se venden y se reutilizan, así que la antigüedad no descarta nada, y las terminaciones de algunos países no publican la fecha.' },
+      { icon: '🏛️', label: 'Advertencias de reguladores',  body: 'Un enlace abre la lista pública donde los reguladores financieros comparten sus advertencias, con el nombre del sitio ya escrito. No leemos esa lista por ti, así que ábrela antes de invertir.' },
       { icon: '⚠️', label: 'Atribución, no veredicto',     body: 'Reportamos lo que dicen las bases de datos de terceros. No declaramos de forma independiente que un sitio sea una estafa. Verifica siempre antes de conectar tu billetera.' },
     ],
   },
@@ -645,8 +665,10 @@ export const es: WalletCheckerLocale = {
     items: [
       { q: '¿Qué es el verificador de dApp / sitio web?', a: 'Es una herramienta gratuita que toma cualquier URL o dominio y consulta hasta 7 bases de datos de seguridad independientes simultáneamente — incluyendo la propia lista de bloqueo de phishing de MetaMask, ScamSniffer, GoPlus, URLScan.io y OpenPhish. Devuelve un resultado rojo, amarillo o verde según lo que reportan esas bases de datos. No hacemos nuestra propia determinación — mostramos lo que la comunidad de seguridad ya ha señalado.' },
       { q: '¿Qué significa un resultado rojo para un sitio web?', a: 'Significa que una o más de las bases de datos de seguridad que consultamos ha reportado ese dominio. No significa que nosotros lo estemos llamando una estafa — esa determinación proviene de la base de datos de terceros. Debes tratar un resultado rojo como una advertencia seria, hacer tu propia investigación adicional y no conectar tu billetera hasta estar seguro de que el sitio es legítimo.' },
-      { q: '¿Qué significa un resultado amarillo?', a: 'Amarillo significa que ninguna fuente señaló el sitio, pero tampoco podemos darlo por bueno: una fuente señaló una precaución, una fuente no respondió (se muestra como comprobación limitada) o el sitio tiene poco o ningún historial de escaneos de seguridad. Los sitios nuevos, dominios oscuros o direcciones registradas recientemente a menudo muestran amarillo. Procede con precaución y verifica el sitio a través de canales oficiales antes de conectarte.' },
-      { q: '¿Puedo confiar en un sitio solo porque muestra verde?', a: 'No. Un resultado verde significa que el sitio no ha sido reportado a ninguna de las bases de datos que verificamos — no que sea definitivamente seguro. Los sitios de phishing nuevos tienen unas pocas horas antes de ser añadidos a las listas de bloqueo. Siempre verifica la URL exacta en la barra de tu navegador, busca las cuentas oficiales de redes sociales y nunca conectes una billetera desde un enlace enviado en un mensaje directo o correo electrónico.' },
+      { q: '¿Qué significa un resultado amarillo?', a: 'Amarillo significa que no podemos dar por bueno el sitio, y el título dice por qué. Una fuente emitió una advertencia: por ejemplo, una o dos de las empresas de seguridad de VirusTotal lo señalaron. Puede ser un error, pero tómalo como una advertencia. O el sitio tiene menos de seis meses. O una fuente no respondió, lo que se muestra como comprobación limitada. O el sitio tiene poco o ningún historial de análisis. No conectes una billetera ni envíes dinero hasta comprobar el sitio por otra vía.' },
+      { q: '¿Puedo confiar en un sitio solo porque muestra verde?', a: 'No. Un resultado verde significa que el sitio no ha sido reportado a ninguna de las bases de datos que verificamos — no que sea definitivamente seguro. Los sitios de phishing nuevos tienen unas pocas horas antes de ser añadidos a las listas de bloqueo. Además, las listas cubren sobre todo el phishing, las copias falsas de sitios reales. Las estafas de inversión tienen sus propios nombres y sitios web, y a menudo no aparecen. Siempre verifica la URL exacta en la barra de tu navegador, busca las cuentas oficiales de redes sociales y nunca conectes una billetera desde un enlace enviado en un mensaje directo o correo electrónico.' },
+      { q: '¿Por qué el verificador dice la antigüedad de un sitio web?', a: 'Muchos sitios de estafa tienen solo unos meses. Por eso cada respuesta muestra cuándo se registró el nombre del sitio, y un sitio con menos de seis meses nunca sale en verde. La fecha viene del registro público de la terminación del sitio. Una fecha más antigua no descarta nada: los nombres se venden y se reutilizan. Las terminaciones de algunos países no publican la fecha, y un sitio en un alojamiento compartido no tiene una propia. En ese caso la respuesta dice que la antigüedad no está disponible, y nada más cambia.' },
+      { q: '¿Cómo veo si un regulador ha advertido sobre un sitio web?', a: 'Cada respuesta sobre un sitio web tiene un enlace a I-SCAN, la lista pública donde reguladores financieros de todo el mundo comparten sus advertencias. Se abre con el nombre del sitio ya escrito. Nosotros no leemos esa lista, así que un resultado verde aquí no significa que el sitio no esté en ella. Una advertencia allí puede significar una estafa, o solo que una empresa no tiene licencia en ese país, así que lee lo que dice el regulador. Que un sitio no aparezca no lo descarta.' },
       { q: '¿Cómo funcionan los sitios de wallet drainer?', a: 'Un wallet drainer es un sitio web que imita una dApp legítima — un mint falso de NFT, una reclamación falsa de token o un airdrop falso. Cuando conectas tu MetaMask y firmas una transacción, en realidad estás firmando un permiso que le permite al atacante transferir todos los tokens de tu billetera en un solo movimiento. Todo el saldo puede desaparecer en segundos. El sitio a menudo desaparece en pocas horas.' },
       { q: '¿Qué es una estafa honeypot?', a: 'Un honeypot es un token que puedes comprar pero nunca vender. El estafador lo promociona, compras, el precio parece subir — pero cuando intentas vender, el contrato te bloquea. El estafador luego drena la liquidez y desaparece con tu ETH.' },
       { q: '¿Cómo se ve "demasiado bueno para ser verdad" en cripto?', a: 'Rendimientos diarios garantizados del 1–10%, "solo pon tus tokens en nuestra billetera", reclamaciones de airdrop que requieren enviar tokens primero, o alguien en mensajes directos ofreciendo duplicar tu cripto. Si el retorno suena imposible en las finanzas tradicionales, es una estafa en cripto.' },
@@ -668,13 +690,17 @@ export const es: WalletCheckerLocale = {
     tryAgain: 'Inténtalo de nuevo',
     verdictDanger: 'PELIGRO — No conectes tu billetera',
     verdictCaution: 'PRECAUCIÓN — No se puede confirmar que este sitio sea seguro',
+    verdictWarning: 'PRECAUCIÓN: una fuente ha emitido una advertencia sobre este sitio',
+    verdictNew: 'PRECAUCIÓN: este sitio web tiene menos de seis meses',
     verdictSafe: 'SIN ALERTAS: ninguna fuente consultada ha señalado este sitio',
     verdictLimited: 'COMPROBACIÓN LIMITADA: algunas fuentes no respondieron',
     tipRed: '🛑 Una o más bases de datos de seguridad han reportado este sitio. No somos nosotros quienes hacemos esa determinación — verifica siempre de forma independiente. NO conectes tu billetera ni firmes transacciones hasta estar seguro.',
-    tipYellow: '⚠️ No alcanza para decir que este sitio es seguro: tiene historial de análisis limitado o una fuente de abajo señaló una precaución. Un sitio malicioso puede vaciar tu billetera en cuanto la conectas y firmas. Conecta tu billetera solo a sitios que encontraste tú mismo — nunca a través de un enlace en un mensaje directo o correo electrónico.',
-    tipGreen: '✅ Ninguna de las fuentes de abajo ha señalado este sitio. Revisa siempre la URL exacta en la barra de tu navegador antes de firmar nada: las direcciones parecidas copian sitios reales.',
-    tipLimited: '⚠️ Algunas fuentes de abajo no respondieron, así que no podemos dar por bueno este sitio. Nada lo ha señalado hasta ahora, pero eso no es un resultado limpio. Vuelve a intentarlo en unos minutos y conecta tu billetera solo a sitios que encontraste tú mismo.',
-    cleanNotSafe: 'Un resultado limpio significa que ninguna fuente consultada ha señalado este sitio todavía, no que sea seguro. Las listas son incompletas y pueden ir con retraso frente a los sitios de estafa nuevos. La decisión de conectar tu billetera es tu responsabilidad.',
+    tipYellow: '⚠️ No alcanza para decir que este sitio es seguro: tiene historial de análisis limitado. Un sitio malicioso puede vaciar tu billetera en cuanto la conectas y firmas. Conecta tu billetera solo a sitios que encontraste tú mismo — nunca a través de un enlace en un mensaje directo o correo electrónico.',
+    tipWarning: '⚠️ Al menos una fuente de arriba ha emitido una advertencia sobre este sitio. Puede ser un error, pero tómalo como una advertencia. No conectes una billetera ni envíes dinero hasta comprobar el sitio por otra vía.',
+    tipNew: '⚠️ Ninguna fuente de arriba ha señalado este sitio, pero es demasiado nuevo para darlo por bueno. Las listas de estafas y los reguladores a menudo llegan meses después, cuando ya hay gente que ha perdido dinero. No conectes una billetera ni envíes dinero hasta comprobar por otra vía quién lo gestiona.',
+    tipGreen: '✅ Ninguna de las fuentes de arriba ha señalado este sitio. Revisa siempre la URL exacta en la barra de tu navegador antes de firmar nada: las direcciones parecidas copian sitios reales.',
+    tipLimited: '⚠️ Algunas fuentes de arriba no respondieron, así que no podemos dar por bueno este sitio. Nada lo ha señalado hasta ahora, pero eso no es un resultado limpio. Vuelve a intentarlo en unos minutos y conecta tu billetera solo a sitios que encontraste tú mismo.',
+    cleanNotSafe: 'Un resultado limpio significa que ninguna fuente consultada ha señalado este sitio todavía, no que sea seguro. Las listas son incompletas y pueden ir con retraso frente a los sitios de estafa nuevos. Cubren sobre todo el phishing, así que una estafa de inversión a menudo no aparece en ellas. La decisión de conectar tu billetera es tu responsabilidad.',
     rateLimited: 'Demasiadas comprobaciones en poco tiempo. Espera un minuto y vuelve a intentarlo.',
   },
   checker: {
@@ -705,6 +731,8 @@ export const es: WalletCheckerLocale = {
     scamRiskScore: 'Puntuación de riesgo de estafa',
     scamClean: '✅ No se detectaron riesgos conocidos',
     scamCaution: '⚠️ Procede con precaución',
+    scamReported: '⚠️ Procede con precaución: reportada en un sitio público de estafas',
+    scamReportedNote: 'Nada más de lo que consultamos señaló esta dirección. Cualquiera puede enviar un reporte, incluso falso, así que es una advertencia y no una prueba.',
     scamHigh: '🚨 Alto riesgo — probablemente una estafa',
     scamLimited: '⚠️ Comprobación limitada — no es garantía',
     limitedCoverageTitle: 'Comprobación limitada para {chain}',
@@ -912,8 +940,10 @@ export const fr: WalletCheckerLocale = {
       { icon: '🛡️', label: 'GoPlus Security', body: 'Consultation en temps réel via l’API de phishing web3 en direct de GoPlus — le même moteur utilisé par MetaMask, Trust Wallet et d’autres grands portefeuilles.' },
       { icon: '🔬', label: 'URLScan.io', body: 'Recherche les analyses antérieures de chercheurs en sécurité sur le domaine pour faire remonter tout verdict malveillant de la communauté mondiale de la sécurité.' },
       { icon: '🎣', label: 'Flux OpenPhish', body: 'Comparé à la liste activement maintenue d’URL de phishing en direct d’OpenPhish, mise à jour en temps réel.' },
-      { icon: '🔍', label: 'Google Safe Browsing', body: 'Lorsqu’il est configuré, interroge la base de menaces de Google — l’un des plus grands référentiels d’URL de phishing et de malwares au monde.' },
+      { icon: '🔍', label: 'Google Web Risk', body: 'Lorsqu’il est configuré, demande au service de Google pour les entreprises si le lien figure sur ses listes de phishing, de malwares ou de logiciels indésirables présumés.' },
       { icon: '🦠', label: 'VirusTotal', body: 'Lorsqu’il est configuré, consulte les résultats que VirusTotal possède déjà pour le lien et indique combien de ses plus de 70 moteurs de sécurité l’ont signalé. Nous ne soumettons jamais un lien à analyser.' },
+      { icon: '🗓️', label: 'Âge du site web', body: 'Indique quand le nom du site a été enregistré. Un site de moins de six mois n’obtient jamais de résultat vert. Les noms anciens se revendent et se réutilisent, donc l’âge n’écarte rien, et les extensions de certains pays ne publient pas la date.' },
+      { icon: '🏛️', label: 'Alertes des régulateurs', body: 'Un lien ouvre la liste publique où les régulateurs financiers partagent leurs alertes, avec le nom du site déjà saisi. Nous ne lisons pas cette liste à votre place : ouvrez-la avant d’investir.' },
       { icon: '⚠️', label: 'Attribution, pas verdict', body: 'Nous rapportons ce que disent les bases de données tierces. Nous ne déclarons jamais nous-mêmes qu’un site est une arnaque. Vérifiez toujours avant de connecter votre portefeuille.' },
     ],
   },
@@ -942,8 +972,10 @@ export const fr: WalletCheckerLocale = {
     items: [
       { q: 'Qu’est-ce que le vérificateur de dApp / site web ?', a: 'C’est un outil gratuit qui prend n’importe quelle URL ou domaine et interroge jusqu’à 7 bases de données de sécurité indépendantes simultanément — dont la liste de blocage anti-phishing de MetaMask, ScamSniffer, GoPlus, URLScan.io et OpenPhish. Il renvoie un résultat rouge, jaune ou vert selon ce que rapportent ces bases. Nous ne portons pas notre propre jugement — nous faisons remonter ce que la communauté de la sécurité a déjà signalé.' },
       { q: 'Que signifie un résultat rouge pour un site web ?', a: 'Cela signifie qu’une ou plusieurs des bases de données que nous interrogeons ont signalé ce domaine. Cela ne veut pas dire que nous le qualifions d’arnaque — ce jugement vient de la base de données tierce. Traitez un résultat rouge comme un avertissement sérieux, faites vos propres recherches supplémentaires et ne connectez pas votre portefeuille tant que vous n’êtes pas certain que le site est légitime.' },
-      { q: 'Que signifie un résultat jaune ?', a: 'Le jaune signifie qu’aucune source n’a signalé le site, mais que nous ne pouvons pas le valider non plus : une source a émis une mise en garde, une source n’a pas répondu (affiché comme vérification limitée), ou le site a peu ou pas d’historique d’analyse de sécurité. Les sites récents, les domaines obscurs ou les adresses récemment enregistrées affichent souvent du jaune. Procédez avec prudence et vérifiez le site par des canaux officiels avant de vous connecter.' },
-      { q: 'Puis-je faire confiance à un site juste parce qu’il est vert ?', a: 'Non. Un résultat vert signifie que le site n’a été signalé à aucune des bases que nous vérifions — pas qu’il est définitivement sûr. Les sites de phishing tout neufs disposent de quelques heures avant d’être ajoutés aux listes de blocage. Vérifiez toujours l’URL exacte dans la barre de votre navigateur, cherchez les comptes officiels sur les réseaux sociaux, et ne connectez jamais un portefeuille à partir d’un lien envoyé en DM ou par e-mail.' },
+      { q: 'Que signifie un résultat jaune ?', a: 'Le jaune signifie que nous ne pouvons pas valider le site, et le titre dit pourquoi. Une source a émis un avertissement : par exemple, une ou deux des sociétés de sécurité de VirusTotal l’ont signalé. C’est peut-être une erreur, mais prenez-le comme un avertissement. Ou le site a moins de six mois. Ou une source n’a pas répondu, ce qui s’affiche comme vérification limitée. Ou le site a peu ou pas d’historique d’analyse. Ne connectez pas de portefeuille et n’envoyez pas d’argent avant d’avoir vérifié le site autrement.' },
+      { q: 'Puis-je faire confiance à un site juste parce qu’il est vert ?', a: 'Non. Un résultat vert signifie que le site n’a été signalé à aucune des bases que nous vérifions — pas qu’il est définitivement sûr. Les sites de phishing tout neufs disposent de quelques heures avant d’être ajoutés aux listes de blocage. De plus, les listes couvrent surtout le phishing, c’est-à-dire les fausses copies de vrais sites. Les arnaques à l’investissement ont leurs propres noms et leurs propres sites, et elles en sont souvent absentes. Vérifiez toujours l’URL exacte dans la barre de votre navigateur, cherchez les comptes officiels sur les réseaux sociaux, et ne connectez jamais un portefeuille à partir d’un lien envoyé en DM ou par e-mail.' },
+      { q: 'Pourquoi le vérificateur indique-t-il l’âge d’un site web ?', a: 'Beaucoup de sites d’arnaque n’ont que quelques mois. Chaque réponse indique donc quand le nom du site a été enregistré, et un site de moins de six mois n’est jamais vert. La date vient du registre public de l’extension du site. Une date plus ancienne n’écarte rien : les noms se revendent et se réutilisent. Les extensions de certains pays ne publient pas la date, et un site sur un hébergement partagé n’en a pas qui lui soit propre. La réponse dit alors que l’âge n’est pas disponible, et rien d’autre ne change.' },
+      { q: 'Comment savoir si un régulateur a émis une alerte sur un site web ?', a: 'Chaque réponse sur un site web comporte un lien vers I-SCAN, la liste publique où des régulateurs financiers du monde entier partagent leurs alertes. Elle s’ouvre avec le nom du site déjà saisi. Nous ne lisons pas cette liste nous-mêmes : un résultat vert ici ne veut donc pas dire que le site n’y figure pas. Une alerte peut signaler une arnaque, ou seulement une société sans licence dans ce pays ; lisez donc ce que dit le régulateur. Un site absent de la liste n’est pas pour autant validé.' },
       { q: 'Comment fonctionnent les sites drainers de portefeuille ?', a: 'Un drainer de portefeuille est un site web qui imite une dApp légitime — un faux mint de NFT, une fausse réclamation de token ou un faux airdrop. Quand vous connectez votre MetaMask et signez une transaction, vous signez en réalité une permission qui permet à l’attaquant de transférer tous les tokens hors de votre portefeuille en une seule fois. La totalité du solde peut disparaître en quelques secondes. Le site disparaît souvent en quelques heures.' },
       { q: 'Qu’est-ce qu’une arnaque honeypot ?', a: 'Un honeypot est un token que vous pouvez acheter mais jamais vendre. L’arnaqueur en fait la promotion, vous achetez, le prix semble monter — mais quand vous essayez de vendre, le contrat vous bloque. L’arnaqueur vide alors la liquidité et disparaît avec votre ETH.' },
       { q: 'À quoi ressemble vraiment le « trop beau pour être vrai » en crypto ?', a: 'Des rendements quotidiens garantis de 1 à 10 %, « stakez simplement vos tokens dans notre portefeuille », des réclamations d’airdrop qui exigent d’envoyer des tokens d’abord, ou quelqu’un en DM proposant de doubler votre crypto. Si le rendement semble impossible dans la finance traditionnelle, c’est une arnaque en crypto.' },
@@ -965,13 +997,17 @@ export const fr: WalletCheckerLocale = {
     tryAgain: 'Réessayer',
     verdictDanger: 'DANGER — Ne connectez pas votre portefeuille',
     verdictCaution: 'PRUDENCE — Impossible de confirmer que ce site est sûr',
+    verdictWarning: 'PRUDENCE : une source a émis un avertissement sur ce site',
+    verdictNew: 'PRUDENCE : ce site web a moins de six mois',
     verdictSafe: 'AUCUNE ALERTE : aucune source consultée n’a signalé ce site',
     verdictLimited: 'VÉRIFICATION LIMITÉE : certaines sources n’ont pas répondu',
     tipRed: '🛑 Une ou plusieurs bases de données de sécurité ont signalé ce site. Ce n’est pas nous qui portons ce jugement — vérifiez toujours de façon indépendante. NE connectez PAS votre portefeuille et ne signez aucune transaction tant que vous n’êtes pas certain.',
-    tipYellow: '⚠️ Pas assez pour dire que ce site est sûr : son historique d’analyse est limité, ou une source ci-dessous a émis une mise en garde. Un site malveillant peut vider votre portefeuille dès que vous le connectez et signez. Ne connectez votre portefeuille qu’à des sites que vous avez trouvés vous-même — jamais via un lien en DM ou par e-mail.',
-    tipGreen: '✅ Aucune des sources ci-dessous n’a signalé ce site. Vérifiez toujours l’URL exacte dans la barre de votre navigateur avant de signer quoi que ce soit : les adresses ressemblantes copient de vrais sites.',
-    tipLimited: '⚠️ Certaines sources ci-dessous n’ont pas répondu, nous ne pouvons donc pas valider ce site. Rien ne l’a signalé jusqu’ici, mais ce n’est pas un résultat vierge. Réessayez dans quelques minutes et ne connectez votre portefeuille qu’à des sites que vous avez trouvés vous-même.',
-    cleanNotSafe: 'Un résultat vierge signifie qu’aucune source consultée n’a encore signalé ce site, pas que ce site est sûr. Les listes sont incomplètes et peuvent être en retard sur les nouveaux sites d’arnaque. La décision de connecter votre portefeuille relève de votre responsabilité.',
+    tipYellow: '⚠️ Pas assez pour dire que ce site est sûr : son historique d’analyse est limité. Un site malveillant peut vider votre portefeuille dès que vous le connectez et signez. Ne connectez votre portefeuille qu’à des sites que vous avez trouvés vous-même — jamais via un lien en DM ou par e-mail.',
+    tipWarning: '⚠️ Au moins une source ci-dessus a émis un avertissement sur ce site. C’est peut-être une erreur, mais prenez-le comme un avertissement. Ne connectez pas de portefeuille et n’envoyez pas d’argent avant d’avoir vérifié le site autrement.',
+    tipNew: '⚠️ Aucune source ci-dessus n’a signalé ce site, mais il est trop récent pour être validé. Les listes d’arnaques et les régulateurs arrivent souvent des mois plus tard, quand des gens ont déjà perdu de l’argent. Ne connectez pas de portefeuille et n’envoyez pas d’argent avant d’avoir vérifié autrement qui le gère.',
+    tipGreen: '✅ Aucune des sources ci-dessus n’a signalé ce site. Vérifiez toujours l’URL exacte dans la barre de votre navigateur avant de signer quoi que ce soit : les adresses ressemblantes copient de vrais sites.',
+    tipLimited: '⚠️ Certaines sources ci-dessus n’ont pas répondu, nous ne pouvons donc pas valider ce site. Rien ne l’a signalé jusqu’ici, mais ce n’est pas un résultat vierge. Réessayez dans quelques minutes et ne connectez votre portefeuille qu’à des sites que vous avez trouvés vous-même.',
+    cleanNotSafe: 'Un résultat vierge signifie qu’aucune source consultée n’a encore signalé ce site, pas que ce site est sûr. Les listes sont incomplètes et peuvent être en retard sur les nouveaux sites d’arnaque. Elles couvrent surtout le phishing, donc une arnaque à l’investissement en est souvent absente. La décision de connecter votre portefeuille relève de votre responsabilité.',
     rateLimited: 'Trop de vérifications en peu de temps. Attendez une minute, puis réessayez.',
   },
   checker: {
@@ -1002,6 +1038,8 @@ export const fr: WalletCheckerLocale = {
     scamRiskScore: 'Score de risque d’arnaque',
     scamClean: '✅ Aucun risque connu détecté',
     scamCaution: '⚠️ Faites preuve de prudence',
+    scamReported: '⚠️ Faites preuve de prudence : adresse signalée sur un site public d’arnaques',
+    scamReportedNote: 'Rien d’autre parmi ce que nous avons consulté n’a signalé cette adresse. N’importe qui peut faire un signalement, même faux : c’est un avertissement, pas une preuve.',
     scamHigh: '🚨 Risque élevé — probablement une arnaque',
     scamLimited: '⚠️ Vérification limitée — pas une garantie',
     limitedCoverageTitle: 'Vérification limitée pour {chain}',

@@ -5,8 +5,9 @@ import { describe, it, expect, vi, beforeAll } from 'vitest';
  *
  * Before: one engine rating a site malicious OR merely suspicious turned the whole site
  * check red. On 2026-10-08 the live checker showed DANGER for uniswap.org (1/93) and
- * google.com (2/93). One or two flags out of ~90 engines are usually false alarms, so they
- * are now a caution (yellow) with the count shown.
+ * google.com (2/93). One or two flags can be a mistake, so they
+ * are a caution (yellow) with the count shown. Since Dec 20, 2026 the words never call them a false
+ * alarm: of 15 sites regulators had just warned about, four came back with one or two flags.
  *
  * The db, the check log and every outside fetch are stubbed: no database, no network.
  */
@@ -52,8 +53,8 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
 });
 vi.stubGlobal('fetch', fetchMock);
 
-type Source = { name: string; verdict: string; detail: string };
-type DappResult = { verdict: 'red' | 'yellow' | 'green'; sources: Source[]; vtPending: boolean };
+type Source = { name: string; verdict: string; detail: string; engines?: { flagged: number; total: number } };
+type DappResult = { verdict: 'red' | 'yellow' | 'green'; reason: string; sources: Source[]; vtPending: boolean };
 
 let GET: (ctx: { url: URL; request: Request }) => Promise<Response>;
 // The route is rate limited per client IP; each request here comes from its own address.
@@ -69,7 +70,7 @@ const vtSource = (r: DappResult) => r.sources.find((s) => s.name === 'VirusTotal
 
 beforeAll(async () => {
 	vi.stubEnv('VIRUSTOTAL_API_KEY', 'test-vt-key');
-	vi.stubEnv('GOOGLE_SAFE_BROWSING_KEY', '');
+	vi.stubEnv('GOOGLE_WEB_RISK_KEY', '');
 	({ GET } = (await import('../../src/pages/api/dapp-check')) as unknown as { GET: typeof GET });
 	// The lists load in the background at import; wait until they have arrived.
 	await vi.waitFor(async () => {
@@ -89,7 +90,9 @@ describe('/api/dapp-check with VirusTotal as the only source that flags', () => 
 		const r = await checkSite('one-flag.io');
 		expect(r.verdict).toBe('yellow');
 		expect(vtSource(r).verdict).toBe('caution');
-		expect(vtSource(r).detail).toBe('1 of 93 security engines flagged this URL. One or two flags are often a false alarm.');
+		expect(vtSource(r).detail).toBe('1 of 93 security companies flagged this site. It could be a mistake, but treat it as a warning. Don’t connect a wallet or send money until you’ve checked it another way.');
+		expect(vtSource(r).engines).toEqual({ flagged: 1, total: 93 });
+		expect(r.reason).toBe('warning');
 	});
 
 	it('1 malicious + 1 suspicious → caution (yellow)', async () => {

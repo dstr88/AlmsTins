@@ -121,6 +121,7 @@ export function safetySentence(safety: ScanSafety, noun: ScanNoun, t: VerifyScan
     case 'caution': return t.safetyCaution[noun];
     case 'danger': return t.safetyDanger[noun];
     case 'unclear': return t.safetyUnclear[noun];
+    case 'new': return t.safetyNew;
     case 'error': return t.safetyError;
   }
 }

@@ -31,7 +31,7 @@ export interface ScanLookup {
   label: string | null;
 }
 
-export type ScanSafety = 'idle' | 'checking' | 'clean' | 'caution' | 'danger' | 'unclear' | 'error';
+export type ScanSafety = 'idle' | 'checking' | 'clean' | 'caution' | 'danger' | 'unclear' | 'new' | 'error';
 
 /** The noun the result words use for the checked value (src/i18n/verifyScan.ts ScanNoun). */
 export type ScanValueNoun = 'address' | 'link' | 'code';

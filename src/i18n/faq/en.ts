@@ -1284,4 +1284,23 @@ export const items: FaqItem[] = [
           <strong>Copy it exactly.</strong> A Tron address starts with T and its capital letters are part of it. One that was mistyped or changed to small letters is refused. An agent's own Tron wallet can't be added, because Agentics doesn't watch Tron wallets yet.
         </p>`,
   },
+  {
+    id: "faq-website-check-colors",
+    q: "What do red, yellow and green mean when I check a website?",
+    a: `<p>
+          <strong>Red</strong> means at least one source we ask has flagged the site. <strong>Green</strong> means none of them has, yet. It doesn't mean the site is safe: the lists mostly cover phishing, the fake copies of real sites, and an investment scam with its own name and website is often missing from them.
+        </p>
+
+        <p>
+          <strong>Yellow</strong> means we can't clear the site, and the headline says why. A source raised a warning, the site is less than six months old, a source could not be reached, or nobody has scanned it before. If only one or two security companies flagged it, that could be a mistake, but treat it as a warning. Don't connect a wallet or send money until you've checked the site another way.
+        </p>
+
+        <p>
+          <strong>The age.</strong> Every answer shows when the site's name was registered, if its registry publishes the date. An older name clears nothing, because names get sold and reused.
+        </p>
+
+        <p>
+          <strong>Regulators.</strong> Each answer has a link to I-SCAN, the public list where financial regulators share their warnings, with the site's name filled in. We don't read that list ourselves, so open it before you invest. A warning there can mean a scam, or only that a company has no license in that country.
+        </p>`,
+  },
 ];

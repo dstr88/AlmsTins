@@ -114,6 +114,8 @@ export interface VerifyDashboardLocale {
   safetyClean: string;
   safetyCaution: string;
   safetyUnclear: string;
+  /** A payment link whose website is under six months old. */
+  safetyNew: string;
   safetyDanger: string;
   safetyError: string;
   // GoPlus API License Agreement s.3 credit, shown under the safety check when GoPlus answered.
@@ -446,6 +448,7 @@ export const en: VerifyDashboardLocale = {
   safetyCaution: '⚠ Some caution signals — review before you pay.',
   safetyUnclear: 'Not enough data to clear it — treat with caution.',
   safetyDanger: '⛔ Scam signals detected — do not pay this.',
+  safetyNew: 'Nothing flagged this link, but its website is less than six months old.',
   safetyError: 'Could not complete the safety check.',
   poweredByGoPlus: 'Powered by GoPlus Security',
   proofProven: '✓ Listed. Your website lists this address. Pass the satoshi test as well, and it shows as Verified.',
@@ -756,6 +759,7 @@ export const es: VerifyDashboardLocale = {
   safetyCaution: '⚠ Algunas señales de precaución — revísalo antes de pagar.',
   safetyUnclear: 'No hay datos suficientes para descartarlo — trátalo con precaución.',
   safetyDanger: '⛔ Señales de estafa detectadas — no pagues esto.',
+  safetyNew: 'Nada ha señalado este enlace, pero su sitio web tiene menos de seis meses.',
   safetyError: 'No se pudo completar el control de seguridad.',
   poweredByGoPlus: 'Powered by GoPlus Security',
   proofProven: '✓ Publicada. Tu sitio web publica esta dirección. Pasa también la prueba del satoshi y aparecerá como Verificada.',
@@ -1066,6 +1070,7 @@ export const fr: VerifyDashboardLocale = {
   safetyCaution: '⚠ Quelques signaux de prudence — vérifiez avant de payer.',
   safetyUnclear: 'Données insuffisantes pour l’écarter — à traiter avec prudence.',
   safetyDanger: '⛔ Signaux d’arnaque détectés — ne payez pas.',
+  safetyNew: 'Rien n’a signalé ce lien, mais son site web a moins de six mois.',
   safetyError: 'Impossible de terminer le contrôle de sécurité.',
   poweredByGoPlus: 'Powered by GoPlus Security',
   proofProven: '✓ Publiée. Votre site web publie cette adresse. Réussissez aussi le test du satoshi et elle s’affichera comme Vérifiée.',

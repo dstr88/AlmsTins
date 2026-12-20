@@ -170,8 +170,7 @@ describe('the words keep to the product\'s rules', () => {
 
 	it.each(COPIES.flatMap((c) => strings(c).map((s) => [`${c.lang}: ${s.slice(0, 50)}`, s] as const)))('%s', (_label, s) => {
 		expect(s).not.toContain('—');
-		// "Google Safe Browsing" is a source's name, not a verdict.
-		expect(s.replace(/Google Safe Browsing/g, '')).not.toMatch(/\bsafe\b/i);
+		expect(s).not.toMatch(/\bsafe\b/i);
 	});
 
 	it('the Spanish and French copies never say that Almstins stops or blocks anything, or calls a result safe', () => {

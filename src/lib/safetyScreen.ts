@@ -17,7 +17,8 @@
  */
 import { addressSafetyVerdict } from './verifyPublicCard';
 
-export type SafetyScreen = 'clean' | 'caution' | 'danger' | 'unclear' | 'error';
+/** 'new': a link whose website is under six months old, with nothing else found. */
+export type SafetyScreen = 'clean' | 'caution' | 'danger' | 'unclear' | 'new' | 'error';
 
 const SCAM_LEVELS = new Set(['clean', 'caution', 'danger']);
 
@@ -41,8 +42,12 @@ export function addressScreen(reply: unknown): SafetyScreen {
   return addressResultScreen(d.result);
 }
 
-/** GET /api/dapp-check's answer for a link: red, yellow or green. Only an explicit green is clean. */
+/**
+ * GET /api/dapp-check's answer for a link: red, yellow or green. Only an explicit green is clean.
+ * Yellow because a source raised a warning is a caution, the same as for an address.
+ */
 export function siteScreen(reply: unknown): SafetyScreen {
-  const v = (reply as { verdict?: unknown } | null)?.verdict;
-  return v === 'red' ? 'danger' : v === 'yellow' ? 'unclear' : v === 'green' ? 'clean' : 'error';
+  const { verdict, reason } = (reply ?? {}) as { verdict?: unknown; reason?: unknown };
+  if (verdict === 'yellow') return reason === 'warning' ? 'caution' : reason === 'new' ? 'new' : 'unclear';
+  return verdict === 'red' ? 'danger' : verdict === 'green' ? 'clean' : 'error';
 }

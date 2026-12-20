@@ -4,6 +4,8 @@ import { recordCheck } from '@/lib/checkLog';
 import { clientIpKey, createFixedWindowLimiter } from '@/lib/rateLimit';
 import { siteVerdict, type SourceResult } from '@/lib/siteVerdict';
 import { json } from '@/lib/http';
+import { sourceDetail } from '@/i18n/components/siteFacts';
+import { lookupSiteAge, searchName } from '@/lib/siteAge/server/registration';
 
 /**
  * /api/dapp-check?url={url}
@@ -18,7 +20,7 @@ import { json } from '@/lib/http';
  *   5. OpenPhish public feed         — ~300 active phishing URLs (GitHub)
  *
  * Optional (activated by env vars):
- *   6. Google Safe Browsing          — GOOGLE_SAFE_BROWSING_KEY
+ *   6. Google Web Risk               — GOOGLE_WEB_RISK_KEY
  *   7. VirusTotal                    — VIRUSTOTAL_API_KEY
  *
  * Almstins' own list:
@@ -30,6 +32,9 @@ import { json } from '@/lib/http';
  *
  * The overall verdict comes from siteVerdict() (src/lib/siteVerdict.ts): any flag wins, and a
  * source that could not be reached keeps the site from reading green ("limited check").
+ *
+ * The reply also says how old the site's name is (`age`, src/lib/siteAge/): a site registered less
+ * than six months ago is never green. `site` is the name to search the regulators' list for.
  *
  * Public, so it is rate limited per client IP (the same fixed-window pattern as the address
  * checker), and an upstream failure is reported in plain words, never with the raw error text.
@@ -213,41 +218,40 @@ async function checkURLScan(domain: string): Promise<SourceResult> {
   }
 }
 
-async function checkGoogleSafeBrowsing(rawUrl: string, key: string): Promise<SourceResult> {
-  const src = 'Google Safe Browsing';
+// Google Web Risk is Google's version of Safe Browsing for commercial products (the free Safe
+// Browsing API this replaced on Dec 20, 2026 is for non-commercial use only).
+const WEB_RISK_THREATS: Record<string, string> = {
+  SOCIAL_ENGINEERING: 'phishing or another deceptive page',
+  MALWARE:            'malware',
+  UNWANTED_SOFTWARE:  'unwanted software',
+};
+
+async function checkGoogleWebRisk(rawUrl: string, key: string): Promise<SourceResult> {
+  const src = 'Google Web Risk';
   try {
-    const postRes = await fetchWithTimeout(
-      `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${key}`,
-      TIMEOUT_MS,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          client:     { clientId: 'almstins', clientVersion: '1.0' },
-          threatInfo: {
-            threatTypes:      ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE'],
-            platformTypes:    ['ANY_PLATFORM'],
-            threatEntryTypes: ['URL'],
-            threatEntries:    [{ url: rawUrl }],
-          },
-        }),
-      },
-    );
-    if (!postRes.ok) throw new Error(`HTTP ${postRes.status}`);
-    const json = await postRes.json();
-    const matches: unknown[] = json?.matches ?? [];
-    if (matches.length)
-      return { name: src, verdict: 'flagged', detail: `Google flagged as ${(matches[0] as any)?.threatType ?? 'threat'}`, icon: '🔍' };
-    return { name: src, verdict: 'clean', detail: 'No threats found by Google Safe Browsing', icon: '🔍' };
+    const params = new URLSearchParams({ uri: rawUrl });
+    for (const threat of Object.keys(WEB_RISK_THREATS)) params.append('threatTypes', threat);
+    // The key travels in a header, so it is never part of a link that could be logged.
+    const res = await fetchWithTimeout(`https://webrisk.googleapis.com/v1/uris:search?${params}`, TIMEOUT_MS, {
+      headers: { 'X-Goog-Api-Key': key },
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    // An empty object means the link is on none of the lists.
+    const threats = ((await res.json()) as { threat?: { threatTypes?: string[] } })?.threat?.threatTypes ?? [];
+    if (threats.length)
+      return { name: src, verdict: 'flagged', detail: `Google lists this link as suspected ${WEB_RISK_THREATS[threats[0]] ?? 'threat'}`, icon: '🔍' };
+    return { name: src, verdict: 'clean', detail: 'Not on Google\'s lists of suspected phishing, malware or unwanted software', icon: '🔍' };
   } catch (e) {
-    return { name: src, verdict: 'error', detail: `Google Safe Browsing unavailable`, icon: '🔍' };
+    console.warn('[dapp-check] Web Risk failed:', e instanceof Error ? e.message : 'unknown');
+    return { name: src, verdict: 'error', detail: 'Google Web Risk could not be reached', icon: '🔍' };
   }
 }
 
-// VirusTotal runs ~90 engines, and one or two of them flag plenty of real sites (on
+// VirusTotal runs ~90 engines, and one or two of them flag some real sites (on
 // 2026-10-08 uniswap.org read 1/93 and google.com 2/93). So VirusTotal alone makes a site
 // red only when at least this many engines call it malicious. Fewer, or "suspicious"
-// ratings alone, are a caution (yellow) with the count shown.
+// ratings alone, are a caution (yellow) with the count shown. The words never call it a false alarm:
+// of 15 sites regulators had warned about, four came back with one or two flags (Dec 20, 2026).
 const VT_MALICIOUS_FOR_RED = 3;
 
 async function checkVirusTotal(rawUrl: string, key: string): Promise<SourceResult> {
@@ -278,8 +282,9 @@ async function checkVirusTotal(rawUrl: string, key: string): Promise<SourceResul
       return {
         name: src,
         verdict: 'caution',
-        detail: `${malicious + suspicious} of ${total} security engines flagged this URL. One or two flags are often a false alarm.`,
+        detail: sourceDetail({ engines: { flagged: malicious + suspicious, total } }, 'en'),
         icon: '🦠',
+        engines: { flagged: malicious + suspicious, total },
       };
     return { name: src, verdict: 'clean', detail: `${total} engines scanned — no threats found`, icon: '🦠' };
   } catch (e) {
@@ -322,9 +327,9 @@ export const GET: APIRoute = async ({ url, request }) => {
       checkOpenPhish(fullUrl),
     ];
     const v = siteVerdict(sources);
-    const preview = v.verdict === 'green' ? { verdict: 'yellow' as const, limited: true } : v;
+    const preview = v.verdict === 'green' ? { verdict: 'yellow' as const, limited: true, reason: 'limited' as const } : v;
     return new Response(
-      JSON.stringify({ url: fullUrl, domain, verdict: preview.verdict, limited: preview.limited, sources, vtPending: false }),
+      JSON.stringify({ url: fullUrl, domain, verdict: preview.verdict, limited: preview.limited, reason: preview.reason, sources, vtPending: false }),
       { status: 200, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } },
     );
   }
@@ -334,19 +339,20 @@ export const GET: APIRoute = async ({ url, request }) => {
   recordCheck({ kind: 'dapp', subject: domain, request });
 
   // Env-var-gated sources
-  const gsb  = process.env.GOOGLE_SAFE_BROWSING_KEY ?? '';
+  const webRisk = process.env.GOOGLE_WEB_RISK_KEY ?? '';
   const vt   = process.env.VIRUSTOTAL_API_KEY ?? '';
 
   // Local spam-airdrop list — runs in parallel with external APIs; a hit is a caution only
   const localDbPromise = checkLocalPhishingDb(domain);
 
   // Run all checks in parallel
-  const [localDbHit, goplusResult, urlscanResult, gsbResult, vtResult] = await Promise.all([
+  const [localDbHit, goplusResult, urlscanResult, webRiskResult, vtResult, age] = await Promise.all([
     localDbPromise,
     checkGoPlus(fullUrl),
     checkURLScan(domain),
-    gsb  ? checkGoogleSafeBrowsing(fullUrl, gsb) : Promise.resolve<SourceResult>({ name: 'Google Safe Browsing', verdict: 'skipped', detail: 'API key not configured (GOOGLE_SAFE_BROWSING_KEY)', icon: '🔍' }),
+    webRisk ? checkGoogleWebRisk(fullUrl, webRisk) : Promise.resolve<SourceResult>({ name: 'Google Web Risk', verdict: 'skipped', detail: 'API key not configured (GOOGLE_WEB_RISK_KEY)', icon: '🔍' }),
     vt   ? checkVirusTotal(fullUrl, vt)           : Promise.resolve<SourceResult>({ name: 'VirusTotal',           verdict: 'skipped', detail: 'API key not configured (VIRUSTOTAL_API_KEY)',       icon: '🦠' }),
+    lookupSiteAge(domain),
   ]);
 
   const metamask = checkMetaMask(domain);
@@ -358,7 +364,7 @@ export const GET: APIRoute = async ({ url, request }) => {
     goplusResult,
     urlscanResult,
     checkOpenPhish(fullUrl),
-    gsbResult,
+    webRiskResult,
     vtResult,
   ];
 
@@ -375,12 +381,12 @@ export const GET: APIRoute = async ({ url, request }) => {
     });
   }
 
-  // Any flag wins; an unreachable source keeps the site from reading green (siteVerdict).
-  const { verdict, limited } = siteVerdict(sources);
+  // Any flag wins; an unreachable source or a new site keeps the answer off green (siteVerdict).
+  const { verdict, limited, reason } = siteVerdict(sources, { newSite: age.status === 'known' && age.isNew });
 
   return new Response(
     // vtPending stays in the response for older clients; nothing is submitted, so nothing is pending.
-    JSON.stringify({ url: fullUrl, domain, verdict, limited, sources, vtPending: false }),
+    JSON.stringify({ url: fullUrl, domain, site: searchName(domain), verdict, limited, reason, age, sources, vtPending: false }),
     {
       status: 200,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
