@@ -23,6 +23,8 @@
 import { promptScan } from '@/lib/qrScan';
 import { SAFETY_CHECK_I18N as I18N, addressVerdict, urlVerdict, type SafetyCheckLang as Lang } from '@/lib/safetyCheckText';
 import { EVM_ADDRESS } from '@/lib/addressFormats';
+import { getSiteFacts, regulatorNote, regulatorSearchUrl, siteAgeText, sourceDetail } from '@/i18n/components/siteFacts';
+import { readSiteAge } from '@/lib/siteAge/rules';
 
 // ── Classification ────────────────────────────────────────────────────────────
 const EVM_RE = EVM_ADDRESS;
@@ -105,12 +107,14 @@ const STYLE = `
   .sc__flags li { margin: .12rem 0; }
   .sc__note { margin-top: .4rem; font-size: .85rem; color: var(--text-secondary); }
   .sc__note--bad { color: var(--loss); }
+  .sc__link { color: var(--accent); }
 `;
 
 class SafetyCheck extends HTMLElement {
   connectedCallback() {
     if (this.shadowRoot) return;
-    const t = I18N[pickLang(this.getAttribute('lang'))];
+    const lang = pickLang(this.getAttribute('lang'));
+    const t = I18N[lang];
     const root = this.attachShadow({ mode: 'open' });
     root.innerHTML = `<style>${STYLE}</style>
       <div class="sc">
@@ -205,12 +209,29 @@ class SafetyCheck extends HTMLElement {
         ul.className = 'sc__flags';
         for (const s of flagged) {
           const li = document.createElement('li');
-          li.textContent = String(s.name) + (s.detail ? ' — ' + String(s.detail) : '');
+          const detail = sourceDetail(s, lang);
+          li.textContent = String(s.name) + (detail ? ': ' + detail : '');
           ul.appendChild(li);
         }
         result.appendChild(ul);
       }
       appendNote(v.note);
+      // How old the site is, and the regulators' list with its name filled in.
+      appendNote(siteAgeText(readSiteAge(data.age), lang));
+      const site = String(data.site ?? data.domain ?? '');
+      if (site) {
+        const p = document.createElement('div');
+        p.className = 'sc__note';
+        const a = document.createElement('a');
+        a.className = 'sc__link';
+        a.href = regulatorSearchUrl(site);
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.title = regulatorNote(site, lang);
+        a.textContent = getSiteFacts(lang).regulatorLink + ' ↗';
+        p.appendChild(a);
+        result.appendChild(p);
+      }
     };
 
     const run = async (raw: string) => {

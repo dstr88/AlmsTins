@@ -19,6 +19,7 @@ import { verifyScanCopy } from '../../src/i18n/verifyScan';
 type Components = {
 	TabContent: (p: { tab: string; result: WalletCheckResult; activityLoad: null; c: typeof en.checker }) => React.ReactElement;
 	CoverageNotice: (p: { result: WalletCheckResult; c: typeof en.checker }) => React.ReactElement | null;
+	ScamMeter: (p: { score: number; level: string; reports?: number | null; partialCoverage?: boolean; c: typeof en.checker }) => React.ReactElement;
 	SafetyCard: (p: { safety: string; text: string; isUrl: boolean; goplus: boolean; t: (typeof verifyScanCopy)['en'] }) => React.ReactElement;
 };
 let C: Components;
@@ -27,7 +28,7 @@ beforeAll(async () => {
 	(globalThis as any).React = React;
 	const wc = await import('../../src/components/WalletChecker');
 	const scan = await import('../../src/components/verify/VerifyScan');
-	C = { TabContent: wc.TabContent as any, CoverageNotice: wc.CoverageNotice as any, SafetyCard: scan.SafetyCard as any };
+	C = { TabContent: wc.TabContent as any, CoverageNotice: wc.CoverageNotice as any, ScamMeter: wc.ScamMeter as any, SafetyCard: scan.SafetyCard as any };
 });
 
 const NO_FLAGS: WalletCheckResult['flags'] = {
@@ -171,5 +172,37 @@ describe('/verify/scan safety screen', () => {
 
 	it.each(['caution', 'danger', 'unclear', 'error'])('%s: no clean note', (safety) => {
 		expect(card(safety, false)).not.toContain(verifyScanCopy.en.safetyCleanNote.address);
+	});
+});
+
+describe('a row says "Clear" only when the check behind it ran (Dec 20, 2026)', () => {
+	it.each(['bitcoin', 'litecoin', 'solana', 'sui', 'tron', 'evm'] as const)('%s with no scam database: Unavailable, never Clear', (chain) => {
+		const text = textOf(tab('safety', result({ chain: chain as WalletCheckResult['chain'], partialCoverage: true, coverage: { goplus: 'skipped', honeypot: 'skipped' } })));
+		expect(text).toContain('Unavailable');
+		// Only the sanctions row, whose check ran, may read Clear.
+		expect(text.split(en.checker.clear).length - 1).toBe(1);
+	});
+
+	it('an EVM address GoPlus answered for still reads Clear', () => {
+		const text = textOf(tab('safety', result()));
+		expect(text).not.toContain('Unavailable');
+	});
+});
+
+describe('a reported address is never called clean (Dec 20, 2026)', () => {
+	const meter = (p: object, c = en.checker) => textOf(renderToStaticMarkup(React.createElement(C.ScamMeter, { score: 0, level: 'clean', c, ...p } as any)));
+
+	it.each([['en', en], ['es', es], ['fr', fr]] as const)('%s: one report is enough, full or partial coverage', (_l, l) => {
+		for (const partialCoverage of [true, false]) {
+			const text = meter({ reports: 1, partialCoverage }, l.checker);
+			expect(text).toContain(l.checker.scamReported);
+			expect(text).toContain(l.checker.scamReportedNote);
+		}
+	});
+
+	it('reports never make it red, and never soften a flag', () => {
+		expect(meter({ reports: 50 })).not.toMatch(/likely a scam/i);
+		expect(meter({ reports: 1, level: 'danger', score: 90 })).not.toContain(en.checker.scamReported);
+		for (const reports of [0, null]) expect(meter({ reports })).not.toContain(en.checker.scamReported);
 	});
 });

@@ -53,6 +53,8 @@ export interface VerifyScanCopy {
   safetyCaution: ByNoun;
   safetyDanger: ByNoun;
   safetyUnclear: ByNoun;
+  /** A payment link whose website is under six months old. */
+  safetyNew: string;
   safetyError: string;
   /** GoPlus API License Agreement s.3 credit, shown under the safety screen when GoPlus answered.
    *  A brand credit that mirrors the license wording: the same English phrase in every language. */
@@ -136,6 +138,7 @@ const en: VerifyScanCopy = {
     link: 'Not enough data to clear this link. Proceed carefully.',
     code: 'Not enough data to clear this payment code. Proceed carefully.',
   },
+  safetyNew: 'Nothing flagged this link, but its website is less than six months old. Make sure you know who runs it before you pay.',
   safetyError: 'Couldn’t run the safety check — try again.',
   poweredByGoPlus: 'Powered by GoPlus Security',
 };
@@ -217,6 +220,7 @@ const es: VerifyScanCopy = {
     link: 'No hay datos suficientes para dar por bueno este enlace. Procede con cuidado.',
     code: 'No hay datos suficientes para dar por bueno este código de pago. Procede con cuidado.',
   },
+  safetyNew: 'Nada ha señalado este enlace, pero su sitio web tiene menos de seis meses. Asegúrate de saber quién lo gestiona antes de pagar.',
   safetyError: 'No se pudo hacer la revisión de seguridad. Inténtalo de nuevo.',
   poweredByGoPlus: 'Powered by GoPlus Security',
 };
@@ -298,6 +302,7 @@ const fr: VerifyScanCopy = {
     link: 'Pas assez de données pour valider ce lien. Soyez prudent.',
     code: 'Pas assez de données pour valider ce code de paiement. Soyez prudent.',
   },
+  safetyNew: 'Rien n’a signalé ce lien, mais son site web a moins de six mois. Assurez-vous de savoir qui le gère avant de payer.',
   safetyError: 'Le contrôle de sécurité n’a pas pu être effectué. Réessayez.',
   poweredByGoPlus: 'Powered by GoPlus Security',
 };

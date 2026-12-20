@@ -1287,4 +1287,23 @@ export const items: FaqItem[] = [
           <strong>Cópiala tal cual.</strong> Una dirección de Tron empieza con T y sus mayúsculas son parte de ella. Si tiene un error o se pasó a minúsculas, se rechaza. No se puede añadir la billetera de Tron propia de un agente, porque Agentics todavía no vigila billeteras de Tron.
         </p>`,
   },
+  {
+    id: "faq-website-check-colors",
+    q: "¿Qué significan el rojo, el amarillo y el verde cuando compruebo un sitio web?",
+    a: `<p>
+          <strong>Rojo</strong> significa que al menos una de las fuentes que consultamos ha señalado el sitio. <strong>Verde</strong> significa que ninguna lo ha hecho todavía. No significa que el sitio sea seguro: las listas cubren sobre todo el phishing, las copias falsas de sitios reales, y una estafa de inversión con nombre y sitio web propios a menudo no aparece en ellas.
+        </p>
+
+        <p>
+          <strong>Amarillo</strong> significa que no podemos dar por bueno el sitio, y el título dice por qué. Una fuente emitió una advertencia, el sitio tiene menos de seis meses, una fuente no respondió o nadie lo ha analizado antes. Si solo lo señalaron una o dos empresas de seguridad, puede ser un error, pero tómalo como una advertencia. No conectes una billetera ni envíes dinero hasta comprobar el sitio por otra vía.
+        </p>
+
+        <p>
+          <strong>La antigüedad.</strong> Cada respuesta muestra cuándo se registró el nombre del sitio, si su registro publica la fecha. Un nombre más antiguo no descarta nada, porque los nombres se venden y se reutilizan.
+        </p>
+
+        <p>
+          <strong>Los reguladores.</strong> Cada respuesta tiene un enlace a I-SCAN, la lista pública donde los reguladores financieros comparten sus advertencias, con el nombre del sitio ya escrito. Nosotros no leemos esa lista, así que ábrela antes de invertir. Una advertencia allí puede significar una estafa, o solo que una empresa no tiene licencia en ese país.
+        </p>`,
+  },
 ];

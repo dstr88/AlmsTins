@@ -1,0 +1,18 @@
+---
+/**
+ * Under the site checker's verdict: how old the site is, and the link to the regulators' shared
+ * warning list (I-SCAN). The page script fills both from the /api/dapp-check reply with
+ * showSiteFacts() (./siteFacts.client.ts); nothing is sent to IOSCO unless the link is opened.
+ */
+import './SiteFacts.css';
+import { getSiteFacts } from '@/i18n/components/siteFacts';
+interface Props { lang: string }
+const t = getSiteFacts(Astro.props.lang);
+---
+<div class="site-facts" id="dapp-site-facts" data-lang={Astro.props.lang}>
+  <p class="site-facts__age" id="dapp-site-age"></p>
+  <p class="site-facts__regulator">
+    <a id="dapp-regulator-link" href="https://www.iosco.org/i-scan/" target="_blank" rel="noopener noreferrer">{t.regulatorLink} ↗</a>
+  </p>
+  <p class="site-facts__note" id="dapp-regulator-note"></p>
+</div>

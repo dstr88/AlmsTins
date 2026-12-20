@@ -11,7 +11,7 @@ import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
 import type { WalletActivity } from '@/lib/walletActivity';
 import type { WalletCheckerLocale } from '@/i18n/walletChecker';
-import type { PublicVerifyLookup } from '@/lib/verifyPublicCard';
+import { addressSafetyVerdict, type PublicVerifyLookup } from '@/lib/verifyPublicCard';
 import { labelForLevel, walletLabelView } from '@/lib/verifyLabels';
 import { addressResultScreen } from '@/lib/safetyScreen';
 import { goplusRanForAddress } from '@/lib/goplusCredit';
@@ -107,7 +107,11 @@ function primaryUnavailable(result: WalletCheckResult): boolean {
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 // `highLabel` replaces "likely a scam" when the only finding is one that doesn't say that.
-function ScamMeter({ score, level, partialCoverage, highLabel, c }: { score: number; level: string; partialCoverage?: boolean; highLabel?: string; c: CheckerStrings }) {
+// `reports`: public scam reports (Chainabuse). They never add to the score, but with any report the
+// headline is a caution, never "no known risks": the rule the scanner and the dashboard use too.
+export function ScamMeter({ score, level: scored, reports = null, partialCoverage, highLabel, c }: { score: number; level: string; reports?: number | null; partialCoverage?: boolean; highLabel?: string; c: CheckerStrings }) {
+  const level = addressSafetyVerdict(scored, reports) ?? scored;
+  const reportedOnly = level === 'caution' && scored === 'clean';
   // A "clean" verdict on a chain we couldn't fully check must NOT read as a confident green.
   const limited = level === 'clean' && Boolean(partialCoverage);
   const color =
@@ -118,6 +122,7 @@ function ScamMeter({ score, level, partialCoverage, highLabel, c }: { score: num
   const label =
     limited             ? c.scamLimited :
     level === 'clean'   ? c.scamClean :
+    reportedOnly        ? c.scamReported :
     level === 'caution' ? c.scamCaution :
                           highLabel ?? c.scamHigh;
 
@@ -139,6 +144,9 @@ function ScamMeter({ score, level, partialCoverage, highLabel, c }: { score: num
         }} />
       </div>
       <p style={{ marginTop: '0.75rem', fontSize: '1.05rem', fontWeight: 600, color }}>{label}</p>
+      {reportedOnly && (
+        <p style={{ margin: '0.35rem 0 0', fontSize: '0.85rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>{c.scamReportedNote}</p>
+      )}
     </div>
   );
 }
@@ -211,8 +219,9 @@ export function TabContent({ tab, result, activityLoad, lang = 'en', c }: {
     const f = result.flags;
     const freeze = tetherFreezeState(result);
     const tf = getCheckerTetherFreeze(lang);
-    // No scam database covers Tron, so a row without a hit says "Unavailable" there, never "Clear".
-    const notScreened = result.chain === 'tron' && result.coverage?.goplus !== 'ran';
+    // A row says "Clear" only when the scam database behind it answered. GoPlus covers no Bitcoin,
+    // Litecoin, Solana, Sui or Tron address, and can fail on the rest: then it's "Unavailable".
+    const notScreened = result.coverage?.goplus !== 'ran';
     return (
       <div>
         {result.entityLabel && (
@@ -874,7 +883,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
           )}
 
           {/* Scam meter */}
-          <ScamMeter score={result.scamScore} level={result.scamLevel} partialCoverage={result.partialCoverage} c={c}
+          <ScamMeter score={result.scamScore} level={result.scamLevel} reports={result.chainabuseReports} partialCoverage={result.partialCoverage} c={c}
             highLabel={activeFlags.length === 1 && activeFlags[0] === 'tetherFrozen' ? freezeText.frozenScore : undefined} />
 
           {/* Coverage honesty: a "clean" on a chain we couldn't fully check is NOT a green bill of health */}
@@ -885,7 +894,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
               secondary failures (activity/holdings unavailable) are near-universal and must not suppress
               the you-decide reminder. The partialCoverage path has its own "not a clean bill" body, so
               this only fires when that one doesn't — no double message. */}
-          {result.scamLevel === 'clean' && !result.partialCoverage && activeFlags.length === 0 && (
+          {result.scamLevel === 'clean' && !result.chainabuseReports && !result.partialCoverage && activeFlags.length === 0 && (
             <div style={{
               marginBottom: '1.25rem', padding: '0.75rem 1rem', borderRadius: '10px', fontSize: '0.85rem',
               background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.12)',

@@ -1295,4 +1295,23 @@ export const items: FaqItem[] = [
           <strong>Copiez-la telle quelle.</strong> Une adresse Tron commence par T et ses majuscules en font partie. Si elle contient une erreur ou a été passée en minuscules, elle est refusée. Le portefeuille Tron d'un agent ne peut pas être ajouté, car Agentics ne surveille pas encore les portefeuilles Tron.
         </p>`,
   },
+  {
+    id: "faq-website-check-colors",
+    q: "Que signifient le rouge, le jaune et le vert quand je vérifie un site web ?",
+    a: `<p>
+          <strong>Rouge</strong> signifie qu’au moins une des sources consultées a signalé le site. <strong>Vert</strong> signifie qu’aucune ne l’a encore fait. Cela ne veut pas dire que le site est sûr : les listes couvrent surtout le phishing, c’est-à-dire les fausses copies de vrais sites, et une arnaque à l’investissement qui a son propre nom et son propre site en est souvent absente.
+        </p>
+
+        <p>
+          <strong>Jaune</strong> signifie que nous ne pouvons pas valider le site, et le titre dit pourquoi. Une source a émis un avertissement, le site a moins de six mois, une source n’a pas répondu, ou personne ne l’a encore analysé. Si seules une ou deux sociétés de sécurité l’ont signalé, c’est peut-être une erreur, mais prenez-le comme un avertissement. Ne connectez pas de portefeuille et n’envoyez pas d’argent avant d’avoir vérifié le site autrement.
+        </p>
+
+        <p>
+          <strong>L’âge.</strong> Chaque réponse indique quand le nom du site a été enregistré, si son registre publie la date. Un nom plus ancien n’écarte rien, car les noms se revendent et se réutilisent.
+        </p>
+
+        <p>
+          <strong>Les régulateurs.</strong> Chaque réponse comporte un lien vers I-SCAN, la liste publique où les régulateurs financiers partagent leurs alertes, avec le nom du site déjà saisi. Nous ne lisons pas cette liste nous-mêmes : ouvrez-la avant d’investir. Une alerte peut signaler une arnaque, ou seulement une société sans licence dans ce pays.
+        </p>`,
+  },
 ];

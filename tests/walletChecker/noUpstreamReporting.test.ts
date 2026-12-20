@@ -64,7 +64,7 @@ async function checkSite(domain: string, phase = 'all'): Promise<DappResult> {
 
 beforeAll(async () => {
 	vi.stubEnv('VIRUSTOTAL_API_KEY', '');
-	vi.stubEnv('GOOGLE_SAFE_BROWSING_KEY', '');
+	vi.stubEnv('GOOGLE_WEB_RISK_KEY', '');
 	({ GET } = (await import('../../src/pages/api/dapp-check')) as unknown as { GET: typeof GET });
 	// The lists load in the background at import; wait until MetaMask's has arrived.
 	await vi.waitFor(async () => {

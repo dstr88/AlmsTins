@@ -5,7 +5,7 @@ import { en, es, fr } from '../../src/i18n/walletChecker';
 
 /**
  * A scanned QR link waits for the person to press Check site (privacy policy v1.2,
- * section 7). Checking sends the full link to GoPlus, Google Safe Browsing and VirusTotal,
+ * section 7). Checking sends the full link to GoPlus, Google Web Risk and VirusTotal,
  * and a link from a QR code can carry a private code. A scanned wallet address is public
  * and is still checked right away. The page script cannot run hermetically, so this pins
  * the source.

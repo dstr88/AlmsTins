@@ -22,7 +22,7 @@ const ALL_CLEAN: SourceResult[] = [
   src('GoPlus Security', 'clean'),
   src('URLScan.io', 'clean'),
   src('OpenPhish', 'clean'),
-  src('Google Safe Browsing', 'skipped'),
+  src('Google Web Risk', 'skipped'),
   src('VirusTotal', 'skipped'),
 ];
 const withSource = (name: string, verdict: SourceVerdict, base = ALL_CLEAN) =>
@@ -31,42 +31,42 @@ const allowlisted = withSource('MetaMask Blocklist', 'whitelisted');
 
 describe('siteVerdict: any flag wins', () => {
   it('every source clean → green, not limited', () => {
-    expect(siteVerdict(ALL_CLEAN)).toEqual({ verdict: 'green', limited: false });
+    expect(siteVerdict(ALL_CLEAN)).toEqual({ verdict: 'green', limited: false, reason: 'none' });
   });
 
-  it.each(['ScamSniffer', 'GoPlus Security', 'URLScan.io', 'OpenPhish', 'Google Safe Browsing', 'VirusTotal'])(
+  it.each(['ScamSniffer', 'GoPlus Security', 'URLScan.io', 'OpenPhish', 'Google Web Risk', 'VirusTotal'])(
     'MetaMask allowlist + %s flags it → red', (name) => {
       expect(siteVerdict(withSource(name, 'flagged', allowlisted)).verdict).toBe('red');
     },
   );
 
   it('the allowlist alone, with every other source clean → green', () => {
-    expect(siteVerdict(allowlisted)).toEqual({ verdict: 'green', limited: false });
+    expect(siteVerdict(allowlisted)).toEqual({ verdict: 'green', limited: false, reason: 'none' });
   });
 
   it('a flag outranks an unreachable source and a caution', () => {
     let s = withSource('GoPlus Security', 'error');
     s = withSource('VirusTotal', 'caution', s);
     s = withSource('ScamSniffer', 'flagged', s);
-    expect(siteVerdict(s)).toEqual({ verdict: 'red', limited: false });
+    expect(siteVerdict(s)).toEqual({ verdict: 'red', limited: false, reason: 'flagged' });
   });
 });
 
 describe('siteVerdict: an unreachable source never reads green', () => {
-  it.each(['GoPlus Security', 'URLScan.io', 'Google Safe Browsing', 'VirusTotal'])(
+  it.each(['GoPlus Security', 'URLScan.io', 'Google Web Risk', 'VirusTotal'])(
     '%s unreachable → yellow, limited', (name) => {
-      expect(siteVerdict(withSource(name, 'error'))).toEqual({ verdict: 'yellow', limited: true });
+      expect(siteVerdict(withSource(name, 'error'))).toEqual({ verdict: 'yellow', limited: true, reason: 'limited' });
     },
   );
 
   it('every live source unreachable → yellow, limited', () => {
     let s = withSource('GoPlus Security', 'error');
     s = withSource('URLScan.io', 'error', s);
-    expect(siteVerdict(s)).toEqual({ verdict: 'yellow', limited: true });
+    expect(siteVerdict(s)).toEqual({ verdict: 'yellow', limited: true, reason: 'limited' });
   });
 
   it('the allowlist does not cover for an unreachable source', () => {
-    expect(siteVerdict(withSource('GoPlus Security', 'error', allowlisted))).toEqual({ verdict: 'yellow', limited: true });
+    expect(siteVerdict(withSource('GoPlus Security', 'error', allowlisted))).toEqual({ verdict: 'yellow', limited: true, reason: 'limited' });
   });
 
   it('a switched-off source (skipped) is not counted as unreachable', () => {
@@ -76,7 +76,7 @@ describe('siteVerdict: an unreachable source never reads green', () => {
   it('a caution leads over an unreachable source (yellow, not labeled limited)', () => {
     let s = withSource('GoPlus Security', 'error');
     s = withSource('VirusTotal', 'caution', s);
-    expect(siteVerdict(s)).toEqual({ verdict: 'yellow', limited: false });
+    expect(siteVerdict(s)).toEqual({ verdict: 'yellow', limited: false, reason: 'warning' });
   });
 });
 
@@ -88,6 +88,23 @@ describe('siteVerdict: unscanned', () => {
 
   it('VirusTotal having no record of a link stays green', () => {
     expect(siteVerdict(withSource('VirusTotal', 'unscanned')).verdict).toBe('green');
+  });
+});
+
+describe('siteVerdict: a site under six months old is never green', () => {
+  const young = { newSite: true };
+  it('every source clean, MetaMask allowlist included → yellow, because the site is new', () => {
+    expect(siteVerdict(ALL_CLEAN, young)).toEqual({ verdict: 'yellow', limited: false, reason: 'new' });
+    expect(siteVerdict(allowlisted, young).verdict).toBe('yellow');
+  });
+
+  it('a flag still makes it red, and a warning still leads', () => {
+    expect(siteVerdict(withSource('ScamSniffer', 'flagged'), young).reason).toBe('flagged');
+    expect(siteVerdict(withSource('VirusTotal', 'caution'), young).reason).toBe('warning');
+  });
+
+  it('an unreachable source is still recorded', () => {
+    expect(siteVerdict(withSource('GoPlus Security', 'error'), young)).toEqual({ verdict: 'yellow', limited: true, reason: 'new' });
   });
 });
 
@@ -108,6 +125,14 @@ describe('siteVerdictText: what the link checker shows', () => {
 
   it('yellow without limited shows the caution label', () => {
     expect(siteVerdictText({ verdict: 'yellow', limited: false }, en.js)!.label).toBe(en.js.verdictCaution);
+  });
+
+  it.each([['en', en], ['es', es], ['fr', fr]] as const)('%s: a warning and a new site each have their own words', (_lang, l) => {
+    expect(siteVerdictText({ verdict: 'yellow', limited: false, reason: 'warning' }, l.js))
+      .toEqual({ tone: 'yellow', label: l.js.verdictWarning, tip: l.js.tipWarning, cleanNote: null });
+    expect(siteVerdictText({ verdict: 'yellow', limited: true, reason: 'new' }, l.js))
+      .toEqual({ tone: 'yellow', label: l.js.verdictNew, tip: l.js.tipNew, cleanNote: null });
+    expect(new Set([l.js.verdictWarning, l.js.verdictNew, l.js.verdictCaution, l.js.verdictLimited]).size).toBe(4);
   });
 
   it('red shows the danger label, no clean note', () => {

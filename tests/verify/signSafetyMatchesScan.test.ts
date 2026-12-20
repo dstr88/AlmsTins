@@ -48,6 +48,9 @@ const ADDRESS_CASES: { name: string; reply: unknown; expected: string }[] = [
 const SITE_CASES: { name: string; reply: unknown; expected: string }[] = [
   { name: 'green', reply: { ok: true, verdict: 'green' }, expected: 'clean' },
   { name: 'yellow', reply: { ok: true, verdict: 'yellow' }, expected: 'unclear' },
+  { name: 'yellow because a source raised a warning', reply: { verdict: 'yellow', reason: 'warning' }, expected: 'caution' },
+  { name: 'yellow because the site is under six months old', reply: { verdict: 'yellow', reason: 'new' }, expected: 'new' },
+  { name: 'yellow because a source was unreachable', reply: { verdict: 'yellow', limited: true, reason: 'limited' }, expected: 'unclear' },
   { name: 'red', reply: { ok: true, verdict: 'red' }, expected: 'danger' },
   { name: 'no verdict', reply: { ok: false, error: 'rate limited' }, expected: 'error' },
 ];

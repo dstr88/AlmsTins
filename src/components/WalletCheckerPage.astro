@@ -4,6 +4,7 @@ import '@/styles/dialog.css';
 import LoginLayout from '../layouts/LoginLayout.astro';
 import WalletChecker from './WalletChecker';
 import PoweredByGoPlus from './PoweredByGoPlus';
+import SiteFacts from './checker/SiteFacts.astro';
 import VisitorAccount from './account/VisitorAccount.astro';
 import { readVisitor } from '../lib/visitor';
 
@@ -226,6 +227,7 @@ const visitor = await readVisitor(Astro);
         </div>
         <!-- Shown by the script on a green result: no flags is not the same as safe. -->
         <p class="clean-note" id="dapp-clean-note" hidden></p>
+        <SiteFacts lang={t.lang} />
         <ul class="source-list" id="source-list"></ul>
         <div class="safety-tip" id="safety-tip"></div>
         <!-- Shown by the script only when GoPlus Security returned a verdict for this site. -->
@@ -709,6 +711,8 @@ const visitor = await readVisitor(Astro);
   import { goplusRanForSite } from '@/lib/goplusCredit';
   import { escapeHtml } from '@/lib/escapeHtml';
   import { siteVerdictText } from '@/lib/siteVerdict';
+  import { sourceDetail } from '@/i18n/components/siteFacts';
+  import { showSiteFacts } from './checker/siteFacts.client';
   import { openDialog, wireDialogs } from '@/lib/nativeDialog';
 
   // Read i18n runtime strings embedded in the page
@@ -822,6 +826,8 @@ const visitor = await readVisitor(Astro);
     return '';
   }
 
+  const pageLang = document.getElementById('dapp-site-facts')?.dataset.lang ?? 'en';
+
   async function runCheck() {
     const raw = input.value.trim();
     if (!raw) { input.focus(); return; }
@@ -871,6 +877,8 @@ const visitor = await readVisitor(Astro);
       cleanNote.textContent = shown.cleanNote ?? '';
       cleanNote.hidden = shown.cleanNote === null;
 
+      showSiteFacts(data);
+
       const VERDICT_RANK: Record<string, number> = { flagged: 0, caution: 1, error: 1, unscanned: 1, clean: 2, whitelisted: 2, skipped: 3 };
       const sortedSources = ([...data.sources] as any[]).sort(
         (a, b) => (VERDICT_RANK[a.verdict] ?? 2) - (VERDICT_RANK[b.verdict] ?? 2),
@@ -881,7 +889,7 @@ const visitor = await readVisitor(Astro);
           <span class="source-badge">${escapeHtml(s.icon)}</span>
           <div>
             <p class="source-name">${escapeHtml(s.name)}</p>
-            <p class="source-detail">${escapeHtml(s.detail)}</p>
+            <p class="source-detail">${escapeHtml(sourceDetail(s, pageLang))}</p>
           </div>
           <span class="source-verdict-dot ${verdictDot(s.verdict)}"></span>
         </li>`).join('');
