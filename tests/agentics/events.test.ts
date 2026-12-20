@@ -461,7 +461,7 @@ describe('reading a tin\'s ledger (listTinEvents)', () => {
     await put('f0'.repeat(12), 3);
     keys.byTenant[A] = [{ id: KEY_1, status: 'active' }, { id: KEY_2, status: 'revoked' }];
     const r = expectOk(await vault.listTinEvents(A, tin.id));
-    expect(r.events.map((e) => [e.keyId?.slice(0, 2), e.keyStatus])).toEqual([['f0', 'unknown'], ['b2', 'revoked'], ['a1', 'active']]);
+    expect(r.events.map((e) => (e.kind === 'list' ? ['list'] : [e.keyId?.slice(0, 2), e.keyStatus]))).toEqual([['f0', 'unknown'], ['b2', 'revoked'], ['a1', 'active']]);
   });
 
   it('never hands the owner the caller\'s hash: it is metadata for the Vault, and nothing reads it', async () => {
@@ -472,8 +472,9 @@ describe('reading a tin\'s ledger (listTinEvents)', () => {
     expect(rowsOf('agent_events')[0].source_ip).toBe(hashWithSalt('203.0.113.9'));
     // ... and in no event the endpoint's code answers with.
     const r = expectOk(await vault.listTinEvents(A, tin.id));
-    expect(r.events).toHaveLength(1);
-    expect('sourceIp' in r.events[0]).toBe(false);
+    // The check, and the line for the address being added.
+    expect(r.events.map((e) => e.kind).sort()).toEqual(['checked', 'list']);
+    for (const e of r.events) expect('sourceIp' in e).toBe(false);
     const text = JSON.stringify(r);
     expect(text).not.toContain(hashWithSalt('203.0.113.9'));
     expect(text).not.toContain('203.0.113.9');

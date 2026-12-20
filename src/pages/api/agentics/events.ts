@@ -25,6 +25,13 @@
  * tell (null when it could not). Text fields such as `tx.asset` come from the chain and are
  * untrusted: escape them before putting them in a page.
  *
+ * Each `list` line says: the agent's approved list changed. `change` is added, removed, changed or
+ * flagged; `oldAddress` and `newAddress` say what came off and what went on; `by` is the email of the
+ * sign-in, when one is on record; `confirmedBy` and `reason` are what the person gave; `checks` is what
+ * the checks said, when they had run by then. `recorded` is false for an address listed or removed
+ * before this record began: only its date is known. A narrowed page has no such lines. They are not in
+ * the signed export or the reports yet.
+ *
  * Events are append-only; there is no way to change or remove one here.
  */
 import { failure, json, vaultRoute } from '@/lib/agentVault/api';

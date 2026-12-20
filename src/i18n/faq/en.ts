@@ -1246,4 +1246,23 @@ export const items: FaqItem[] = [
           A valid address that belongs to someone else still passes: the checksum shows the address is well formed, not that it's the right one. Compare it with the source before you send. Addresses that start with 1 or 3 have their own checksum, which Almstins already checked.
         </p>`,
   },
+  {
+    id: "faq-agent-list-changes",
+    q: "How do I change an address my AI agent is allowed to pay, and what is recorded?",
+    a: `<p>
+          In Almstins Agentics, open the agent's page, find the address in its list and press <strong>Change address</strong>. Paste the new address, say how you confirmed it and write a short reason. The old address comes off the list and the new one goes on in one step. The network and the label stay, and the change doesn't use another place on your plan. We check the new address the same way as one you add. If a check flags it, the change still goes through and the new address is marked flagged, so a person can look at it before anything is sent there.
+        </p>
+
+        <p>
+          <strong>Confirm it first.</strong> A message saying "we have a new wallet" is a common way to steal a payment. Call a number you already had, or ask in person. Don't use the contact details in the message. If you haven't confirmed it, choose <strong>Not confirmed</strong> and the record will say so.
+        </p>
+
+        <p>
+          <strong>What is recorded.</strong> The agent's ledger gets a line with both addresses, the time in UTC, the email of the sign-in that made the change, how the new address was confirmed, the reason and what our checks said. Adding and removing an address get a line too, and so does an address our checks flag. Nobody can edit or remove a line while the account exists, so leave private details out of the reason. If you make a mistake, correct it with another change.
+        </p>
+
+        <p>
+          <strong>What it doesn't show.</strong> A line names the sign-in, not the person who used it, and it isn't proof that the change was right. Addresses added or removed before this record began, in December 2026, show their dates only. These lines are on the agent's page and are not in the signed file, the CSV or the reports yet.
+        </p>`,
+  },
 ];

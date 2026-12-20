@@ -56,6 +56,7 @@ import { FLAGGED_LOGGED_PAST_LIMIT, getLoggedChecksPerDay } from './entitlements
 import { countCheckedSince, hasPriorCheck, insertCheckedEvent, limitMarkerSince, type LedgerEvent, type RegistryVerdict, type VaultAnswer } from './events';
 import { defaultScreeningDeps, screenForCheck, type CheckScreening, type ScreeningDeps } from './checkScreening';
 import { findLiveTinByKey, listAccountDestinations, listDestinationsByAddress, recordTrust } from './store';
+import { NOBODY } from './listStore';
 import { looksLikeListed } from './lookalike';
 import type { TrustStatus } from './trustPolicy';
 
@@ -327,7 +328,7 @@ export async function recordKeyedCheck(input: KeyedCheckInput, deps: KeyedCheckD
     for (const row of rows) {
       if (row.trustStatus === 'flagged') continue;
       try {
-        await write(tenantId, row.id, { status: 'flagged', readout: screening.readout, checkedAt });
+        await write(tenantId, row.id, { status: 'flagged', readout: screening.readout, checkedAt }, { by: NOBODY, source: 'agent_check' });
       } catch (err) {
         logFailure('flag', err);
       }

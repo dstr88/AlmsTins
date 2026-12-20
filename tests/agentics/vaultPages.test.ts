@@ -208,7 +208,11 @@ describe('one agent', () => {
     expect(page.key).toEqual({ id: K1, domain: 'ops.example.test', status: 'active' });
     expect(page.wallets.map((x) => x.id)).toEqual([w.id]);
     expect(page.destinations.map((x) => x.id)).toEqual([d.id]);
-    expect(page.ledger.rows.map((r) => [r.kind, r.at])).toEqual([
+    // The address's own line is dated when it was added, which is now: it is looked at apart.
+    const lists = page.ledger.rows.filter((r) => r.kind === 'list');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toMatchObject({ change: 'added', newAddress: addr(1) });
+    expect(page.ledger.rows.filter((r) => r.kind !== 'list').map((r) => [r.kind, r.at])).toEqual([
       ['transaction', at(11)],
       ['transaction', at(10)],
       ['checked', at(9)],
@@ -242,7 +246,7 @@ describe('one agent', () => {
     expect(text).not.toMatch(/sourceIp|source_ip|walletId|destinationId/);
     expect(text).not.toContain('onerror');
     const checkRow = page?.ledger.rows.find((r) => r.kind === 'checked');
-    expect(checkRow?.basis).toBe('other');
+    expect((checkRow as { basis?: string } | undefined)?.basis).toBe('other');
     expect(Object.keys(checkRow ?? {}).sort()).toEqual(['address', 'answer', 'at', 'basis', 'chain', 'contract', 'counterparty', 'doubt', 'id', 'keyState', 'kind', 'limitReached', 'linkReason', 'registry', 'screening', 'tx', 'unmatched']);
   });
 

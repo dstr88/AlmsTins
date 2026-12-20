@@ -11,16 +11,18 @@
  *
  * A flag is never cleared by a check: a flagged destination is checked again and stays flagged
  * (listed in `stillFlagged`), whatever the new answer is. To clear one, remove the destination
- * and add it again. A check that cannot run leaves the destination pending; it never passes one.
+ * and add it again. A check that flags a destination writes a line in the record of list changes,
+ * with the sign-in that asked for the check. A check that cannot run leaves the destination pending; it never passes one.
  */
 import { failure, json, readJsonBody, vaultRoute } from '@/lib/agentVault/api';
 import { trustDestinations } from '@/lib/agentVault/vault';
+import { actorOf } from '@/lib/settingChanges/server/actor';
 
 export const prerender = false;
 
 export const POST = vaultRoute(async ({ tenantId, request }) => {
   const parsed = await readJsonBody(request);
   if (!parsed.ok) return parsed.response;
-  const r = await trustDestinations(tenantId, { tinId: parsed.body.tinId, ids: parsed.body.ids });
+  const r = await trustDestinations(tenantId, { tinId: parsed.body.tinId, ids: parsed.body.ids }, undefined, await actorOf(request));
   return r.ok ? json(r) : failure(r);
 });

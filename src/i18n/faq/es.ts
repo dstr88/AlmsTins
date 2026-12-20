@@ -1249,4 +1249,23 @@ export const items: FaqItem[] = [
           Una dirección válida que pertenece a otra persona sigue pasando: la suma de verificación muestra que la dirección está bien formada, no que sea la correcta. Compárala con el origen antes de enviar. Las direcciones que empiezan por 1 o 3 tienen su propia suma de verificación, que Almstins ya comprobaba.
         </p>`,
   },
+  {
+    id: "faq-agent-list-changes",
+    q: "¿Cómo cambio una dirección a la que mi agente de IA puede pagar, y qué queda registrado?",
+    a: `<p>
+          En Almstins Agentics, abre la página del agente, busca la dirección en su lista y pulsa <strong>Change address</strong> (Agentics está en inglés). Pega la dirección nueva, di cómo la confirmaste y escribe un motivo breve. La dirección anterior sale de la lista y la nueva entra en un solo paso. La red y la etiqueta se mantienen, y el cambio no ocupa otro lugar de tu plan. Comprobamos la dirección nueva igual que una que añades. Si una comprobación la marca, el cambio se hace igual y la dirección nueva queda marcada como flagged, para que una persona la revise antes de enviar nada allí.
+        </p>
+
+        <p>
+          <strong>Confírmala primero.</strong> Un mensaje que dice "tenemos una billetera nueva" es una forma común de robar un pago. Llama a un número que ya tenías o pregunta en persona. No uses los datos de contacto del mensaje. Si no la has confirmado, elige <strong>Not confirmed</strong> y el registro lo dirá.
+        </p>
+
+        <p>
+          <strong>Qué queda registrado.</strong> El registro del agente recibe una línea con las dos direcciones, la hora en UTC, el correo del inicio de sesión que hizo el cambio, cómo se confirmó la dirección nueva, el motivo y qué dijeron nuestras comprobaciones. Añadir y quitar una dirección también deja una línea, igual que una dirección que nuestras comprobaciones marcan. Nadie puede editar ni quitar una línea mientras exista la cuenta, así que no pongas datos privados en el motivo. Si te equivocas, corrígelo con otro cambio.
+        </p>
+
+        <p>
+          <strong>Qué no muestra.</strong> Una línea nombra el inicio de sesión, no a la persona que lo usó, y no prueba que el cambio fuera correcto. Las direcciones añadidas o quitadas antes de que empezara este registro, en diciembre de 2026, muestran solo sus fechas. Estas líneas están en la página del agente y todavía no están en el archivo firmado, el CSV ni los informes.
+        </p>`,
+  },
 ];

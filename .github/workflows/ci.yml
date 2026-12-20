@@ -71,6 +71,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           RUN_PG_AGENTICS_LIMITS: '1'
 
+      # The record of changes to an agent's approved list: a change and its line land together or not at
+      # all, racing changes of one address leave one line, and the web role can never edit a line. It
+      # refuses any DATABASE_URL whose host is not localhost or 127.0.0.1 (it writes rows).
+      - name: Agent Vault list changes (Postgres)
+        run: npx vitest run tests/pgAgentListChanges.test.ts
+        env:
+          DB_ENGINE: pg
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          RUN_PG_AGENT_LIST_CHANGES: '1'
+
       # The Verify plan caps under concurrency, the same way: the account's advisory lock and the
       # capped insert in createDestination, for Free (by kind) and for Business and Pro (in total).
       # The in-memory tests (tests/verify/freeCap.test.ts, tests/verify/paidPlans.test.ts) pin the

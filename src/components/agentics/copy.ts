@@ -7,6 +7,7 @@
  * the raw value that moved.
  */
 import { FREE_ADDRESSES, FREE_BOTS, FREE_WALLETS } from '@/i18n/agentics';
+import type { Confirmation, ListChange } from '@/lib/agentVault/listRules';
 import { formatUsd } from '@/lib/format';
 
 /** Where a larger plan is asked for while online billing is not open to the account. Only the account page's Plan card names prices. */
@@ -336,6 +337,43 @@ export const copy = {
     removeKeep: 'Keep it',
     removing: 'Removing',
     removed: 'Address removed.',
+    addReasonLabel: 'Reason (optional)',
+    addReasonHelp: 'Kept on the record with each address you add here. Leave out private details: a reason can\'t be edited or removed later.',
+    removeReasonLabel: 'Reason (optional)',
+    removeReasonHelp: 'Leave out private details: it can\'t be edited or removed later.',
+    recordNote: 'Every change to this list gets a line in the ledger below, with the sign-in that made it. Nobody can edit or remove a line while the account exists.',
+    change: {
+      button: 'Change address',
+      title: 'Change this address',
+      lede: 'Use this when someone you pay moves to a new address. The old one comes off the list and the new one goes on in the same step. The chain and the label stay, and it doesn\'t use another place on your plan.',
+      current: 'Address now',
+      address: 'New address',
+      confirmed: 'How did you confirm the new address?',
+      confirmedHelp: 'Use contact details you already had, not the ones in the message that asked for the change.',
+      choose: 'Choose one',
+      confirmedBy: {
+        call: 'Call to a number already on file',
+        in_person: 'In person',
+        payment_or_signature: 'Test payment or signed message',
+        document: 'Document',
+        not_confirmed: 'Not confirmed',
+      } as Record<Confirmation, string>,
+      notConfirmed: 'The record will say the new address was not confirmed.',
+      reason: 'Reason',
+      reasonPlaceholder: 'Supplier moved to a new wallet',
+      reasonHelp: (max: number) =>
+        `One short line, up to ${max} characters. Leave out private details: it can't be edited or removed later, and files you download may include it one day.`,
+      flagNote: 'We check the new address first. If a check flags it, the change still goes through: the old address comes off and the new one is marked flagged.',
+      submit: 'Change address',
+      working: 'Checking the new address',
+      cancel: 'Keep the old one',
+      needAddress: 'Paste the new address.',
+      needConfirmed: 'Choose how you confirmed it. "Not confirmed" is an answer.',
+      needReason: 'Write a short reason.',
+      done: 'Address changed.',
+      doneFlagged: 'The address was changed, and a check flagged the new one. If your agent asks about it, the answer is flagged. A person should look at it before anything is sent there.',
+      doneLimited: 'The address was changed. The checks on the new one could not all run, so it is pending. Press Trust to run them again.',
+    },
     checkedNow: 'Checks updated.',
     stillFlagged: 'It is still flagged. To check it again, remove it and add it back.',
     couldNotRun: 'The checks could not run just now. Try again in a moment.',
@@ -414,7 +452,7 @@ export const copy = {
 
   ledger: {
     title: 'Ledger',
-    lede: 'Newest first. A check the agent asks with its key is a row the moment it asks, up to the plan\'s daily limit. A transfer is a row once the chain confirms it. Times are UTC. Rows are never edited or removed.',
+    lede: 'Newest first. A check the agent asks with its key is a row the moment it asks, up to the plan\'s daily limit. A transfer is a row once the chain confirms it. A change to the approved list is a row with the sign-in that made it: a sign-in, not proof of which person used it. Times are UTC. Rows are never edited or removed.',
     empty: 'Nothing recorded yet. A check appears when the agent asks about an address, and a transfer appears after the chain confirms it.',
     listLabel: 'Ledger of this agent, newest first',
     kind: { checked: 'Checked', in: 'Received', out: 'Sent' },
@@ -455,6 +493,29 @@ export const copy = {
     cached: (screenedAt: string) => `Cached: this answer reused the screening made at ${screenedAt}. It was served at the time above.`,
     keyRevoked: 'Asked with a key that has since been revoked.',
     keyUnknown: 'Asked with a key that is no longer on this account.',
+    // A change to the approved list (src/lib/agentVault/listStore.ts).
+    list: {
+      kind: 'Approved list',
+      change: { added: 'Address added', removed: 'Address removed', changed: 'Address changed', flagged: 'Flagged by our checks' } as Record<ListChange, string>,
+      old: 'Old:',
+      new: 'New:',
+      label: (label: string) => `Label: ${label}`,
+      by: (email: string) => `By: ${email}`,
+      byUnknown: 'By: no sign-in on record',
+      foundBy: (email: string) => `Check started by: ${email}`,
+      foundByAgent: 'Found when the agent asked about this address.',
+      withAgent: 'Removed along with its agent.',
+      confirmed: (how: string) => `Confirmed by: ${how}`,
+      notConfirmed: 'The new address was not confirmed.',
+      reason: (why: string) => `Reason: ${why}`,
+      checks: {
+        pass: 'Checks on the new address: passed.',
+        limited: 'Checks on the new address: not all of them could run, so it went on the list as pending.',
+        fail: (what: string) => `Checks on the new address: flagged (${what}).`,
+      },
+      flaggedFor: (what: string) => `What the check found: ${what}.`,
+      before: 'Before this record began. Who did it and why were not recorded.',
+    },
     loadMore: 'Load more',
     loadingMore: 'Loading more rows',
     allLoaded: 'That is every row.',
@@ -551,6 +612,7 @@ export const copy = {
     covers:
       'The signature covers the ledger as Almstins stored it when you exported it: every check and every transfer recorded for this agent in the range, and the moment the file was made.',
     doesNotCover: 'It does not show that the agent asked before every payment. Each transfer in it says whether the other side was on your list when it was recorded, and an outflow to an address not on the list with no check before it is marked as unmatched.',
+    listChanges: 'Changes to the approved list are in the ledger above. They are not in the signed file, the CSV or the reports yet.',
     csvNote: 'The CSV is a convenience copy. It is not signed. Its file name ends in unsigned-copy, and the last column of every line is the ID of the signed file it copies, so the two can be matched.',
     limits: 'One file covers at most 366 days and 50,000 events. If a range is too large, narrow it, down to a time of day if a single day is.',
     verify: 'Check a signed file',
@@ -653,6 +715,11 @@ export const copy = {
     invalid_label: 'Give the agent a name of up to 80 characters.',
     invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base.',
     invalid_address: 'That does not read as an address on that chain. Check it for a typo.',
+    same_address: 'That is the address already on the list.',
+    already_registered: 'This agent already has that address on its list.',
+    confirmation_required: 'Choose how you confirmed the new address.',
+    reason_required: 'Write a short reason for the change.',
+    reason_too_long: 'That reason is too long. Keep it to one short line.',
     nothing_to_add: 'There is nothing to add in that paste.',
     too_many: 'That is more addresses than one request takes. Paste fewer lines.',
     text_too_long: 'That paste is too long. Paste fewer lines.',

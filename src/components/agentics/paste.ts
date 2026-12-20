@@ -140,7 +140,7 @@ function tallyLines(out: PasteOutcome, chunk: PasteChunk, body: Record<string, u
  */
 export async function runPaste(
   plan: PastePlan,
-  opts: { tinId: string; chain: string; call: Send; errors?: Readonly<Record<string, string>>; onProgress?: (p: PasteProgress) => void },
+  opts: { tinId: string; chain: string; reason?: string; call: Send; errors?: Readonly<Record<string, string>>; onProgress?: (p: PasteProgress) => void },
 ): Promise<PasteOutcome> {
   const out = emptyOutcome();
   const inOrder = (): PasteOutcome => {
@@ -149,7 +149,7 @@ export async function runPaste(
   };
   for (const [i, chunk] of plan.chunks.entries()) {
     opts.onProgress?.({ done: i, total: plan.chunks.length, fromLine: chunk.firstLine, toLine: chunk.firstLine + chunk.text.split('\n').length - 1 });
-    const r = await opts.call('POST', '/api/agentics/destinations', { tinId: opts.tinId, text: chunk.text, chain: opts.chain });
+    const r = await opts.call('POST', '/api/agentics/destinations', { tinId: opts.tinId, text: chunk.text, chain: opts.chain, ...(opts.reason ? { reason: opts.reason } : {}) });
     if (!r.ok || !r.body) {
       // A request whose every address was refused by the plan is the one failure that is also an answer
       // about its lines: it says what became of each of them, and they are counted from that.

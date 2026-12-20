@@ -38,8 +38,8 @@ export const SECURITY_FLAGS = [
 export type TrustHit = 'sanctioned' | (typeof SECURITY_FLAGS)[number] | 'claimedElsewhere';
 export type TrustLimit = 'sanctions' | 'screening' | 'verify';
 
-const HIT_CODES: ReadonlySet<string> = new Set(['sanctioned', ...SECURITY_FLAGS, 'claimedElsewhere']);
-const LIMIT_CODES: ReadonlySet<string> = new Set(['sanctions', 'screening', 'verify']);
+export const HIT_CODES: ReadonlySet<string> = new Set(['sanctioned', ...SECURITY_FLAGS, 'claimedElsewhere']);
+export const LIMIT_CODES: ReadonlySet<string> = new Set(['sanctions', 'screening', 'verify']);
 const RESULTS: ReadonlySet<string> = new Set(['pass', 'fail', 'limited']);
 const CHECK_STATES: ReadonlySet<string> = new Set(['clear', 'hit', 'unavailable']);
 const VERIFY_LEVELS: ReadonlySet<string> = new Set(['verified', 'listed', 'claimed', 'disputed']);
