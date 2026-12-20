@@ -1,0 +1,44 @@
+.wallet-total {
+	/* Room for the wallet tin's name, which sits across its top edge. */
+	margin-bottom: 0.6rem;
+	padding: 0.6rem 0.9rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 10px;
+	background: var(--surface-card);
+}
+
+.wallet-total[hidden] {
+	display: none;
+}
+
+.wallet-total__sum {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 0.25rem 1rem;
+}
+
+.wallet-total__label {
+	color: var(--text-secondary);
+	font-size: 1rem;
+}
+
+.wallet-total__value {
+	color: var(--text-primary);
+	font-size: 1.35rem;
+	font-weight: 800;
+	font-variant-numeric: tabular-nums;
+}
+
+.wallet-total__parts,
+.wallet-total__note {
+	margin: 0.2rem 0 0;
+	color: var(--text-secondary);
+	font-size: 0.9rem;
+	line-height: 1.45;
+}
+
+.wallet-total__note {
+	color: var(--warning);
+}

@@ -1,0 +1,17 @@
+---
+import './WalletTotalLine.css';
+
+/**
+ * One line above a wallet's two tins: its coins, plus its Aave deposits, minus its Aave loans.
+ * Hidden until walletTotalLine.client.ts has read both tins, and for a wallet with nothing in Aave.
+ */
+---
+
+<div class="wallet-total" data-wallet-total hidden>
+	<div class="wallet-total__sum">
+		<span class="wallet-total__label" data-wallet-total-label></span>
+		<span class="wallet-total__value" data-wallet-total-value></span>
+	</div>
+	<p class="wallet-total__parts" data-wallet-total-parts></p>
+	<p class="wallet-total__note" data-wallet-total-note hidden></p>
+</div>

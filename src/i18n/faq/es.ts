@@ -32,6 +32,10 @@ export const items: FaqItem[] = [
 
         <p>
           La bienvenida también ofrece un recorrido de cuatro pasos por la página: el campo Agregar activo, la zona donde sueltas un CSV, las tarjetas de los exchanges y el mosaico Portafolio. El recorrido termina con el cursor en el campo de la dirección. Elijas lo que elijas, la bienvenida queda cerrada en ese navegador, y solo tu navegador guarda esa elección. Deja de aparecer del todo en cuanto agregas tu primera wallet o tu primer CSV.
+        </p>
+
+        <p>
+          Cuando agregas una wallet, la página se recarga, dice qué wallet se agregó y se desplaza hasta ella. Mientras no le cambies el nombre, una wallet aparece con los últimos cinco caracteres de su dirección.
         </p>`,
   },
   {
@@ -1012,6 +1016,21 @@ export const items: FaqItem[] = [
 
         <p style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); border-radius: 10px; padding: 0.9rem 1rem; margin-top: 0.5rem;">
           <strong>¿No ves tu token?</strong> Cualquier token que no esté en esta lista aparecerá sin precio en tu Vault. Esto es intencional — los contratos no verificados son un vector común de airdrops de spam. Si tienes un token legítimo que falta, usa la opción <em>Flag for Support</em> y se revisará para agregarlo.
+        </p>`,
+  },
+  {
+    id: "faq-wallet-total-aave",
+    q: "¿Por qué mi app de wallet muestra un total distinto al de la bóveda?",
+    a: `<p>
+          Muchas veces es dinero en Aave. Cuando depositas una moneda en Aave, tu wallet recibe un token que representa ese depósito, y muchas apps de wallet lo cuentan como si fuera la moneda. Si además pediste un préstamo contra ese depósito, es posible que la app no reste la deuda, así que su total parece mayor que lo que te quedaría después de pagarla.
+        </p>
+
+        <p>
+          La bóveda separa las dos cosas. El tin de la wallet cuenta las monedas que la dirección tiene directamente. El tin de al lado muestra tus depósitos en Aave, tu préstamo y tu health factor. Si la wallet tiene dinero en Aave, una línea encima de los dos hace la suma: las monedas de la wallet, más los depósitos en Aave, menos el préstamo.
+        </p>
+
+        <p>
+          Si algún importe de Aave no tiene precio, la línea avisa de que el total está incompleto. Ese total es de una sola wallet; el mosaico Portafolio las suma todas.
         </p>`,
   },
   {

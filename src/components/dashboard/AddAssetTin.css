@@ -168,9 +168,21 @@
 .add-tin__limit-msg {
 	opacity: 1;
 	color: var(--accent);
+	font-size: 1rem;
 	font-weight: 600;
+	line-height: 1.45;
 	text-transform: none;
 	letter-spacing: 0.02em;
+}
+
+.add-tin__error-msg {
+	opacity: 1;
+	color: var(--loss);
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.45;
+	text-transform: none;
+	letter-spacing: normal;
 }
 
 /* Chain auto-detect hint (below the chain selector) */

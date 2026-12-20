@@ -32,6 +32,10 @@ export const items: FaqItem[] = [
 
         <p>
           Le message propose aussi une visite de la page en quatre étapes : le champ Ajouter un actif, la zone où déposer un CSV, les cartes des exchanges et la tuile Portefeuille. La visite se termine avec le curseur dans le champ de l'adresse. Quel que soit votre choix, le message reste fermé dans ce navigateur, et seul votre navigateur garde ce choix. Il ne s'affiche plus du tout dès que vous avez ajouté votre premier wallet ou votre premier CSV.
+        </p>
+
+        <p>
+          Quand vous ajoutez un wallet, la page se recharge, indique quel wallet a été ajouté et défile jusqu'à lui. Tant que vous ne le renommez pas, un wallet porte les cinq derniers caractères de son adresse.
         </p>`,
   },
   {
@@ -1020,6 +1024,21 @@ export const items: FaqItem[] = [
 
         <p style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); border-radius: 10px; padding: 0.9rem 1rem; margin-top: 0.5rem;">
           <strong>Vous ne voyez pas votre token ?</strong> Tout token ne figurant pas sur cette liste apparaîtra sans prix dans votre Vault. C'est intentionnel — les contrats non vérifiés sont un vecteur courant pour les airdrops de spam. Si vous détenez un token légitime manquant, utilisez l'option <em>Flag for Support</em> et il sera examiné pour ajout.
+        </p>`,
+  },
+  {
+    id: "faq-wallet-total-aave",
+    q: "Pourquoi mon application de wallet affiche-t-elle un total différent de celui du coffre ?",
+    a: `<p>
+          C'est souvent à cause d'Aave. Quand vous déposez une crypto sur Aave, votre wallet reçoit un jeton qui représente ce dépôt, et beaucoup d'applications le comptent comme s'il s'agissait de la crypto elle-même. Si vous avez aussi emprunté contre ce dépôt, l'application ne soustrait pas toujours la dette : son total paraît alors plus élevé que ce qui vous resterait après remboursement.
+        </p>
+
+        <p>
+          Le coffre sépare les deux. Le tin du wallet compte les cryptos que l'adresse détient directement. Le tin voisin montre vos dépôts Aave, votre prêt et votre health factor. Pour un wallet qui a de l'argent sur Aave, une ligne au-dessus des deux fait le compte : les cryptos du wallet, plus les dépôts Aave, moins le prêt.
+        </p>
+
+        <p>
+          Si un montant Aave n'a pas de prix, la ligne indique que le total est incomplet. Ce total concerne un seul wallet ; la tuile Portefeuille les additionne tous.
         </p>`,
   },
   {

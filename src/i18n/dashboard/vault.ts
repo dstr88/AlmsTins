@@ -31,6 +31,19 @@ export interface VaultLocale {
   portfolio: string;
   health: string;
   walletValue: string;
+  /** Above a wallet's tins when it has money in Aave: coins, plus deposits, minus loans. */
+  totalWithAave: string;
+  /** The same line while the wallet's own coins have no value. */
+  aaveTotal: string;
+  inWallet: (usd: string) => string;
+  inAave: (usd: string) => string;
+  aaveLoan: (usd: string) => string;
+  coinsNotCounted: string;
+  aaveIncomplete: string;
+  /** Above a wallet just added, before its name and address. */
+  walletAdded: string;
+  walletAddedLoading: string;
+  walletAddedNotShown: string;
   /** "N flagged · Month YYYY" */
   digestFlagged: (n: number, month: string) => string;
   renameWallet: string;
@@ -60,6 +73,16 @@ export const en: VaultLocale = {
   portfolio: 'Portfolio',
   health: 'Health',
   walletValue: 'Wallet value',
+  totalWithAave: 'Total with Aave',
+  aaveTotal: 'In Aave',
+  inWallet: (usd) => `${usd} in the wallet`,
+  inAave: (usd) => `${usd} in Aave`,
+  aaveLoan: (usd) => `${usd} Aave loan`,
+  coinsNotCounted: "The wallet's own coins have no value yet, so they aren't counted.",
+  aaveIncomplete: 'Some Aave amounts have no price, so this total is incomplete.',
+  walletAdded: 'Wallet added:',
+  walletAddedLoading: 'Its balances can take a little while to load.',
+  walletAddedNotShown: "Your wallet was saved, but it isn't on the page yet. Refresh the page to see it.",
   digestFlagged: (n, month) => `${n} flagged · ${month}`,
   renameWallet: 'Rename wallet',
   rename: 'Rename',
@@ -89,6 +112,16 @@ export const es: VaultLocale = {
   portfolio: 'Portafolio',
   health: 'Salud',
   walletValue: 'Valor de la wallet',
+  totalWithAave: 'Total con Aave',
+  aaveTotal: 'En Aave',
+  inWallet: (usd) => `${usd} en la wallet`,
+  inAave: (usd) => `${usd} en Aave`,
+  aaveLoan: (usd) => `${usd} de préstamo en Aave`,
+  coinsNotCounted: 'Las monedas de la wallet aún no tienen valor, así que no se cuentan.',
+  aaveIncomplete: 'Algunos importes de Aave no tienen precio, así que este total está incompleto.',
+  walletAdded: 'Wallet agregada:',
+  walletAddedLoading: 'Sus saldos pueden tardar un poco en cargar.',
+  walletAddedNotShown: 'Tu wallet se guardó, pero todavía no aparece en la página. Actualiza la página para verla.',
   digestFlagged: (n, month) => `${n} marcadas · ${month}`,
   renameWallet: 'Renombrar wallet',
   rename: 'Renombrar',
@@ -118,6 +151,16 @@ export const fr: VaultLocale = {
   portfolio: 'Portefeuille',
   health: 'Santé',
   walletValue: 'Valeur du wallet',
+  totalWithAave: 'Total avec Aave',
+  aaveTotal: 'Sur Aave',
+  inWallet: (usd) => `${usd} dans le wallet`,
+  inAave: (usd) => `${usd} sur Aave`,
+  aaveLoan: (usd) => `${usd} de prêt Aave`,
+  coinsNotCounted: "Les cryptos du wallet n'ont pas encore de valeur et ne sont donc pas comptées.",
+  aaveIncomplete: "Certains montants Aave n'ont pas de prix ; ce total est donc incomplet.",
+  walletAdded: 'Wallet ajouté :',
+  walletAddedLoading: 'Ses soldes peuvent mettre un peu de temps à se charger.',
+  walletAddedNotShown: "Votre wallet est enregistré, mais il n'apparaît pas encore sur la page. Actualisez la page pour le voir.",
   digestFlagged: (n, month) => `${n} signalées · ${month}`,
   renameWallet: 'Renommer le wallet',
   rename: 'Renommer',
