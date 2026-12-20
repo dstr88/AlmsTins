@@ -40,6 +40,7 @@
 import type { AnswerBasis } from './checkLog';
 import { counterpartyOf, doubtOf, isLinkReason, isUnmatched, type CounterpartyStatus } from './counterparty';
 import type { LedgerEvent, RegistryVerdict, VaultAnswer } from './events';
+import { notRunOf, type NotRunCode } from './trustPolicy';
 import { addTransfer, emptySums, toSideTotal, type SideTotal } from './money';
 
 export const REPORT_SCHEMA = 1;
@@ -68,6 +69,7 @@ export const ANSWER_BASES = [
   'registered_first_check',
   'destination_disputed',
   'lookalike_of_listed',
+  'tether_frozen',
 ] as const satisfies readonly AnswerBasis[];
 // Compile-time: a basis added to checkLog.ts without a line here fails the build, so no check can
 // reach the report with a reason this file has not decided how to bucket.
@@ -93,6 +95,8 @@ export interface ScreeningRecord {
   checkedAt: string | null;
   /** True when the check reused a screening from the warm-address cache. */
   cached: boolean;
+  /** The checks that never ran because the address's network has none (Tron): the result took fewer checks. Absent elsewhere. */
+  notRun?: NotRunCode[];
 }
 
 const SCREENING_RESULTS: ReadonlySet<string> = new Set(['pass', 'fail', 'limited']);
@@ -106,12 +110,13 @@ const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 export function screeningOfDetail(detail: Record<string, unknown> | null | undefined): ScreeningRecord | null {
   const raw = detail?.screening;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const s = raw as { result?: unknown; checkedAt?: unknown; cached?: unknown };
+  const s = raw as { result?: unknown; checkedAt?: unknown; cached?: unknown; notRun?: unknown };
   if (typeof s.result !== 'string' || !SCREENING_RESULTS.has(s.result)) return null;
   return {
     result: s.result as ScreeningRecord['result'],
     checkedAt: typeof s.checkedAt === 'string' && ISO_TIME.test(s.checkedAt) ? s.checkedAt : null,
     cached: s.cached === true,
+    ...notRunOf(s.notRun),
   };
 }
 

@@ -6,6 +6,7 @@
 import { db } from '@/lib/db';
 import { accountHistory } from '@/lib/accountHistory';
 import type { PoisonTransfer } from '@/lib/addressPoisoning';
+import { storedCase } from '@/lib/agentVault/addresses';
 import { doubtOf } from '@/lib/agentVault/counterparty';
 import { ensureAgentEventsTable } from '@/lib/agentVault/events';
 import { ensureAgentVaultTables } from '@/lib/agentVault/store';
@@ -48,8 +49,8 @@ async function lookAtBook(a: AccountToScan, nowMs: number): Promise<LookalikeNew
 /** The most of an account's recorded transfers one look reads, newest first. */
 const MAX_AGENT_TRANSFERS = 20_000;
 
-/** One agent's wallet on one chain, in the ledger and in the list of wallets. */
-const agentWalletKey = (tinId: unknown, chain: unknown, address: unknown): string => JSON.stringify([String(tinId), String(chain), String(address).toLowerCase()]);
+/** One agent's wallet on one chain, in the ledger and in the list of wallets: lowercase for a 0x address, case kept for any other. */
+const agentWalletKey = (tinId: unknown, chain: unknown, address: unknown): string => JSON.stringify([String(tinId), String(chain), storedCase(String(address))]);
 
 /** A recorded transfer as the shared rules read one. One written before doubt was recorded is asked again. */
 export function transferFromAgentEvent(r: Row): PoisonTransfer {

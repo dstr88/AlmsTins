@@ -27,11 +27,18 @@
  * ran); a partial one is never kept, so "Check again" asks again. A readout carries the time the
  * screening was made, not the time it was asked for, so an answer that came from memory says how old it is.
  *
+ * Tron: the checker asks the sanctions lists and Tether's freeze list there, and no scam service covers
+ * it (./trustPolicy.ts). A reused Tron answer asks the freeze list again before it is used, because
+ * Tether can freeze an address at any moment: a freeze read that fails leaves the readout Limited,
+ * never the remembered Pass. The read has its own one-minute memory (src/lib/tron/tetherFreeze.ts).
+ *
  * The checks are injected (TrustDeps) so tests run with no network and no database; the defaults
  * load the real modules lazily, so the Vault's plain list and edit endpoints never pull in the
  * checker stack.
  */
 import type { WalletCheckResult } from '@/lib/walletChecker';
+import type { TetherFreeze } from '@/lib/tron/tetherFreeze';
+import { isCheckedTronAddress } from './addresses';
 import { defaultCheckBudget, type CheckBudget } from './checkBudget';
 import { summarizeChecks, type TrustReadout, type VerifyLookup } from './trustPolicy';
 
@@ -56,11 +63,12 @@ export interface TrustDeps {
 /**
  * A public-checker answer that the Vault may keep and reuse: both checks it relies on ran for it,
  * the sanctions lists and the security screening. An answer missing either is a limited answer, and a
- * limited answer is asked for again each time rather than remembered for five minutes.
+ * limited answer is asked for again each time rather than remembered for five minutes. On Tron the
+ * second check is Tether's freeze list, since no security screening covers that network.
  */
 export function isCompleteAnswer(r: Pick<WalletCheckResult, 'coverage'> | null | undefined): boolean {
   const c = r?.coverage;
-  return !!c && c.sanctions === 'ran' && c.chainalysis !== 'error' && c.goplus === 'ran';
+  return !!c && c.sanctions === 'ran' && c.chainalysis !== 'error' && (c.tetherFreeze ? c.tetherFreeze === 'ran' : c.goplus === 'ran');
 }
 
 /** How long the Vault remembers a complete answer, and how many answers it remembers at once (all accounts together). */
@@ -103,6 +111,15 @@ function newer(own: WalletCheckResult | null, shared: WalletCheckResult | null):
   return own ?? shared;
 }
 
+/** A Tron answer with the freeze list's word replaced by what it says now. An unread list is a check that did not run. */
+function withFreeze(answer: WalletCheckResult, freeze: TetherFreeze): WalletCheckResult {
+  return {
+    ...answer,
+    flags: { ...answer.flags, tetherFrozen: freeze === 'frozen' },
+    coverage: { ...answer.coverage, tetherFreeze: freeze === 'unread' ? 'error' : 'ran' },
+  };
+}
+
 /** Loads a module on first use and shares that one load with every caller. A failed load is not remembered. */
 function lazy<T>(load: () => Promise<T>): () => Promise<T> {
   let pending: Promise<T> | null = null;
@@ -118,6 +135,7 @@ function lazy<T>(load: () => Promise<T>): () => Promise<T> {
 }
 
 const walletChecker = lazy(() => import('@/lib/walletChecker'));
+const tetherFreeze = lazy(() => import('@/lib/tron/tetherFreeze'));
 const verifyEntities = lazy(() => import('@/lib/verifyEntities'));
 const verifyRegistry = lazy(() => import('@/lib/verifyRegistry'));
 
@@ -130,7 +148,7 @@ export const defaultTrustDeps: TrustDeps = {
       const mine = tenantId ? remembered.get(memoryKey(tenantId, address)) : undefined;
       const shared = getCached(address);
       const reuse = newer(mine && now < mine.until ? mine.answer : null, shared && isCompleteAnswer(shared) ? shared : null);
-      if (reuse) return reuse;
+      if (reuse) return isCheckedTronAddress(address) ? withFreeze(reuse, await (await tetherFreeze()).readTetherFreeze(address)) : reuse;
     }
     const answer = await checkWallet(address);
     if (tenantId && isCompleteAnswer(answer)) remember(tenantId, address, answer, now);
@@ -168,7 +186,9 @@ function readoutTime(screened: unknown, now: Date): string {
 async function checkOne(tenantId: string, address: string, deps: TrustDeps, fresh: boolean): Promise<TrustReadout> {
   const [wallet, verify] = await Promise.allSettled([deps.wallet(address, fresh ? { fresh: true, tenantId } : { tenantId }), deps.verify(tenantId, address)]);
   const checkedAt = readoutTime(wallet.status === 'fulfilled' ? wallet.value?.checkedAt : null, deps.now ? deps.now() : new Date());
+  const tron = isCheckedTronAddress(address);
   const answers = {
+    tron,
     wallet: wallet.status === 'fulfilled' ? wallet.value : null,
     verify: verify.status === 'fulfilled' ? verify.value : null,
     checkedAt,
@@ -177,7 +197,7 @@ async function checkOne(tenantId: string, address: string, deps: TrustDeps, fres
     return summarizeChecks(answers);
   } catch {
     // An answer in a shape we do not recognize is an answer we cannot use: the check did not run.
-    return summarizeChecks({ wallet: null, verify: null, checkedAt });
+    return summarizeChecks({ wallet: null, verify: null, checkedAt, tron });
   }
 }
 

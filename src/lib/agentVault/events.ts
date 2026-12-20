@@ -32,7 +32,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
-import { parseChain, type VaultChain } from './addresses';
+import { parseListChain, storedCase, type VaultChain, type VaultListChain } from './addresses';
 import { applyDailyPrices } from './dailyPrices';
 import { addTransfer, emptySums, toSideTotal, type SideTotal } from './money';
 
@@ -127,7 +127,7 @@ export interface LedgerEvent {
   /** Normalized: lowercase for an EVM address, as given (trimmed) for any other chain. For a transaction, the other side of the transfer. */
   address: string;
   /** For a check, the chain of the tin's registry row for this address, or null when the address is not registered. For a transaction, the chain it happened on. */
-  chain: VaultChain | null;
+  chain: VaultListChain | null;
   /** For a check, what it answered. For a transaction, the answer of the check that came before it (`unknown` when none did). */
   answer: VaultAnswer | null;
   registry: RegistryVerdict | null;
@@ -189,7 +189,7 @@ function eventFrom(r: any): LedgerEvent {
     kind: oneOf(EVENT_KINDS, r.kind) ?? 'checked',
     at: String(r.occurred_at),
     address: String(r.address),
-    chain: parseChain(r.chain),
+    chain: parseListChain(r.chain),
     answer: oneOf(VAULT_ANSWERS, r.answer),
     registry: oneOf(REGISTRY_VERDICTS, r.registry),
     status: text(r.status),
@@ -208,7 +208,7 @@ interface EventRow {
   tinId: string;
   kind: EventKind;
   address: string;
-  chain: VaultChain | null;
+  chain: VaultListChain | null;
   answer: VaultAnswer | null;
   registry: RegistryVerdict | null;
   status: string | null;
@@ -243,7 +243,7 @@ async function insertEvent(tenantId: string, row: EventRow): Promise<boolean> {
 export interface CheckedEventInput {
   tinId: string;
   address: string;
-  chain: VaultChain | null;
+  chain: VaultListChain | null;
   answer: VaultAnswer;
   registry: RegistryVerdict;
   status: string;
@@ -575,7 +575,7 @@ export async function listWalletTransfers(
 ): Promise<{ events: LedgerEvent[]; next: string | null }> {
   await ensureAgentEventsTable();
   await ensureWalletIndex();
-  const args: Array<string | number> = [tenantId, tinId, opts.wallet.toLowerCase(), opts.direction, opts.chain];
+  const args: Array<string | number> = [tenantId, tinId, storedCase(opts.wallet), opts.direction, opts.chain];
   let after = '';
   if (opts.before) {
     after = ` AND (occurred_at < ? OR (occurred_at = ? AND id < ?))`;

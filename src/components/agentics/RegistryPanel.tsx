@@ -13,6 +13,7 @@
  * escapes it. Nothing here builds HTML from data.
  */
 import { useEffect, useRef, useState } from 'react';
+import { VAULT_LIST_CHAINS } from '@/lib/agentVault/addresses';
 import type { PlanSummary } from '@/lib/agentVault/entitlements';
 import { MAX_REASON_LENGTH } from '@/lib/agentVault/listRules';
 import type { Destination } from '@/lib/agentVault/store';
@@ -21,7 +22,7 @@ import { failureText, send } from './client';
 import { copy } from './copy';
 import { describePaste, PASTE_MAX_LINES, planPaste, runPaste, type PasteOutcome } from './paste';
 import { BILLING_PATH } from './paths';
-import { ConfirmRemove, VaultCopyButton, pillOf, Readout, shouldTakeFocus, Status, TrustPill } from './ui';
+import { ConfirmRemove, DestinationPill, FewerChecksNote, VaultCopyButton, Readout, shouldTakeFocus, Status } from './ui';
 import { DestinationQrButton } from './WalletQr';
 import { VerifyLabelKey } from '@/components/verify/labels/VerifyLabelKey';
 
@@ -312,7 +313,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
                 if (busy === null && !full) setChain(e.target.value);
               }}
             >
-              {Object.keys(copy.registry.chains).map((c) => (
+              {VAULT_LIST_CHAINS.map((c) => (
                 <option key={c} value={c}>
                   {chainName(c)}
                 </option>
@@ -384,7 +385,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
             return (
               <li className="ag-dest" key={d.id} id={`ag-dest-${d.id}`}>
                 <div className="ag-dest__main">
-                  <TrustPill kind={pillOf(d)} />
+                  <DestinationPill d={d} />
                   <span className="ag-addr ag-mono">{d.address}</span>
                   <VaultCopyButton value={d.address} />
                   <DestinationQrButton destination={d} chainName={chainName(d.chain)} />
@@ -394,6 +395,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
                   {'  ·  '}
                   {d.label ?? copy.registry.noLabel}
                 </p>
+                <FewerChecksNote d={d} />
                 <div className="ag-dest__actions">
                   {d.trustStatus === 'flagged' ? null : (
                     <button

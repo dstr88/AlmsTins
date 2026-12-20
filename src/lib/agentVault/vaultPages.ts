@@ -10,6 +10,7 @@
  */
 import { listAgentKeys, type AgentKeyMeta } from '@/lib/agentKeys';
 import { getSigningKey } from '@/lib/recordProof/signing';
+import { parseChain } from './addresses';
 import { FLAGGED_LOGGED_PAST_LIMIT, getLoggedChecksPerDay, getPlanSummary, type PlanSummary } from './entitlements';
 import { idOf } from './errors';
 import { countCheckedSince, latestEventTime, limitMarkerSince, readEventsInRange, sumTransactions, type TinTotals } from './events';
@@ -317,12 +318,14 @@ export async function loadMoneySources(tenantId: string, yearRaw: unknown, agent
           truncated = true;
           return false;
         }
-        if (!e.tx || !e.chain) return true;
+        // A transfer is always on a watched chain (Tron is for the approved list only).
+        const chain = parseChain(e.chain);
+        if (!e.tx || !chain) return true;
         transfers.push({
           id: e.id,
           at: e.at,
           tinId: e.tinId,
-          chain: e.chain,
+          chain,
           from: e.address,
           wallet: e.tx.wallet,
           amount: e.tx.amount,

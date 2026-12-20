@@ -57,13 +57,26 @@ const PILL_CLASS: Record<PillKind, string> = {
 /** A mark beside the word, for people who cannot tell the colors apart. Hidden from a screen reader, which has the word. */
 const PILL_MARK: Record<PillKind, string> = { pass: '✓', fail: '✕', limited: '◐', unchecked: '–' };
 
-export function TrustPill({ kind }: { kind: PillKind }) {
+/** Whether an address passed with fewer checks than usual: a pass on Tron, which no scam service screens. */
+export const passedFewer = (d: Pick<Destination, 'trustStatus' | 'trust' | 'chain'>): boolean => pillOf(d) === 'pass' && d.chain === 'tron';
+
+export function TrustPill({ kind, fewer = false }: { kind: PillKind; fewer?: boolean }) {
   return (
     <span className={PILL_CLASS[kind]}>
       <span aria-hidden="true">{PILL_MARK[kind]} </span>
-      {copy.registry.pills[kind]}
+      {fewer && kind === 'pass' ? copy.registry.fewer.pill : copy.registry.pills[kind]}
     </span>
   );
+}
+
+/** The pill of a registered address. */
+export function DestinationPill({ d }: { d: Pick<Destination, 'trustStatus' | 'trust' | 'chain'> }) {
+  return <TrustPill kind={pillOf(d)} fewer={passedFewer(d)} />;
+}
+
+/** Under a pass that took fewer checks: what was not run. Nothing for any other address. */
+export function FewerChecksNote({ d }: { d: Pick<Destination, 'trustStatus' | 'trust' | 'chain'> }) {
+  return passedFewer(d) ? <p className="ag-hint">{copy.registry.fewer.note}</p> : null;
 }
 
 // ── The readout behind the pill ──────────────────────────────────────────────
@@ -83,7 +96,7 @@ function verifyReadout(t: NonNullable<Destination['trust']>): string {
   }
 }
 
-/** Each check that ran for an address and what it said, as a list: the sanctions lists, the security screening and the Verify registry. */
+/** Each check that ran for an address and what it said, as a list: the sanctions lists, Tether's freeze list (Tron), the security screening and the Verify registry. */
 export function Readout({ id, d }: { id: string; d: Pick<Destination, 'trust'> }) {
   const t = d.trust;
   if (!t) {
@@ -99,6 +112,12 @@ export function Readout({ id, d }: { id: string; d: Pick<Destination, 'trust'> }
       <dl className="ag-dl ag-dl--tight">
         <dt>{copy.readout.rows.sanctions}</dt>
         <dd>{copy.readout.state[t.sanctions] ?? copy.readout.state.unavailable}</dd>
+        {t.tetherFreeze ? (
+          <>
+            <dt>{copy.readout.rows.tetherFreeze}</dt>
+            <dd>{copy.readout.freeze[t.tetherFreeze] ?? copy.readout.freeze.unavailable}</dd>
+          </>
+        ) : null}
         <dt>{copy.readout.rows.screening}</dt>
         <dd>{copy.readout.state[t.screening] ?? copy.readout.state.unavailable}</dd>
         <dt>{copy.readout.rows.verify}</dt>

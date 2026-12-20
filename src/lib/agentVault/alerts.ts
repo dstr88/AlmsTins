@@ -55,7 +55,7 @@ import { listAccountDestinations } from './store';
  * What a check was answered, as the alert names it. One word for each case an operator tells apart;
  * `proven` is not among them (it never emails).
  */
-export const ALERT_KINDS = ['mismatch', 'flagged', 'screening', 'lookalike', 'not_on_list', 'pending', 'unanchored', 'unknown', 'disputed', 'established', 'unmatched'] as const;
+export const ALERT_KINDS = ['mismatch', 'flagged', 'screening', 'frozen', 'lookalike', 'not_on_list', 'pending', 'unanchored', 'unknown', 'disputed', 'established', 'unmatched'] as const;
 export type AlertKind = (typeof ALERT_KINDS)[number];
 
 /** One alert's worth of a check. */
@@ -84,6 +84,9 @@ export function alertKindOf(basis: string, status: string): AlertKind | null {
     case 'screening_flagged':
       // The check's own screening found something. The email says Flagged, and that it was the screening.
       return 'screening';
+    case 'tether_frozen':
+      // Tron: the one thing the screening found is that Tether has frozen the address.
+      return 'frozen';
     case 'lookalike_of_listed':
       // Not on the list, but it looks like an address that is: the shape of address poisoning.
       return 'lookalike';

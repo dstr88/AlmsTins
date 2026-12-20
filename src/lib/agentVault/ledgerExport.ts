@@ -34,7 +34,8 @@
  * other side is a contract where the chain's listing could tell (`contract`). Those three fields were
  * added after the first files were signed; a verifier rebuilds a root from the leaves in the file
  * itself, so an older file still verifies. A check leaf likewise gained `screening`, `screened_at` and
- * `cached` (Nov 5, 2026) when checks began to be screened, only on the checks that carry them. A file is a snapshot (generated_at), so a later export of
+ * `cached` (Nov 5, 2026) when checks began to be screened, only on the checks that carry them, and
+ * `scam_screening` (Dec 19, 2026) on the checks of a Tron address, which no scam service screens. A file is a snapshot (generated_at), so a later export of
  * the same range can hold more.
  *
  * FAIL CLOSED. There is no unsigned JSON and no way to have one presented as signed: with no signing
@@ -168,6 +169,8 @@ export interface CheckedLeaf {
   screened_at?: string;
   /** Present, and true, only when the check reused a screening from the warm-address cache. */
   cached?: true;
+  /** Present only on a check of a Tron address: no scam service screens that network, so its screening took fewer checks. */
+  scam_screening?: 'not_run';
 }
 
 export interface TransferLeaf {
@@ -217,12 +220,13 @@ export interface TransferLeaf {
 export type LedgerLeaf = CheckedLeaf | TransferLeaf;
 
 /** The leaf fields for a check's screening; none for a check that records no screening. */
-function screeningLeafFields(s: ReturnType<typeof screeningOfDetail>): Pick<CheckedLeaf, 'screening' | 'screened_at' | 'cached'> {
+function screeningLeafFields(s: ReturnType<typeof screeningOfDetail>): Pick<CheckedLeaf, 'screening' | 'screened_at' | 'cached' | 'scam_screening'> {
   if (!s) return {};
   return {
     screening: s.result,
     ...(s.checkedAt ? { screened_at: s.checkedAt } : {}),
     ...(s.cached ? { cached: true as const } : {}),
+    ...(s.notRun?.includes('scam_screening') ? { scam_screening: 'not_run' as const } : {}),
   };
 }
 
@@ -649,7 +653,8 @@ export function ledgerFileName(manifest: Pick<LedgerManifest, 'from_day' | 'to_d
  * check stands behind a transfer (for a transfer); it is a code, never free text. `counterparty`,
  * `unmatched` and `contract` are the three transfer fields slice 8 added (see TransferLeaf), and
  * `screening`, `screened_at` and `cached` are a check's screening (see CheckedLeaf); they sit before
- * the last column, which stays the id of the signed file this is a copy of, on every line, so
+ * the last column (a pass on a Tron address reads `pass, fewer checks`: no scam service screens that
+ * network), which stays the id of the signed file this is a copy of, on every line, so
  * a single row can be matched to the signed file without a line of prose in front of the header.
  */
 export const CSV_COLUMNS = [
@@ -697,7 +702,7 @@ export function ledgerCsv(bundle: LedgerBundle): string {
       t ? t.wallet : '', t ? t.amount : '', t ? t.asset : '', t ? t.asset_contract : '', t ? t.usd : '', t ? t.tx_hash : '', t ? t.block_number : '', l.event_id,
       t ? t.linked_check : '', l.kind === 'checked' ? l.key_id : '',
       t ? t.counterparty : '', t ? (t.unmatched ? 'true' : 'false') : '', t ? (t.contract === null ? '' : t.contract ? 'true' : 'false') : '',
-      c?.screening ?? '', c?.screened_at ?? '', c?.screening ? (c.cached ? 'true' : 'false') : '', copyOf,
+      c?.screening === 'pass' && c.scam_screening ? 'pass, fewer checks' : c?.screening ?? '', c?.screened_at ?? '', c?.screening ? (c.cached ? 'true' : 'false') : '', copyOf,
     ].map(csvCell).join(',');
   });
   return CSV_BOM + [CSV_COLUMNS.join(','), ...rows].join('\r\n') + '\r\n';

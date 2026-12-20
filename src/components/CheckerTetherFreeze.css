@@ -1,0 +1,31 @@
+/* Tether's freeze list in the public wallet checker (CheckerTetherFreeze.tsx). Amber when the list
+   could not be read, red (poison-warning--red) when the address is frozen. All colors via tokens. */
+
+/* Both classes, so this wins over .poison-warning whichever stylesheet loads last. */
+.poison-warning.checker-freeze {
+	margin: 0 0 1rem;
+	padding: 0.75rem 0.9rem;
+	font-size: 0.85rem;
+}
+
+.checker-freeze__title {
+	margin: 0 0 0.3rem;
+	font-weight: 700;
+}
+
+.checker-freeze__text {
+	margin: 0;
+}
+
+.checker-freeze__note {
+	margin: 0.4rem 0 0;
+	color: var(--text-secondary);
+}
+
+/* The Safety tab's line under the rows when the address is not frozen. */
+.checker-freeze__row-note {
+	margin: 0.75rem 0 0;
+	font-size: 0.82rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}

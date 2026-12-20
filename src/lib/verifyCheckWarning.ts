@@ -14,7 +14,8 @@
  * The exact sentences are documented on /agentics/docs (The answers); change both together.
  */
 
-import type { SegwitVerdict } from './segwitAddress';
+import { isCheckedTronAddress, looksLikeTron } from './addressChecksum';
+import { segwitVerdict, type SegwitVerdict } from './segwitAddress';
 
 export type CheckStatus = 'proven' | 'mismatch' | 'unanchored' | 'unknown';
 
@@ -32,8 +33,17 @@ export interface CheckWarningInput {
   listedOnly?: boolean;
   /** True for a payment link or a QR payload (UPI, EMV); false for a crypto address. */
   isQrValue: boolean;
-  /** The answer's `addressFormat` (src/lib/segwitAddress.ts): a bc1…/ltc1… address's own format. */
+  /** The answer's `addressFormat` (addressFormatOf): a bc1…/ltc1… or Tron address's own format. */
   addressFormat?: SegwitVerdict | null;
+}
+
+/**
+ * What an address's own format says, for the answer's `addressFormat`: the segwit verdict for a
+ * bc1…/ltc1… address, 'typo' for a Tron address with a mistyped character or its capital letters
+ * lost (no coin can reach it), and null for anything else.
+ */
+export function addressFormatOf(value: string): SegwitVerdict | null {
+  return segwitVerdict(value) ?? (looksLikeTron(value) && !isCheckedTronAddress(value) ? 'typo' : null);
 }
 
 /** Hold-and-confirm, the one action every unproven answer asks for. */
@@ -46,7 +56,7 @@ export const NOT_TESTED = 'Nobody has tested who controls the wallet.';
 const ASK_AGAIN = 'Hold the payment and ask the payee for the address again, copied from their wallet.';
 
 /**
- * The sentence that leads when a bc1…/ltc1… address's own format is wrong, whatever its proof
+ * The sentence that leads when a bc1…/ltc1… (or, for a typo, a Tron) address's own format is wrong, whatever its proof
  * says: a typo, a broken address, an output anyone can take (BIP 341), or a version not in use.
  * The exact sentences are documented on /agentics/docs (The answers).
  */

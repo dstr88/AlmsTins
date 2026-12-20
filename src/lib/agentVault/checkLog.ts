@@ -50,7 +50,7 @@
  */
 import { hashWithSalt } from '@/lib/analytics/hash';
 import { db } from '@/lib/db';
-import { normalizeAddress, type VaultChain } from './addresses';
+import { normalizeAddress, type VaultListChain } from './addresses';
 import { alertKindOf, type CheckAlertInfo } from './alerts';
 import { FLAGGED_LOGGED_PAST_LIMIT, getLoggedChecksPerDay } from './entitlements';
 import { countCheckedSince, hasPriorCheck, insertCheckedEvent, limitMarkerSince, type LedgerEvent, type RegistryVerdict, type VaultAnswer } from './events';
@@ -58,7 +58,7 @@ import { defaultScreeningDeps, screenForCheck, type CheckScreening, type Screeni
 import { findLiveTinByKey, listAccountDestinations, listDestinationsByAddress, recordTrust } from './store';
 import { NOBODY } from './listStore';
 import { looksLikeListed } from './lookalike';
-import type { TrustStatus } from './trustPolicy';
+import type { NotRunCode, TrustStatus } from './trustPolicy';
 
 /** The public check's own statuses (GET /api/verify/check), as it answers them. */
 export type CheckStatus = 'proven' | 'mismatch' | 'unanchored' | 'unknown';
@@ -73,7 +73,9 @@ export type AnswerBasis =
   | 'registered_and_checked_before'
   | 'registered_first_check'
   | 'destination_disputed'
-  | 'lookalike_of_listed';
+  | 'lookalike_of_listed'
+  /** The screening found one thing: Tether has frozen the address (Tron). */
+  | 'tether_frozen';
 
 /** The registry's word for an address across the chains the owner may have listed it on: a flag wins, then trusted, then pending. */
 export function registryVerdict(rows: ReadonlyArray<{ trustStatus: TrustStatus }>): RegistryVerdict {
@@ -97,6 +99,7 @@ export interface DerivedAnswer {
  *
  *   flagged in the registry          -> flagged (a flag is a ratchet; nothing else outranks it)
  *   the check's screening found something -> flagged (sanctions or a security flag, whatever the registry says)
+ *                                       (basis tether_frozen when a freeze by Tether is all it found)
  *   public status mismatch           -> flagged (proven by a different domain than the one expected)
  *   not in the registry, but looks like an address on a list in the account
  *                                    -> flagged (basis lookalike_of_listed; the block says lookalike: true)
@@ -108,10 +111,10 @@ export interface DerivedAnswer {
  *   trusted and asked about before   -> consistent-with-history, cleared (sameness, never ownership)
  *   trusted, first check             -> unknown, cleared (the owner's say-so is the only support yet)
  */
-export function deriveAnswer(input: { status: CheckStatus; registry: RegistryVerdict; checkedBefore: boolean; screening?: CheckScreening['result']; disputed?: boolean; lookalike?: boolean }): DerivedAnswer {
+export function deriveAnswer(input: { status: CheckStatus; registry: RegistryVerdict; checkedBefore: boolean; screening?: CheckScreening['result']; frozen?: boolean; disputed?: boolean; lookalike?: boolean }): DerivedAnswer {
   const { status, registry, checkedBefore } = input;
   if (registry === 'flagged') return { answer: 'flagged', basis: 'registry_flagged', cleared: false, history: 'none' };
-  if (input.screening === 'fail') return { answer: 'flagged', basis: 'screening_flagged', cleared: false, history: 'none' };
+  if (input.screening === 'fail') return { answer: 'flagged', basis: input.frozen ? 'tether_frozen' : 'screening_flagged', cleared: false, history: 'none' };
   if (status === 'mismatch') return { answer: 'flagged', basis: 'domain_mismatch', cleared: false, history: 'none' };
   // Not on the list, but it looks like an address that is: the shape of address poisoning.
   if (registry === 'none' && input.lookalike) return { answer: 'flagged', basis: 'lookalike_of_listed', cleared: false, history: 'none' };
@@ -222,8 +225,11 @@ export interface VaultBlock {
   /**
    * The check's screening of the address: `pass`, `fail` or `limited`; when it was made; and whether it
    * was reused from the warm-address cache (`cached: true`, made up to ten minutes before this check).
+   * `notRun` is present for a Tron address only: the checks no source can make there, so a `pass` took
+   * fewer checks than one on another network. `tetherFrozen` is present, and true, only when Tether has
+   * frozen the address, which is a `fail`.
    */
-  screening: { result: CheckScreening['result']; checkedAt: string | null; cached: boolean } | null;
+  screening: { result: CheckScreening['result']; checkedAt: string | null; cached: boolean; notRun?: NotRunCode[]; tetherFrozen?: true } | null;
   /** Present only when the check was answered and deliberately not written: the agent's daily limit on recorded checks was reached. */
   reason?: 'log_limit';
   /**
@@ -288,7 +294,7 @@ export async function recordKeyedCheck(input: KeyedCheckInput, deps: KeyedCheckD
   let tenantId: string;
   let tinId: string;
   let address: string;
-  let chain: VaultChain | null;
+  let chain: VaultListChain | null;
   let derived: DerivedAnswer;
   let registry: RegistryVerdict;
   let rows: Awaited<ReturnType<typeof listDestinationsByAddress>>;
@@ -316,7 +322,8 @@ export async function recordKeyedCheck(input: KeyedCheckInput, deps: KeyedCheckD
   // The screening, from the warm-address cache when it may answer. Never throws.
   const screeningDeps = deps.screening ?? defaultScreeningDeps;
   const screening = await screenForCheck(tenantId, address, input.now, screeningDeps);
-  derived = deriveAnswer({ status: input.status, registry, checkedBefore, screening: screening.result, disputed: input.disputed === true, lookalike });
+  const frozen = screening.hits.includes('tetherFrozen');
+  derived = deriveAnswer({ status: input.status, registry, checkedBefore, screening: screening.result, frozen: frozen && screening.hits.length === 1, disputed: input.disputed === true, lookalike });
 
   // A fresh screening that found something flags a registered address on the spot, as a re-check would.
   // A failure here is logged and changes nothing about the answer, which is already flagged. The readout
@@ -348,7 +355,7 @@ export async function recordKeyedCheck(input: KeyedCheckInput, deps: KeyedCheckD
     answer: derived.answer,
     registry,
     history: derived.history,
-    screening: { result: screening.result, checkedAt: screening.checkedAt, cached: screening.cached },
+    screening: { result: screening.result, checkedAt: screening.checkedAt, cached: screening.cached, ...(screening.notRun ? { notRun: screening.notRun } : {}), ...(frozen ? { tetherFrozen: true as const } : {}) },
     ...(derived.basis === 'lookalike_of_listed' ? { lookalike: true as const } : {}),
   };
 
@@ -407,6 +414,7 @@ export async function recordKeyedCheck(input: KeyedCheckInput, deps: KeyedCheckD
           result: screening.result,
           hits: screening.hits,
           limits: screening.limits,
+          ...(screening.notRun ? { notRun: screening.notRun } : {}),
           checkedAt: screening.checkedAt,
           cached: screening.cached,
           ...(screening.cached ? { servedAt: input.now.toISOString() } : {}),

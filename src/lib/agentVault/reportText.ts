@@ -28,6 +28,7 @@ export const BUCKET_MEANING: Record<ReportBucket, string> = {
 const REASON: Record<string, string> = {
   registry_flagged: 'Flagged. The address is flagged in your registry. A person should review it.',
   screening_flagged: 'Flagged. The sanctions or security screening run on this check found something. A person should review it.',
+  tether_frozen: "Flagged. Tether has frozen this address: USDT there can't move, and that would include any USDT you send. Tether's contract doesn't say why. A person should review it.",
   domain_mismatch: 'Flagged. Its proof is on a different domain than the agent expected. A person should review it.',
   lookalike_of_listed: 'Flagged. Not on the list, but it looks like an address that is: the same first 4 and last 4 characters. That is the usual shape of address poisoning. A person should review it.',
   not_in_registry: 'Not in your registry. The agent asked about an address that is not on its list.',

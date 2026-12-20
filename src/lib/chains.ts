@@ -264,6 +264,14 @@ export type ApprovalChain = (typeof APPROVAL_CHAINS)[number];
  */
 export const VAULT_CHAINS = ['ethereum', 'polygon', 'avalanche', 'base'] as const satisfies readonly ChainId[];
 
+/**
+ * The chains an address on an agent's approved list may be on: the watched ones, and Tron. Tron is
+ * here and not in VAULT_CHAINS on purpose: an agent may list and check a Tron address, but no Tron
+ * wallet is watched, so nothing that reads a chain (the watcher, its clock jobs, the explorers) ever
+ * takes one.
+ */
+export const VAULT_LIST_CHAINS = [...VAULT_CHAINS, 'tron'] as const satisfies readonly ChainId[];
+
 /** The rails Verify offers for a receiving address. */
 export const VERIFY_ADDRESS_RAILS = ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin', 'tron'] as const satisfies readonly ChainId[];
 

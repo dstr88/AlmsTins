@@ -196,12 +196,12 @@ export const en: WalletCheckerLocale = {
   lang: 'en',
   meta: {
     title: 'Crypto Wallet Scam Checker: Check an Address or Link Before You Send',
-    description: 'Check an Ethereum or other EVM address for known scam, phishing, honeypot, dark web and mixer flags, plus OFAC sanctions. Solana, Bitcoin, Litecoin and Tron get the sanctions check only. Free, no login.',
+    description: 'Check an Ethereum or other EVM address for known scam, phishing, honeypot, dark web and mixer flags, plus OFAC sanctions. Solana, Bitcoin, Litecoin and Tron get the sanctions check; Tron also gets Tether’s freeze list. Free, no login.',
   },
   jsonld: {
     appName: 'Crypto Wallet Scam Checker',
     appUrl: 'https://almstins.com/wallet-checker',
-    appDescription: 'Free tool to check a crypto wallet address before you send. Ethereum and other EVM addresses are checked for known scam, phishing, honeypot, dark web and mixer flags, and against the OFAC SDN sanctions list. Solana, Bitcoin, Litecoin and Tron addresses get the OFAC sanctions check only. Sui addresses show balances and activity only, with no scam or sanctions screening yet.',
+    appDescription: 'Free tool to check a crypto wallet address before you send. Ethereum and other EVM addresses are checked for known scam, phishing, honeypot, dark web and mixer flags, and against the OFAC SDN sanctions list. Solana, Bitcoin, Litecoin and Tron addresses get the OFAC sanctions check, and Tron addresses are also checked against Tether’s list of frozen addresses. None of the four has a scam screening. Sui addresses show balances and activity only, with no scam or sanctions screening yet.',
     featureList: [
       'Known scam address detection',
       'Phishing wallet identification',
@@ -307,6 +307,7 @@ export const en: WalletCheckerLocale = {
       { icon: '💰', label: 'Token holdings',        body: 'Shows what\'s actually in the wallet. Scam wallets often hold worthless tokens designed to look valuable.' },
       { icon: '⚖️', label: 'Sanctions check',       body: 'Checks the address against the crypto addresses on the U.S. Treasury OFAC SDN sanctions list, using a public copy we refresh every few hours, and against GoPlus Security\'s sanctions flag on EVM chains. If the list cannot be read, the result says the check was limited.' },
       { icon: '🔑', label: 'Multi-sig detection',   body: 'Identifies if the address is a multi-sig contract. Legitimate investments never ask you to deposit into theirs.' },
+      { icon: '🧊', label: 'Frozen by Tether',      body: 'For Tron addresses, asks Tether’s own USDT contract whether Tether has frozen the address, which means USDT there can’t move. It doesn’t say why. Tether’s list only has addresses it has already acted on, so not being on it clears nothing.' },
       { icon: '📜', label: 'Delegation (EIP-7702)', body: 'Shows whether the address runs a contract’s code on Ethereum, Polygon, Arbitrum or Avalanche, and names the contract. A fact about the address, never scored.' },
       { icon: '🔤', label: 'Bitcoin address format', body: 'For Bitcoin and Litecoin addresses that start with bc1 or ltc1, checks the built-in checksum and the kind of address. Warns about a typo, an address that isn’t valid, and one whose format lets anyone take coins sent to it. Read from the address alone, never scored.' },
     ],
@@ -492,12 +493,12 @@ export const es: WalletCheckerLocale = {
   lang: 'es',
   meta: {
     title: 'Verificador de Estafas de Cripto: Revisa una Dirección o un Enlace Antes de Enviar',
-    description: 'Revisa una dirección de Ethereum u otra EVM en busca de alertas conocidas de estafa, phishing, honeypot, dark web y mixers, además de sanciones de la OFAC. Solana, Bitcoin, Litecoin y Tron solo tienen la revisión de sanciones. Gratis, sin cuenta.',
+    description: 'Revisa una dirección de Ethereum u otra EVM en busca de alertas conocidas de estafa, phishing, honeypot, dark web y mixers, además de sanciones de la OFAC. Solana, Bitcoin, Litecoin y Tron tienen la revisión de sanciones; Tron, además, la lista de direcciones congeladas de Tether. Gratis, sin cuenta.',
   },
   jsonld: {
     appName: 'Verificador de Estafas de Cripto',
     appUrl: 'https://almstins.com/wallet-checker/es',
-    appDescription: 'Herramienta gratuita para revisar una dirección de billetera cripto antes de enviar. Las direcciones de Ethereum y otras EVM se revisan en busca de alertas conocidas de estafa, phishing, honeypot, dark web y mixers, y en la lista de sanciones OFAC SDN. Las direcciones de Solana, Bitcoin, Litecoin y Tron solo tienen la revisión de sanciones de la OFAC. Las direcciones de Sui solo muestran saldos y actividad, todavía sin revisión de estafas ni de sanciones.',
+    appDescription: 'Herramienta gratuita para revisar una dirección de billetera cripto antes de enviar. Las direcciones de Ethereum y otras EVM se revisan en busca de alertas conocidas de estafa, phishing, honeypot, dark web y mixers, y en la lista de sanciones OFAC SDN. Las direcciones de Solana, Bitcoin, Litecoin y Tron tienen la revisión de sanciones de la OFAC, y las de Tron se comparan además con la lista de direcciones congeladas de Tether. Ninguna de las cuatro tiene revisión de estafas. Las direcciones de Sui solo muestran saldos y actividad, todavía sin revisión de estafas ni de sanciones.',
     featureList: [
       'Detección de direcciones de estafa conocidas',
       'Identificación de billeteras de phishing',
@@ -603,6 +604,7 @@ export const es: WalletCheckerLocale = {
       { icon: '💰', label: 'Tenencias de tokens',                body: 'Muestra lo que realmente hay en la billetera. Las billeteras de estafa suelen contener tokens sin valor diseñados para parecer valiosos.' },
       { icon: '⚖️', label: 'Verificación de sanciones',          body: 'Compara la dirección con las direcciones cripto de la lista de sanciones OFAC SDN del Tesoro de EE. UU., a partir de una copia pública que actualizamos cada pocas horas, y con la señal de sanciones de GoPlus Security en cadenas EVM. Si la lista no se puede leer, el resultado indica que la comprobación fue limitada.' },
       { icon: '🔑', label: 'Detección multi-sig',                body: 'Identifica si la dirección es un contrato multi-sig. Las inversiones legítimas nunca te piden depositar en los suyos.' },
+      { icon: '🧊', label: 'Congelada por Tether', body: 'Para direcciones de Tron, pregunta al propio contrato de USDT de Tether si Tether congeló la dirección, lo que significa que los USDT que hay ahí no se pueden mover. No dice por qué. La lista de Tether solo tiene direcciones sobre las que ya actuó, así que no estar en ella no descarta nada.' },
       { icon: '📜', label: 'Delegación (EIP-7702)',              body: 'Muestra si la dirección ejecuta el código de un contrato en Ethereum, Polygon, Arbitrum o Avalanche, y nombra el contrato. Un dato sobre la dirección, nunca una puntuación.' },
       { icon: '🔤', label: 'Formato de dirección Bitcoin', body: 'En direcciones de Bitcoin y Litecoin que empiezan por bc1 o ltc1, revisa la suma de verificación integrada y el tipo de dirección. Avisa de un error de escritura, de una dirección que no es válida y de una cuyo formato permite a cualquiera tomar las monedas enviadas. Se lee solo de la dirección y nunca cuenta en la puntuación.' },
     ],
@@ -788,12 +790,12 @@ export const fr: WalletCheckerLocale = {
   lang: 'fr',
   meta: {
     title: 'Vérificateur d’arnaques de portefeuille crypto : vérifiez une adresse ou un lien avant d’envoyer',
-    description: 'Vérifiez une adresse Ethereum ou d’une autre chaîne EVM : signalements connus d’arnaque, de phishing, de honeypot, de dark web et de mixers, plus les sanctions de l’OFAC. Solana, Bitcoin, Litecoin et Tron : vérification des sanctions uniquement. Gratuit, sans inscription.',
+    description: 'Vérifiez une adresse Ethereum ou d’une autre chaîne EVM : signalements connus d’arnaque, de phishing, de honeypot, de dark web et de mixers, plus les sanctions de l’OFAC. Solana, Bitcoin, Litecoin et Tron : vérification des sanctions ; pour Tron, aussi la liste des adresses gelées par Tether. Gratuit, sans inscription.',
   },
   jsonld: {
     appName: 'Vérificateur d’arnaques de portefeuille crypto',
     appUrl: 'https://almstins.com/wallet-checker/fr',
-    appDescription: 'Outil gratuit pour vérifier une adresse de portefeuille crypto avant d’envoyer. Les adresses Ethereum et des autres chaînes EVM sont vérifiées pour les signalements connus d’arnaque, de phishing, de honeypot, de dark web et de mixers, et dans la liste de sanctions OFAC SDN. Les adresses Solana, Bitcoin, Litecoin et Tron n’ont que la vérification des sanctions de l’OFAC. Les adresses Sui affichent seulement les soldes et l’activité, encore sans vérification d’arnaques ni de sanctions.',
+    appDescription: 'Outil gratuit pour vérifier une adresse de portefeuille crypto avant d’envoyer. Les adresses Ethereum et des autres chaînes EVM sont vérifiées pour les signalements connus d’arnaque, de phishing, de honeypot, de dark web et de mixers, et dans la liste de sanctions OFAC SDN. Les adresses Solana, Bitcoin, Litecoin et Tron ont la vérification des sanctions de l’OFAC, et les adresses Tron sont aussi comparées à la liste des adresses gelées par Tether. Aucune des quatre n’a de vérification d’arnaques. Les adresses Sui affichent seulement les soldes et l’activité, encore sans vérification d’arnaques ni de sanctions.',
     featureList: [
       'Détection d’adresses d’arnaque connues',
       'Identification des portefeuilles de phishing',
@@ -899,6 +901,7 @@ export const fr: WalletCheckerLocale = {
       { icon: '💰', label: 'Avoirs en tokens', body: 'Montre ce qui se trouve réellement dans le portefeuille. Les portefeuilles d’arnaque contiennent souvent des tokens sans valeur conçus pour paraître précieux.' },
       { icon: '⚖️', label: 'Vérification des sanctions', body: 'Compare l’adresse aux adresses crypto de la liste de sanctions OFAC SDN du Trésor américain, à partir d’une copie publique que nous actualisons toutes les quelques heures, et au signal de sanctions de GoPlus Security sur les chaînes EVM. Si la liste ne peut pas être lue, le résultat indique que la vérification était limitée.' },
       { icon: '🔑', label: 'Détection multi-signature', body: 'Identifie si l’adresse est un contrat multi-signature. Les investissements légitimes ne vous demandent jamais de déposer dans le leur.' },
+      { icon: '🧊', label: 'Gelée par Tether', body: 'Pour les adresses Tron, demande au contrat USDT de Tether si Tether a gelé l’adresse, ce qui veut dire que les USDT qui s’y trouvent ne peuvent plus bouger. Il ne dit pas pourquoi. La liste de Tether ne contient que les adresses sur lesquelles il a déjà agi : ne pas y figurer n’écarte rien.' },
       { icon: '📜', label: 'Délégation (EIP-7702)', body: 'Indique si l’adresse exécute le code d’un contrat sur Ethereum, Polygon, Arbitrum ou Avalanche, et nomme le contrat. Un fait sur l’adresse, jamais noté.' },
       { icon: '🔤', label: 'Format d’adresse Bitcoin', body: 'Pour les adresses Bitcoin et Litecoin qui commencent par bc1 ou ltc1, vérifie la somme de contrôle intégrée et le type d’adresse. Signale une faute de frappe, une adresse non valide et une adresse dont le format permet à n’importe qui de prendre les fonds envoyés. Lu dans l’adresse seule, jamais noté.' },
     ],

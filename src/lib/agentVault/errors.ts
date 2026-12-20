@@ -11,6 +11,8 @@ import type { SkippedLine } from './vault';
 
 export type VaultError =
   | 'invalid_label' | 'invalid_chain' | 'invalid_address' | 'invalid_id'
+  /** Tron: a wallet there cannot be watched, and a T address is refused with its own reason. */
+  | 'tron_wallet_not_watched' | 'invalid_tron_address'
   | 'tin_not_found' | 'wallet_not_found' | 'destination_not_found'
   | 'key_not_found' | 'key_not_active' | 'key_in_use'
   | 'nothing_to_add' | 'too_many' | 'text_too_long' | 'invalid_cursor' | 'refresh_in_progress'

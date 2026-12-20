@@ -96,6 +96,7 @@ const WARNING_NOTES = [
   'Without expect, a proven answer adds: Check that this is the business you mean to pay.',
   'For a payment link or a payment QR (UPI, EMV), address reads payment link, and "a crypto payment cannot be reversed" reads "this payment may not be recoverable", because card and UPI payments can sometimes be pulled back.',
   'A Bitcoin or Litecoin address whose addressFormat is not ok leads with one more sentence, before the one above. typo: This address has a typo: its checksum doesn\'t match, so one or more characters are wrong. broken: This isn\'t a valid Bitcoin or Litecoin address, even though it starts like one. open: This address\'s format lets anyone take coins sent to it, without a key. Each of those three ends: Hold the payment and ask the payee for the address again, copied from their wallet. unused-version: Bitcoin doesn\'t use this kind of address yet. Hold the payment unless you know exactly why the payee gave it.',
+  'A mistyped Tron address leads with the same typo sentence. So does one whose capital letters were lost, because they are part of the address.',
   'A proven answer with no since date leaves the date out. Errors (400, 401, 429, 503) keep their own messages and carry no warning.',
 ];
 
@@ -111,9 +112,9 @@ const FIELDS = [
   ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and an address whose listing lapsed reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
   ['checkedAt', 'When this answer was computed (ISO 8601, UTC).'],
   ['reason', 'disputed when two accounts stand behind the destination (a platform\'s published list and another account\'s proof, or two platforms\' lists): status is then unknown and level null, and nothing vouches for it until one of them withdraws. null otherwise. Additive: an agent that does not read it already holds on unknown.'],
-  ['addressFormat', "For a Bitcoin or Litecoin segwit address (bc1…, ltc1… and their test-network forms), what the address's own format says, read from the address alone: ok; typo when its checksum fails; broken when it isn't a valid address though it starts like one; open when it is a version 1 address whose program is not 32 bytes, which anyone can spend without a key (BIP 341); unused-version for versions 2 to 16, valid but used by nothing on Bitcoin yet. null for every other address, payment link and QR payload. It never changes status. Hold on anything but ok or null: a typo, broken or open address is not one the payee can receive at."],
+  ['addressFormat', "For a Bitcoin or Litecoin segwit address (bc1…, ltc1… and their test-network forms), what the address's own format says, read from the address alone: ok; typo when its checksum fails; broken when it isn't a valid address though it starts like one; open when it is a version 1 address whose program is not 32 bytes, which anyone can spend without a key (BIP 341); unused-version for versions 2 to 16, valid but used by nothing on Bitcoin yet. For a Tron address (T…), typo when its checksum fails, which includes an address whose capital letters were lost, and null when it passes. null for every other address, payment link and QR payload. It never changes status. Hold on anything but ok or null: a typo, broken or open address is not one the payee can receive at."],
   ['warning', "One sentence for whoever reads the answer next, your agent's model or a person: what this answer leaves open, what it can cost, and what to do. It is built from the fields above and changes no rule: decide on status, level and domain, never on this text. The exact sentences are listed under The answers. On every 200 answer; errors carry their own message instead."],
-  ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x, and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
+  ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x (after the T on Tron), and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
 ];
 
 const VAULT_FIELDS = [
@@ -123,7 +124,7 @@ const VAULT_FIELDS = [
   ['history', 'consistent when the address is trusted and this agent has asked about it before; none otherwise. It proves the address has not changed, not who owns it. null when the vault could not be read.'],
   ['eventId', 'The id of the ledger row this check was written as, or null when nothing was written.'],
   ['logged', 'Whether the check was written to the ledger. false when it could not be, or when the agent had reached its daily limit (see reason).'],
-  ['screening', "The sanctions and security screening this check ran on the address, the same one the public wallet checker runs (the OFAC sanctions mirror and GoPlus): result pass, fail or limited; checkedAt, when that screening was made; and cached, true when a screening that passed a few minutes earlier was reused (see below). fail flags the answer, and flags the address in your registry if it is there. limited means part of it could not run (a source did not answer, it took longer than 12 seconds, or your account's checks per minute were used up): it changes no answer, it is never read as a pass, and it is not reused. null when the vault could not be read."],
+  ['screening', "The sanctions and security screening this check ran on the address, the same one the public wallet checker runs (the OFAC sanctions mirror and GoPlus): result pass, fail or limited; checkedAt, when that screening was made; and cached, true when a screening that passed a few minutes earlier was reused (see below). fail flags the answer, and flags the address in your registry if it is there. limited means part of it could not run (a source did not answer, it took longer than 12 seconds, or your account's checks per minute were used up): it changes no answer, it is never read as a pass, and it is not reused. A Tron address is different: no scam service we use screens Tron, so the screening there is the sanctions lists and Tether's own freeze list. The screening object then also carries notRun, a list that reads [\"scam_screening\"], whatever the result: a pass with notRun is a pass with fewer checks, not the same as a pass on another network. tetherFrozen is present, and true, only when Tether has frozen the address; the result is then fail. null when the vault could not be read."],
   ['reason', 'Present only when logged is false because the agent reached its daily limit of recorded checks: log_limit. The Free plan records 5,000 checks per agent per UTC day, and keeps recording the ones that come back flagged, up to 500 more. The check that finds the day full is recorded with a mark, so the ledger, the report and the export show where the day was cut. The check itself still answers in full.'],
 ];
 
@@ -159,6 +160,8 @@ const FAQ = [
   ['Does the vault record a payment to an address I never registered?', "Yes. The vault records every direct transfer of your agent's own wallets on Ethereum, Polygon and Avalanche, and every token transfer on Base, in and out, with the transaction hash and the address on the other side, whether or not that address is on your list. A transfer whose other side was not on the list is marked that way, and the agent's page can show only those."],
   ['What does unmatched mean on a transfer?', "It is a payment out of your agent's wallet to an address that is not on your list, with no check about that address asked in the hour before: the agent paid someone it never asked about. It is a line for a person to look at, not a finding about the address. A payment to an address not on the list that the agent did ask about first is not unmatched, whatever the check answered. A made-up token can write a transfer into your wallet's history that the wallet never made. Such a row is recorded and says it is not counted as a payment, so it is not unmatched either. You get an email about an unmatched payment at once, at most one an hour for the same address; it says how many unmatched payments to that address it covers since the last such email, shows neither the address nor the amount, and links to the agent's page. A payment found more than 36 hours after it was made (a read catching up after an outage) is recorded and marked, and not emailed."],
   ['What happens when a look-alike address sends my agent money?', "That is usually how address poisoning starts: a tiny or fake transfer from an address that starts and ends like one your agent uses, so that a later payment copies the wrong one from the history. The vault compares the other side of each transfer with the addresses on your agents' lists and the ones your agents have paid. The first time a new look-alike turns up in an agent's wallet you get an email. It carries no address and no label, and links to the agent's page. Agent wallets are read about once a day, so it can take that long. What was already in the record when this email started is not emailed. The email is on unless you turn it off in the report email settings on the Reports page; every change of it is listed there and emailed to you. The emails about a look-alike your agent asks about, or pays, have no switch."],
+  ['Can my agent have a Tron address on its list?', "Yes. A Tron address can go on an agent's approved list, and the checks on it are the sanctions lists, Tether's own list of frozen addresses, and domain proofs on Almstins Verify. If any of the three can't run, the result is Limited. No scam service we use screens Tron, so a pass there reads Pass, fewer checks on the agent's page, and in the answer its screening carries notRun. It won't catch a brand-new scam address unless that address looks like one on your lists. We ask Tether again when an address is checked, with an answer no more than about a minute old, because an address can be frozen at any time. Tether's contract doesn't say why it froze one. A mistyped Tron address, or one whose capital letters were lost, is refused when you add it."],
+  ['Can I add my agent\'s own Tron wallet?', "No. Your agent's own wallets can be on Ethereum, Polygon, Avalanche and Base. The vault doesn't read Tron wallets, so a payment your agent makes on Tron leaves no transfer in its ledger. The checks it asks about Tron addresses are recorded like any others."],
   ['If I register an address later, does the vault change the transfers already recorded?', 'No. Each transfer keeps the status your list gave the other side when it was recorded, so the record shows what was known at the time. Transfers that come after the address is registered carry its new status.'],
   ['What does the vault record when I change the list of addresses my agent may pay?', "Who changed it, when and what changed. Adding, removing or changing an address writes a line in the agent's ledger with the address, the time in UTC and the email of the sign-in that did it, plus the reason if you gave one. Change address puts a new address in the place of an old one in one step; it asks how you confirmed the new address and for a short reason, and its line also says what our checks found. Not confirmed is one of the answers. An address that our checks flag gets a line as well. Nobody can edit or remove a line while the account exists. A line names the sign-in, not the person behind it, and it does not show that the change was right. Addresses added or removed before this record began, in December 2026, show their dates only. These lines are on the agent's page; the signed export, the CSV and the daily report do not include them yet. An agent's key cannot change the list or read this record."],
   ['Does the vault read the history of the addresses my agent pays?', "No. It reads only the wallets you register as your agent's own. A payment routed through a swap or a router is recorded as a transfer to that contract, marked as a contract call where the chain's listing says so, and the vault does not follow the funds past it."],
@@ -256,7 +259,7 @@ const FAQ = [
   "lastTestedAt": "2026-09-01", // most recent one, or null
   "checkedAt": "2026-09-11T14:30:00Z",
   "reason": null,              // "disputed" when two accounts stand behind the destination; null otherwise
-  "addressFormat": null,       // bc1…/ltc1… only: "ok", "typo", "broken", "open" or "unused-version"; null otherwise
+  "addressFormat": null,       // bc1…/ltc1…: "ok", "typo", "broken", "open" or "unused-version"; a mistyped Tron address: "typo"; null otherwise
   "warning": "Proven by x-capital.com since 2026-07-14. This shows who published the address. It doesn't show that this payment is the right one."
 }`}</pre>
     </div>
@@ -433,7 +436,8 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
         The check works without an account. If you run agents that move money, you can also keep a
         dated record of what each one asked and what it was answered. Sign in free at
         <a href="/agentics">almstins.com/agentics</a>, add an agent in your vault, register the addresses it
-        may pay (each is checked when you add it: sanctions lists, scam screening and domain proofs), and
+        may pay, on Ethereum, Polygon, Avalanche, Base or Tron (each is checked when you add it: sanctions lists, scam screening and domain proofs; on Tron, Tether's
+        freeze list in place of the scam screening, which doesn't exist there), and
         link one of your keys to the agent. From then on every address check made with that key is also
         written to the agent's ledger, and the answer gains one more field, <code>vault</code>. The Free plan
         covers 3 agents, 15 addresses and 5 wallets shared across them; 20 wallets cost $99 a month and 100
@@ -490,6 +494,15 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       payment, and the vault decides whether the screening can be reused.
     </p>
     <p class="body">
+      <b>Tron gets fewer checks.</b> No scam service we use screens Tron. A Tron address is checked against the
+      sanctions lists and Tether's own list of frozen addresses, and its answer says what wasn't run:
+      <code>{`"screening": { "result": "pass", "checkedAt": "2026-12-19T14:02:11.000Z", "cached": false, "notRun": ["scam_screening"] }`}</code>.
+      When a Tron screening is reused, Almstins still asks for Tether's list again (an answer at most a minute old).
+      If that can't be read, the result is limited and not the remembered pass. An address Tether has frozen is
+      flagged, and the screening carries <code>"tetherFrozen": true</code>: USDT there can't move, and that would
+      include any USDT you send. If your policy needs a scam screening, hold a Tron pass for a person.
+    </p>
+    <p class="body">
       <b>What is recorded.</b> For each address check made with a linked key: the address as you asked, the
       time, the answer and why it was answered so, the registry's word, the status, level, domain and proof
       age the public check returned, the screening's result and when it was made (a reused one is marked
@@ -523,7 +536,8 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       page's reads are used up it says so, and the daily read and the Read the chain button still work. A payment
       routed through a swap or a router contract is recorded as a transfer to that contract, marked as a contract
       call where the chain's listing says so. A wallet you did not register, and any chain the vault does not read,
-      are not seen.
+      are not seen. Tron is one of those: an address on your agent's list can be on Tron, but the vault reads no
+      Tron wallet.
     </p>
   </section>
 

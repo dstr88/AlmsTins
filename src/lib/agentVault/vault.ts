@@ -19,10 +19,12 @@ import { listAgentKeys } from '@/lib/agentKeys';
 import {
   dedupeEntries,
   normalizeAddress,
+  looksLikeTron,
   parseChain,
+  parseListChain,
   parseDestinationText,
   type RejectedLine,
-  type VaultChain,
+  type VaultListChain,
 } from './addresses';
 import {
   countLiveDestinations,
@@ -193,13 +195,18 @@ export async function getTinDetail(
 
 // ── The agent's own wallets ──────────────────────────────────────────────────
 
-/** Registers one of the agent's own wallets. Adding one that is already there is not an error (added: false). */
+/**
+ * Registers one of the agent's own wallets. Adding one that is already there is not an error (added: false).
+ * A Tron wallet is refused with its own reason: an approved list takes Tron addresses, but nothing here
+ * watches a Tron wallet, and one that looked watched would be worse than none.
+ */
 export async function addWallet(
   tenantId: string,
   input: { tinId?: unknown; chain?: unknown; address?: unknown },
 ): Promise<{ ok: true; added: boolean; wallet: AgentWallet } | Failure> {
   const tinId = idOf(input.tinId);
   if (!tinId) return fail('invalid_id');
+  if (parseListChain(input.chain) === 'tron' || looksLikeTron(input.address)) return fail('tron_wallet_not_watched');
   const chain = parseChain(input.chain);
   if (!chain) return fail('invalid_chain');
   const address = normalizeAddress(chain, input.address);
@@ -227,7 +234,7 @@ export async function removeWallet(tenantId: string, id: unknown): Promise<{ ok:
 
 export interface SkippedLine {
   line: number;
-  chain: VaultChain;
+  chain: VaultListChain;
   address: string;
   /** `over_limit`: the account's plan has no slot left for it (nothing was stored). */
   reason: 'already_registered' | 'repeated_in_paste' | 'over_limit';
@@ -293,7 +300,7 @@ export async function addDestinations(
 ): Promise<AddDestinationsResult | Failure> {
   const tinId = idOf(input.tinId);
   if (!tinId) return fail('invalid_id');
-  const defaultChain: VaultChain | null = input.chain === undefined ? 'ethereum' : parseChain(input.chain);
+  const defaultChain: VaultListChain | null = input.chain === undefined ? 'ethereum' : parseListChain(input.chain);
   if (!defaultChain) return fail('invalid_chain');
   if (typeof input.text !== 'string' || !input.text.trim()) return fail('nothing_to_add');
   if (input.text.length > MAX_TEXT_CHARS) return fail('text_too_long', MAX_TEXT_CHARS);
@@ -546,7 +553,7 @@ export async function changeDestination(
   const old = await getLiveDestination(tenantId, destinationId);
   if (!old) return fail('destination_not_found');
   const address = normalizeAddress(old.chain, input.address);
-  if (!address) return fail('invalid_address');
+  if (!address) return fail(old.chain === 'tron' ? 'invalid_tron_address' : 'invalid_address');
   if (address === old.address) return fail('same_address');
   if (await findLiveDestination(tenantId, old.tinId, old.chain, address)) return fail('already_registered');
 

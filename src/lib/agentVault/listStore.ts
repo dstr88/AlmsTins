@@ -21,7 +21,7 @@
 import { createHash } from 'node:crypto';
 import { db } from '@/lib/db';
 import type { Actor } from '@/lib/settingChanges/server/store';
-import { parseChain, type VaultChain } from './addresses';
+import { parseListChain, type VaultListChain } from './addresses';
 import { confirmationOf, LIST_CHANGES, LIST_SOURCES, type Confirmation, type ListChange, type ListSource } from './listRules';
 import { parseReadout, type TrustReadout } from './trustPolicy';
 
@@ -140,7 +140,7 @@ export interface ListChangeView {
   kind: 'list';
   change: ListChange;
   source: ListSource;
-  chain: VaultChain | null;
+  chain: VaultListChain | null;
   /** The address that came off the list, or null. */
   oldAddress: string | null;
   /** The address that went on the list, or the one that was flagged, or null. */
@@ -151,7 +151,7 @@ export interface ListChangeView {
   confirmedBy: Confirmation | null;
   reason: string | null;
   /** What the checks said at that moment, when they had run by then. */
-  checks: Pick<TrustReadout, 'result' | 'hits' | 'limits'> | null;
+  checks: Pick<TrustReadout, 'result' | 'hits' | 'limits' | 'notRun'> | null;
   /** False for an address listed or removed before this record began: only the dates are known. */
   recorded: boolean;
 }
@@ -170,14 +170,14 @@ function viewFrom(r: any): ListChangeView | null {
     kind: 'list',
     change,
     source,
-    chain: parseChain(r.chain),
+    chain: parseListChain(r.chain),
     oldAddress: text(r.old_address),
     newAddress: text(r.new_address),
     label: text(r.label),
     by: text(r.actor_email),
     confirmedBy: confirmationOf(r.confirmed_by),
     reason: text(r.reason),
-    checks: checks && { result: checks.result, hits: checks.hits, limits: checks.limits },
+    checks: checks && { result: checks.result, hits: checks.hits, limits: checks.limits, ...(checks.notRun ? { notRun: checks.notRun } : {}) },
     recorded: true,
   };
 }
@@ -241,7 +241,7 @@ export async function listUnrecorded(tenantId: string, tinId: string): Promise<L
       kind: 'list',
       change,
       source: 'list',
-      chain: parseChain(r.chain),
+      chain: parseListChain(r.chain),
       oldAddress: change === 'removed' ? address : null,
       newAddress: change === 'added' ? address : null,
       label: text(r.label),

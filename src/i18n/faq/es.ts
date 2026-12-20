@@ -1268,4 +1268,23 @@ export const items: FaqItem[] = [
           <strong>Qué no muestra.</strong> Una línea nombra el inicio de sesión, no a la persona que lo usó, y no prueba que el cambio fuera correcto. Las direcciones añadidas o quitadas antes de que empezara este registro, en diciembre de 2026, muestran solo sus fechas. Estas líneas están en la página del agente y todavía no están en el archivo firmado, el CSV ni los informes.
         </p>`,
   },
+  {
+    id: "faq-tron-checks",
+    q: "¿Qué revisan en una dirección de Tron, y puede mi agente de IA pagar a una?",
+    a: `<p>
+          <strong>En el Verificador de billeteras y sitios</strong>, una dirección de Tron se compara con la lista de sanciones y con la lista de direcciones congeladas de Tether, la empresa que emite USDT. Si Tether congeló una dirección, los USDT que hay ahí no se pueden mover, y eso incluiría cualquier USDT que envíes. El contrato de Tether no dice por qué la congeló.
+        </p>
+
+        <p>
+          <strong>En Almstins Agentics</strong>, una dirección de Tron puede estar en la lista aprobada de un agente. Recibe esas dos comprobaciones y se busca en Almstins Verify si un sitio web responde por ella. Si una de las tres no se puede hacer, el resultado es <strong>Limited</strong>. Si las tres se hicieron y no encontraron nada, dice <strong>Pass, fewer checks</strong> (pasa, con menos comprobaciones), porque ningún servicio de estafas que usamos revisa Tron. La consulta de tu agente dice lo mismo. Agentics está en inglés.
+        </p>
+
+        <p>
+          <strong>Qué se le escapa.</strong> La lista de Tether solo tiene direcciones sobre las que ya actuó. Una dirección de estafa nueva no estará ahí, y no la detectaremos a menos que se parezca a una dirección de las listas de tus agentes. Confirma la dirección con la persona a la que pagas, por un contacto que ya tenías.
+        </p>
+
+        <p>
+          <strong>Cópiala tal cual.</strong> Una dirección de Tron empieza con T y sus mayúsculas son parte de ella. Si tiene un error o se pasó a minúsculas, se rechaza. No se puede añadir la billetera de Tron propia de un agente, porque Agentics todavía no vigila billeteras de Tron.
+        </p>`,
+  },
 ];
