@@ -29,7 +29,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
-import { parseChain, type VaultChain } from './addresses';
+import { parseChain, parseListChain, type VaultChain, type VaultListChain } from './addresses';
 import type { Confirmation, ListSource } from './listRules';
 import { ensureListChanges, listLine, NOBODY, type ListNote } from './listStore';
 import { parseReadout, statusFromStored, type TrustReadout, type TrustStatus } from './trustPolicy';
@@ -120,7 +120,7 @@ export interface AgentWallet {
 export interface Destination {
   id: string;
   tinId: string;
-  chain: VaultChain;
+  chain: VaultListChain;
   address: string;
   label: string | null;
   trustStatus: TrustStatus;
@@ -151,7 +151,7 @@ function destinationFrom(r: any): Destination {
   return {
     id: String(r.id),
     tinId: String(r.tin_id),
-    chain: (parseChain(r.chain) ?? String(r.chain)) as VaultChain,
+    chain: (parseListChain(r.chain) ?? String(r.chain)) as VaultListChain,
     address: String(r.address),
     label: text(r.label),
     trustStatus: statusFromStored(r.trust_status),
@@ -431,7 +431,7 @@ export async function softDeleteWallet(tenantId: string, id: string, at: string)
 
 const DESTINATION_COLUMNS = `id, tin_id, chain, address, label, trust_status, trust_checked_at, trust_detail_json, created_at`;
 
-export async function findLiveDestination(tenantId: string, tinId: string, chain: VaultChain, address: string): Promise<Destination | null> {
+export async function findLiveDestination(tenantId: string, tinId: string, chain: VaultListChain, address: string): Promise<Destination | null> {
   await ensureAgentVaultTables();
   const r = await db.execute({
     sql: `SELECT ${DESTINATION_COLUMNS} FROM agent_destinations WHERE tenant_id = ? AND tin_id = ? AND chain = ? AND address = ? AND deleted_at IS NULL LIMIT 1`,
@@ -449,7 +449,7 @@ export async function findLiveDestination(tenantId: string, tinId: string, chain
  */
 export async function insertDestination(
   tenantId: string,
-  input: { tinId: string; chain: VaultChain; address: string; label: string | null; at: string },
+  input: { tinId: string; chain: VaultListChain; address: string; label: string | null; at: string },
 ): Promise<{ kind: 'inserted'; destination: Destination } | { kind: 'duplicate'; destination: Destination }> {
   const existing = await findLiveDestination(tenantId, input.tinId, input.chain, input.address);
   if (existing) return { kind: 'duplicate', destination: existing };
@@ -501,7 +501,7 @@ export async function insertDestination(
  */
 export async function insertDestinationWithinCap(
   tenantId: string,
-  input: { tinId: string; chain: VaultChain; address: string; label: string | null; at: string; note?: ListNote },
+  input: { tinId: string; chain: VaultListChain; address: string; label: string | null; at: string; note?: ListNote },
   cap: number | null,
 ): Promise<{ kind: 'inserted'; destination: Destination } | { kind: 'duplicate'; destination: Destination } | { kind: 'over_limit' } | { kind: 'no_tin' }> {
   const existing = await findLiveDestination(tenantId, input.tinId, input.chain, input.address);

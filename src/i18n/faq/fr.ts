@@ -1276,4 +1276,23 @@ export const items: FaqItem[] = [
           <strong>Ce que cela ne montre pas.</strong> Une ligne nomme la connexion, pas la personne qui l'a utilisée, et elle ne prouve pas que le changement était juste. Les adresses ajoutées ou retirées avant le début de ce registre, en décembre 2026, n'ont que leurs dates. Ces lignes sont sur la page de l'agent et ne sont pas encore dans le fichier signé, le CSV ni les rapports.
         </p>`,
   },
+  {
+    id: "faq-tron-checks",
+    q: "Que vérifiez-vous sur une adresse Tron, et mon agent IA peut-il en payer une ?",
+    a: `<p>
+          <strong>Dans le vérificateur de portefeuilles et de sites</strong>, une adresse Tron est comparée à la liste des sanctions et à la liste des adresses gelées par Tether, la société qui émet l'USDT. Si Tether a gelé une adresse, les USDT qui s'y trouvent ne peuvent plus bouger, et cela inclurait tout USDT que vous enverriez. Le contrat de Tether ne dit pas pourquoi il l'a gelée.
+        </p>
+
+        <p>
+          <strong>Dans Almstins Agentics</strong>, une adresse Tron peut figurer sur la liste approuvée d'un agent. Elle reçoit ces deux vérifications, et nous cherchons dans Almstins Verify si un site web répond d'elle. Si l'une des trois ne peut pas se faire, le résultat est <strong>Limited</strong>. Si les trois ont eu lieu sans rien trouver, il affiche <strong>Pass, fewer checks</strong> (passe, avec moins de vérifications), car aucun service anti-arnaque que nous utilisons ne couvre Tron. La requête de votre agent dit la même chose. Agentics est en anglais.
+        </p>
+
+        <p>
+          <strong>Ce qui peut passer au travers.</strong> La liste de Tether ne contient que les adresses sur lesquelles il a déjà agi. Une adresse d'arnaque toute neuve n'y sera pas, et nous ne la repérerons que si elle ressemble à une adresse des listes de vos agents. Confirmez l'adresse avec la personne que vous payez, par un contact que vous aviez déjà.
+        </p>
+
+        <p>
+          <strong>Copiez-la telle quelle.</strong> Une adresse Tron commence par T et ses majuscules en font partie. Si elle contient une erreur ou a été passée en minuscules, elle est refusée. Le portefeuille Tron d'un agent ne peut pas être ajouté, car Agentics ne surveille pas encore les portefeuilles Tron.
+        </p>`,
+  },
 ];

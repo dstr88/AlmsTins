@@ -5,7 +5,10 @@
  * GET    ?tinId=                      -> the tin's live destinations, each with its pill and readout
  * POST   {tinId, text, chain?, trust?} -> Add + Trust. `text` is a pasted list, one destination per
  *          line ("0x..." or "0x..., label", CSV pastes fine); `chain` is the default for lines
- *          that name none (ethereum if omitted). Each address is stored, then checked once (OFAC
+ *          that name none (ethereum if omitted). A T address is always Tron whatever `chain` says, and
+ *          a 0x address never is; a mistyped T address is rejected (`bad_tron_address`), and an address
+ *          that cannot be on the chain named for it is too (`wrong_chain`). On Tron there is no scam
+ *          screening to run, so a pass there carries `notRun`. Each address is stored, then checked once (OFAC
  *          sanctions, security screening, the Verify registry), and ends up trusted, flagged or
  *          pending. `trust: false` adds without checking. Answers
  *          "N added, M flagged": every line is in destinations, skipped or rejected.
@@ -26,7 +29,8 @@
  *          `reason` (optional, one line, 200 characters at most) goes in the record of list changes
  *          for every address the request adds.
  * PATCH  {id, address, confirmedBy, reason} -> put a new address in the place of a registered one, in one
- *          step. The chain and the label stay. `confirmedBy` is how the person confirmed the new address:
+ *          step. The chain and the label stay (a Tron address is changed for a Tron address, or refused
+ *          with 400 `invalid_tron_address`). `confirmedBy` is how the person confirmed the new address:
  *          call, in_person, payment_or_signature, document or not_confirmed. Both it and `reason` are
  *          required (400 `confirmation_required`, `reason_required`). The new address is checked first,
  *          from the same budget as an add, and goes on the list as an added one would: trusted, pending

@@ -9,6 +9,7 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { keccak_256 } from '@noble/hashes/sha3.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
+import { TRON_ADDRESS } from './addressFormats';
 
 const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
@@ -40,6 +41,23 @@ export function base58CheckVersion(bytes: Uint8Array): number | null {
 	for (let i = 0; i < 4; i++) if (sum[i] !== bytes[21 + i]) return null;
 	return bytes[0];
 }
+
+/** Tron's version byte: what a T address starts with once decoded. */
+const TRON_VERSION = 0x41;
+
+/** Whether the text, as it stands, is a Tron address with its checksum right. Letter case is part of it. */
+export function isCheckedTronAddress(raw: string): boolean {
+	if (!TRON_ADDRESS.test(raw)) return false;
+	const bytes = base58Decode(raw);
+	return bytes !== null && base58CheckVersion(bytes) === TRON_VERSION;
+}
+
+/**
+ * Whether the text is, or was meant to be, a Tron address: T and about 34 letters and digits, in any
+ * letter case. Nothing else has that shape: a Solana key is never shorter than 43 characters unless
+ * it starts with 1 (see TRON_ADDRESS).
+ */
+export const looksLikeTron = (raw: unknown): boolean => typeof raw === 'string' && /^[Tt][0-9A-Za-z]{29,37}$/.test(raw.trim());
 
 /**
  * What an EVM address's letter case says about typing mistakes (EIP-55): 'ok' when it matches,

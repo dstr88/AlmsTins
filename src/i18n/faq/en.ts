@@ -1265,4 +1265,23 @@ export const items: FaqItem[] = [
           <strong>What it doesn't show.</strong> A line names the sign-in, not the person who used it, and it isn't proof that the change was right. Addresses added or removed before this record began, in December 2026, show their dates only. These lines are on the agent's page and are not in the signed file, the CSV or the reports yet.
         </p>`,
   },
+  {
+    id: "faq-tron-checks",
+    q: "What do your checks look at on a Tron address, and can my AI agent pay one?",
+    a: `<p>
+          <strong>In the Wallet &amp; Site Checker</strong>, a Tron address is checked against the sanctions list and against Tether's own list of frozen addresses. Tether is the company behind USDT. If it has frozen an address, USDT there can't move, and that would include any USDT you send. Tether's contract doesn't say why it froze one.
+        </p>
+
+        <p>
+          <strong>In Almstins Agentics</strong>, a Tron address can go on an agent's approved list. It gets those two checks and a look in Almstins Verify for a website that vouches for it. If one of the three can't run, the result is <strong>Limited</strong>. If all three ran and found nothing, it reads <strong>Pass, fewer checks</strong>, because no scam service we use screens Tron. Your agent's lookup says the same.
+        </p>
+
+        <p>
+          <strong>What this misses.</strong> Tether's list only has addresses it has already acted on. A brand-new scam address won't be there, and we won't catch it unless it looks like an address on your agents' lists. Confirm the address with the person you are paying, through a contact you already had.
+        </p>
+
+        <p>
+          <strong>Copy it exactly.</strong> A Tron address starts with T and its capital letters are part of it. One that was mistyped or changed to small letters is refused. An agent's own Tron wallet can't be added, because Agentics doesn't watch Tron wallets yet.
+        </p>`,
+  },
 ];

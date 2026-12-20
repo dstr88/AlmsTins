@@ -277,15 +277,15 @@ export const copy = {
 
   registry: {
     title: 'Registered addresses',
-    lede: 'The addresses this agent may pay. Each one is checked when you add it: sanctions lists, security screening and the Verify registry. Trusted is your own designation. Almstins verifies and flags; you decide.',
+    lede: 'The addresses this agent may pay. Each one is checked when you add it: sanctions lists, security screening and the Verify registry. A Tron address gets the sanctions lists, Tether\'s freeze list and the Verify registry, because no scam service we use screens Tron. Trusted is your own designation. Almstins verifies and flags; you decide.',
     count: (n: number) => `${n} ${n === 1 ? 'address' : 'addresses'}`,
     countOf: (n: number, limit: number) => `${n} of ${limit} addresses used on this account`,
     empty: 'No addresses registered yet. Paste the addresses this agent may pay.',
     pasteLabel: 'Paste addresses',
     pasteHelp:
-      'One per line: an address, or an address and a label separated by a comma. A pasted CSV works. Name a chain on a line (ethereum, polygon, avalanche or base) to set it for that line.',
+      'One per line: an address, or an address and a label separated by a comma. A pasted CSV works. Name a chain on a line (ethereum, polygon, avalanche or base) to set it for that line. An address that starts with T is read as Tron whatever chain you pick. Keep its capital letters: they are part of the address.',
     chainLabel: 'Chain for lines that name none',
-    chains: { ethereum: 'Ethereum', polygon: 'Polygon', avalanche: 'Avalanche', base: 'Base' } as Record<string, string>,
+    chains: { ethereum: 'Ethereum', polygon: 'Polygon', avalanche: 'Avalanche', base: 'Base', tron: 'Tron' } as Record<string, string>,
     add: 'Add and check',
     adding: 'Adding and checking',
     tooLong: (max: number) => `That is more than ${max} lines. Paste up to ${max} lines at a time.`,
@@ -298,6 +298,7 @@ export const copy = {
         `${n} added: ${trusted} trusted (Pass), ${flagged} flagged (Fail), ${pending} pending (Limited or not checked)`,
       skipped: (n: number, parts: string) => (n === 0 ? '0 skipped' : `${n} skipped: ${parts}`),
       already: (n: number) => `${n} already registered`,
+      fewer: (n: number) => `${n} of the trusted ${n === 1 ? 'is' : 'are'} on Tron: Pass, fewer checks. No scam service we use screens Tron, so that check wasn't run`,
       repeated: (n: number) => `${n} repeated in the paste`,
       overLimit: (n: number) => `${n} over the free plan's limit, not added`,
       unreadable: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'} not read as an address`,
@@ -310,6 +311,8 @@ export const copy = {
       over_limit: 'Over the free plan\'s limit, so it was not added.',
       no_address: 'No address on this line.',
       bad_address: 'This does not read as an address (a typo is not repaired).',
+      bad_tron_address: 'Not a valid Tron address: a character is wrong or missing, or its capital letters were changed. Copy it again from the wallet it belongs to.',
+      wrong_chain: 'The address and the chain do not match. A 0x address is never on Tron, and an address that starts with T is only on Tron.',
       several_addresses: 'More than one address on this line.',
       unsupported_chain: 'An address on a chain this Vault does not read.',
       line_too_long: 'This line is too long to be an address and a label.',
@@ -318,8 +321,13 @@ export const copy = {
     flaggedNote: 'A flagged address stays flagged. To check it again, remove it and add it back.',
     checkPending: 'Check pending addresses',
     checkingPending: 'Checking pending addresses',
-    pillLegend: 'Pass: every check we ran came back without a flag. Fail: a check we ran came back with a flag. Limited: a check could not run, so nothing is claimed either way.',
+    pillLegend: 'Pass: every check we ran came back without a flag. Fail: a check we ran came back with a flag. Limited: a check could not run, so nothing is claimed either way. Pass, fewer checks: a Tron address that came back without a flag from the checks we have for Tron.',
     pills: { pass: 'Pass', fail: 'Fail', limited: 'Limited', unchecked: 'Not checked' },
+    /** A pass on a Tron address: the word, and the one line that says what was not run. Used wherever such a pass shows. */
+    fewer: {
+      pill: 'Pass, fewer checks',
+      note: "No scam service we use screens Tron, so that check wasn't run.",
+    },
     listLabel: 'Registered addresses of this agent',
     copy: 'Copy',
     copied: 'Copied',
@@ -391,8 +399,9 @@ export const copy = {
     hide: 'Hide checks',
     never: 'The checks have not run for this address yet.',
     checkedAt: (when: string) => `Checked ${when}`,
-    rows: { sanctions: 'Sanctions lists', screening: 'Security screening', verify: 'Verify registry' },
-    state: { clear: 'Clear', hit: 'Flagged', unavailable: 'Could not run' } as Record<string, string>,
+    rows: { sanctions: 'Sanctions lists', tetherFreeze: "Tether's freeze list", screening: 'Security screening', verify: 'Verify registry' },
+    state: { clear: 'Clear', hit: 'Flagged', unavailable: 'Could not run', not_covered: 'Not run: no scam service we use screens Tron' } as Record<string, string>,
+    freeze: { clear: 'Not frozen', hit: 'Frozen by Tether', unavailable: 'Could not run' } as Record<string, string>,
     verify: {
       /** A label and what it means, in the shared words (src/i18n/verifyLabels.ts). */
       label: (name: string, meaning: string) => `${name}: ${meaning}`,
@@ -404,6 +413,7 @@ export const copy = {
     },
     hits: {
       sanctioned: 'On a sanctions list',
+      tetherFrozen: "Frozen by Tether: USDT at this address can't move, and that would include any USDT you send. Tether's contract doesn't say why",
       blacklisted: 'On a security blacklist',
       phishing: 'Tied to phishing',
       honeypotRelated: 'Tied to a honeypot token',
@@ -490,6 +500,12 @@ export const copy = {
       fail: 'Sanctions and security screening: found something. A person should review it.',
       limited: 'Sanctions and security screening: could not run in full. That is not read as a pass.',
     } as Record<'pass' | 'fail' | 'limited', string>,
+    // The same for a Tron address, which gets the sanctions lists and Tether's freeze list.
+    screeningTron: {
+      pass: "Pass, fewer checks. Sanctions lists and Tether's freeze list: nothing found. No scam service we use screens Tron, so that check wasn't run.",
+      fail: "Sanctions lists and Tether's freeze list: found something. A person should review it.",
+      limited: "Sanctions lists and Tether's freeze list: could not run in full. That is not read as a pass.",
+    } as Record<'pass' | 'fail' | 'limited', string>,
     cached: (screenedAt: string) => `Cached: this answer reused the screening made at ${screenedAt}. It was served at the time above.`,
     keyRevoked: 'Asked with a key that has since been revoked.',
     keyUnknown: 'Asked with a key that is no longer on this account.',
@@ -510,6 +526,7 @@ export const copy = {
       reason: (why: string) => `Reason: ${why}`,
       checks: {
         pass: 'Checks on the new address: passed.',
+        passFewer: "Checks on the new address: Pass, fewer checks. No scam service we use screens Tron, so that check wasn't run.",
         limited: 'Checks on the new address: not all of them could run, so it went on the list as pending.',
         fail: (what: string) => `Checks on the new address: flagged (${what}).`,
       },
@@ -713,8 +730,10 @@ export const copy = {
     server_error: 'Something went wrong. Try again in a moment.',
     plan_limit: 'You are at a limit of your plan.',
     invalid_label: 'Give the agent a name of up to 80 characters.',
-    invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base.',
+    invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base. The approved list also takes Tron.',
     invalid_address: 'That does not read as an address on that chain. Check it for a typo.',
+    invalid_tron_address: 'That does not read as a Tron address. One starts with T and has 34 characters, and its capital letters matter. Copy it again from the wallet it belongs to.',
+    tron_wallet_not_watched: "Tron wallets aren't watched yet, so one can't be added here. A Tron address can go on this agent's approved list.",
     same_address: 'That is the address already on the list.',
     already_registered: 'This agent already has that address on its list.',
     confirmation_required: 'Choose how you confirmed the new address.',

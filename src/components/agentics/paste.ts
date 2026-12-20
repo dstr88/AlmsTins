@@ -84,6 +84,8 @@ export interface PasteLine {
 export interface PasteOutcome {
   added: number;
   trusted: number;
+  /** Of the trusted, the ones on Tron: their Pass took fewer checks. */
+  fewer: number;
   flagged: number;
   pending: number;
   already: number;
@@ -99,7 +101,7 @@ export interface PasteOutcome {
 }
 
 export const emptyOutcome = (): PasteOutcome => ({
-  added: 0, trusted: 0, flagged: 0, pending: 0, already: 0, repeated: 0, overLimit: 0, unreadable: 0, notTried: 0, lines: [], endedBecause: null,
+  added: 0, trusted: 0, fewer: 0, flagged: 0, pending: 0, already: 0, repeated: 0, overLimit: 0, unreadable: 0, notTried: 0, lines: [], endedBecause: null,
 });
 
 export interface PasteProgress {
@@ -168,6 +170,7 @@ export async function runPaste(
     out.trusted += asNumber(summary.trusted);
     out.flagged += asNumber(summary.flagged);
     out.pending += asNumber(summary.pending);
+    out.fewer += asList(r.body.destinations).filter((d) => d.chain === 'tron' && d.trustStatus === 'trusted').length;
     tallyLines(out, chunk, r.body);
   }
   opts.onProgress?.({ done: plan.chunks.length, total: plan.chunks.length, fromLine: 0, toLine: 0 });
@@ -181,6 +184,7 @@ export async function runPaste(
  */
 export function describePaste(o: PasteOutcome): string[] {
   const out: string[] = [copy.registry.summary.added(o.added, o.trusted, o.flagged, o.pending)];
+  if (o.fewer > 0) out.push(copy.registry.summary.fewer(o.fewer));
   const skipped = o.already + o.repeated + o.overLimit;
   const parts: string[] = [];
   if (o.already > 0) parts.push(copy.registry.summary.already(o.already));

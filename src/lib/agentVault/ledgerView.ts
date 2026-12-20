@@ -23,13 +23,13 @@
  * `parseLedgerLines` keeps both kinds, and only values this file knows, as for the rest. The reason and
  * the label are the account's own words and are rendered as text.
  */
-import type { VaultChain } from './addresses';
+import type { VaultListChain } from './addresses';
 import type { TransferDoubt } from '../transferDoubt';
 import { counterpartyOf, doubtOf, isLinkReason, isUnmatched, type CounterpartyStatus, type LinkReason } from './counterparty';
 import { pendingPriceOf } from './pricePending';
 import { CONFIRMATIONS, LIST_CHANGES, LIST_SOURCES } from './listRules';
 import type { ListChangeView } from './listStore';
-import { HIT_CODES, LIMIT_CODES } from './trustPolicy';
+import { HIT_CODES, LIMIT_CODES, notRunOf } from './trustPolicy';
 import type { RegistryVerdict, VaultAnswer } from './events';
 import { basisOf, hasLimitMarker, screeningOfDetail, type ScreeningRecord } from './report';
 import type { EventView } from './vault';
@@ -59,7 +59,7 @@ export interface LedgerRow {
   kind: 'checked' | 'transaction';
   /** Normalized: lowercase for an EVM address. For a transfer, the registered destination. */
   address: string;
-  chain: VaultChain | null;
+  chain: VaultListChain | null;
   /** For a check, what it answered. For a transfer, the answer of the check that came before it. */
   answer: VaultAnswer | null;
   registry: RegistryVerdict | null;
@@ -91,7 +91,7 @@ export interface LedgerRow {
 // A Record over each union, so a word added to the ledger without a line here fails the build.
 const ANSWERS: Record<VaultAnswer, true> = { proven: true, 'consistent-with-history': true, flagged: true, unknown: true };
 const REGISTRIES: Record<RegistryVerdict, true> = { trusted: true, flagged: true, pending: true, none: true };
-const CHAINS: Record<VaultChain, true> = { ethereum: true, polygon: true, avalanche: true, base: true };
+const CHAINS: Record<VaultListChain, true> = { ethereum: true, polygon: true, avalanche: true, base: true, tron: true };
 const KEY_STATES: Record<KeyState, true> = { active: true, pending: true, revoked: true, unknown: true };
 
 const has = (set: object, v: unknown): boolean => typeof v === 'string' && Object.prototype.hasOwnProperty.call(set, v);
@@ -129,7 +129,7 @@ export function toLedgerRow(event: Partial<EventView> | null | undefined): Ledge
     at,
     kind: event.kind,
     address,
-    chain: has(CHAINS, event.chain) ? (event.chain as VaultChain) : null,
+    chain: has(CHAINS, event.chain) ? (event.chain as VaultListChain) : null,
     answer: has(ANSWERS, event.answer) ? (event.answer as VaultAnswer) : null,
     registry,
     basis: isCheck ? basisOf(detail) : null,
@@ -173,7 +173,7 @@ function checksOf(raw: unknown): ListChangeRow['checks'] {
   const result = among(['pass', 'fail', 'limited'] as const, c?.result);
   if (!c || !result) return null;
   const codes = <T extends string>(list: unknown, known: ReadonlySet<string>): T[] => (Array.isArray(list) ? list.filter((x): x is T => typeof x === 'string' && known.has(x)) : []);
-  return { result, hits: codes(c.hits, HIT_CODES), limits: codes(c.limits, LIMIT_CODES) };
+  return { result, hits: codes(c.hits, HIT_CODES), limits: codes(c.limits, LIMIT_CODES), ...notRunOf(c.notRun) };
 }
 
 /** A list change as a screen reads it, or null when what came back is not one. */
@@ -194,7 +194,7 @@ export function toListChangeRow(raw: unknown): ListChangeRow | null {
     kind: 'list',
     change,
     source,
-    chain: has(CHAINS, e.chain) ? (e.chain as VaultChain) : null,
+    chain: has(CHAINS, e.chain) ? (e.chain as VaultListChain) : null,
     oldAddress,
     newAddress,
     label: text(e.label),

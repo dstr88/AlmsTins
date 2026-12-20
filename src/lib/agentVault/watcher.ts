@@ -35,7 +35,7 @@
  *
  * Read-only. It lists transfers; it never signs, sends or holds anything.
  */
-import type { VaultChain } from './addresses';
+import type { VaultChain, VaultListChain } from './addresses';
 import { transferDoubt } from '../transferDoubt';
 import { counterpartyOf, isUnmatched, registryOf, type CounterpartyStatus } from './counterparty';
 import { insertTransactionEvent, listChecksForLink, transactionEventExists, transactionEventId } from './events';
@@ -154,8 +154,8 @@ export function storedMs(s: string): number {
   return Date.parse(/(z|[+-]\d\d:?\d\d)$/i.test(t) ? t : `${t}Z`);
 }
 
-/** The key of a registry lookup: one chain, one lowercase address. */
-const registryKey = (chain: VaultChain, address: string): string => `${chain}|${address}`;
+/** The key of a registry lookup: one chain, one address as it is stored. A Tron one never matches, since no wallet on Tron is read. */
+const registryKey = (chain: VaultListChain, address: string): string => `${chain}|${address}`;
 
 /** The tin's live destinations by chain and address, so a transfer's other side is one lookup. */
 export function registryIndex(destinations: readonly Destination[]): Map<string, Destination> {

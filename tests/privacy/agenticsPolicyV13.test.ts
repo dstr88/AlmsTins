@@ -26,8 +26,8 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.31, Dec 19, 2026: the record of changes to an agent's approved list). */
-const VERSION = '1.31';
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.32, Dec 19, 2026: TronGrid receives a Tron address being checked). */
+const VERSION = '1.32';
 const EFFECTIVE: Record<Lang, string> = { en: 'December 19, 2026', es: '19 de diciembre de 2026', fr: '19 décembre 2026' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };

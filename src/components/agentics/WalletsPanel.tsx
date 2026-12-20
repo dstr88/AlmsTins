@@ -12,6 +12,7 @@
  * it. Nothing here builds HTML from data.
  */
 import { useRef, useState } from 'react';
+import { VAULT_CHAINS } from '@/lib/agentVault/addresses';
 import type { PlanSummary } from '@/lib/agentVault/entitlements';
 import type { AgentWallet } from '@/lib/agentVault/store';
 import { announcePlan, failureText, send } from './client';
@@ -140,7 +141,7 @@ export default function WalletsPanel({ tinId, wallets, plan }: WalletsPanelProps
               if (!(busy || full)) setChain(e.target.value);
             }}
           >
-            {Object.keys(copy.registry.chains).map((c) => (
+            {VAULT_CHAINS.map((c) => (
               <option key={c} value={c}>
                 {chainName(c)}
               </option>

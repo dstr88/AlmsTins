@@ -26,7 +26,7 @@ import type { AgentWallet, Destination } from '@/lib/agentVault/store';
 import { Modal } from '@/components/ui/Modal';
 import { QrImage } from '@/components/ui/QrImage';
 import { copy } from './copy';
-import { pillOf, TrustPill, VaultCopyButton } from './ui';
+import { DestinationPill, FewerChecksNote, VaultCopyButton } from './ui';
 
 /** Width and height of the code on screen, in pixels, and its quiet zone, in modules. */
 export const WALLET_QR_SIZE = 240;
@@ -72,10 +72,11 @@ export function QrPanel({ subject, chainName, titleId, onClose }: { subject: QrS
       </div>
       {dest ? (
         <div className="ag-qr__status">
-          <TrustPill kind={pillOf(dest)} />
+          <DestinationPill d={dest} />
           {dest.label ? <span className="ag-hint">{copy.ledger.addressLabel(dest.label)}</span> : null}
         </div>
       ) : null}
+      {dest ? <FewerChecksNote d={dest} /> : null}
       {dest?.trustStatus === 'flagged' ? <p className="ag-notice ag-notice--warn">{copy.registry.qrFlagged}</p> : null}
       {dest?.trustStatus === 'pending' ? <p className="ag-hint">{copy.registry.qrPending}</p> : null}
       <div className="ag-qr">

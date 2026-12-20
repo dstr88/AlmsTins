@@ -144,12 +144,15 @@ describe('the rules', () => {
 		expect(calculateScamScore(flags)).toEqual({ score: 0, level: 'clean' });
 	});
 
-	it('Agentics, which does not read the new fields yet, never clears a Tron address', async () => {
-		for (const state of [true, false, 'down'] as const) {
+	it('Agentics reads the answer as it stands: clear, frozen or unread, and passes only the first', async () => {
+		const verify = { level: null, domain: null, claimedElsewhere: false };
+		for (const [state, result] of [[false, 'pass'], [true, 'fail'], ['down', 'limited']] as const) {
 			frozen = state;
 			_resetTetherFreeze();
 			const wallet = await checkWallet(ALICE);
-			expect(summarizeChecks({ wallet, verify: null, checkedAt: '2026-12-19T00:00:00.000Z' }).result).not.toBe('pass');
+			const readout = summarizeChecks({ wallet, verify, checkedAt: '2026-12-19T00:00:00.000Z', tron: true });
+			expect([state, readout.result]).toEqual([state, result]);
+			expect(readout.notRun).toEqual(['scam_screening']);
 		}
 	});
 });

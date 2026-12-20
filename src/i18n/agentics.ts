@@ -133,7 +133,7 @@ export const en: AgenticsCopy = {
         tag: 'Opening soon',
         live: false,
         title: 'Register the addresses your agents may pay',
-        body: 'You list them, one bot at a time. Agentics checks each address when you add it: sanctions lists, scam screening and domain proofs. Anything that fails a check is flagged for you.',
+        body: 'You list them, one bot at a time, on Ethereum, Polygon, Avalanche, Base or Tron. Agentics checks each address when you add it: sanctions lists, scam screening and domain proofs. No scam service we use screens Tron, so a Tron address gets Tether’s freeze list instead, and its result says it took fewer checks. Anything that fails a check is flagged for you.',
       },
       {
         tag: 'Live',

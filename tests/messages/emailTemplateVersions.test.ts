@@ -93,7 +93,7 @@ const renders: Record<string, () => Array<{ subject: string; text: string }>> = 
 		agent.getAgentReportEmail('en').digest({ kind: 'day', from: '2026-10-17', to: '2026-10-17', agents: 1, issues: 0, notConfirmed: 0, new: 0, clearChecks: 0, limited: 0, appBase: APP }),
 	],
 	[agent.AGENT_ALERT_TEMPLATE_VERSION]: () => {
-		const kinds: agent.AlertEmailKind[] = ['mismatch', 'flagged', 'screening', 'lookalike', 'not_on_list', 'pending', 'unanchored', 'unknown', 'disputed', 'established', 'unmatched'];
+		const kinds: agent.AlertEmailKind[] = ['mismatch', 'flagged', 'screening', 'frozen', 'lookalike', 'not_on_list', 'pending', 'unanchored', 'unknown', 'disputed', 'established', 'unmatched'];
 		return [
 			...kinds.map((kind) => agent.getAgentReportEmail('en').alert({ appBase: APP, kind, tinId: 'tin-1' })),
 			agent.getAgentReportEmail('en').alert({ appBase: APP, kind: 'unmatched', tinId: 'tin-1', payments: 3, sinceLast: true, lookalike: true }),
@@ -188,7 +188,7 @@ describe('account message template versions move with their wording', () => {
 			'verify-website/1': '1ff54646ef4c313d',
 			'verify-plan-notice/2': '7baf217618c4138b',
 			'agent-digest/1': 'ea3ca0e74ba4941f',
-			'agent-alert/1': 'a79f03ae3380fba7',
+			'agent-alert/2': '0fd494318e28c810',
 			'agentics-welcome/4': '6959cfa0972f8532',
 			'agentics-opening/3': 'b9de3437f4b3fca8',
 			'subscription-welcome/1': 'acab76c760930814',

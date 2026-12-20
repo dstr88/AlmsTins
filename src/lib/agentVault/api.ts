@@ -32,6 +32,8 @@ const STATUS: Record<VaultError, number> = {
   invalid_label: 400,
   invalid_chain: 400,
   invalid_address: 400,
+  tron_wallet_not_watched: 400,
+  invalid_tron_address: 400,
   invalid_id: 400,
   nothing_to_add: 400,
   too_many: 400,

@@ -19,7 +19,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
-import { fakeDeps, walletResult } from './helpers/agentVault';
+import { fakeDeps, tronResult, walletResult } from './helpers/agentVault';
+import { ALICE, BOB } from './tron/fixtures';
 
 const OPT_IN = process.env.RUN_PG_AGENT_LIST_CHANGES === '1';
 const URL_HOST = (() => {
@@ -102,6 +103,19 @@ d('the record of changes to the approved lists, on a real Postgres', () => {
     });
     expect(lines.every((l) => l.actor_user_id === 'user-1' && l.tin_id === tin.id)).toBe(true);
     expect(await store.listDestinations(t, tin.id)).toEqual([]);
+  });
+
+  it('a Tron address keeps its letters in the list and in its line, and is changed for another Tron address', async () => {
+    const { t, tin, deps, destinations } = await start('tron', `${addr(1)}, Acme Supplies`);
+    for (const a of [ALICE, BOB]) deps.wallets[a] = tronResult();
+    const added = ok(await vault.addDestinations(t, { tinId: tin.id, text: `${ALICE}, USDT payouts` }, deps, PAT)).destinations[0];
+    expect(added).toMatchObject({ chain: 'tron', address: ALICE, trustStatus: 'trusted', trust: { notRun: ['scam_screening'] } });
+    expect(ok(await vault.addDestinations(t, { tinId: tin.id, text: ALICE }, deps, PAT)).skipped).toMatchObject([{ reason: 'already_registered' }]);
+    const changed = ok(await vault.changeDestination(t, { id: added.id, address: BOB, ...CALL }, deps, PAT));
+    expect(changed.destination).toMatchObject({ chain: 'tron', address: BOB, label: 'USDT payouts' });
+    expect((await linesOf(t)).find((l) => l.change === 'changed')).toMatchObject({ chain: 'tron', old_address: ALICE, new_address: BOB });
+    expect((await store.listDestinations(t, tin.id)).map((x) => x.address).sort()).toEqual([destinations[0].address, BOB].sort());
+    expect(await vault.addWallet(t, { tinId: tin.id, chain: 'tron', address: ALICE })).toEqual({ ok: false, error: 'tron_wallet_not_watched' });
   });
 
   it('when the line cannot be written, the change is undone with it, on every path', async () => {

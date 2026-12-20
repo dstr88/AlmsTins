@@ -42,7 +42,7 @@ export function listChangeLines(row: ListChangeRow): Array<{ text: string; warn?
   if (row.reason) lines.push({ text: words.reason(row.reason) });
   if (row.checks && row.change === 'flagged') lines.push({ text: words.flaggedFor(foundWords(row.checks.hits)), warn: true });
   else if (row.checks?.result === 'fail') lines.push({ text: words.checks.fail(foundWords(row.checks.hits)), warn: true });
-  else if (row.checks) lines.push({ text: words.checks[row.checks.result === 'pass' ? 'pass' : 'limited'], warn: row.checks.result !== 'pass' });
+  else if (row.checks) lines.push({ text: words.checks[row.checks.result !== 'pass' ? 'limited' : row.checks.notRun ? 'passFewer' : 'pass'], warn: row.checks.result !== 'pass' });
   return lines;
 }
 

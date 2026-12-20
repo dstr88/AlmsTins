@@ -50,14 +50,16 @@
  * A KEYED call whose key is linked to one of the owner's Agent Vault tins is also written to that
  * tin's ledger, and its answer gains one more field, `vault` (cleared, answer, registry, history,
  * eventId, logged, screening): see src/lib/agentVault/checkLog.ts. On that path the address is also
- * screened (sanctions and security, src/lib/agentVault/checkScreening.ts), or the screening is reused
+ * screened (sanctions and security, src/lib/agentVault/checkScreening.ts; on Tron, sanctions and
+ * Tether's freeze list, with `screening.notRun` saying what no source screens there), or the screening is reused
  * from the account's warm-address cache when it passed within the last ten minutes of use
  * (src/lib/agentVault/warmCache.ts); a screening hit flags the vault answer. Nothing above changes,
  * anonymous calls never get the field and are never screened or recorded, and a failure there never
  * changes the public answer.
  *
  * Every 200 answer also carries `addressFormat`: for a bc1…/ltc1… address, what its own format says
- * (ok, typo, broken, open, unused-version; src/lib/segwitAddress.ts), else null. It is read from the
+ * (ok, typo, broken, open, unused-version; src/lib/segwitAddress.ts); for a Tron address, `typo` when
+ * its checksum is wrong (a mistyped character, or capital letters lost); else null. It is read from the
  * address alone and never changes `status`.
  *
  * Every 200 answer also carries `warning`: one sentence naming the hazard, what it costs and what
@@ -72,7 +74,6 @@
 import type { APIRoute } from 'astro';
 import { clientIpKey, createFixedWindowLimiter } from '@/lib/rateLimit';
 import { isValidAddress } from '@/lib/walletChecker';
-import { segwitVerdict } from '@/lib/segwitAddress';
 import { lookupVerifiedAddress, lookupVerifiedUrl } from '@/lib/verifyEntities';
 import { displayableName } from '@/lib/verifyPublicCard';
 import { isEmvPayload } from '@/lib/paymentQr';
@@ -80,7 +81,7 @@ import { authenticateAgentKey } from '@/lib/agentKeys';
 import type { VaultBlock } from '@/lib/agentVault/checkLog';
 import { json } from '@/lib/http';
 import { countCheck } from '@/lib/checkCounts';
-import { checkWarning } from '@/lib/verifyCheckWarning';
+import { addressFormatOf, checkWarning } from '@/lib/verifyCheckWarning';
 
 const HEADERS = {
   'Content-Type': 'application/json',
@@ -191,8 +192,9 @@ export const GET: APIRoute = async ({ request, url }) => {
   const checkedAt = new Date();
 
   // What a bc1…/ltc1… address's own format says (src/lib/segwitAddress.ts): typo, broken, open
-  // (anyone can take coins sent there), unused-version, or ok; null for anything else.
-  const addressFormat = isQrValue ? null : segwitVerdict(raw);
+  // (anyone can take coins sent there), unused-version, or ok. A mistyped Tron address: typo. Null for
+  // anything else.
+  const addressFormat = isQrValue ? null : addressFormatOf(raw);
 
   // The sentence naming the hazard, its cost and the action, from the fields above only.
   const warning = checkWarning({
