@@ -13,8 +13,9 @@
  * expressions with ASC / DESC and NULLS FIRST / LAST) and evaluates it against
  * plain row objects. It also runs the Agent Vault's capped insert, INSERT INTO t (cols) SELECT ?, ... WHERE
  * (SELECT COUNT(*) FROM u WHERE ...) < ? (a row goes in only while the count is under the cap), and
- * accepts SELECT pg_advisory_xact_lock(<n>, hashtext(?)) as a lock that does nothing: with no
- * concurrency here, the real race is proved on a real Postgres, not in this stand-in.
+ * the line that records a change to an agent's list, INSERT INTO t (cols) SELECT ?, col, ... FROM u WHERE
+ * <expr> (a row for each row kept), and it accepts SELECT pg_advisory_xact_lock(<n>, hashtext(?)) as a
+ * lock that does nothing: with no concurrency here, the real race is proved on a real Postgres, not in this stand-in.
  * db.batch runs its statements in order as one transaction: when one throws,
  * every table is put back the way it was before the batch. SET LOCAL lock_timeout is accepted and
  * does nothing (there are no locks here). Because the registry's real WHERE clauses run here, a dropped
@@ -491,7 +492,35 @@ export function createReceivablesDbFake(options: ReceivablesDbFakeOptions = {}):
 		throw new Error(`fake db: unsupported value expression ${v}`);
 	}
 
-	function insert(sql: string, args: unknown[]) {
+	let madeIds = 0;
+	/** INSERT INTO t (cols) SELECT <value>, ... FROM u WHERE <expr>: a row for each row of u the WHERE keeps
+	 *  (the line that records a change to an agent's list). A value is ?, a literal, a column of u, or
+	 *  gen_random_uuid()::text. */
+	function insertFrom(sql: string, args: unknown[]) {
+		const m = sql.match(/^INSERT INTO (\w+) \(([^)]*)\) SELECT (.*)$/is);
+		const fromAt = m ? topLevelIndexOf(m[3], ' FROM ') : -1;
+		const from = m && fromAt >= 0 ? m[3].slice(fromAt).match(/^ FROM (\w+) WHERE (.*)$/is) : null;
+		if (!m || !from) return null;
+		const [, table, colList] = m;
+		const [, source, whereSrc] = from;
+		const sourceCols = requireTable(source);
+		const cursor = { next: 0 };
+		const values = splitTopLevel(m[3].slice(0, fromAt)).map((v): ((row: Row) => unknown) => {
+			if (/^gen_random_uuid\(\)::text$/i.test(v)) return () => `00000000-0000-4000-8000-${(++madeIds).toString(16).padStart(12, '0')}`;
+			if (/^\w+$/.test(v) && sourceCols.has(v)) return (row) => row[v] ?? null;
+			const given = literal(v, args, cursor);
+			return () => given;
+		});
+		const where = new ExprParser(tokenize(whereSrc), cursor).parse();
+		exprColumns(where).forEach((c) => requireColumn(source, c));
+		const kept = rowsOf(source).filter((row) => evalExpr(where, (c) => row[c], args, env));
+		for (const row of kept) insert(`INSERT INTO ${table} (${colList}) VALUES (${values.map(() => '?').join(', ')})`, values.map((v) => v(row)));
+		return { rows: [], rowsAffected: kept.length };
+	}
+
+	function insert(sql: string, args: unknown[]): { rows: Row[]; rowsAffected: number } {
+		const copied = insertFrom(sql, args);
+		if (copied) return copied;
 		// INSERT INTO t (cols) SELECT ?, ... WHERE <guard> [AND (SELECT COUNT(*) FROM u [alias] WHERE <expr>) < ?]
 		// The row goes in only while the guard holds (an EXISTS about another table, such as "the agent is
 		// still live") and, when there is a count, while the count is under the cap; otherwise nothing is written.
@@ -582,7 +611,7 @@ export function createReceivablesDbFake(options: ReceivablesDbFakeOptions = {}):
 		exprColumns(expr).forEach((c) => requireColumn(table, c));
 		let n = 0;
 		for (const row of rowsOf(table)) {
-			if (!evalExpr(expr, (c) => row[c], args)) continue;
+			if (!evalExpr(expr, (c) => row[c], args, env)) continue;
 			assignments.forEach((a, i) => { row[a.col] = values[i]; });
 			n++;
 		}

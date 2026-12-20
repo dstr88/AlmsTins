@@ -1,7 +1,8 @@
 /**
  * The registry of one agent: the addresses it may pay. Each row is an address with a Pass, Fail or
  * Limited pill (always a word), the readout of the checks behind it, and what can be done with it:
- * trust it (run the checks), remove it. A paste box adds more, any number at a time: a long paste
+ * trust it (run the checks), change it (a new address in its place, in one step, with how it was
+ * confirmed and why: ./ChangeAddress.tsx), remove it. A paste box adds more, any number at a time: a long paste
  * is sent ten lines to a request, one request after another, with the progress in view and a plain
  * summary at the end that accounts for every line.
  *
@@ -11,9 +12,11 @@
  * Everything that came from the registry (an address, a label) is rendered as text by React, which
  * escapes it. Nothing here builds HTML from data.
  */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PlanSummary } from '@/lib/agentVault/entitlements';
+import { MAX_REASON_LENGTH } from '@/lib/agentVault/listRules';
 import type { Destination } from '@/lib/agentVault/store';
+import ChangeAddress, { type AddressChange } from './ChangeAddress';
 import { failureText, send } from './client';
 import { copy } from './copy';
 import { describePaste, PASTE_MAX_LINES, planPaste, runPaste, type PasteOutcome } from './paste';
@@ -89,6 +92,16 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
   // Each row has its own busy flag and its own message: one row finishing never clears another's.
   const [rowBusy, setRowBusy] = useState<ReadonlySet<string>>(new Set());
   const [rowMessages, setRowMessages] = useState<Readonly<Record<string, RowMessage>>>({});
+  const [reason, setReason] = useState('');
+  /** The row whose change form is open, and why its last try was refused. One at a time. */
+  const [changing, setChanging] = useState<{ id: string; error: string | null } | null>(null);
+  /** The row whose "Change address" button takes focus after the next render: the form it came from has gone. */
+  const focusChange = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusChange.current === null) return;
+    document.getElementById(`ag-change-open-${focusChange.current}`)?.focus({ preventScroll: true });
+    focusChange.current = null;
+  }, [changing, list]);
   /** The heading of the card, where focus goes when the row the person was on has been removed. */
   const heading = useRef<HTMLHeadingElement | null>(null);
 
@@ -138,6 +151,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
     const result = await runPaste(planned, {
       tinId,
       chain,
+      reason: reason.trim(),
       call: send,
       errors: REGISTRY_ERRORS,
       onProgress: (p) => setProgress(p.done >= p.total ? null : copy.registry.progress(p.done + 1, p.total, p.fromLine, p.toLine)),
@@ -145,7 +159,10 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
     setProgress(null);
     setOutcome(result);
     // What was not tried stays in the box, so the paste can be run again; everything else has an answer.
-    if (result.notTried === 0) setText('');
+    if (result.notTried === 0) {
+      setText('');
+      setReason('');
+    }
     await reload();
     setBusy(null);
   }
@@ -167,6 +184,8 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
     else if (!now || now.trustStatus === 'pending') say(d.id, { kind: 'bad', text: copy.registry.couldNotRun });
     else say(d.id, { kind: 'ok', text: copy.registry.checkedNow });
     markBusy(d.id, false);
+    // A check that flagged the address wrote a line in the record.
+    if (now?.trustStatus === 'flagged' && !still) await onChanged?.();
   }
 
   async function trustPending() {
@@ -191,10 +210,36 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
     setBusy(null);
   }
 
-  async function removeOne(d: Destination) {
+  function closeChange(id: string) {
+    focusChange.current = id;
+    setChanging(null);
+  }
+
+  async function changeOne(d: Destination, change: AddressChange) {
     markBusy(d.id, true);
     say(d.id, null);
-    const r = await send('DELETE', `/api/agentics/destinations?id=${encodeURIComponent(d.id)}`);
+    setNote(null);
+    setChanging({ id: d.id, error: null });
+    const r = await send('PATCH', '/api/agentics/destinations', { id: d.id, ...change });
+    markBusy(d.id, false);
+    const [next] = r.ok ? asDestinations([r.body?.destination]) : [];
+    if (!next) {
+      setChanging({ id: d.id, error: failureText(r, REGISTRY_ERRORS) });
+      return;
+    }
+    // The new address stands where the old one stood, with what its checks said.
+    setList((prev) => prev.map((x) => (x.id === d.id ? next : x)));
+    if (next.trustStatus === 'flagged') say(next.id, { kind: 'bad', text: copy.registry.change.doneFlagged });
+    else if (next.trustStatus === 'pending') say(next.id, { kind: 'bad', text: copy.registry.change.doneLimited });
+    else setNote(copy.registry.change.done);
+    closeChange(next.id);
+    await onChanged?.();
+  }
+
+  async function removeOne(d: Destination, why: string) {
+    markBusy(d.id, true);
+    say(d.id, null);
+    const r = await send('DELETE', `/api/agentics/destinations?id=${encodeURIComponent(d.id)}`, why.trim() ? { reason: why.trim() } : undefined);
     if (!r.ok) {
       say(d.id, { kind: 'bad', text: failureText(r) });
       markBusy(d.id, false);
@@ -274,10 +319,27 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
               ))}
             </select>
           </label>
+          <label className="ag-field ag-field--grow">
+            {copy.registry.addReasonLabel}
+            <input
+              className="ag-input"
+              type="text"
+              value={reason}
+              maxLength={MAX_REASON_LENGTH}
+              autoComplete="off"
+              aria-describedby="ag-paste-reason-help"
+              readOnly={busy !== null || full}
+              aria-disabled={busy !== null || full || undefined}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
           <button className="ag-btn ag-btn--primary" type="submit" aria-disabled={busy !== null || full || !text.trim() || undefined}>
             {busy === 'paste' ? copy.registry.adding : copy.registry.add}
           </button>
         </div>
+        <p className="ag-hint" id="ag-paste-reason-help">
+          {copy.registry.addReasonHelp}
+        </p>
         {full ? (
           <p className="ag-notice ag-notice--warn">
             {copy.plan.full.addresses}{' '}
@@ -307,6 +369,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
 
       <p className="ag-hint">{copy.registry.pillLegend}</p>
       <p className="ag-hint">{copy.registry.flaggedNote}</p>
+      <p className="ag-hint">{copy.registry.recordNote}</p>
       <VerifyLabelKey folded />
 
       {list.length === 0 ? (
@@ -317,6 +380,7 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
             const shown = open.has(d.id);
             const mine = rowMessages[d.id] ?? null;
             const working = rowBusy.has(d.id);
+            const changeOpen = changing?.id === d.id;
             return (
               <li className="ag-dest" key={d.id} id={`ag-dest-${d.id}`}>
                 <div className="ag-dest__main">
@@ -352,6 +416,21 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
                   >
                     {shown ? copy.readout.hide : copy.readout.show}
                   </button>
+                  <button
+                    className="ag-btn ag-btn--small"
+                    type="button"
+                    id={`ag-change-open-${d.id}`}
+                    aria-expanded={changeOpen}
+                    aria-disabled={working || busy !== null || undefined}
+                    onClick={() => {
+                      if (working || busy !== null) return;
+                      say(d.id, null);
+                      if (changeOpen) closeChange(d.id);
+                      else setChanging({ id: d.id, error: null });
+                    }}
+                  >
+                    {copy.registry.change.button}
+                  </button>
                   <ConfirmRemove
                     small
                     label={copy.registry.remove}
@@ -361,9 +440,19 @@ export default function RegistryPanel({ tinId, destinations, plan, onChanged }: 
                     keep={copy.registry.removeKeep}
                     working={working}
                     disabled={working || busy !== null}
-                    onConfirm={() => void removeOne(d)}
+                    reason={{ id: `ag-remove-reason-${d.id}`, label: copy.registry.removeReasonLabel, help: copy.registry.removeReasonHelp, max: MAX_REASON_LENGTH }}
+                    onConfirm={(why) => void removeOne(d, why)}
                   />
                 </div>
+                {changeOpen ? (
+                  <ChangeAddress
+                    destination={d}
+                    working={working}
+                    error={changing.error}
+                    onSubmit={(change) => void changeOne(d, change)}
+                    onCancel={() => closeChange(d.id)}
+                  />
+                ) : null}
                 {mine ? <Status kind={mine.kind}>{mine.text}</Status> : null}
                 {shown ? <Readout id={`ag-readout-${d.id}`} d={d} /> : null}
               </li>

@@ -132,6 +132,7 @@ export default function ExportCard({ tinId, since, today, signing }: ExportCardP
 
       <p className="ag-note">{copy.export.covers}</p>
       <p className="ag-note">{copy.export.doesNotCover}</p>
+      <p className="ag-note">{copy.export.listChanges}</p>
       <p className="ag-note">{copy.export.csvNote}</p>
       <p className="ag-note">{copy.export.limits}</p>
       <p className="ag-hint">

@@ -65,7 +65,7 @@ d('the Agent Vault plan limits, under concurrency, on a real Postgres', () => {
 
   afterAll(async () => {
     for (const t of tenants) {
-      for (const table of ['agent_destinations', 'agent_wallets', 'agent_tins']) await db.execute({ sql: `DELETE FROM ${table} WHERE tenant_id = ?`, args: [t] });
+      for (const table of ['agent_list_changes', 'agent_destinations', 'agent_wallets', 'agent_tins']) await db.execute({ sql: `DELETE FROM ${table} WHERE tenant_id = ?`, args: [t] });
     }
   });
 
@@ -470,7 +470,7 @@ d('the daily limit of recorded checks, on a real Postgres', () => {
   });
 
   afterAll(async () => {
-    for (const table of ['agent_events', 'agent_destinations', 'agent_wallets', 'agent_tins']) await db.execute({ sql: `DELETE FROM ${table} WHERE tenant_id = ?`, args: [tenant] });
+    for (const table of ['agent_events', 'agent_list_changes', 'agent_destinations', 'agent_wallets', 'agent_tins']) await db.execute({ sql: `DELETE FROM ${table} WHERE tenant_id = ?`, args: [tenant] });
     await db.execute({ sql: `DELETE FROM verify_agent_keys WHERE id = ?`, args: [keyId] });
   });
 

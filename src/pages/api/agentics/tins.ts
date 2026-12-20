@@ -7,10 +7,12 @@
  *          409 `plan_limit` (cap `bots`, with `limit` and `used`) when the account already has as many
  *          agents as its plan allows; removing an agent frees its place. See GET /api/agentics/plan.
  * PATCH  {id, label?, agentKeyId?}   -> rename, or link, relink or unlink (null) the agent key
- * DELETE ?id=      -> remove the tin; its wallets and destinations go with it, as history
+ * DELETE ?id=      -> remove the tin; its wallets and destinations go with it, as history,
+ *          and each destination gets a line in the record of list changes
  */
 import { failure, json, readJsonBody, vaultRoute } from '@/lib/agentVault/api';
 import { createTin, getTinDetail, listTins, removeTin, renameOrRelinkTin } from '@/lib/agentVault/vault';
+import { actorOf } from '@/lib/settingChanges/server/actor';
 
 export const prerender = false;
 
@@ -40,7 +42,7 @@ export const PATCH = vaultRoute(async ({ tenantId, request }) => {
   return r.ok ? json({ ok: true, tin: r.tin }) : failure(r);
 });
 
-export const DELETE = vaultRoute(async ({ tenantId, url }) => {
-  const r = await removeTin(tenantId, url.searchParams.get('id'));
+export const DELETE = vaultRoute(async ({ tenantId, request, url }) => {
+  const r = await removeTin(tenantId, url.searchParams.get('id'), await actorOf(request));
   return r.ok ? json({ ok: true }) : failure(r);
 });

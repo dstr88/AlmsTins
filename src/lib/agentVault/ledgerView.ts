@@ -18,11 +18,18 @@
  * row was written (`counterparty`, ./counterparty.ts), whether it is the unmatched line (an outflow
  * to an address not on the list with no check before it), and whether the other side is a contract
  * where the chain's listing could tell.
+ *
+ * The agent's page also shows the changes to its approved list between those rows (./listStore.ts):
+ * `parseLedgerLines` keeps both kinds, and only values this file knows, as for the rest. The reason and
+ * the label are the account's own words and are rendered as text.
  */
 import type { VaultChain } from './addresses';
 import type { TransferDoubt } from '../transferDoubt';
 import { counterpartyOf, doubtOf, isLinkReason, isUnmatched, type CounterpartyStatus, type LinkReason } from './counterparty';
 import { pendingPriceOf } from './pricePending';
+import { CONFIRMATIONS, LIST_CHANGES, LIST_SOURCES } from './listRules';
+import type { ListChangeView } from './listStore';
+import { HIT_CODES, LIMIT_CODES } from './trustPolicy';
 import type { RegistryVerdict, VaultAnswer } from './events';
 import { basisOf, hasLimitMarker, screeningOfDetail, type ScreeningRecord } from './report';
 import type { EventView } from './vault';
@@ -147,4 +154,60 @@ export function parseLedgerRows(list: unknown): LedgerRow[] {
     if (row) rows.push(row);
   }
   return rows;
+}
+
+// ── Changes to the approved list ─────────────────────────────────────────────
+
+/** A change to the agent's approved list, as the ledger page shows it. */
+export type ListChangeRow = ListChangeView;
+
+/** One line of the ledger page: a check, a transfer, or a change to the list. */
+export type LedgerLine = LedgerRow | ListChangeRow;
+
+export const isListChange = (line: LedgerLine): line is ListChangeRow => line.kind === 'list';
+
+const among = <T extends string>(allowed: readonly T[], v: unknown): T | null => (allowed.includes(v as T) ? (v as T) : null);
+
+function checksOf(raw: unknown): ListChangeRow['checks'] {
+  const c = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+  const result = among(['pass', 'fail', 'limited'] as const, c?.result);
+  if (!c || !result) return null;
+  const codes = <T extends string>(list: unknown, known: ReadonlySet<string>): T[] => (Array.isArray(list) ? list.filter((x): x is T => typeof x === 'string' && known.has(x)) : []);
+  return { result, hits: codes(c.hits, HIT_CODES), limits: codes(c.limits, LIMIT_CODES) };
+}
+
+/** A list change as a screen reads it, or null when what came back is not one. */
+export function toListChangeRow(raw: unknown): ListChangeRow | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = raw as Record<string, unknown>;
+  const id = text(e.id);
+  const at = text(e.at);
+  const change = among(LIST_CHANGES, e.change);
+  const source = among(LIST_SOURCES, e.source);
+  if (e.kind !== 'list' || !id || !at || !change || !source) return null;
+  const oldAddress = text(e.oldAddress);
+  const newAddress = text(e.newAddress);
+  if (oldAddress === null && newAddress === null) return null;
+  return {
+    id,
+    at,
+    kind: 'list',
+    change,
+    source,
+    chain: has(CHAINS, e.chain) ? (e.chain as VaultChain) : null,
+    oldAddress,
+    newAddress,
+    label: text(e.label),
+    by: text(e.by),
+    confirmedBy: among(CONFIRMATIONS, e.confirmedBy),
+    reason: text(e.reason),
+    checks: checksOf(e.checks),
+    recorded: e.recorded === true,
+  };
+}
+
+/** The agent's ledger as an answer gave it: checks, transfers and list changes, dropping anything that is none of them. */
+export function parseLedgerLines(list: unknown): LedgerLine[] {
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => toListChangeRow(item) ?? toLedgerRow(item as Partial<EventView>)).filter((line): line is LedgerLine => line !== null);
 }

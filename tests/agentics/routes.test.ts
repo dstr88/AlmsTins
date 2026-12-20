@@ -33,6 +33,8 @@ vi.mock('@/lib/db', () => ({
   },
 }));
 const mem = vi.hoisted(() => ({ session: null as null | { tenantId: string; isDemo?: boolean } }));
+const signIn = vi.hoisted(() => ({ user: null as null | { id: string; email: string } }));
+vi.mock('@/lib/authSession', () => ({ getAuthSession: async () => (signIn.user ? { user: signIn.user } : null) }));
 vi.mock('@/lib/requireTenantSession', () => ({ requireTenantSession: async () => mem.session }));
 // These cases are the private Vault (owner only); tests/agentics/ownerOnlyPublicMode.test.ts covers the open one.
 vi.mock('../../src/lib/agenticsFlag.mjs', () => ({ AGENTICS_VAULT_PUBLIC: false }));
@@ -77,6 +79,7 @@ beforeEach(async () => {
   holder.db = fake;
   holder.intercept = null;
   mem.session = OWNER;
+  signIn.user = { id: 'user-1', email: 'pat@ops.example' };
   keys.list = [{ id: KEY, status: 'active' }];
   answers.clear();
   checks.checkWallet.mockReset().mockImplementation(async (a: string) => answers.get(a) ?? walletResult());
@@ -127,6 +130,7 @@ const ENDPOINTS: Array<[string, () => APIRoute, string, string, unknown?]> = [
   ['wallets DELETE', () => wallets.DELETE, '/api/agentics/wallets?id=x', 'DELETE'],
   ['destinations GET', () => destinations.GET, '/api/agentics/destinations?tinId=x', 'GET'],
   ['destinations POST', () => destinations.POST, '/api/agentics/destinations', 'POST', { tinId: 'x', text: addr(1) }],
+  ['destinations PATCH', () => destinations.PATCH, '/api/agentics/destinations', 'PATCH', { id: 'x', address: addr(1), confirmedBy: 'call', reason: 'Moved' }],
   ['destinations DELETE', () => destinations.DELETE, '/api/agentics/destinations?id=x', 'DELETE'],
   ['trust POST', () => trust.POST, '/api/agentics/destinations/trust', 'POST', { tinId: 'x' }],
   ['events GET', () => events.GET, '/api/agentics/events?tinId=x', 'GET'],
@@ -346,6 +350,10 @@ describe('errors are codes, with the status that fits', () => {
       ['nothing to add', call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId, text: '   ' }), 400, 'nothing_to_add'],
       ['too long', call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId, text: 'x'.repeat(50_001) }), 413, 'text_too_long'],
       ['no destination', call(destinations.DELETE, '/api/agentics/destinations?id=ghost', 'DELETE'), 404, 'destination_not_found'],
+      ['no address to change', call(destinations.PATCH, '/api/agentics/destinations', 'PATCH', { id: 'ghost', address: addr(1), confirmedBy: 'call', reason: 'Moved' }), 404, 'destination_not_found'],
+      ['a change with no confirmation', call(destinations.PATCH, '/api/agentics/destinations', 'PATCH', { id: 'ghost', address: addr(1), reason: 'Moved' }), 400, 'confirmation_required'],
+      ['a change with no reason', call(destinations.PATCH, '/api/agentics/destinations', 'PATCH', { id: 'ghost', address: addr(1), confirmedBy: 'call' }), 400, 'reason_required'],
+      ['a reason too long', call(destinations.PATCH, '/api/agentics/destinations', 'PATCH', { id: 'ghost', address: addr(1), confirmedBy: 'call', reason: 'a'.repeat(201) }), 400, 'reason_too_long'],
       ['no tin to list', call(destinations.GET, '/api/agentics/destinations?tinId=ghost', 'GET'), 404, 'tin_not_found'],
       ['no tin to trust', call(trust.POST, '/api/agentics/destinations/trust', 'POST', { tinId: 'ghost' }), 404, 'tin_not_found'],
     ];
@@ -369,6 +377,56 @@ describe('errors are codes, with the status that fits', () => {
     const r = await call(tins.POST, '/api/agentics/tins', 'POST', { label: 'Two', agentKeyId: KEY });
     expect(r.res.status).toBe(409);
     expect(r.json).toEqual({ ok: false, error: 'key_in_use' });
+  });
+});
+
+describe('the owner: the record of changes to the list', () => {
+  const patch = (body: unknown) => call(destinations.PATCH, '/api/agentics/destinations', 'PATCH', body);
+  const setUp = async () => {
+    const tinId = (await call(tins.POST, '/api/agentics/tins', 'POST', { label: 'Agent' })).json.tin.id as string;
+    const d = (await call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId, text: `${addr(1)}, Acme Supplies`, reason: 'New supplier' })).json.destinations[0];
+    return { tinId, id: d.id as string };
+  };
+
+  it('adds, changes and removes with the sign-in taken from the session, and the ledger shows each', async () => {
+    const { tinId, id } = await setUp();
+    signIn.user = { id: 'user-2', email: 'sam@ops.example' };
+    // Whoever the body claims to be makes no difference.
+    const changed = await patch({ id, address: addr(2), confirmedBy: 'in_person', reason: 'Supplier moved', by: { email: 'someone@else.example' }, actor_email: 'someone@else.example' });
+    expect(changed.res.status).toBe(200);
+    expect(changed.json).toMatchObject({ ok: true, replaced: id, destination: { address: addr(2), label: 'Acme Supplies', trustStatus: 'trusted' } });
+    const gone = await call(destinations.DELETE, `/api/agentics/destinations?id=${changed.json.destination.id}`, 'DELETE', { reason: 'Contract ended' });
+    expect(gone.json).toEqual({ ok: true });
+    const { json, raw } = await call(events.GET, `/api/agentics/events?tinId=${tinId}`, 'GET');
+    const byChange = Object.fromEntries(json.events.map((e: any) => [e.change, e]));
+    expect(byChange.added).toMatchObject({ newAddress: addr(1), by: 'pat@ops.example', reason: 'New supplier' });
+    expect(byChange.changed).toMatchObject({ oldAddress: addr(1), newAddress: addr(2), by: 'sam@ops.example', confirmedBy: 'in_person', reason: 'Supplier moved' });
+    expect(byChange.removed).toMatchObject({ oldAddress: addr(2), by: 'sam@ops.example', reason: 'Contract ended' });
+    expect(raw).not.toMatch(/someone@else|user-1|user-2/);
+    expect(raw).not.toContain(OWNER_TENANT_ID);
+  });
+
+  it('a removal works with no body, as it always did, and refuses a body that is not JSON before it removes anything', async () => {
+    const { id } = await setUp();
+    expect((await call(destinations.DELETE, `/api/agentics/destinations?id=${id}`, 'DELETE', '{bad')).res.status).toBe(400);
+    expect((await call(destinations.DELETE, `/api/agentics/destinations?id=${id}`, 'DELETE')).json).toEqual({ ok: true });
+  });
+
+  it('a change to an address the agent already has is a 409, and to the same address a 400', async () => {
+    const { tinId, id } = await setUp();
+    await call(destinations.POST, '/api/agentics/destinations', 'POST', { tinId, text: addr(2) });
+    const said = { confirmedBy: 'call', reason: 'Moved' };
+    expect(await patch({ id, address: addr(2), ...said })).toMatchObject({ res: { status: 409 }, json: { error: 'already_registered' } });
+    expect(await patch({ id, address: addr(1), ...said })).toMatchObject({ res: { status: 400 }, json: { error: 'same_address' } });
+  });
+
+  it('there is no way to edit or remove a line: no endpoint but the list\'s own takes one, and an id of a line is no address', async () => {
+    const { tinId, id } = await setUp();
+    const line = (await call(events.GET, `/api/agentics/events?tinId=${tinId}`, 'GET')).json.events[0];
+    expect((await call(destinations.DELETE, `/api/agentics/destinations?id=${line.id}`, 'DELETE')).res.status).toBe(404);
+    expect((await patch({ id: line.id, address: addr(3), confirmedBy: 'call', reason: 'x' })).res.status).toBe(404);
+    expect(line.id).not.toBe(id);
+    expect(Object.keys(events).filter((k) => /^(POST|PUT|PATCH|DELETE)$/.test(k))).toEqual([]);
   });
 });
 

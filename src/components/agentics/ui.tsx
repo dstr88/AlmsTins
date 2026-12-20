@@ -166,8 +166,10 @@ export interface ConfirmRemoveProps {
   disabled?: boolean;
   /** A smaller button, for a row in a list. */
   small?: boolean;
-  /** Called on the yes. */
-  onConfirm: () => void;
+  /** Offers one line for a reason, in these words, when the thing removed keeps a record of why. Never required. */
+  reason?: { id: string; label: string; help: string; max: number };
+  /** Called on the yes, with the reason as typed (empty when none was asked for or given). */
+  onConfirm: (reason: string) => void;
 }
 
 /**
@@ -177,8 +179,9 @@ export interface ConfirmRemoveProps {
  * (the answer that does nothing), and "Keep it" puts focus back on "Remove". After a yes that worked
  * the thing is gone and the page that removed it decides where focus goes.
  */
-export function ConfirmRemove({ label, question, yes, yesWorking, keep, working, disabled, small, onConfirm }: ConfirmRemoveProps) {
+export function ConfirmRemove({ label, question, yes, yesWorking, keep, working, disabled, small, reason, onConfirm }: ConfirmRemoveProps) {
   const [asking, setAsking] = useState(false);
+  const [why, setWhy] = useState('');
   const removeRef = useRef<HTMLButtonElement | null>(null);
   const keepRef = useRef<HTMLButtonElement | null>(null);
   /** What the next render should do with focus: none, put it on "Keep it", or put it back on "Remove". */
@@ -194,8 +197,29 @@ export function ConfirmRemove({ label, question, yes, yesWorking, keep, working,
     return (
       <Wrapper className="ag-confirm" role="group" aria-label={question}>
         <span className="ag-confirm__text">{question}</span>
+        {reason ? (
+          <span className="ag-confirm__reason">
+            <label className="ag-field" htmlFor={reason.id}>
+              {reason.label}
+            </label>
+            <input
+              id={reason.id}
+              className="ag-input"
+              type="text"
+              value={why}
+              maxLength={reason.max}
+              autoComplete="off"
+              aria-describedby={`${reason.id}-help`}
+              readOnly={working}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+            <span className="ag-confirm__help" id={`${reason.id}-help`}>
+              {reason.help}
+            </span>
+          </span>
+        ) : null}
         {/* aria-disabled, not disabled, while it works: a disabled button drops the focus it holds. */}
-        <button className={`ag-btn${size} ag-btn--danger`} type="button" aria-disabled={working || undefined} onClick={() => { if (!working) onConfirm(); }}>
+        <button className={`ag-btn${size} ag-btn--danger`} type="button" aria-disabled={working || undefined} onClick={() => { if (!working) onConfirm(why); }}>
           {working ? yesWorking : yes}
         </button>
         <button

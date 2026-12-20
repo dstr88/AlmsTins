@@ -17,7 +17,7 @@ export const TENANT_TABLES = [
   // Agentics signups (where the account came in, and whether its welcome letter went out)
   'agentics_signups',
   // Agent Vault (the owner's own records: the warm-address cache, delivery settings and alert claims, the ledger, its reports, the watcher's cursors and its daily reads, then destinations, then wallets, then tins)
-  'agent_warm_addresses', 'agent_alert_claims', 'agent_report_settings', 'agent_reports', 'agent_events', 'agent_watch_cursors', 'agent_wallet_cursors', 'agent_wallet_reads', 'agent_destinations', 'agent_wallets', 'agent_tins',
+  'agent_warm_addresses', 'agent_alert_claims', 'agent_report_settings', 'agent_reports', 'agent_events', 'agent_watch_cursors', 'agent_wallet_cursors', 'agent_wallet_reads', 'agent_list_changes', 'agent_destinations', 'agent_wallets', 'agent_tins',
   // Transactions, imports and wallets
   'transaction_annotations', 'transaction_screenshots', 'transfer_matches', 'transaction_costs', 'transactions', 'sui_transactions',
   'import_raw_rows', 'import_transactions', 'exchange_accounts', 'manual_cost_basis', 'protocol_positions',

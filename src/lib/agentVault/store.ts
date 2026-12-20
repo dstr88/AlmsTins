@@ -20,12 +20,18 @@
  * that first takes an advisory lock for the account, so any number of requests at once can never
  * fill more slots than the plan has. Rows that were removed (deleted_at set) do not count.
  *
+ * Every change to a destination (added, removed, its address changed, flagged by a check) writes its
+ * line in the record of list changes (./listStore.ts) in the same transaction, so neither exists
+ * without the other. Those transactions all take the account's lock first, so they take turns.
+ *
  * Schema is created lazily by ensureAgentVaultTables, the house pattern, and mirrored in
  * migrations-pg/0050_agent_vault.sql (tests/agentics/guards.test.ts keeps the two equal).
  */
 import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { parseChain, type VaultChain } from './addresses';
+import type { Confirmation, ListSource } from './listRules';
+import { ensureListChanges, listLine, NOBODY, type ListNote } from './listStore';
 import { parseReadout, statusFromStored, type TrustReadout, type TrustStatus } from './trustPolicy';
 
 const TS_DEFAULT = `DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'))`;
@@ -292,22 +298,26 @@ export async function updateTin(tenantId: string, id: string, next: { label: str
  * Removes a tin and its wallets and destinations in one transaction (rows stay, deleted_at is
  * set). False when there is no such live tin; nothing else is touched then, because the child
  * statements are scoped to the same tenant and tin.
+ * Each live address gets its own line in the record of list changes.
  */
-export async function softDeleteTin(tenantId: string, id: string, at: string): Promise<boolean> {
+export async function softDeleteTin(tenantId: string, id: string, at: string, note: ListNote = { by: NOBODY }): Promise<boolean> {
   await ensureAgentVaultTables();
+  await ensureListChanges();
   // Behind the same lock the capped inserts take, so a removal and an add for this account take
   // turns: an add either lands before the removal (and is removed with its agent) or after it (and
   // finds the agent gone). Nothing can slip a live row in under an agent that has just been removed.
   const results = await db.batch(
     [
       capLock(tenantId),
+      // One line for each address the agent takes with it.
+      listLine(tenantId, { tinId: id }, { change: 'removed', source: 'agent_removed', by: note.by, reason: note.reason }),
       { sql: `UPDATE agent_destinations SET deleted_at = ? WHERE tenant_id = ? AND tin_id = ? AND deleted_at IS NULL`, args: [at, tenantId, id] },
       { sql: `UPDATE agent_wallets SET deleted_at = ? WHERE tenant_id = ? AND tin_id = ? AND deleted_at IS NULL`, args: [at, tenantId, id] },
       { sql: `UPDATE agent_tins SET deleted_at = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL`, args: [at, id, tenantId] },
     ],
     'write',
   );
-  return (results[3]?.rowsAffected ?? 0) > 0;
+  return (results[4]?.rowsAffected ?? 0) > 0;
 }
 
 // ── The agent's own wallets ──────────────────────────────────────────────────
@@ -443,13 +453,20 @@ export async function insertDestination(
 ): Promise<{ kind: 'inserted'; destination: Destination } | { kind: 'duplicate'; destination: Destination }> {
   const existing = await findLiveDestination(tenantId, input.tinId, input.chain, input.address);
   if (existing) return { kind: 'duplicate', destination: existing };
+  await ensureListChanges();
   const id = randomUUID();
   try {
-    await db.execute({
-      sql: `INSERT INTO agent_destinations (id, tenant_id, tin_id, chain, address, label, trust_status, trust_checked_at, trust_detail_json, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [id, tenantId, input.tinId, input.chain, input.address, input.label, 'pending', null, null, input.at],
-    });
+    await db.batch(
+      [
+        {
+          sql: `INSERT INTO agent_destinations (id, tenant_id, tin_id, chain, address, label, trust_status, trust_checked_at, trust_detail_json, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [id, tenantId, input.tinId, input.chain, input.address, input.label, 'pending', null, null, input.at],
+        },
+        listLine(tenantId, { id }, { change: 'added', source: 'list', by: NOBODY }),
+      ],
+      'write',
+    );
   } catch (e) {
     // A concurrent add won the race for the live slot.
     if (!isUniqueViolation(e)) throw e;
@@ -480,15 +497,16 @@ export async function insertDestination(
  * of null is a plan with no limit: nothing is counted, but the agent is still checked and the lock
  * still taken (see insertWalletWithinCap). An address the tin already holds live is a duplicate
  * whatever the cap says: it takes no new slot. Nothing is written when the agent has been removed
- * (`no_tin`).
+ * (`no_tin`). The line that records the add goes in with the row.
  */
 export async function insertDestinationWithinCap(
   tenantId: string,
-  input: { tinId: string; chain: VaultChain; address: string; label: string | null; at: string },
+  input: { tinId: string; chain: VaultChain; address: string; label: string | null; at: string; note?: ListNote },
   cap: number | null,
 ): Promise<{ kind: 'inserted'; destination: Destination } | { kind: 'duplicate'; destination: Destination } | { kind: 'over_limit' } | { kind: 'no_tin' }> {
   const existing = await findLiveDestination(tenantId, input.tinId, input.chain, input.address);
   if (existing) return { kind: 'duplicate', destination: existing };
+  await ensureListChanges();
   const id = randomUUID();
   try {
     const results = await db.batch(
@@ -501,6 +519,7 @@ export async function insertDestinationWithinCap(
                   AND (SELECT COUNT(*) ${COUNTED_DESTINATIONS}) < ?`}`,
           args: [id, tenantId, input.tinId, input.chain, input.address, input.label, 'pending', null, null, input.at, input.tinId, tenantId, ...(cap === null ? [] : [tenantId, cap])],
         },
+        listLine(tenantId, { id }, { change: 'added', source: 'list', by: input.note?.by ?? NOBODY, reason: input.note?.reason }),
       ],
       'write',
     );
@@ -585,29 +604,110 @@ export async function getDestinations(tenantId: string, tinId: string, ids: read
  * a row that is flagged is only ever rewritten by another flag, so two checks racing, or a later
  * clean answer, cannot clear it. False when nothing was written (the destination was removed, or
  * it is flagged and this result is not).
+ *
+ * The check that turns a destination flagged also writes a line in the record of list changes, in
+ * the same transaction. One that finds it flagged already writes none: the list did not change.
+ * `found` says whose check it was.
  */
 export async function recordTrust(
   tenantId: string,
   id: string,
   result: { status: TrustStatus; readout: TrustReadout; checkedAt: string },
+  found: { by: ListNote['by']; source?: ListSource } = { by: NOBODY },
 ): Promise<boolean> {
   await ensureAgentVaultTables();
-  const ratchet = result.status === 'flagged' ? '' : ` AND trust_status <> 'flagged'`;
-  const r = await db.execute({
-    sql: `UPDATE agent_destinations SET trust_status = ?, trust_checked_at = ?, trust_detail_json = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL${ratchet}`,
+  const flags = result.status === 'flagged';
+  const update = {
+    sql: `UPDATE agent_destinations SET trust_status = ?, trust_checked_at = ?, trust_detail_json = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL${flags ? '' : ` AND trust_status <> 'flagged'`}`,
     args: [result.status, result.checkedAt, JSON.stringify(result.readout), id, tenantId],
-  });
-  return (r.rowsAffected ?? 0) > 0;
+  };
+  if (!flags) return ((await db.execute(update)).rowsAffected ?? 0) > 0;
+  await ensureListChanges();
+  const line = listLine(tenantId, { unflaggedId: id }, { change: 'flagged', source: found.source ?? 'list', by: found.by, checks: result.readout });
+  const results = await db.batch([capLock(tenantId), line, update], 'write');
+  return (results[2]?.rowsAffected ?? 0) > 0;
 }
 
-/** Removes a destination from the watched set (the row stays as history). False when there is no such live destination. */
-export async function softDeleteDestination(tenantId: string, id: string, at: string): Promise<boolean> {
+/**
+ * Removes a destination from the watched set (the row stays as history) and writes its line. False,
+ * with nothing written, when there is no such live destination.
+ */
+export async function softDeleteDestination(tenantId: string, id: string, at: string, note: ListNote = { by: NOBODY }): Promise<boolean> {
+  await ensureAgentVaultTables();
+  await ensureListChanges();
+  const results = await db.batch(
+    [
+      capLock(tenantId),
+      listLine(tenantId, { id }, { change: 'removed', source: 'list', by: note.by, reason: note.reason }),
+      { sql: `UPDATE agent_destinations SET deleted_at = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL`, args: [at, id, tenantId] },
+    ],
+    'write',
+  );
+  return (results[2]?.rowsAffected ?? 0) > 0;
+}
+
+/** One live destination by its id, or null when this account has no such row. */
+export async function getLiveDestination(tenantId: string, id: string): Promise<Destination | null> {
   await ensureAgentVaultTables();
   const r = await db.execute({
-    sql: `UPDATE agent_destinations SET deleted_at = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL`,
-    args: [at, id, tenantId],
+    sql: `SELECT ${DESTINATION_COLUMNS} FROM agent_destinations WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL LIMIT 1`,
+    args: [id, tenantId],
   });
-  return (r.rowsAffected ?? 0) > 0;
+  return r.rows.length ? destinationFrom(r.rows[0]) : null;
+}
+
+/**
+ * Puts a new address in the place of a live one, in one transaction behind the account's lock: the new
+ * row goes in with what its checks said, the line is written, and the old row comes off and stays as
+ * history. It is one for one, so it needs no free place and the plan's limit is not counted. Nothing is
+ * written when the old destination or its agent has gone (`gone`), or when the agent already has the
+ * new address (`duplicate`).
+ */
+export async function replaceDestination(
+  tenantId: string,
+  old: Destination,
+  next: { address: string; status: TrustStatus; readout: TrustReadout | null; checkedAt: string | null; at: string },
+  note: ListNote & { confirmedBy: Confirmation },
+): Promise<{ kind: 'changed'; destination: Destination } | { kind: 'duplicate' } | { kind: 'gone' }> {
+  await ensureAgentVaultTables();
+  await ensureListChanges();
+  const id = randomUUID();
+  try {
+    const results = await db.batch(
+      [
+        capLock(tenantId),
+        {
+          sql: `INSERT INTO agent_destinations (id, tenant_id, tin_id, chain, address, label, trust_status, trust_checked_at, trust_detail_json, created_at)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                WHERE ${LIVE_TIN}
+                  AND EXISTS (SELECT 1 FROM agent_destinations WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL)`,
+          args: [
+            id, tenantId, old.tinId, old.chain, next.address, old.label, next.status, next.checkedAt, next.readout ? JSON.stringify(next.readout) : null, next.at,
+            old.tinId, tenantId, old.id, tenantId,
+          ],
+        },
+        listLine(tenantId, { id }, {
+          change: 'changed', source: 'list', by: note.by, reason: note.reason, confirmedBy: note.confirmedBy, checks: next.readout,
+          replaces: { id: old.id, address: old.address },
+        }),
+        // Only while the new row is there: if it did not go in, the old one stays.
+        {
+          sql: `UPDATE agent_destinations SET deleted_at = ? WHERE id = ? AND tenant_id = ? AND deleted_at IS NULL
+                AND EXISTS (SELECT 1 FROM agent_destinations n WHERE n.id = ? AND n.tenant_id = ?)`,
+          args: [next.at, old.id, tenantId, id, tenantId],
+        },
+      ],
+      'write',
+    );
+    if ((results[1]?.rowsAffected ?? 0) === 0) return { kind: 'gone' };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { kind: 'duplicate' };
+    throw e;
+  }
+  return {
+    kind: 'changed',
+    destination: { ...old, id, address: next.address, trustStatus: next.status, trustCheckedAt: next.checkedAt, trust: next.readout, createdAt: next.at },
+  };
 }
 
 // ── What the watcher reads ───────────────────────────────────────────────────

@@ -823,7 +823,7 @@ describe('a transfer\'s USD value, as a row and the Live card say it', () => {
 
 describe('the files', () => {
   const files = [
-    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'PlanBilling.tsx', 'ExportCard.tsx', 'ui.tsx',
+    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'PlanBilling.tsx', 'ExportCard.tsx', 'ChangeAddress.tsx', 'ListChangeItem.tsx', 'ui.tsx',
   ].map((f) => `src/components/agentics/${f}`);
 
   it('build no HTML from data, run no code from a string, and never make an element out of a div or a span that is clicked', () => {
@@ -980,6 +980,8 @@ describe('keyboard and screen readers', () => {
       ['WalletsPanel.tsx', 'input', true],
       ['RegistryPanel.tsx', 'select', false],
       ['RegistryPanel.tsx', 'textarea', true],
+      ['RegistryPanel.tsx', 'input', true],
+      ['ChangeAddress.tsx', 'select', false],
       ['AgentKeyCard.tsx', 'select', false],
       ['AgentsHome.tsx', 'select', false],
       ['AgentsHome.tsx', 'input', true],
@@ -994,6 +996,7 @@ describe('keyboard and screen readers', () => {
     // Every submit button that can be unavailable has its form refuse the press as well (aria-disabled does not stop a submit).
     for (const [f, guard] of [
       ['RegistryPanel.tsx', /if \(busy !== null \|\| full \|\| !text\.trim\(\)\) return;/],
+      ['ChangeAddress.tsx', /if \(working\) return;/],
       ['WalletsPanel.tsx', /if \(busy \|\| full \|\| !address\.trim\(\)\) return;/],
       ['AgentsHome.tsx', /if \(busy \|\| full \|\| !name\.trim\(\)\) return;/],
       ['AgentKeyCard.tsx', /if \(busy\) return;/],
