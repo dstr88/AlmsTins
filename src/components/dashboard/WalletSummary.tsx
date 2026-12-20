@@ -520,7 +520,8 @@ export default function WalletSummary({ walletId, walletCreatedAt, initialData }
 	};
 
 	return (
-		<div className="wallet-summary">
+		// data-status: the Vault's total line waits for it (walletTotalLine.client.ts).
+		<div className="wallet-summary" data-status={state.status}>
 			{walletData ? (
 				<label className="flex items-center justify-center mb-4 text-sm">
 					<input

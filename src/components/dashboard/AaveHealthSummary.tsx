@@ -231,6 +231,10 @@ type ChainPosition = {
 	healthFactor: string | number | null;
 	totalCollateralBase: number;
 	totalDebtBase: number;
+	/** Every deposit, also one not used as collateral, which Aave's collateral total leaves out. */
+	depositsUsd: number;
+	/** A deposit or loan has no price, so the deposits or the debt may leave it out. */
+	unpriced: boolean;
 	collateralBreakdown: CollateralRow[];
 };
 
@@ -571,6 +575,8 @@ export default function AaveHealthSummary({ walletId, showAlertPill = true, show
 						(sum, row) => sum + (typeof row.usdValue === 'number' ? row.usdValue : 0),
 						0,
 					);
+					const depositUnpriced = collateralBreakdown.some((row) => row.usdValue === null && (row.amount ?? 0) > 0);
+					let debtUnpriced = false;
 					const computedDebtUsd = (summary.userBorrows ?? []).reduce((sum, entry) => {
 						const amount = Number(entry.debt?.amount?.value ?? 0);
 						const normalizedAmount = Number.isFinite(amount) ? amount : 0;
@@ -580,6 +586,7 @@ export default function AaveHealthSummary({ walletId, showAlertPill = true, show
 							typeof entry.debtUsd === 'number' ? entry.debtUsd : null,
 							typeof entry.priceUsd === 'number' ? entry.priceUsd : null,
 						);
+						if (typeof usdValue !== 'number' && normalizedAmount > 0) debtUnpriced = true;
 						return sum + (typeof usdValue === 'number' ? usdValue : 0);
 					}, 0);
 
@@ -593,6 +600,8 @@ export default function AaveHealthSummary({ walletId, showAlertPill = true, show
 						totalCollateralBase:
 							Number.isFinite(collateralFromState) && collateralFromState > 0 ? collateralFromState : computedCollateralUsd,
 						totalDebtBase: Number.isFinite(debtFromState) && debtFromState > 0 ? debtFromState : computedDebtUsd,
+						depositsUsd: depositUnpriced && collateralFromState > computedCollateralUsd ? collateralFromState : computedCollateralUsd,
+						unpriced: depositUnpriced || (!(debtFromState > 0) && debtUnpriced),
 						collateralBreakdown,
 					};
 				});
@@ -757,7 +766,8 @@ export default function AaveHealthSummary({ walletId, showAlertPill = true, show
 					const hfText = formatHealthFactor(p.healthFactor);
 					const color = healthColor(p.healthFactor);
 					return (
-						<section className="aave-position" key={p.chain} data-chain={p.chain} aria-label={chainName}>
+						<section className="aave-position" key={p.chain} data-chain={p.chain} aria-label={chainName}
+							data-deposits-usd={p.depositsUsd} data-debt-usd={p.totalDebtBase} data-unpriced={p.unpriced}>
 							<div className="aave-position__title">{chainName}</div>
 
 							{/* Read by the Vault page's closed-tin summary, which lists every chain's health factor. */}

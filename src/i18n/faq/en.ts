@@ -34,6 +34,10 @@ export const items: FaqItem[] = [
 
         <p>
           The welcome also offers a four-step tour of the page: the Add Asset field, the area where you drop a CSV, the exchange cards and the Portfolio tile. The tour ends with the cursor in the address field. Whichever you choose, the welcome stays closed in that browser, and only your browser keeps that choice. It stops showing for good once you've added your first wallet or CSV.
+        </p>
+
+        <p>
+          When you add a wallet, the page reloads, says which wallet was added and scrolls to it. Until you rename it, a wallet goes by the last five characters of its address.
         </p>`,
   },
   {
@@ -1009,6 +1013,21 @@ export const items: FaqItem[] = [
 
         <p style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); border-radius: 10px; padding: 0.9rem 1rem; margin-top: 0.5rem;">
           <strong>Don't see your token?</strong> Any token not on this list will show as unpriced in your Vault. This is intentional — unverified contracts are a common vector for spam airdrops. If you hold a legitimate token that's missing, use the <em>Flag for Support</em> option and it will be reviewed for addition.
+        </p>`,
+  },
+  {
+    id: "faq-wallet-total-aave",
+    q: "Why does my wallet app show a different total than the Vault?",
+    a: `<p>
+          Often it's money in Aave. When you deposit a coin in Aave, your wallet holds a receipt token for it, and many wallet apps count that token as if it were the coin. If you also borrowed against the deposit, the app may not subtract the loan, so its total looks higher than what you'd keep after paying the loan back.
+        </p>
+
+        <p>
+          The Vault keeps the two apart. The wallet tin counts the coins the address holds directly. The tin next to it shows your Aave deposits, your loan and your health factor. For a wallet with money in Aave, a line above both adds them up: the coins in the wallet, plus the Aave deposits, minus the Aave loan.
+        </p>
+
+        <p>
+          If an Aave amount has no price, the line says the total is incomplete. The total covers one wallet; the Portfolio tile adds up all of them.
         </p>`,
   },
   {

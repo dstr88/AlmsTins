@@ -4,6 +4,7 @@ import { getLang } from '@/lib/i18n/locale';
 import { getAddAssetTin } from '@/i18n/components/addAssetTin';
 import { EVM_ADDRESS, LITECOIN_LEGACY_ADDRESS, TRON_ADDRESS } from '@/lib/addressFormats';
 import { DEFAULT_WALLET_CHAINS } from '@/lib/chains';
+import { ADDED_WALLET_KEY } from '@/lib/vault/addedWallet';
 /**
  * AddAssetTin — compact "Add +" control tin.
  *
@@ -18,8 +19,8 @@ const t = getAddAssetTin(lang);
 ---
 
 {/* The inline script below cannot import modules: the EVM, Litecoin (L…, M…) and Tron address
-    patterns and the default wallet chains come from src/lib in these attributes. */}
-<div class="add-tin" data-evm-address={EVM_ADDRESS.source} data-litecoin-legacy-address={LITECOIN_LEGACY_ADDRESS.source} data-tron-address={TRON_ADDRESS.source} data-default-chains={JSON.stringify(DEFAULT_WALLET_CHAINS)}>
+    patterns, the default wallet chains and the added-wallet key come from src/lib in these attributes. */}
+<div class="add-tin" data-evm-address={EVM_ADDRESS.source} data-litecoin-legacy-address={LITECOIN_LEGACY_ADDRESS.source} data-tron-address={TRON_ADDRESS.source} data-default-chains={JSON.stringify(DEFAULT_WALLET_CHAINS)} data-added-wallet-key={ADDED_WALLET_KEY}>
 	<div class="add-tin__heading">
 		<span class="add-tin__plus" aria-hidden="true">＋</span>
 		<span class="add-tin__title">{t.headingTitle}</span>
@@ -339,17 +340,30 @@ const t = getAddAssetTin(lang);
 			});
 		}
 
-		function setMessage(text, isUpgrade) {
+		// kind: 'limit' (the plan is full), 'error' (nothing was saved), or none for progress.
+		function setMessage(text, kind) {
 			if (!messageEl) return;
 			messageEl.textContent = text;
-			messageEl.classList.toggle('add-tin__limit-msg', !!isUpgrade);
+			messageEl.classList.toggle('add-tin__limit-msg', kind === 'limit');
+			messageEl.classList.toggle('add-tin__error-msg', kind === 'error');
+		}
+
+		// The page reloads after an add; it then says which wallet was added and scrolls to it
+		// (walletAddedNotice.client.ts).
+		function reloadWithWallet(id) {
+			setMessage(I.walletAddedReloading || 'Wallet added \u2014 reloading\u2026');
+			try {
+				sessionStorage.setItem('demo-reloading', '1');
+				if (tin.dataset.addedWalletKey) sessionStorage.setItem(tin.dataset.addedWalletKey, String(id));
+			} catch (e) {}
+			window.location.reload();
 		}
 
 		if (submitBtn) {
 			submitBtn.addEventListener('click', function () {
 				var address = addressInput ? addressInput.value.trim() : '';
 				var chain   = chainSelect  ? chainSelect.value.trim()  : '';
-				if (!address) { setMessage(I.enterAddressFirst || 'Enter a wallet address first.'); return; }
+				if (!address) { setMessage(I.enterAddressFirst || 'Enter a wallet address first.', 'error'); return; }
 				submitBtn.disabled = true;
 				setMessage(I.saving || 'Saving\u2026');
 				var SINGLE_CHAIN = { bitcoin: true, litecoin: true, solana: true, sui: true, tron: true };
@@ -363,16 +377,17 @@ const t = getAddAssetTin(lang);
 				}).then(function (res) {
 					return res.json().catch(function () { return {}; }).then(function (payload) {
 						if (res.status === 402) {
-							setMessage(payload.message || I.planLimitWallet || 'Plan limit reached. Upgrade to add more tins.', true);
+							setMessage(payload.message || I.planLimitWallet || 'Plan limit reached. Upgrade to add more tins.', 'limit');
 							submitBtn.disabled = false;
 							return;
 						}
 						if (res.status === 409) {
-							setMessage(payload.message || I.alreadyTracked || 'Already tracked — edit the existing wallet instead.');
+							setMessage(payload.message || I.alreadyTracked || 'Already tracked — edit the existing wallet instead.', 'error');
 							submitBtn.disabled = false;
 							return;
 						}
-						if (!res.ok) throw new Error(payload.message || payload.error || I.unableToAddWallet || 'Unable to add wallet.');
+						// An answer without the new wallet's id is not a saved wallet, whatever its status.
+						if (!res.ok || !payload.id) throw new Error(payload.message || payload.error || I.unableToAddWallet || 'Unable to add wallet.');
 						// Track the new address so a second add attempt is caught immediately
 						if (address && payload.id) existingWallets[address.toLowerCase()] = payload.id;
 						if (addressInput) addressInput.value = '';
@@ -390,18 +405,14 @@ const t = getAddAssetTin(lang);
 							var syncReq = fetch('/api/wallets/' + payload.id + '/sync', { method: 'POST' }).catch(function() {});
 							var syncTimeout = new Promise(function(resolve) { setTimeout(resolve, 5000); });
 							Promise.race([syncReq, syncTimeout]).then(function() {
-								setMessage(I.walletAddedReloading || 'Wallet added \u2014 reloading\u2026');
-								try { sessionStorage.setItem('demo-reloading', '1'); } catch(e) {}
-								window.location.reload();
+								reloadWithWallet(payload.id);
 							});
 						} else {
-							setMessage(I.walletAddedReloading || 'Wallet added \u2014 reloading\u2026');
-							try { sessionStorage.setItem('demo-reloading', '1'); } catch(e) {}
-							window.location.reload();
+							reloadWithWallet(payload.id);
 						}
 					});
 				}).catch(function (err) {
-					setMessage(err.message || I.unableToAddWallet || 'Unable to add wallet.');
+					setMessage(err.message || I.unableToAddWallet || 'Unable to add wallet.', 'error');
 					submitBtn.disabled = false;
 				});
 			});

@@ -30,6 +30,14 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 19, 2026</time>
           <div class="entry-body">
+            <p>When you add a wallet, the Vault now says which one was added and scrolls to it. Before, the page reloaded without a word, and the new wallet sat below the exchanges under the last five characters of its address, so a saved wallet could look like one that failed. If a wallet can't be added, the reason now shows in larger, red text.</p>
+            <p>A wallet with money in Aave now has a total above its two tins: the coins in the wallet, plus the Aave deposits, minus the Aave loan. Some wallet apps show Aave deposits without the loan, so their total can be higher. The FAQ explains the difference.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
             <p>In Almstins Verify, the first account to prove a website now keeps it. That covers the names under it: pay.shop.com belongs to the account that proved shop.com. Another account that tries gets a refusal, and we email the owner. Neither account is told who the other one is.</p>
             <p>To prove a website you choose a control wallet, show it is yours with the satoshi test, and give two email addresses that are not at the website. The second person gets an email and has to agree. You can add a second control wallet at any time; from then on, every change needs both. Websites you proved before today keep showing next to your wallets. You can make the same choices for them under "Your websites" on your Verify dashboard.</p>
             <p>A website moves to another account only with its control wallet, plus a confirmation from one of the two email addresses or your code on the website. The move takes 14 days. We email both addresses at the start, after a week and when it is done, and the control wallet can cancel it until then. Nobody can move a website without its control wallet, and that includes us, so keep its recovery phrase safe.</p>
