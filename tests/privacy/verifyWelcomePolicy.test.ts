@@ -158,9 +158,9 @@ describe('the rest of the policy agrees with the new lines', () => {
 		expect(lines).not.toMatch(/\b(safe|secure|protect|block|seguro|segura|proteg|bloque|sûr|sûre|protég|bloqu)\w*/i);
 	});
 
-	it('each language is version 1.30, the version in effect', () => {
-		expect(bodies.en).toContain('<strong>Version:</strong> 1.30');
-		expect(bodies.es).toContain('<strong>Versión:</strong> 1.30');
-		expect(bodies.fr).toContain('<strong>Version :</strong> 1.30');
+	it('each language is version 1.31, the version in effect', () => {
+		expect(bodies.en).toContain('<strong>Version:</strong> 1.31');
+		expect(bodies.es).toContain('<strong>Versión:</strong> 1.31');
+		expect(bodies.fr).toContain('<strong>Version :</strong> 1.31');
 	});
 });

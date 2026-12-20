@@ -402,7 +402,10 @@ describe('how the limits are enforced', () => {
     const batches = capped();
     expect(batches).toHaveLength(3);
     for (const batch of batches) {
-      expect(batch).toHaveLength(2);
+      // An address also writes its line in the record of list changes, in the same transaction.
+      const address = /^INSERT INTO agent_destinations /.test(batch[1].sql);
+      expect(batch).toHaveLength(address ? 3 : 2);
+      if (address) expect(batch[2].sql).toMatch(/^INSERT INTO agent_list_changes /);
       expect(batch[0].sql).toMatch(/^SELECT pg_advisory_xact_lock\(\d+, hashtext\(\?\)\)$/);
       expect(batch[0].args).toEqual([A]);
       // A wallet or an address is added only under a live agent of the account (the guard); an agent has none.

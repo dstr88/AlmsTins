@@ -1257,4 +1257,23 @@ export const items: FaqItem[] = [
           Une adresse valide qui appartient à quelqu'un d'autre passe quand même : la somme de contrôle montre que l'adresse est bien formée, pas que c'est la bonne. Comparez-la avec la source avant d'envoyer. Les adresses qui commencent par 1 ou 3 ont leur propre somme de contrôle, qu'Almstins vérifiait déjà.
         </p>`,
   },
+  {
+    id: "faq-agent-list-changes",
+    q: "Comment changer une adresse que mon agent IA peut payer, et qu'est-ce qui est consigné ?",
+    a: `<p>
+          Dans Almstins Agentics, ouvrez la page de l'agent, trouvez l'adresse dans sa liste et appuyez sur <strong>Change address</strong> (Agentics est en anglais). Collez la nouvelle adresse, dites comment vous l'avez confirmée et écrivez une courte raison. L'ancienne adresse sort de la liste et la nouvelle y entre en une seule étape. Le réseau et l'étiquette restent, et le changement n'utilise pas une autre place de votre forfait. Nous vérifions la nouvelle adresse comme une adresse que vous ajoutez. Si une vérification la signale, le changement se fait quand même et la nouvelle adresse est marquée flagged, pour qu'une personne la regarde avant tout envoi.
+        </p>
+
+        <p>
+          <strong>Confirmez-la d'abord.</strong> Un message qui dit « nous avons un nouveau portefeuille » est une façon courante de voler un paiement. Appelez un numéro que vous aviez déjà, ou demandez en personne. N'utilisez pas les coordonnées du message. Si vous ne l'avez pas confirmée, choisissez <strong>Not confirmed</strong> et le registre le dira.
+        </p>
+
+        <p>
+          <strong>Ce qui est consigné.</strong> Le registre de l'agent reçoit une ligne avec les deux adresses, l'heure en UTC, l'e-mail de la connexion qui a fait le changement, la façon dont la nouvelle adresse a été confirmée, la raison et ce que nos vérifications ont dit. L'ajout et le retrait d'une adresse donnent aussi une ligne, de même qu'une adresse que nos vérifications signalent. Personne ne peut modifier ni supprimer une ligne tant que le compte existe ; ne mettez donc pas de détails privés dans la raison. En cas d'erreur, corrigez-la par un autre changement.
+        </p>
+
+        <p>
+          <strong>Ce que cela ne montre pas.</strong> Une ligne nomme la connexion, pas la personne qui l'a utilisée, et elle ne prouve pas que le changement était juste. Les adresses ajoutées ou retirées avant le début de ce registre, en décembre 2026, n'ont que leurs dates. Ces lignes sont sur la page de l'agent et ne sont pas encore dans le fichier signé, le CSV ni les rapports.
+        </p>`,
+  },
 ];
