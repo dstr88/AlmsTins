@@ -57,6 +57,7 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     flags: {
       blacklisted: 'On a scam blacklist',
       sanctioned: 'OFAC sanctioned',
+      tetherFrozen: 'Frozen by Tether: USDT here can’t move',
       phishing: 'Linked to phishing',
       honeypotRelated: 'Honeypot-related',
       stealingAttack: 'Stealing attack',
@@ -90,6 +91,7 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     flags: {
       blacklisted: 'En una lista negra de estafas',
       sanctioned: 'Sancionada por la OFAC',
+      tetherFrozen: 'Congelada por Tether: los USDT aquí no se pueden mover',
       phishing: 'Vinculada a phishing',
       honeypotRelated: 'Relacionada con honeypot',
       stealingAttack: 'Ataque de robo',
@@ -123,6 +125,7 @@ export const SAFETY_CHECK_I18N: Record<SafetyCheckLang, SafetyCheckStrings> = {
     flags: {
       blacklisted: 'Sur une liste noire d’arnaques',
       sanctioned: 'Sanctionnée par l’OFAC',
+      tetherFrozen: 'Gelée par Tether : les USDT ici ne peuvent plus bouger',
       phishing: 'Liée à du phishing',
       honeypotRelated: 'Liée à un honeypot',
       stealingAttack: 'Attaque de vol',

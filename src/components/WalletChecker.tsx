@@ -4,6 +4,9 @@ import { CheckerDoNotSend } from './poisoning/CheckerDoNotSend';
 import { CheckerWalletRisk } from '@/components/walletRisks/CheckerWalletRisk';
 import { AddressFormatWarning } from './poisoning/AddressFormatWarning';
 import { CheckerDelegation } from './CheckerDelegation';
+import { CheckerTetherFreeze, tetherFreezeState } from './CheckerTetherFreeze';
+import { getCheckerTetherFreeze } from '@/i18n/components/checkerTetherFreeze';
+import type { Lang } from '@/lib/i18n/locale';
 import { decodeQrFromImageData } from '@/lib/qrScan';
 import type { WalletCheckResult } from '@/lib/walletChecker';
 import type { WalletActivity } from '@/lib/walletActivity';
@@ -88,6 +91,8 @@ function coverageSummary(result: WalletCheckResult): { ran: string[]; unavailabl
   if (cov.goplus === 'ran') ran.push('GoPlus'); else unavailable.push('GoPlus');
   if (cov.honeypot === 'ran') ran.push('honeypot.is'); else if (cov.honeypot === 'error') unavailable.push('honeypot.is');
   if (cov.chainalysis === 'ran') ran.push('Chainalysis'); else if (cov.chainalysis === 'error') unavailable.push('Chainalysis');
+  // Tron only: Tether's own freeze list.
+  if (cov.tetherFreeze === 'ran') ran.push('Tether'); else if (cov.tetherFreeze === 'error') unavailable.push('Tether');
   if (cov.chainabuse === 'ran') ran.push('Chainabuse'); else if (cov.chainabuse === 'error') unavailable.push('Chainabuse');
   return { ran, unavailable };
 }
@@ -101,7 +106,8 @@ function primaryUnavailable(result: WalletCheckResult): boolean {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function ScamMeter({ score, level, partialCoverage, c }: { score: number; level: string; partialCoverage?: boolean; c: CheckerStrings }) {
+// `highLabel` replaces "likely a scam" when the only finding is one that doesn't say that.
+function ScamMeter({ score, level, partialCoverage, highLabel, c }: { score: number; level: string; partialCoverage?: boolean; highLabel?: string; c: CheckerStrings }) {
   // A "clean" verdict on a chain we couldn't fully check must NOT read as a confident green.
   const limited = level === 'clean' && Boolean(partialCoverage);
   const color =
@@ -113,7 +119,7 @@ function ScamMeter({ score, level, partialCoverage, c }: { score: number; level:
     limited             ? c.scamLimited :
     level === 'clean'   ? c.scamClean :
     level === 'caution' ? c.scamCaution :
-                          c.scamHigh;
+                          highLabel ?? c.scamHigh;
 
   return (
     <div style={{ marginBottom: '1.5rem' }}>
@@ -174,7 +180,10 @@ export function CoverageNotice({ result, c }: { result: WalletCheckResult; c: Ch
 }
 
 // `unavailable`: the lookup behind this row failed, so "Clear" would claim a check that did not run.
-function FlagRow({ label, active, unavailable, c }: { label: string; active: boolean; unavailable?: boolean; c: CheckerStrings }) {
+// `activeText` and `clearText`: a row that answers a question of its own. Its "no" is plain gray, not a green tick.
+function FlagRow({ label, active, unavailable, activeText, clearText, c }: {
+  label: string; active: boolean; unavailable?: boolean; activeText?: string; clearText?: string; c: CheckerStrings;
+}) {
   return (
     <div style={{
       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -182,23 +191,28 @@ function FlagRow({ label, active, unavailable, c }: { label: string; active: boo
       fontSize: '0.9rem',
     }}>
       <span style={{ color: 'rgba(255,255,255,0.75)' }}>{label}</span>
-      <span style={{ color: active ? '#ef4444' : unavailable ? 'var(--warning)' : '#22c55e', fontWeight: 600 }}>
-        {active ? c.reported : unavailable ? c.checksUnavailable : c.clear}
+      <span style={{ color: active ? '#ef4444' : unavailable ? 'var(--warning)' : clearText ? 'var(--text-secondary)' : '#22c55e', fontWeight: 600 }}>
+        {active ? (activeText ?? c.reported) : unavailable ? c.checksUnavailable : (clearText ?? c.clear)}
       </span>
     </div>
   );
 }
 
-export function TabContent({ tab, result, activityLoad, c }: {
+export function TabContent({ tab, result, activityLoad, lang = 'en', c }: {
   tab: Tab;
   result: WalletCheckResult;
   activityLoad: ActivityLoad | null;
+  lang?: Lang;
   c: CheckerStrings;
 }) {
   const activity = activityLoad?.status === 'done' ? activityLoad.activity : null;
 
   if (tab === 'safety') {
     const f = result.flags;
+    const freeze = tetherFreezeState(result);
+    const tf = getCheckerTetherFreeze(lang);
+    // No scam database covers Tron, so a row without a hit says "Unavailable" there, never "Clear".
+    const notScreened = result.chain === 'tron' && result.coverage?.goplus !== 'ran';
     return (
       <div>
         {result.entityLabel && (
@@ -237,21 +251,21 @@ export function TabContent({ tab, result, activityLoad, c }: {
           </div>
         )}
         {[
-          { label: c.flags.blacklisted,     active: f.blacklisted },
-          { label: c.flags.phishing,        active: f.phishing },
+          { label: c.flags.blacklisted,     active: f.blacklisted, unavailable: notScreened },
+          { label: c.flags.phishing,        active: f.phishing, unavailable: notScreened },
           { label: c.flags.sanctioned,      active: f.sanctioned, unavailable: result.coverage?.sanctions === 'error' },
-          { label: c.flags.stealing,        active: f.stealingAttack },
-          { label: c.flags.honeypotRelated, active: f.honeypotRelated },
-          { label: c.flags.cybercrime,      active: f.cybercrime },
-          { label: c.flags.darkweb,         active: f.darkwebTransactions },
-          { label: c.flags.moneyLaundering, active: f.moneyLaundering },
-          { label: c.flags.financialCrime,  active: f.financialCrime },
-          { label: c.flags.blackmail,       active: f.blackmail },
-          { label: c.flags.mixer,           active: f.mixer },
+          ...(freeze ? [{ label: tf.frozen, active: freeze === 'frozen', unavailable: freeze === 'unread', activeText: tf.yes, clearText: tf.no }] : []),
+          { label: c.flags.stealing,        active: f.stealingAttack, unavailable: notScreened },
+          { label: c.flags.honeypotRelated, active: f.honeypotRelated, unavailable: notScreened },
+          { label: c.flags.cybercrime,      active: f.cybercrime, unavailable: notScreened },
+          { label: c.flags.darkweb,         active: f.darkwebTransactions, unavailable: notScreened },
+          { label: c.flags.moneyLaundering, active: f.moneyLaundering, unavailable: notScreened },
+          { label: c.flags.financialCrime,  active: f.financialCrime, unavailable: notScreened },
+          { label: c.flags.blackmail,       active: f.blackmail, unavailable: notScreened },
+          { label: c.flags.mixer,           active: f.mixer, unavailable: notScreened },
         ].sort((a, b) => Number(b.active) - Number(a.active))
-          .map(({ label, active, unavailable }) => (
-            <FlagRow key={label} label={label} active={active} unavailable={unavailable} c={c} />
-          ))}
+          .map((row) => <FlagRow key={row.label} {...row} c={c} />)}
+        {freeze === 'not_frozen' && <p className="checker-freeze__row-note">{tf.notFrozenNote}</p>}
 
         {/* Chainabuse community reports */}
         {result.chainabuseReports !== null && (
@@ -660,6 +674,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleCheck(); }
   };
 
+  const freezeText = getCheckerTetherFreeze(lang);
   const flagKeyToLabel: Record<string, string> = {
     blacklisted: c.flags.blacklisted,
     phishing: c.flags.phishing,
@@ -672,6 +687,12 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
     financialCrime: c.flags.financialCrime,
     blackmail: c.flags.blackmail,
     mixer: c.flags.mixer,
+    tetherFrozen: freezeText.frozen,
+  };
+  // A flag's name inside "Flagged for: …": lowercase, except that Tether keeps its capital.
+  const flagInSentence = (f: string) => {
+    const label = flagKeyToLabel[f] ?? f;
+    return f === 'tetherFrozen' ? label.charAt(0).toLowerCase() + label.slice(1) : label.toLowerCase();
   };
   const activeFlags = result
     ? Object.entries(result.flags).filter(([, v]) => v).map(([k]) => k)
@@ -808,6 +829,9 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
         <CheckerDelegation activity={activityLoad.activity} lang={lang} poweredByGoPlus={c.poweredByGoPlus} />
       )}
 
+      {/* Tron: did Tether freeze it, or could its list not be read? Part of the verdict when frozen. */}
+      {result && <CheckerTetherFreeze result={result} lang={lang} />}
+
       {/* Results */}
       {result && (
         <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '16px', padding: '1.5rem' }}>
@@ -850,7 +874,8 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
           )}
 
           {/* Scam meter */}
-          <ScamMeter score={result.scamScore} level={result.scamLevel} partialCoverage={result.partialCoverage} c={c} />
+          <ScamMeter score={result.scamScore} level={result.scamLevel} partialCoverage={result.partialCoverage} c={c}
+            highLabel={activeFlags.length === 1 && activeFlags[0] === 'tetherFrozen' ? freezeText.frozenScore : undefined} />
 
           {/* Coverage honesty: a "clean" on a chain we couldn't fully check is NOT a green bill of health */}
           <CoverageNotice result={result} c={c} />
@@ -874,7 +899,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
           {activeFlags.length > 0 && (
             <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '10px', fontSize: '0.85rem', color: '#fca5a5' }}>
               <strong>{c.flaggedFor}</strong>{' '}
-              {activeFlags.map(f => (flagKeyToLabel[f] ?? f).toLowerCase()).join(', ')}
+              {activeFlags.map(flagInSentence).join(', ')}
             </div>
           )}
 
@@ -913,7 +938,7 @@ export default function WalletChecker({ prefilledAddress = '', c, lang = 'en' }:
 
           {/* Tab content */}
           <div style={{ minHeight: '120px' }}>
-            <TabContent tab={activeTab} result={result} activityLoad={activityLoad} c={c} />
+            <TabContent tab={activeTab} result={result} activityLoad={activityLoad} lang={lang} c={c} />
           </div>
 
           {/* GoPlus API License Agreement s.3: credit the source when GoPlus answered for this

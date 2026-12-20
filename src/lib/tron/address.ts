@@ -92,3 +92,13 @@ export function tronAddressToHex(address: unknown): string | null {
 	const bytes = typeof address === 'string' ? tronBytes(address.trim()) : null;
 	return bytes ? Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') : null;
 }
+
+/**
+ * A valid Tron address as a contract call's `address` argument (Solidity ABI): its 20-byte account id,
+ * without the 41 version byte, padded on the left to 32 bytes (64 hex digits). Null when the shape or
+ * the checksum is wrong, so a mistyped address is never asked about.
+ */
+export function tronAddressParameter(address: unknown): string | null {
+	const hex = tronAddressToHex(address);
+	return hex ? hex.slice(2).padStart(64, '0') : null;
+}

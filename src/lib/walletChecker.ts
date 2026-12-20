@@ -19,6 +19,7 @@ import { segwitVerdict, type SegwitVerdict } from './segwitAddress';
 import { base58CheckVersion, base58Decode } from './addressChecksum';
 import { fetchEvmActivity } from './evmActivity';
 import { etherscanGate, GATE_PRIORITY } from './explorerGates';
+import { readTetherFreeze } from './tron/tetherFreeze';
 import { emptyActivity, isUnread, summarizeChains, type ActivityChain, type WalletActivity } from './walletActivity';
 
 // ─── Address detection ────────────────────────────────────────────────────────
@@ -176,6 +177,12 @@ export interface WalletCheckResult {
     blackmail: boolean;
     mixer: boolean;
     sanctioned: boolean;
+    /**
+     * Tron only, absent for every other chain: Tether's contract says this address is frozen, so
+     * USDT there can't be sent. False means "not found frozen", which is only an answer when
+     * coverage.tetherFreeze is 'ran'.
+     */
+    tetherFrozen?: boolean;
   };
   ensName: string | null;
   multiSig: boolean | null;
@@ -223,6 +230,11 @@ export interface WalletCheckResult {
     sanctions?: 'ran' | 'error';
     /** Chainalysis' sanctions API: 'skipped' when no key is set or it was not needed. */
     chainalysis?: 'ran' | 'skipped' | 'error';
+    /**
+     * Tether's own freeze list, asked for a Tron address only and absent for every other chain.
+     * 'ran' = Tether's contract answered; 'error' = it could not be read, so nothing is known.
+     */
+    tetherFreeze?: 'ran' | 'error';
   };
   /** True when no PRIMARY scam source ran for this chain — a "clean" must NOT read as a confident green. */
   partialCoverage: boolean;
@@ -241,6 +253,7 @@ interface CacheEntry { data: WalletCheckResult; expiresAt: number }
 const _cache = new Map<string, CacheEntry>();
 const CACHE_TTL_MS = 5 * 60_000;
 const CACHE_MAX = 500;
+const UNREAD_FREEZE_TTL_MS = 60_000;
 
 /**
  * The cache key for an address: one entry per real address. Hex addresses (EVM, Sui) and
@@ -269,7 +282,10 @@ export function setCache(address: string, data: WalletCheckResult): void {
     const oldest = _cache.keys().next().value;
     if (oldest) _cache.delete(oldest);
   }
-  _cache.set(cacheKeyFor(address), { data, expiresAt: Date.now() + CACHE_TTL_MS });
+  // A Tron result whose freeze check could not be read is kept for a minute only, so that trying
+  // again, as the page suggests, really asks again.
+  const ttl = data.coverage?.tetherFreeze === 'error' ? UNREAD_FREEZE_TTL_MS : CACHE_TTL_MS;
+  _cache.set(cacheKeyFor(address), { data, expiresAt: Date.now() + ttl });
 }
 
 // Activity (/api/wallet-activity) has its own cache. A read with a chain that could not be
@@ -300,6 +316,7 @@ export function setCachedActivity(address: string, data: WalletActivityResult): 
 
 const FLAG_WEIGHTS: Record<keyof WalletCheckResult['flags'], number> = {
   sanctioned:          100,
+  tetherFrozen:         90,  // Tether's own contract says so; the page never says why it was frozen
   blacklisted:          90,
   phishing:             80,
   stealingAttack:       80,
@@ -387,7 +404,9 @@ export function isCompromisedEntity(label: WalletCheckResult['entityLabel']): bo
  * not Solana); honeypot.is is EVM-only. A chain with no primary source at all, or one
  * whose primary source was unavailable or errored, is PARTIAL and must not
  * read as a confident all-clear. Chainabuse is community/secondary — it does not gate
- * a verdict on its own. "No positive hit" is not "safe".
+ * a verdict on its own. "No positive hit" is not "safe". Tether's freeze list (Tron) is not a
+ * primary source either: it holds only what Tether has acted on, so a Tron scan stays partial
+ * even when it ran.
  *
  * A sanctions lookup that failed (the OFAC mirror could not be read, or Chainalysis was asked
  * and did not answer) is a check that did not run, so it makes the scan partial too.
@@ -421,7 +440,14 @@ function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
 // answers code 1 for any string, including a Bitcoin address, so it would read as a
 // clean scan without checking anything. Re-add Solana here only once a query is shown to
 // return code 1 for real Solana addresses and an error for non-Solana ones.
-// Bitcoin, Litecoin, Tron and Sui are not covered by this endpoint either.
+// Bitcoin, Litecoin and Sui are not covered by this endpoint either.
+// Tron is deliberately absent too, although GoPlus lists it as supported. Measured Dec 19, 2026
+// with chain_id=tron: code 1 and every flag clean for 15 of 15 addresses picked at random from
+// the Tron addresses on the public copy of the U.S. sanctions list, and the same for a mistyped
+// address (wrong checksum) and for an Ethereum address. The same endpoint did flag a sanctioned
+// address on Ethereum. So its "clean" on Tron says nothing, and must not be shown or counted as
+// a check. Tron gets Tether's freeze list instead (src/lib/tron/tetherFreeze.ts). Re-add it here
+// only once a query flags sanctioned Tron addresses and refuses a mistyped one.
 const GOPLUS_EVM_CHAINS = [
   { id: '1',   label: 'Ethereum' },
   { id: '56',  label: 'BSC' },
@@ -1218,7 +1244,7 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
 
   // Run all fetchers in parallel — each is independently fault-tolerant. Activity is not
   // one of them: it is a fact, never a verdict input (fetchWalletActivity, its own endpoint).
-  const [goplusResult, holdingsResult, honeypotResult, multiSigResult, entityLabelResult, ensResult, chainabuseResult, contractProbeResult] =
+  const [goplusResult, holdingsResult, honeypotResult, multiSigResult, entityLabelResult, ensResult, chainabuseResult, contractProbeResult, tetherFreezeResult] =
     await Promise.allSettled([
       fetchGoPlusFlags(address),
       chain === 'evm'                          ? fetchTokenBalances(address)
@@ -1230,6 +1256,8 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
       fetchENSName(address),
       fetchChainavuseReports(address),
       chain === 'evm' ? fetchGoPlusContractProbe(address) : Promise.resolve(null),
+      // Tron only. detectChain has already checked the checksum, so a mistyped address never gets here.
+      chain === 'tron' ? readTetherFreeze(address) : Promise.resolve(null),
     ]);
 
   const goplus       = goplusResult.status       === 'fulfilled' ? goplusResult.value       : { flags: {}, errors: ['GoPlus check failed'] };
@@ -1277,6 +1305,13 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
     chainalysisCoverage = answer === 'skipped' ? 'skipped' : answer === 'unavailable' ? 'error' : 'ran';
   }
 
+  // Tether's freeze list (Tron). Three answers: frozen is a finding; not frozen is only that; and
+  // unread is a check that did not run, recorded as 'error' and never as "not frozen".
+  const tetherFreeze = chain !== 'tron' ? null
+    : tetherFreezeResult.status === 'fulfilled' ? (tetherFreezeResult.value ?? 'unread') : 'unread';
+  if (tetherFreeze) flags.tetherFrozen = tetherFreeze === 'frozen';
+  if (tetherFreeze === 'unread') allErrors.push('Tether freeze check unavailable');
+
   // Consumer-safety fail-safe: a positive known-mixer identification — by curated
   // address OR by the resolved contract name (e.g. "TornadoProxy" from Etherscan) —
   // MUST feed the risk score. Otherwise a mixer scores 0 and shows a green all-clear
@@ -1314,7 +1349,8 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
   // Chainabuse is community/secondary. A "clean" verdict where the primary source could
   // not run must NOT be shown as a confident green (P0/P1 hardening). Solana, Bitcoin,
   // Litecoin, Tron, Sui and unrecognized chains have no primary source, so they are
-  // always partial. The local OFAC mirror above still runs for every chain.
+  // always partial. The local OFAC mirror above still runs for every chain, and Tether's freeze
+  // list for Tron (recorded in coverage.tetherFreeze; it never makes a Tron scan complete).
   const goplusSupported   = GOPLUS_CHAINS.has(chain);
   const goplusErrored     = goplusResult.status     === 'rejected' || (goplus.errors     ?? []).some((e: string) => e.includes('GoPlus'));
   const honeypotErrored   = honeypotResult.status   === 'rejected' || (honeypot.errors   ?? []).some((e: string) => e.includes('Honeypot'));
@@ -1325,6 +1361,7 @@ export async function checkWallet(input: string): Promise<WalletCheckResult> {
     chainabuse: chainabuseErrored ? 'error' : chainabuse.skipped ? 'skipped' : 'ran',
     sanctions:   sanctionsCoverage,
     chainalysis: chainalysisCoverage,
+    ...(tetherFreeze ? { tetherFreeze: tetherFreeze === 'unread' ? 'error' as const : 'ran' as const } : {}),
   };
   // Partial when any PRIMARY safety source (GoPlus, or honeypot.is on EVM) didn't run, or a
   // sanctions lookup failed — a partial scan must never render as a confident green (see
