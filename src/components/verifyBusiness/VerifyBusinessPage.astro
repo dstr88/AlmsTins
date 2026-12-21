@@ -28,6 +28,8 @@ import ProofSteps from './ProofSteps.astro';
 import TitledList from './TitledList.astro';
 import ScanResults from './ScanResults.astro';
 import PlanCards from './PlanCards.astro';
+import VerifySteps from '@/components/verify/VerifySteps';
+import { getVerifyDashboard } from '@/i18n/dashboard/verify';
 import './VerifyBusinessPage.css';
 import type { Lang } from '@/lib/i18n/locale';
 import { VERIFY_BUSINESS_LANGS, verifyBusinessPage } from '@/lib/verifyBusiness';
@@ -38,6 +40,8 @@ interface Props {
 const { lang } = Astro.props;
 const page = verifyBusinessPage(lang);
 const { t, links } = page;
+// The three Verify steps, as on the dashboard, in this page's language (rendered here, no script).
+const steps = getVerifyDashboard(lang);
 ---
 
 <LoginLayout title={t.meta.title} description={t.meta.description} lang={lang} noindex={false} canonical={page.canonical} favicon="/favicon-verify.png">
@@ -79,6 +83,7 @@ const { t, links } = page;
     </Section>
 
     <Section id="prove" heading={t.prove.heading} lede={t.prove.lede}>
+      <VerifySteps t={steps} current="prove" place="business" />
       <ProofSteps steps={page.steps} costLabel={t.prove.costLabel} earnsLabel={t.prove.earnsLabel} />
       <TitledList items={t.prove.more} />
       <div class="vb-actions">
@@ -87,6 +92,7 @@ const { t, links } = page;
     </Section>
 
     <Section id="payer" heading={t.payer.heading} lede={t.payer.lede}>
+      <VerifySteps t={steps} current="share" place="business" />
       <ScanResults results={page.scan.results} titleLang={page.scan.titleLang} />
       <p class="vb-text vb-text--quiet">{t.payer.disputed}</p>
       <Callout title={t.payer.screen.title} body={t.payer.screen.body} />

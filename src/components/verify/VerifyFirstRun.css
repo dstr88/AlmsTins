@@ -1,6 +1,6 @@
 /* VerifyFirstRun.css: presentation only.
-   The first-run screen of the Verify dashboard (FirstRunSteps.tsx, FirstRunCard.tsx): the three
-   steps and the one card. Colors come from src/styles/tokens.css; the button and the refusal line
+   The first-run screen of the Verify dashboard (FirstRunCard.tsx): the one card. The three steps
+   above it have their own stylesheet, VerifySteps.css. Colors come from src/styles/tokens.css; the button and the refusal line
    are the dashboard's own (.vd-add__btn, .vd-add__err in VerifyDashboard.css), sized up here. */
 
 /* The card takes the hero's place. The page renders no hero for a first-run account; this covers
@@ -18,38 +18,6 @@
   margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.2em;
   text-transform: uppercase; color: var(--accent);
 }
-
-/* ── The three steps ─────────────────────────────────────────────────────────── */
-.vfr-steps {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; gap: 0.6rem; grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.vfr-steps__step {
-  display: flex;
-  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 12px;
-}
-.vfr-steps__step--current { background: var(--accent-soft); border-color: var(--accent-glow); }
-/* Each step is a link that fills its card (FirstRunSteps.tsx, verifyStepLinks.ts). */
-.vfr-steps__link {
-  flex: 1 1 auto; display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.75rem 0.8rem;
-  border-radius: 11px; color: inherit; text-decoration: none;
-}
-.vfr-steps__step:hover { border-color: var(--border-bright); }
-.vfr-steps__step--current:hover { border-color: var(--accent); }
-.vfr-steps__link:hover { background: var(--surface-hover); }
-.vfr-steps__step--current .vfr-steps__link:hover { background: transparent; }
-.vfr-steps__link:hover .vfr-steps__title { text-decoration: underline; }
-.vfr-steps__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.vfr-steps__num {
-  flex: 0 0 auto; display: grid; place-items: center; width: 1.6rem; height: 1.6rem;
-  border-radius: 999px; border: 1px solid var(--border-bright);
-  font-size: 0.8rem; font-weight: 800; color: var(--text-secondary);
-}
-.vfr-steps__step--current .vfr-steps__num { background: var(--accent); border-color: var(--accent); color: var(--surface-bg); }
-.vfr-steps__step--done .vfr-steps__num { background: var(--gain-bg); border-color: var(--gain-border); color: var(--gain); }
-.vfr-steps__text { min-width: 0; }
-.vfr-steps__title { display: block; font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
-.vfr-steps__body { display: block; margin-top: 0.15rem; font-size: 0.84rem; line-height: 1.45; color: var(--text-secondary); }
 
 /* ── The card ────────────────────────────────────────────────────────────────── */
 .vfr-card {
@@ -98,9 +66,8 @@
 .vfr-card__help { margin: 1rem 0 0; font-size: 0.88rem; line-height: 1.55; color: var(--text-secondary); }
 .vfr-card__note { margin: 0.5rem 0 0; font-size: 0.82rem; line-height: 1.5; color: var(--text-muted); }
 
-/* A phone: the steps stack, and the button takes the full width under the field. */
+/* A phone: the button takes the full width under the field. */
 @media (max-width: 640px) {
-  .vfr-steps { grid-template-columns: minmax(0, 1fr); }
   .vfr-card { padding: 1.25rem 1rem; }
   .vfr-card__value, .vfr-card__btn, .vfr-card__choice { flex: 1 1 100%; width: 100%; box-sizing: border-box; }
 }
