@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { getAuthSession } from '@/lib/authSession';
 import { db } from '@/lib/db';
 import { ensureTenantForUser, getTenantStateDetails, markOnboardingComplete } from '@/lib/tenants';
+import { afterSetupPath, setupDestination, setupPathFor } from '@/lib/setupDestination';
 
 export const prerender = false;
 
@@ -45,8 +46,15 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 	}
 	const session = await getAuthSession(request);
 	const userId = session?.user?.id ? String(session.user.id) : '';
+	// The page the account was headed for, sent by the set-up form (see setupDestination.ts).
+	let next: string | null = null;
+	try {
+		next = setupDestination((await request.formData()).get('next'));
+	} catch {
+		next = null;
+	}
 	if (!userId) {
-		const loginRedirect = '/login?error=missing&next=/onboarding/tenant-setup';
+		const loginRedirect = `/login?error=missing&next=${encodeURIComponent(setupPathFor(next))}`;
 		if (tenantDebugEnabled) {
 			console.log('[onboarding.complete] redirect unauthenticated', { to: loginRedirect });
 		}
@@ -88,8 +96,9 @@ export const POST: APIRoute = async ({ request, redirect }) => {
 			hasTenant: tenantState.hasTenant,
 			onboardingComplete: tenantState.onboardingComplete,
 		});
-		return redirect('/onboarding/tenant-setup?error=setup-incomplete', 303);
+		const retry = setupPathFor(next);
+		return redirect(`${retry}${retry.includes('?') ? '&' : '?'}error=setup-incomplete`, 303);
 	}
 
-	return redirect('/dashboard/vault', 303);
+	return redirect(afterSetupPath(next), 303);
 };

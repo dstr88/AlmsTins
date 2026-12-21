@@ -27,6 +27,7 @@ import { PETRO_TINS_PUBLIC } from '../lib/petroTinsAccess';
 import { DEMO_READ_ONLY_MESSAGE, isDemoMutationAllowed } from './demoMutations';
 import { noteRequestActivity } from '../lib/accountActivity';
 import { startCatchUp } from '../lib/sync/server/catchUp';
+import { afterSetupPath, setupPathFor } from '../lib/setupDestination';
 
 function isEnvProbe(pathname: string) {
 	const p = pathname.toLowerCase();
@@ -282,7 +283,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 					pathname,
 					redirectDecision,
 				});
-				return finish(Response.redirect(`https://${canonicalHost}/dashboard/vault`, 303));
+				// Set-up already finished: go on to where the account was headed (the Vault by default).
+				return finish(Response.redirect(`https://${canonicalHost}${afterSetupPath(url.searchParams.get('next'))}`, 303));
 			}
 			redirectDecision = 'allow_onboarding';
 			console.log('[tenant-route]', {
@@ -307,7 +309,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 					pathname,
 					redirectDecision,
 				});
-				return finish(Response.redirect(`https://${canonicalHost}/onboarding/tenant-setup`, 303));
+				// Keep the page the account asked for, so finishing set-up returns there
+				// (a new Verify or Agentics account would otherwise land in the Vault).
+				return finish(Response.redirect(`https://${canonicalHost}${setupPathFor(pathname + url.search)}`, 303));
 			}
 			redirectDecision = 'allow_dashboard';
 		}

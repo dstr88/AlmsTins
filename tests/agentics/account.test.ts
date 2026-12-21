@@ -204,7 +204,7 @@ describe('who may see the page, and where everyone else goes', () => {
 
   it('a real sign-in with no account yet goes to the account set-up, never to the sign-in that would send it straight back', () => {
     expect(accountEntry({ signedIn: true, session: null })).toEqual({ kind: 'redirect', to: ACCOUNT_SET_UP });
-    expect(ACCOUNT_SET_UP).toBe('/onboarding/tenant-setup');
+    expect(ACCOUNT_SET_UP).toBe('/onboarding/tenant-setup?next=%2Fagentics%2Faccount');
   });
 
   it('a demo cookie does not turn a real sign-in into a demo: a real session with a demo flag set false is a page', () => {

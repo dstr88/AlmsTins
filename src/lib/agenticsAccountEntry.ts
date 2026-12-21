@@ -5,7 +5,7 @@
  * three places:
  *
  *   - No session at all, or a demo session (the shared demo tenant): the Agentics sign-in, back to this page.
- *   - A real sign-in that has no account yet (a user with no tenant): the account set-up. Sending this visitor to
+ *   - A real sign-in that has no account yet (a user with no tenant): the account set-up, back to this page. Sending this visitor to
  *     the sign-in would loop: the sign-in sees a signed-in user and sends them straight back here.
  *   - A real session with an account: the page.
  *
@@ -13,7 +13,7 @@
  * cookie. `session` is what requireTenantSession answered: null when there is no sign-in or no account.
  */
 export const ACCOUNT_SIGN_IN = '/agentics/login?next=%2Fagentics%2Faccount';
-export const ACCOUNT_SET_UP = '/onboarding/tenant-setup';
+export const ACCOUNT_SET_UP = '/onboarding/tenant-setup?next=%2Fagentics%2Faccount';
 
 export type AccountEntry<S extends { tenantId: string; isDemo?: boolean }> = { kind: 'page'; session: S } | { kind: 'redirect'; to: string };
 
