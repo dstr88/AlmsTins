@@ -683,7 +683,7 @@ function DestSection({ title, kind, limit, full, limitText, upgradeHref = null, 
   // full only when the plan's total over both kinds is reached (`full`).
   const atLimit = full || atKindLimit(limit, items.length);
   return (
-    <section className="vd-sec">
+    <section className="vd-sec" id={`vd-sec-${kind}`}>
       <div className="vd-sec__head">
         <h2 className="vd-sec__title">{title}</h2>
         <span className="vd-sec__count">{limit === null ? items.length : `${items.length} / ${limit}`}</span>

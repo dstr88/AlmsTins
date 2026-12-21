@@ -102,7 +102,10 @@ describe('an empty account: the three steps and one card, nothing else', () => {
     expect(prove).toBeLessThan(share);
     expect(share).toBeLessThan(card);
     expect(html.match(/aria-current="step"/g)).toHaveLength(1);
-    expect(html).toMatch(/vfr-steps__step--current" aria-current="step"><span class="vfr-steps__num" aria-hidden="true">1</);
+    expect(html).toMatch(/vfr-steps__step--current" aria-current="step"><a class="vfr-steps__link" href="#vfr-card-value"><span class="vfr-steps__num" aria-hidden="true">1</);
+    // Each step is a link: the field on this screen, then the business page's sections.
+    expect(html).toContain('href="/verify/business#prove"');
+    expect(html).toContain('href="/verify/business#payer"');
   });
 
   it('keeps everything else out of the way: plan notice, both panels, "Verify a sign", platform lists, how-to', () => {
@@ -193,8 +196,8 @@ describe('right after the first address: how to prove it, as two ordered steps',
     const out = html();
     expect(out).toContain(`<h1 id="vpg-title" class="vpg__title">${T.guideAddressTitle}</h1>`);
     expect(out.indexOf('class="vpg"')).toBeLessThan(out.indexOf('class="vd__notice"'));
-    expect(out).toMatch(/vfr-steps__step--done"><span class="vfr-steps__num" aria-hidden="true">✓</);
-    expect(out).toMatch(/vfr-steps__step--current" aria-current="step"><span class="vfr-steps__num" aria-hidden="true">2</);
+    expect(out).toMatch(/vfr-steps__step--done"><a class="vfr-steps__link" href="#vd-sec-address"><span class="vfr-steps__num" aria-hidden="true">✓</);
+    expect(out).toMatch(/vfr-steps__step--current" aria-current="step"><a class="vfr-steps__link" href="#vpg-title"><span class="vfr-steps__num" aria-hidden="true">2</);
     // The dashboard itself is all there under it.
     for (const section of [T.notice, T.addressesTitle, T.qrTitle, T.verifyTitle]) expect(text(out)).toContain(section);
   });
