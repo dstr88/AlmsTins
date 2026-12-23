@@ -19,6 +19,7 @@
 	/* --text-secondary, not --text-muted: small text needs 4.5:1 on the page background. */
 	color: var(--text-secondary);
 }
+.blog-article__byline a,
 .blog-article__first a {
 	color: var(--accent);
 }
