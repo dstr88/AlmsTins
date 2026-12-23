@@ -89,7 +89,7 @@ export const CLAIM_DUPLICATE_NOT_RECORDED = 'Nothing was recorded.';
  *  server signs it only when the match still stood on that pass, and its answer does not say which. */
 export const CLAIM_NOTICE_ACKNOWLEDGED = 'You acknowledged the possible duplicate. If the match was still there when your claim was recorded, your acknowledgment is signed into the claim.';
 export const CLAIM_NOTICE_POSSIBLE_DUPLICATE = 'Another record at Almstins shares details with this one.';
-export const CLAIM_NOTICE_UNAVAILABLE = 'The duplicate check was not available, so this claim was recorded without it.';
+export const CLAIM_NOTICE_UNAVAILABLE = 'The duplicate check was not available, so this claim was recorded without it, and the claim says so. Almstins runs the check as soon as it can and shows the answer on your claim on the financing desk. If another record matches, you get an email, except for a practice record.';
 
 /** The claim answered possible_duplicate again after the acknowledgment was sent. */
 export const CLAIM_DUPLICATE_STILL = 'Your claim was not recorded: the duplicate check still asks for an acknowledgment. Reload the page and try again.';

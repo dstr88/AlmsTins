@@ -8,6 +8,7 @@ import * as anchorCopy from '../../src/lib/receivables/copy/anchor';
 import * as clipboardCopy from '../../src/lib/receivables/copy/clipboard';
 import * as claimCopy from '../../src/lib/receivables/copy/claim';
 import * as withdrawnCopy from '../../src/lib/receivables/copy/withdrawn';
+import * as claimRecheckCopy from '../../src/lib/receivables/copy/claimRecheck';
 import * as duplicateCopy from '../../src/lib/receivables/copy/duplicate';
 import * as seenBeforeCopy from '../../src/lib/receivables/copy/seenBefore';
 import * as agingCopy from '../../src/lib/receivables/copy/aging';
@@ -34,6 +35,7 @@ const COPY_MODULES: Record<string, Record<string, unknown>> = {
 	claim: claimCopy,
 	withdrawn: withdrawnCopy,
 	duplicate: duplicateCopy,
+	claimRecheck: claimRecheckCopy,
 	seenBefore: seenBeforeCopy,
 	aging: agingCopy,
 	notices: noticesCopy,

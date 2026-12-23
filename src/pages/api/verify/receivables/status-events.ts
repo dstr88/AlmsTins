@@ -7,6 +7,10 @@
  * exactly like the status mutations: a non-owner gets 404, never that the claim exists. A read,
  * so it stays open to the demo (the demo browses, never writes) and keeps answering on a
  * discharged claim or a withdrawn record — the dated chain is the record.
+ *
+ * A claim recorded while the duplicate check could not run also gets `recheck`: whether the check has
+ * run since, when, and its state alone (no match, or a possible duplicate). Never which record
+ * matched, or whether it is financed, for any account.
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';

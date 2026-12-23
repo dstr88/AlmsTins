@@ -441,6 +441,25 @@ export const CREATE_TRANSPORT_DOC_EVENTS = `
 export const CREATE_TRANSPORT_DOC_EVENTS_RCV_IDX =
   `CREATE UNIQUE INDEX IF NOT EXISTS receivable_transport_doc_events_rcv ON receivable_transport_doc_events (receivable_id)`;
 
+/**
+ * receivable_claim_rechecks (Dec 2026): the answer of the duplicate check that ran after a claim was
+ * recorded without one. The claim's own signed manifest says it was recorded unchecked
+ * (uncheckedClaim.ts); a row here is written once, when the check could run. No row means it has not
+ * run, never that nothing matched. The state alone is kept: nothing about the matching record, and
+ * no address or tenant. emailed_at and template_version are set after the lender's one email about
+ * a match was sent.
+ */
+export const CREATE_CLAIM_RECHECKS = `
+  CREATE TABLE IF NOT EXISTS receivable_claim_rechecks (
+    claim_id         TEXT NOT NULL PRIMARY KEY,
+    receivable_id    TEXT NOT NULL,
+    state            TEXT NOT NULL,
+    checked_at       TEXT NOT NULL,
+    emailed_at       TEXT,
+    template_version TEXT
+  )
+`;
+
 /** New tables, in order. They run after the registry's own CREATEs and before any column add. */
 export const RECEIVABLE_TABLE_CREATES: readonly string[] = [
   CREATE_ANCHOR_ATTEMPTS,
@@ -455,4 +474,5 @@ export const RECEIVABLE_TABLE_CREATES: readonly string[] = [
   CREATE_EMAIL_STATEMENTS,
   CREATE_EMAIL_LOG_EPOCHS,
   CREATE_TRANSPORT_DOC_EVENTS,
+  CREATE_CLAIM_RECHECKS,
 ];

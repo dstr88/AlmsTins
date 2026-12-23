@@ -18,6 +18,9 @@ import { canonicalBytes, digestOf, verifyEd25519 } from '../../src/lib/recordPro
  * 200 now ends with notices: ['duplicate_check_unavailable']. With a key and every row fingerprinted,
  * a claim that matches nothing answers with exactly the pre-S3 keys (pinned below).
  *
+ * A claim recorded while the check cannot run signs duplicateCheck: 'unavailable' into its manifest
+ * (uncheckedClaim.ts), so the tests that pin manifest bytes turn the check on first (checkRunning).
+ *
  * The registry runs its real SQL against tests/helpers/receivablesDbFake.ts, with the tenant taken
  * from a stubbed session and a fixed signing seed. No network: the claim route never stamps.
  */
@@ -94,6 +97,12 @@ async function post(body: unknown) {
 	});
 	const res: Response = await (mod.POST as any)({ request });
 	return { status: res.status, body: await res.json() };
+}
+
+/** A key and every seeded row fingerprinted: the duplicate check runs. */
+async function checkRunning() {
+	vi.stubEnv('RECEIVABLES_FINGERPRINT_KEY', randomBytes(32).toString('hex'));
+	expect((await reg.startFingerprintBackfill()).state).toBe('complete');
 }
 
 const PINNED_INPUT = { financier: 'Lender Co', amount: 250, date: '2026-10-01' };
@@ -190,6 +199,7 @@ describe('POST /claim (characterization, pinned before S1)', () => {
 
 	it('the manifest of a claim within headroom, byte for byte', async () => {
 		seedReceivable();
+		await checkRunning();
 		const { status } = await post({ receivableId: RID, ...PINNED_INPUT });
 		expect(status).toBe(200);
 		const row = fake.rows('receivable_claims')[0];
@@ -198,10 +208,27 @@ describe('POST /claim (characterization, pinned before S1)', () => {
 	});
 });
 
+describe('POST /claim: a claim recorded while the duplicate check cannot run', () => {
+	it('signs duplicateCheck: "unavailable", before acknowledged, and the digest and signature cover it', async () => {
+		seedReceivable();
+		seedClaim(800);
+		const { body } = await post({ receivableId: RID, ...PINNED_INPUT, force: true });
+		const row = fake.rows('receivable_claims').find((r) => r.id === body.claimId)!;
+		expect(row.manifest_json).toBe(
+			PINNED_MANIFEST_JSON.slice(0, -1) + ',"duplicateCheck":"unavailable","acknowledged":["exceeds_headroom"]}',
+		);
+		const parsed = JSON.parse(row.manifest_json);
+		expect(row.digest).toBe(digestOf(parsed));
+		const sig = JSON.parse(row.signature_json);
+		expect(verifyEd25519(canonicalBytes(parsed), sig.signatureHex, sig.publicKeyHex)).toBe(true);
+	});
+});
+
 describe('POST /claim: the signed headroom acknowledgment (S1)', () => {
 	it('a forced claim over headroom signs acknowledged: ["exceeds_headroom"] as the last manifest key', async () => {
 		seedReceivable();
 		seedClaim(800);
+		await checkRunning();
 		const { status, body } = await post({ receivableId: RID, ...PINNED_INPUT, force: true });
 		expect(status).toBe(200);
 		expect(body).toMatchObject({ ok: true, signed: true, claimed: 1050, available: -50, face: 1000 });
@@ -218,12 +245,14 @@ describe('POST /claim: the signed headroom acknowledgment (S1)', () => {
 
 	it('a force within headroom acknowledges nothing: same manifest bytes and digest as an unforced claim', async () => {
 		seedReceivable();
+		await checkRunning();
 		const forced = await post({ receivableId: RID, ...PINNED_INPUT, force: true });
 		expect(forced.status).toBe(200);
 		const forcedRow = fake.rows('receivable_claims')[0];
 
 		await freshRegistry();
 		seedReceivable();
+		await checkRunning();
 		const plain = await post({ receivableId: RID, ...PINNED_INPUT });
 		expect(plain.status).toBe(200);
 		const plainRow = fake.rows('receivable_claims')[0];

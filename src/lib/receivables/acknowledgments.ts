@@ -19,7 +19,8 @@ export type AckCode = (typeof ACK_CODES)[number];
  * Informational codes in a 200's notices list. They never need acknowledging:
  *   - possible_duplicate: the warning above was raised for a caller that does not accept warnings,
  *     and the write went ahead without its acknowledgment;
- *   - duplicate_check_unavailable: the duplicate check could not run, so it is unproven.
+ *   - duplicate_check_unavailable: the duplicate check could not run, so it is unproven. The claim's
+ *     manifest says so too, and the check runs for it later (uncheckedClaim.ts).
  */
 export const NOTICE_CODES = ['duplicate_check_unavailable', 'possible_duplicate'] as const;
 export type NoticeCode = (typeof NOTICE_CODES)[number];

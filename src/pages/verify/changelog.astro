@@ -20,6 +20,14 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-22',
+    label: 'Tuesday',
+    entries: [
+      { kind: 'fix', what: 'A claim recorded without the duplicate check now says so, and gets checked later.',
+        why: 'When the duplicate check could not run, a claim was still recorded, with a note on the page and nothing after that. The claim itself now says it was recorded without the check. Almstins tries again every hour, shows the answer and its date on your claim on the financing desk, and emails you once if another record matches. The email never names the other record or says whether it is financed. Until the check has run, the desk says so. Waiting for the answer before you advance is still the safer choice.' },
+    ],
+  },
+  {
     date: '2026-12-16',
     label: 'Wednesday',
     entries: [

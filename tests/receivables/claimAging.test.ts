@@ -1,10 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
-import { mountClaimAging, type ClaimAgingHost } from '../../src/components/receivables/ClaimAging/claimAging.client';
+import { mountClaimAging, recheckLine, type ClaimAgingHost } from '../../src/components/receivables/ClaimAging/claimAging.client';
 import {
 	ACTION_CANCEL, ACTION_EXTEND, ACTION_SETTLED, ACTION_UNPAID, CHAIN_HEADING,
 	EXTEND_DONE, EXTEND_GO, EXTENSION_DATE_REQUIRED, EXTENSION_REASON_REQUIRED,
 	LAPSED_NOT_COUNTED, SETTLED_GO, STATUS_DEMO, STATUS_SESSION_LINK, UNPAID_DONE, UNPAID_GO,
 } from '../../src/lib/receivables/copy/aging';
+import {
+	RECHECK_ROW_MATCH, RECHECK_ROW_NO_MATCH, RECHECK_ROW_NOT_RUN, RECHECK_ROW_PENDING,
+} from '../../src/lib/receivables/copy/claimRecheck';
 
 /**
  * src/components/receivables/ClaimAging (aging A2): the status row under each desk claim —
@@ -369,5 +372,41 @@ describe('the dated chain and the signed-in reasons (D3)', () => {
 		handle.update(record());
 		await flush();
 		expect(gets).toEqual([]);
+	});
+});
+
+describe('a claim recorded without the duplicate check', () => {
+	const recheckOf = (row: FakeEl) => all(row.afterEls[0]).find((x) => x.className.startsWith('clag__recheck'));
+	const drawn = async (over: Record<string, unknown>, recheck?: unknown) => {
+		replyTo = () => ({ status: 200, body: { ok: true, events: [], ...(recheck ? { recheck } : {}) } });
+		const row = fakeRow('claim-1');
+		mounted([row]).handle.update(record({}, [claim(over)]));
+		await flush();
+		return row;
+	};
+
+	it('reads the viewer\'s own claim even with no events, and shows what the check answered', async () => {
+		const row = await drawn({ yours: true }, { state: 'possible_duplicate', checkedAt: '2026-12-22 12:00:00' });
+		expect(gets).toEqual(['/api/verify/receivables/status-events?claimId=claim-1']);
+		const line = recheckOf(row)!;
+		expect(line.hidden).toBe(false);
+		expect(line.className).toContain('--warn');
+		expect(line.textContent).toBe(RECHECK_ROW_MATCH.replace('{day}', '2026-12-22'));
+	});
+
+	it('shows nothing on an own claim recorded with the check, and has no slot on anyone else\'s', async () => {
+		expect(recheckOf(await drawn({ yours: true }))!.hidden).toBe(true);
+		gets.length = 0;
+		expect(recheckOf(await drawn({ yours: false }))).toBeUndefined();
+		expect(gets).toEqual([]);
+	});
+
+	it('only a dated no_match reads as no match; anything unknown shows nothing', () => {
+		expect(recheckLine({ state: 'no_match', checkedAt: '2026-12-22 12:00:00' })?.text).toBe(RECHECK_ROW_NO_MATCH.replace('{day}', '2026-12-22'));
+		expect(recheckLine({ state: 'pending', checkedAt: null })).toEqual({ tone: 'warn', text: RECHECK_ROW_PENDING });
+		expect(recheckLine({ state: 'not_run', checkedAt: null })).toEqual({ tone: 'plain', text: RECHECK_ROW_NOT_RUN });
+		for (const x of [undefined, null, 'no_match', {}, { state: 'no_match', checkedAt: null }, { state: 'clear', checkedAt: '2026-12-22' }]) {
+			expect(recheckLine(x)).toBeNull();
+		}
 	});
 });

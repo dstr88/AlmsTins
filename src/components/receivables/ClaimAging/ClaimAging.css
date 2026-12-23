@@ -20,6 +20,11 @@
 
 .clag .clag__lapsed { margin: .35rem 0 0; font-size: .78rem; color: var(--text-muted); line-height: 1.5; }
 
+/* A claim recorded without the duplicate check: what is known since. */
+.clag .clag__recheck { margin: .35rem 0 0; font-size: .78rem; color: var(--text-muted); line-height: 1.5; }
+.clag .clag__recheck[hidden] { display: none; }
+.clag .clag__recheck--warn { color: var(--rcv-caution); }
+
 /* The dated chain: every extension and unpaid flag, oldest first. */
 .clag .clag__chain { margin-top: .45rem; }
 .clag .clag__chain-h { margin: 0 0 .2rem; font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }

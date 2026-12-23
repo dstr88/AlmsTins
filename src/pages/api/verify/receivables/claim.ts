@@ -24,7 +24,8 @@
  * and records the claim by sending it again with acknowledge: ['possible_duplicate'], which is
  * signed into the claim. A caller that does not send acceptsWarnings (every client before S4)
  * gets today's 200, plus notices: ['possible_duplicate']. When the check cannot run, the 200
- * carries notices: ['duplicate_check_unavailable'], never a 409. An acknowledgment code this
+ * carries notices: ['duplicate_check_unavailable'], never a 409; the signed claim says so, and the
+ * hourly cron runs the check for it later (server/claimRecheck.ts). An acknowledgment code this
  * server does not know answers 400 unknown_acknowledgment.
  *
  * Tiered (owner decision 9), by a second read of the session: a verified account (verified email,

@@ -28,6 +28,10 @@
  *    (still going in the background), 'failed', or 'off' (no RECEIVABLES_FINGERPRINT_KEY). Counts
  *    only, never a key, kid or ID.
  *
+ * 4. Claims recorded without the duplicate check. Once the backfill above has brought the check back,
+ *    runs it for each claim recorded while it could not run, and emails the lender once about a match
+ *    (src/lib/receivables/server/claimRecheck.ts). Counts only.
+ *
  * Fail-soft: a calendar hiccup counts as failed and is retried next run; no pass can fail
  * another. Read-only against the chain: only ever handles each record's 32-byte
  * digest receipt — no key, no identity, no movement. Protected by CRON_SECRET; never
@@ -59,6 +63,7 @@ import { OpenTimestampsAnchor } from '@/lib/rwaProof/anchorOpenTimestamps';
 import type { AnchorReceipt } from '@/lib/rwaProof/types';
 import { anchorNow, newCronStampLimiter, CRON_STAMPS_PER_TENANT } from '@/lib/receivables/server/anchorNow';
 import { backfillWithin } from '@/lib/receivables/server/fingerprintBackfill';
+import { runClaimRechecks } from '@/lib/receivables/server/claimRecheck';
 import { json } from '@/lib/http';
 
 /** One product's timestamped records, as this cron drives them. */
@@ -106,6 +111,8 @@ const MAX_STAMPS_PER_RUN = 20;
 const STAMP_BUDGET_MS = 300_000;
 /** How long the run waits for the fingerprint backfill before reporting it as still running. */
 const BACKFILL_WAIT_MS = 60_000;
+/** How long the run spends on claims recorded without the duplicate check; the rest wait an hour. */
+const RECHECK_BUDGET_MS = 30_000;
 /** The wait is cut so the whole run answers inside the workflow's 600 s, with room to spare. */
 const RUN_BUDGET_MS = 540_000;
 
@@ -196,10 +203,14 @@ export const GET: APIRoute = async ({ request }) => {
   const wait = Math.max(0, Math.min(BACKFILL_WAIT_MS, RUN_BUDGET_MS - (Date.now() - started)));
   const fingerprints = await backfillWithin(wait);
 
+  // ── 4. Claims recorded without the duplicate check ──────────────────────
+  const rechecks = await runClaimRechecks(new Date(), RECHECK_BUDGET_MS);
+
   return json({
     ok: true, checked, confirmed, failed, pending: pending.length,
     stamped, stampFailed, stampLimited, ...(stampError ? { stampError } : {}),
     ...fingerprints,
+    ...rechecks,
     elapsed_ms: Date.now() - started,
   });
 };

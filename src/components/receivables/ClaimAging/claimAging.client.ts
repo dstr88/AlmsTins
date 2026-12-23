@@ -16,6 +16,10 @@
  * /status-events for the viewer's OWN events and lays the reasons in; a 404 (another
  * financier's claim) quietly leaves the chain dates-only.
  *
+ * A claim of the viewer's own that was recorded while the duplicate check could not run also gets a
+ * line saying so, and what the check answered once it ran. It comes from the same owner-only
+ * /status-events read, so nobody else's claim ever shows one.
+ *
  * DOM is built with createElement/textContent; the one innerHTML write is the pill fragment
  * helper. A success note survives the desk's redraw because it lives in a sibling the redraw
  * never touches; opening a different record clears it.
@@ -34,6 +38,7 @@ import {
 	STATUS_DEMO, STATUS_FAILED, STATUS_SESSION_LEAD, STATUS_SESSION_LINK, STATUS_SESSION_TAIL, STATUS_UNREACHABLE,
 	UNPAID_BODY, UNPAID_DONE, UNPAID_GO, UNPAID_NOTE_PLACEHOLDER, UNPAID_TITLE,
 } from '@/lib/receivables/copy/aging';
+import { RECHECK_ROW_MATCH, RECHECK_ROW_NOT_RUN, RECHECK_ROW_NO_MATCH, RECHECK_ROW_PENDING } from '@/lib/receivables/copy/claimRecheck';
 
 export interface ClaimAgingHost {
 	/** Re-check the open record after a successful update (the page owns that). */
@@ -91,6 +96,18 @@ const labeled = (text: string, input: HTMLElement): HTMLElement => {
 	l.append(span('clag__field-k', text), input);
 	return l;
 };
+
+/** The line for a claim recorded without the duplicate check, or null for an answer this page does
+ *  not know. Only a dated no_match reads as no match. */
+export function recheckLine(recheck: unknown): { tone: 'plain' | 'warn'; text: string } | null {
+	if (!recheck || typeof recheck !== 'object') return null;
+	const { state, checkedAt } = recheck as { state?: unknown; checkedAt?: unknown };
+	const day = typeof checkedAt === 'string' ? checkedAt.slice(0, 10) : '';
+	if (state === 'possible_duplicate' && day) return { tone: 'warn', text: fillCopy(RECHECK_ROW_MATCH, { day }) };
+	if (state === 'no_match' && day) return { tone: 'plain', text: fillCopy(RECHECK_ROW_NO_MATCH, { day }) };
+	if (state === 'pending') return { tone: 'warn', text: RECHECK_ROW_PENDING };
+	return state === 'not_run' ? { tone: 'plain', text: RECHECK_ROW_NOT_RUN } : null;
+}
 
 export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): ClaimAgingHandle {
 	// The outcome note lives beside the claims container, not inside it, so the redraw a
@@ -250,7 +267,7 @@ export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): Clai
 		});
 	}
 
-	function buildRow(c: any, rcv: any, reasonSlots: Map<string, HTMLElement>): HTMLElement {
+	function buildRow(c: any, rcv: any, reasonSlots: Map<string, HTMLElement>, recheckSlots: Map<string, HTMLElement>): HTMLElement {
 		const box = div('clag');
 		const line = div('clag__line');
 		const pill = span('clag__pill', '');
@@ -278,6 +295,12 @@ export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): Clai
 		}
 		box.append(line);
 		if (c.aging === 'lapsed') box.append(p('clag__lapsed', LAPSED_NOT_COUNTED));
+		if (c.yours === true) {
+			const recheck = p('clag__recheck', '');
+			recheck.hidden = true;
+			recheckSlots.set(String(c.id), recheck);
+			box.append(recheck);
+		}
 		const events = Array.isArray(c.statusEvents) ? c.statusEvents : [];
 		if (events.length) {
 			const chain = div('clag__chain');
@@ -309,13 +332,20 @@ export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): Clai
 
 	/** The viewer's own reasons, laid into the chain (D3's signed-in tier). Another financier's
 	 *  claim answers 404 and his chain stays dates-only; a failure changes nothing. */
-	async function enrich(token: number, claimIds: readonly string[], slots: Map<string, HTMLElement>): Promise<void> {
+	async function enrich(token: number, claimIds: readonly string[], slots: Map<string, HTMLElement>, recheckSlots: Map<string, HTMLElement>): Promise<void> {
 		await Promise.all(claimIds.map(async (claimId) => {
 			try {
 				const r = await fetch(`${EVENTS_URL}?claimId=${encodeURIComponent(claimId)}`);
 				if (!r.ok) return;
 				const j = await r.json();
 				if (token !== seq || !j || j.ok !== true || !Array.isArray(j.events)) return;
+				const line = recheckLine(j.recheck);
+				const recheckSlot = recheckSlots.get(claimId);
+				if (line && recheckSlot) {
+					recheckSlot.textContent = line.text;
+					if (line.tone === 'warn') recheckSlot.className = 'clag__recheck clag__recheck--warn';
+					recheckSlot.hidden = false;
+				}
 				for (const e of j.events) {
 					const slot = slots.get(`${claimId}:${String(e?.id ?? '')}`);
 					if (!slot) continue;
@@ -343,7 +373,8 @@ export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): Clai
 		const byId = new Map<string, any>();
 		for (const c of rcv.claims) if (c && typeof c.id === 'string') byId.set(c.id, c);
 		const reasonSlots = new Map<string, HTMLElement>();
-		const withEvents: string[] = [];
+		const recheckSlots = new Map<string, HTMLElement>();
+		const toRead: string[] = [];
 		for (const row of Array.from(claims.querySelectorAll<HTMLElement>('tr[data-claim-row]'))) {
 			const c = byId.get(row.dataset.claimRow ?? '');
 			if (!c) continue;
@@ -352,13 +383,13 @@ export function mountClaimAging(claims: HTMLElement, host: ClaimAgingHost): Clai
 			const td = document.createElement('td');
 			td.className = 'clag__cell';
 			td.colSpan = Math.max(1, Number((row as any).children?.length) || 1);
-			td.append(buildRow(c, rcv, reasonSlots));
+			td.append(buildRow(c, rcv, reasonSlots, recheckSlots));
 			tr.append(td);
 			row.after(tr);
 			injected.push(tr);
-			if (Array.isArray(c.statusEvents) && c.statusEvents.length) withEvents.push(String(c.id));
+			if (c.yours === true || (Array.isArray(c.statusEvents) && c.statusEvents.length)) toRead.push(String(c.id));
 		}
-		if (withEvents.length) void enrich(token, withEvents, reasonSlots);
+		if (toRead.length) void enrich(token, toRead, reasonSlots, recheckSlots);
 	}
 
 	return { update };

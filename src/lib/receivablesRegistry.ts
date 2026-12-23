@@ -101,6 +101,10 @@ import {
   type AckCode,
   type NoticeCode,
 } from '@/lib/receivables/acknowledgments';
+import {
+  UNCHECKED_LIKE, isRecheckAnswer, isUncheckedManifest, withUnchecked, type RecheckView,
+} from '@/lib/receivables/uncheckedClaim';
+import { RECHECK_TEMPLATE_VERSION } from '@/lib/receivables/copy/claimRecheck';
 import { clampCurrency, fingerprintTuples, type FingerprintInput } from '@/lib/receivables/fingerprintNormalize';
 import {
   normalizeTransportDoc, readStoredTransportDoc, transportDocAnswerOf, transportDocHasNumber, transportDocNumberOf, transportDocPending, transportDocTypeOf,
@@ -1529,6 +1533,9 @@ interface DuplicateResult {
   ownMatches: OwnMatch[];
   /** Every matching record's ID. Internal only: it never leaves this module. */
   twinIds: string[];
+  /** Set by duplicateCheckForRow when the record has a transport document number that could not be
+   *  read, so its shipment was not compared. A recheck never takes a no-match like that as an answer. */
+  shipmentUnread?: true;
 }
 
 /** The duplicate check for a record's fingerprint fields, leaving out `excludeId` (the record
@@ -1556,15 +1563,18 @@ async function duplicateCheckForRow(row: ReceivableRow, viewerTenantId?: string 
   // The shipment key needs the number, which only the owner's encrypted copy holds. Read here, for
   // this comparison only; it never joins the row the rest of the module passes around.
   let owner: unknown = null;
+  let unread = false;
   // "not_known" is read too: its owner may have added the number since (addTransportDocLater).
   const answer = transportDocAnswerOf(parseDetails(row.details_json));
   if (fingerprintColumnsReady && (answer === 'number' || answer === 'not_known')) {
     try {
       const r = await db.execute({ sql: `SELECT transport_doc_owner FROM receivables WHERE id = ? LIMIT 1`, args: [row.id] });
       owner = (r.rows[0] as any)?.transport_doc_owner ?? null;
-    } catch { /* compared without the shipment key */ }
+      unread = owner !== null ? openOwnerCopy(owner) === null : answer === 'number';
+    } catch { unread = true; /* compared without the shipment key */ }
   }
-  return duplicateCheckFor(fingerprintInputFromRow({ ...row, transport_doc_owner: owner }), row.id, viewerTenantId, now);
+  const result = await duplicateCheckFor(fingerprintInputFromRow({ ...row, transport_doc_owner: owner }), row.id, viewerTenantId, now);
+  return unread ? { ...result, shipmentUnread: true } : result;
 }
 
 /** Store the current fingerprints on a row whose kid is not the current one. Non-fatal: the
@@ -1735,7 +1745,9 @@ async function hasDiligenceAcceptance(receivableId: string, tenantId: string): P
  * possible_duplicate (409 at the route) until it resubmits with acknowledge: ['possible_duplicate'],
  * which is then signed into the claim. Any other caller's claim is recorded as before, and its
  * answer carries notices: ['possible_duplicate']. When the check cannot run, the claim is recorded
- * and the answer carries notices: ['duplicate_check_unavailable']; that is never a 409. A recorded
+ * and the answer carries notices: ['duplicate_check_unavailable']; that is never a 409. The claim's
+ * signed manifest then says duplicateCheck: 'unavailable' (uncheckedClaim.ts), and the check runs
+ * for it later (recheckUncheckedClaims). A recorded
  * claim bumps the matching records' last-activity clocks, so an earlier financier's book shows it.
  * The check and the insert can race, the same as the headroom check (documented gap).
  *
@@ -1862,7 +1874,10 @@ async function addClaimOnTurn(
     ...(duplicateOutstanding ? ['possible_duplicate' as const] : []),
   ];
   const manifest = withAcknowledged(
-    { v: 1, kind: 'financing_claim', receivableId: rcv.id, financier, amount, currency, date },
+    withUnchecked(
+      { v: 1, kind: 'financing_claim', receivableId: rcv.id, financier, amount, currency, date },
+      dup.check.state === 'unavailable',
+    ),
     acknowledged,
   );
   const { signature, digest } = sign(manifest);
@@ -1883,6 +1898,146 @@ async function addClaimOnTurn(
   const newClaimed = claimed + amount;
   const result = { ok: true as const, claimId, digest, signed: !!signature, claimed: newClaimed, available: rcv.face - newClaimed, face: rcv.face };
   return notices.length ? { ...result, notices } : result;
+}
+
+// ── Claims recorded while the duplicate check could not run ─────────────────────
+//
+// The claim's signed manifest marks it (uncheckedClaim.ts). The hourly cron runs the check for each
+// one, once it can, and keeps the answer in receivable_claim_rechecks. Everything here is
+// a system job across accounts, outside any request, except recheckViewOf, which reads one claim
+// for its own lender. Nothing about the matching record leaves this module.
+
+/** How many waiting claims one run reads, oldest first. */
+const RECHECK_LIMIT = 500;
+
+/**
+ * Run the duplicate check for every active claim recorded without it that has no answer yet. An
+ * answer is written only when the check really ran over every key the record has: "unavailable", a
+ * no-match whose shipment could not be read, and an error all leave the claim waiting. A claim that is
+ * released, or whose receivable is settled, is left alone; one on a withdrawn record is checked, as
+ * its lender's money may still be out.
+ */
+export async function recheckUncheckedClaims(now: Date = new Date(), budgetMs = 60_000): Promise<{ answered: number; matched: number; waiting: number }> {
+  await ensureReceivablesTables();
+  const started = Date.now();
+  const r = await db.execute({
+    sql: `SELECT c.id AS claim_id, c.receivable_id AS receivable_id, c.manifest_json AS manifest_json
+            FROM receivable_claims c JOIN receivables r ON r.id = c.receivable_id
+           WHERE c.status = 'active' AND c.manifest_json LIKE ? AND r.settled_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM receivable_claim_rechecks k WHERE k.claim_id = c.id)
+           ORDER BY c.created_at ASC, c.id ASC
+           LIMIT ?`,
+    args: [UNCHECKED_LIKE, RECHECK_LIMIT],
+  });
+  const waiting = (r.rows as any[]).filter((row) => isUncheckedManifest(row.manifest_json));
+  const out = { answered: 0, matched: 0, waiting: waiting.length };
+  if (!waiting.length || !(await fingerprintCoverageOk())) return out;
+  for (const row of waiting) {
+    if (Date.now() - started > budgetMs) break;
+    try {
+      const rcv = await getReceivableRow(String(row.receivable_id), { includeDeleted: true });
+      if (!rcv) continue;
+      const dup = await duplicateCheckForRow(rcv, undefined, now);
+      const { state } = dup.check;
+      if (state === 'unavailable' || (state === 'no_match' && dup.shipmentUnread)) continue;
+      const wrote = await db.execute({
+        sql: `INSERT INTO receivable_claim_rechecks (claim_id, receivable_id, state, checked_at)
+              VALUES (?, ?, ?, ?)
+              ON CONFLICT (claim_id) DO NOTHING`,
+        args: [String(row.claim_id), rcv.id, state, now.toISOString().replace('T', ' ').slice(0, 19)],
+      });
+      out.answered++;
+      out.waiting--;
+      if (state !== 'possible_duplicate') continue;
+      out.matched++;
+      // What a claim recorded with the check running does at once (decision 19): the matching records
+      // read as updated in their own lenders' books. This record does too.
+      if (Number(wrote.rowsAffected) === 0) continue;
+      await touchReceivable(rcv.id);
+      for (const twinId of dup.twinIds) await touchReceivable(twinId);
+    } catch (e) {
+      console.error('[receivables] claim recheck failed:', e instanceof Error ? e.message : 'unknown error');
+    }
+  }
+  return out;
+}
+
+/** One match still to be emailed: the lender's own claim and deal, nothing about the other record. */
+export interface RecheckNotice {
+  claimId: string;
+  lenderTenantId: string;
+  receivableId: string;
+  invoiceNo: string;
+  face: number;
+  currency: string;
+  promisedDate: string | null;
+  /** YMD the claim was recorded. */
+  recordedDay: string;
+}
+
+/** Matches whose lender has not been emailed, newest first. Practice records, released claims and
+ *  settled receivables are left out. */
+export async function listRecheckNotices(): Promise<RecheckNotice[]> {
+  await ensureReceivablesTables();
+  const r = await db.execute({
+    sql: `SELECT c.id AS claim_id, c.tenant_id AS tenant_id, c.receivable_id AS receivable_id, c.created_at AS created_at
+            FROM receivable_claim_rechecks k JOIN receivable_claims c ON c.id = k.claim_id
+           WHERE k.state = 'possible_duplicate' AND k.emailed_at IS NULL AND c.status = 'active'
+           ORDER BY k.checked_at DESC
+           LIMIT ?`,
+    args: [RECHECK_LIMIT],
+  });
+  const out: RecheckNotice[] = [];
+  for (const row of r.rows as any[]) {
+    const rcv = await getReceivableRow(String(row.receivable_id), { includeDeleted: true });
+    if (!rcv || rcv.is_test === true || rcv.settled_at != null) continue;
+    const info = (await claimAgingByClaimId(rcv, new Date())).get(String(row.claim_id));
+    out.push({
+      claimId: String(row.claim_id),
+      lenderTenantId: String(row.tenant_id),
+      receivableId: rcv.id,
+      invoiceNo: rcv.invoice_no,
+      face: rcv.face,
+      currency: rcv.currency,
+      promisedDate: info?.promisedDate ?? rcv.due_date,
+      recordedDay: String(row.created_at).slice(0, 10),
+    });
+  }
+  return out;
+}
+
+/** Written after the email went out, so a failed send is tried again. */
+export async function markRecheckEmailed(claimId: string, now: Date = new Date()): Promise<void> {
+  await db.execute({
+    sql: `UPDATE receivable_claim_rechecks SET emailed_at = ?, template_version = ? WHERE claim_id = ? AND emailed_at IS NULL`,
+    args: [now.toISOString().replace('T', ' ').slice(0, 19), RECHECK_TEMPLATE_VERSION, claimId],
+  });
+}
+
+/** What the claim's own lender sees about a claim recorded without the check, or null for any other
+ *  claim. The caller has already matched the claim to the account. An answer that can't be read is
+ *  "not_run", never "no match". */
+async function recheckViewOf(claimId: string, tenantId: string): Promise<RecheckView | null> {
+  const notRun: RecheckView = { state: 'not_run', checkedAt: null };
+  const c = await db.execute({
+    sql: `SELECT c.manifest_json AS manifest_json, c.status AS status, r.settled_at AS settled_at
+            FROM receivable_claims c JOIN receivables r ON r.id = c.receivable_id
+           WHERE c.id = ? AND c.tenant_id = ? LIMIT 1`,
+    args: [claimId, tenantId],
+  });
+  const row = c.rows[0] as any;
+  if (!row || !isUncheckedManifest(row.manifest_json)) return null;
+  try {
+    const k = await db.execute({
+      sql: `SELECT state, checked_at FROM receivable_claim_rechecks WHERE claim_id = ? LIMIT 1`,
+      args: [claimId],
+    });
+    const answer = k.rows[0] as any;
+    if (answer) return isRecheckAnswer(answer.state) ? { state: answer.state, checkedAt: String(answer.checked_at) } : notRun;
+  } catch {
+    return notRun;
+  }
+  return String(row.status) === 'active' && row.settled_at == null ? { state: 'pending', checkedAt: null } : notRun;
 }
 
 /**
@@ -2818,7 +2973,8 @@ export interface OwnStatusEvent {
  * readable: the dated history is the record.
  */
 export async function listOwnClaimStatusEvents(tenantId: string, claimId: string): Promise<
-  | { ok: true; events: OwnStatusEvent[] }
+  /** recheck: present only for a claim recorded while the duplicate check could not run. */
+  | { ok: true; events: OwnStatusEvent[]; recheck?: RecheckView }
   | { ok: false; error: 'not_found'; message: string }
 > {
   await ensureReceivablesTables();
@@ -2841,7 +2997,8 @@ export async function listOwnClaimStatusEvents(tenantId: string, claimId: string
     reasonCode: isExtensionReasonCode(row.reason_code) ? row.reason_code : null,
     reasonNote: row.reason_note != null ? String(row.reason_note) : null,
   }));
-  return { ok: true, events };
+  const recheck = await recheckViewOf(String(claimId).trim(), tenantId);
+  return { ok: true, events, ...(recheck ? { recheck } : {}) };
 }
 
 // ── Aging notices (A4): the desk inbox (D5) and the D8 email schedule's IO ───
