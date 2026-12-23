@@ -5,3 +5,6 @@
 
 /* A link inside a note the claim flow builds (was desk L1024's inline style="color:var(--accent)"). */
 .rcv-link.rcv-link { color: var(--accent); }
+
+/* A quiet line under a book row's state (markDeskBookTransportDocAges). */
+.rcv-row-note.rcv-row-note { display: block; margin-top: .25rem; font-size: .75rem; line-height: 1.4; color: var(--text-muted); white-space: normal; }

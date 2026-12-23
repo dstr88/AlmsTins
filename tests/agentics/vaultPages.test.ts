@@ -71,7 +71,7 @@ async function register(tenant: string, tinId: string, n: number, status: 'trust
   const r = await store.insertDestination(tenant, { tinId, chain: 'ethereum', address: addr(n), label: null, at: '2026-10-01 00:00:00' });
   if (r.kind !== 'inserted') throw new Error('setup');
   if (status !== 'pending') {
-    const readout = { v: 1 as const, checkedAt: '2026-10-01T00:00:00.000Z', result: status === 'trusted' ? ('pass' as const) : ('fail' as const), hits: [], limits: [], sanctions: 'clear' as const, screening: 'clear' as const, verify: 'unknown' as const, provenBy: null, communityReports: null };
+    const readout = { v: 1 as const, checkedAt: '2026-10-01T00:00:00.000Z', result: status === 'trusted' ? ('pass' as const) : ('fail' as const), hits: [], limits: [], sanctions: 'clear' as const, screening: 'clear' as const, verify: 'unknown' as const, provenBy: null, tested: null, communityReports: null };
     await store.recordTrust(tenant, r.destination.id, { status, readout, checkedAt: '2026-10-01 00:00:00' });
   }
   return r.destination;
@@ -208,7 +208,11 @@ describe('one agent', () => {
     expect(page.key).toEqual({ id: K1, domain: 'ops.example.test', status: 'active' });
     expect(page.wallets.map((x) => x.id)).toEqual([w.id]);
     expect(page.destinations.map((x) => x.id)).toEqual([d.id]);
-    expect(page.ledger.rows.map((r) => [r.kind, r.at])).toEqual([
+    // The address's own line is dated when it was added, which is now: it is looked at apart.
+    const lists = page.ledger.rows.filter((r) => r.kind === 'list');
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toMatchObject({ change: 'added', newAddress: addr(1) });
+    expect(page.ledger.rows.filter((r) => r.kind !== 'list').map((r) => [r.kind, r.at])).toEqual([
       ['transaction', at(11)],
       ['transaction', at(10)],
       ['checked', at(9)],
@@ -242,8 +246,8 @@ describe('one agent', () => {
     expect(text).not.toMatch(/sourceIp|source_ip|walletId|destinationId/);
     expect(text).not.toContain('onerror');
     const checkRow = page?.ledger.rows.find((r) => r.kind === 'checked');
-    expect(checkRow?.basis).toBe('other');
-    expect(Object.keys(checkRow ?? {}).sort()).toEqual(['address', 'answer', 'at', 'basis', 'chain', 'contract', 'counterparty', 'id', 'keyState', 'kind', 'limitReached', 'linkReason', 'registry', 'screening', 'tx', 'unmatched']);
+    expect((checkRow as { basis?: string } | undefined)?.basis).toBe('other');
+    expect(Object.keys(checkRow ?? {}).sort()).toEqual(['address', 'answer', 'at', 'basis', 'chain', 'contract', 'counterparty', 'doubt', 'id', 'keyState', 'kind', 'limitReached', 'linkReason', 'registry', 'screening', 'tx', 'unmatched']);
   });
 
   it('offers the keys it could take, never the one it has, nor one another agent has', async () => {

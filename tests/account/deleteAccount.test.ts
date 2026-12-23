@@ -58,7 +58,9 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   // Lazy schema (ensure*Tables), its idempotent legacy tag, and the idempotent domain-anchor
   // backfills (anchor date, leftover proof_domain): no data removed.
   if (/^(CREATE|ALTER) /.test(sql) || /^UPDATE verify_destinations d SET legacy_unbound/.test(sql)
-    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE /.test(sql)) return none;
+    || /^UPDATE verify_destinations SET (domain_anchored_at = proven_at|proof_domain = NULL, last_confirmed_at = NULL) WHERE /.test(sql)
+    || /^UPDATE verify_destinations SET last_tested_at = COALESCE\(c\.proven_at/.test(sql)
+    || /^UPDATE verify_destinations SET proof_status = 'lapsed' WHERE kind = 'address' AND proof_method = 'roster_encrypted'/.test(sql)) return none;
 
   // Catalog: which tables exist (verifyAccountDelete's one-query check).
   if (/^SELECT to_regclass\(\?\) AS t0(, to_regclass\(\?\) AS t\d+)*$/.test(sql)) {
@@ -130,6 +132,9 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   if (sql === 'SELECT stripe_customer_id, stripe_subscription_id FROM agentics_subscriptions WHERE tenant_id = ?') {
     return { rows: (mem.tables.agentics_subscriptions ?? []).filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
   }
+  if (sql === 'SELECT stripe_customer_id, stripe_subscription_id FROM verify_subscriptions WHERE tenant_id = ?') {
+    return { rows: (mem.tables.verify_subscriptions ?? []).filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
+  }
 
   // DELETE FROM <table> WHERE tenant_id = ? [RETURNING id]
   let m = sql.match(/^DELETE FROM (\w+) WHERE tenant_id = \?( RETURNING id)?$/);
@@ -164,6 +169,18 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
     mem.tables[table] = t(table).filter((r) => r[col] !== args[0]);
     return { rows: [], rowsAffected: before - mem.tables[table].length };
   }
+  // A website stays locked with its name and the wallet fingerprints; everything that says whose it was goes.
+  const emptied = sql.match(/^UPDATE verify_websites SET ((?:\w+ = NULL(?:, )?)+) WHERE tenant_id = \?$/);
+  if (emptied) {
+    const mine = t('verify_websites').filter((r) => r.tenant_id === args[0]);
+    for (const r of mine) for (const col of emptied[1].split(', ')) r[col.split(' = ')[0]] = null;
+    return { rows: [], rowsAffected: mine.length };
+  }
+  if (sql === 'DELETE FROM verify_website_changes WHERE asked_by = ?') {
+    const before = t('verify_website_changes').length;
+    mem.tables.verify_website_changes = t('verify_website_changes').filter((r) => r.asked_by !== args[0]);
+    return { rows: [], rowsAffected: before - mem.tables.verify_website_changes.length };
+  }
   // Revoke the tenant's own open receivable requests.
   const revoke = sql.match(/^UPDATE (receivable_invites|cairn_invites) SET revoked_at = to_char\(now\(\) AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS'\) WHERE from_tenant = \? AND accepted_at IS NULL AND revoked_at IS NULL$/);
   if (revoke) {
@@ -190,7 +207,7 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
   // elsewhere don't break this suite.
   // The cross-account guard's two reads in the lookup (verifyEntities.ts): another account's proof
   // behind a platform row, and another platform's fresh row behind a merchant's proof.
-  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ? AND lower(value) = ?") {
+  if (sql === "SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND tenant_id <> ? AND lower(value) = ?") {
     const rows = t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven'
       && r.tenant_id !== args[0] && String(r.value).toLowerCase() === args[1]).map((r) => ({ value: r.value }));
     return { rows, rowsAffected: 0 };
@@ -216,12 +233,12 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
       .map(({ r, e }) => ({ chain: r.chain, entity_domain: r.entity_domain, proven_at: e!.proven_at, tenant_id: e!.tenant_id }));
     return { rows: rows.slice(0, 1), rowsAffected: 0 };
   }
-  if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)")) {
+  if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
     const rows = t('verify_destinations').filter((r) => r.kind === 'address' && r.proof_status === 'proven'
       && (r.value === args[0] || String(r.value).toLowerCase() === args[1]));
     return { rows, rowsAffected: 0 };
   }
-  if (/FROM verify_destinations WHERE kind = 'qr' AND proof_status = 'proven'$/.test(sql)) {
+  if (/FROM verify_destinations WHERE kind = 'qr' AND proof_status = 'proven' AND paused_at IS NULL$/.test(sql)) {
     return { rows: t('verify_destinations').filter((r) => r.kind === 'qr' && r.proof_status === 'proven'), rowsAffected: 0 };
   }
   if (sql.includes("FROM verify_destinations WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?")) {
@@ -229,7 +246,7 @@ function apply(sql: string, args: any[]): { rows: Row[]; rowsAffected: number } 
       && r.tenant_id !== args[1] && String(r.value).toLowerCase().includes(args[2]));
     return { rows, rowsAffected: 0 };
   }
-  if (sql.includes('FROM verify_claimed_names WHERE tenant_id = ?')) {
+  if (sql.includes('FROM verify_claimed_names n WHERE n.tenant_id = ?')) {
     return { rows: t('verify_claimed_names').filter((r) => r.tenant_id === args[0]), rowsAffected: 0 };
   }
 
@@ -299,10 +316,13 @@ const VERIFY_TABLES = [
   'verify_agent_keys',
   'verified_entities',
   'verified_address_mirror',
+  'verify_watch_settings',
 ];
 /** The tenant-only receivable steps. */
 const RECEIVABLE_TABLES = ['receivable_invites', 'receivable_seen', 'receivable_email_statements', 'cairn_invites', 'cairn_share_links'];
-const ALL_STEP_TABLES = [...VERIFY_TABLES, ...RECEIVABLE_TABLES];
+/** One account per website: the website itself is emptied and stays locked, the rest goes. */
+const WEBSITE_TABLES = ['verify_websites', 'verify_website_setups', 'verify_control_tests', 'verify_website_changes', 'verify_website_notices'];
+const ALL_STEP_TABLES = [...VERIFY_TABLES, ...WEBSITE_TABLES, ...RECEIVABLE_TABLES];
 
 function seedTenant(tenant: string, user: string, tag: string, wallet: string, mirror: string, key: string): void {
   const add = (table: string, row: Row) => (mem.tables[table] ??= []).push(row);
@@ -325,6 +345,16 @@ function seedTenant(tenant: string, user: string, tag: string, wallet: string, m
     proven_at: '2026-09-01 00:00:00', monitor_url: null, last_confirmed_at: null,
   });
   add('verify_domain_proofs', { id: `dp-${tag}`, tenant_id: tenant, domain: `shop-${tag}.example`, status: 'proven' });
+  add('verify_websites', {
+    website: `shop-${tag}.example`, tenant_id: tenant, proven_at: '2026-09-01 00:00:00',
+    wallet_1_rail: 'ethereum', wallet_1_address: wallet, wallet_1_print: `print-1-${tag}`,
+    wallet_2_rail: 'bitcoin', wallet_2_address: `bc1-${tag}`, wallet_2_print: `print-2-${tag}`,
+    second_email: `second-${tag}@example.test`, second_email_lang: 'en', second_email_stop: `stop-${tag}`, tried_told_at: '2026-09-02 00:00:00',
+  });
+  add('verify_website_setups', { tenant_id: tenant, website: `next-${tag}.example`, second_email: `second-${tag}@example.test` });
+  add('verify_control_tests', { id: `ct-${tag}`, tenant_id: tenant, address: wallet });
+  add('verify_website_changes', { id: `wc-${tag}`, website: 'elsewhere.example', asked_by: tenant });
+  add('verify_website_notices', { id: `wn-${tag}`, tenant_id: tenant, website: `shop-${tag}.example` });
   add('verify_deposit_challenges', { id: `c-${tag}`, destination_id: `d-${tag}`, tenant_id: tenant, status: 'pending' });
   add('verify_deposit_amount_log', { id: `l-${tag}`, tenant_id: tenant, canonical_address: `evm:${wallet}` });
   add('verify_claimed_names', {
@@ -333,6 +363,7 @@ function seedTenant(tenant: string, user: string, tag: string, wallet: string, m
   });
   add('verify_agent_keys', { id: `k-${tag}`, tenant_id: tenant, domain: `shop-${tag}.example`, key_hash: sha256(key), status: 'active' });
   add('verified_entities', { id: `e-${tag}`, tenant_id: tenant, domain: `platform-${tag}.example`, proven_at: '2026-09-01 00:00:00' });
+  add('verify_watch_settings', { tenant_id: tenant, email_changed: 0, updated_at: '2026-12-18T00:00:00.000Z' });
   add('verified_address_mirror', {
     id: `m-${tag}`, entity_id: `e-${tag}`, tenant_id: tenant, address: mirror, chain: 'ethereum',
     entity_domain: `platform-${tag}.example`, status: 'verified', refreshed_at: nowStamp(),
@@ -450,7 +481,7 @@ describe('POST /api/account/delete: Verify data', () => {
 
     for (const c of mem.calls) {
       const sql = c.sql;
-      if (/^SELECT stripe_customer_id, stripe_subscription_id FROM (receivables_|agentics_)?subscriptions WHERE tenant_id = \?$/.test(sql)) {
+      if (/^SELECT stripe_customer_id, stripe_subscription_id FROM (receivables_|agentics_|verify_)?subscriptions WHERE tenant_id = \?$/.test(sql)) {
         expect(c.args, sql).toEqual([A]);
         continue;
       }
@@ -481,6 +512,8 @@ describe('POST /api/account/delete: Verify data', () => {
         continue;
       }
       const scoped = /^DELETE FROM \w+ WHERE tenant_id = \?( RETURNING id)?$/.test(sql)
+        || sql === 'DELETE FROM verify_website_changes WHERE asked_by = ?'
+        || /^UPDATE verify_websites SET (\w+ = NULL(, )?)+ WHERE tenant_id = \?$/.test(sql)
         || sql === 'DELETE FROM tenants WHERE id = ?'
         || sql === "UPDATE promo_redemptions SET tenant_id = 'deleted:' || id WHERE tenant_id = ?"
         || sql === 'UPDATE auth_users SET active_tenant_id = NULL WHERE active_tenant_id = ?'
@@ -494,8 +527,8 @@ describe('POST /api/account/delete: Verify data', () => {
     }
 
     for (const [table, rows] of Object.entries(before)) {
-      if (['receivable_invites', 'cairn_invites', 'cairn_share_links'].includes(table)) continue; // revoked in place, asserted below
-      const others = rows.filter((r) => r.tenant_id !== A && r.id !== USER_A && r.user_id !== USER_A);
+      if (['receivable_invites', 'cairn_invites', 'cairn_share_links', 'verify_websites'].includes(table)) continue; // revoked or emptied in place, asserted below
+      const others = rows.filter((r) => r.tenant_id !== A && r.asked_by !== A && r.id !== USER_A && r.user_id !== USER_A);
       expect(mem.tables[table], table).toEqual(others);
     }
     for (const table of VERIFY_TABLES) expect(rowsOf(table, B), table).toHaveLength(1 + Number(table === 'verify_destinations'));
@@ -526,6 +559,22 @@ describe('POST /api/account/delete: Verify data', () => {
     expect(rowsOf('receivable_seen', B)).toHaveLength(1);
     expect(rowsOf('receivable_email_statements', A)).toEqual([]);
     expect(rowsOf('receivable_email_statements', B)).toHaveLength(1);
+  });
+
+  it('keeps a proven website locked, with nothing left that says whose it was', async () => {
+    const before = structuredClone(mem.tables.verify_websites.find((r) => r.tenant_id === B));
+    expect((await callPost()).status).toBe(200);
+    expect(mem.tables.verify_websites.find((r) => r.website === 'shop-a.example')).toEqual({
+      website: 'shop-a.example', proven_at: '2026-09-01 00:00:00', wallet_1_print: 'print-1-a', wallet_2_print: 'print-2-a',
+      tenant_id: null, wallet_1_rail: null, wallet_1_address: null, wallet_2_rail: null, wallet_2_address: null,
+      second_email: null, second_email_lang: null, second_email_stop: null, tried_told_at: null,
+    });
+    expect(mem.tables.verify_websites.find((r) => r.tenant_id === B)).toEqual(before);
+    expect(mem.tables.verify_website_changes.map((r) => r.asked_by)).toEqual([B]);
+    for (const table of ['verify_website_setups', 'verify_control_tests', 'verify_website_notices']) {
+      expect(rowsOf(table, A), table).toEqual([]);
+      expect(rowsOf(table, B), table).toHaveLength(1);
+    }
   });
 
   it('deletes the user\'s drip-campaign enrollments and nobody else\'s', async () => {

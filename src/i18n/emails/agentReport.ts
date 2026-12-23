@@ -42,7 +42,7 @@ export interface DigestEmailArgs {
 }
 
 /** What the check was answered, as the alert names it (src/lib/agentVault/alerts.ts AlertKind). */
-export type AlertEmailKind = 'mismatch' | 'flagged' | 'screening' | 'lookalike' | 'not_on_list' | 'pending' | 'unanchored' | 'unknown' | 'disputed' | 'established' | 'unmatched';
+export type AlertEmailKind = 'mismatch' | 'flagged' | 'screening' | 'frozen' | 'lookalike' | 'not_on_list' | 'pending' | 'unanchored' | 'unknown' | 'disputed' | 'established' | 'unmatched';
 
 export interface AlertEmailArgs {
   appBase: string;
@@ -62,6 +62,7 @@ const ALERT_WORDS: Record<AlertEmailKind, { word: string; what: string }> = {
   mismatch: { word: 'Mismatch', what: 'One of your agents asked about an address, and a domain other than the one it expected vouches for that address.' },
   flagged: { word: 'Flagged', what: 'One of your agents asked about an address that is flagged in its registry.' },
   screening: { word: 'Flagged', what: 'One of your agents asked about an address, and the sanctions or security screening Almstins ran on it at that moment found something.' },
+  frozen: { word: 'Flagged', what: "One of your agents asked about a Tron address that Tether has frozen. USDT there can't move, and that would include any USDT sent to it. The agent was answered flagged." },
   lookalike: { word: 'Flagged', what: "One of your agents asked about an address that is not on its list but looks like one that is: the same first 4 and last 4 characters, and different characters in between. That is the usual shape of address poisoning. The agent was answered flagged." },
   not_on_list: { word: 'Not on the list', what: 'One of your agents asked about an address that is not on its list.' },
   pending: { word: 'Pending', what: 'One of your agents asked about an address on its list whose checks have not finished.' },
@@ -209,4 +210,4 @@ export function getAgentReportEmail(lang: Lang): AgentReportEmailLocale {
 
 /** The versions the digest and the alert are recorded under (account_messages); each moves with its wording, pinned in tests/messages/emailTemplateVersions.test.ts. */
 export const AGENT_DIGEST_TEMPLATE_VERSION = 'agent-digest/1';
-export const AGENT_ALERT_TEMPLATE_VERSION = 'agent-alert/1';
+export const AGENT_ALERT_TEMPLATE_VERSION = 'agent-alert/2';

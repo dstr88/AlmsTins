@@ -4,17 +4,25 @@
  * network), so it is unit-tested directly.
  *
  * The normalized form is what the Vault stores and what "one live row per (tenant, tin, chain,
- * address)" compares, so two spellings of one wallet can never be two destinations. The Vault
- * tracks four EVM chains (Ethereum, Polygon, Avalanche, Base); a new chain is one entry in
- * CHAIN_RULES. An address on any other chain is refused with a reason, never
- * stored half-understood.
+ * address)" compares, so two spellings of one wallet can never be two destinations. An agent's
+ * approved list takes four EVM chains (Ethereum, Polygon, Avalanche, Base) and Tron; the agent's own
+ * wallets, which are the ones the Vault watches, are on the four EVM chains only. A new chain is one
+ * entry in CHAIN_RULES. An address on any other chain is refused with a reason, never stored
+ * half-understood.
+ *
+ * The shape of an address says whether it is on Tron: a 0x address never is, and a T address is on
+ * nothing else. So a pasted T address is Tron whatever chain was picked for the paste.
  */
 
+import { isCheckedTronAddress, looksLikeTron } from '@/lib/addressChecksum';
 import { EVM_ADDRESS_ANY_PREFIX, EVM_ADDRESS_ANY_PREFIX_SOURCE } from '@/lib/addressFormats';
-import { CHAINS, VAULT_CHAINS } from '@/lib/chains';
+import { CHAINS, VAULT_CHAINS, VAULT_LIST_CHAINS } from '@/lib/chains';
 
-export { VAULT_CHAINS };
+export { isCheckedTronAddress, looksLikeTron, VAULT_CHAINS, VAULT_LIST_CHAINS };
+/** A chain the Vault watches: the ones an agent's own wallet can be on. */
 export type VaultChain = (typeof VAULT_CHAINS)[number];
+/** A chain an address on an agent's approved list can be on: the watched ones, and Tron. */
+export type VaultListChain = (typeof VAULT_LIST_CHAINS)[number];
 
 /**
  * What a pasted list or a client may call each chain. A Map, so a name like "constructor" is never a hit.
@@ -30,10 +38,20 @@ for (const c of VAULT_CHAINS) {
 // Polygon's coin before the 2024 rename.
 CHAIN_NAMES.set('matic', 'polygon');
 
-/** The canonical chain for a name (case and surrounding spaces ignored), or null if the Vault does not track it. */
+/** The same, with the chains only an approved list takes: tron/trx. */
+const LIST_CHAIN_NAMES = new Map<string, VaultListChain>(CHAIN_NAMES);
+for (const name of ['tron', CHAINS.tron.native.symbol.toLowerCase()]) LIST_CHAIN_NAMES.set(name, 'tron');
+
+/** The canonical chain for a name (case and surrounding spaces ignored), or null if the Vault does not watch it. */
 export function parseChain(raw: unknown): VaultChain | null {
   if (typeof raw !== 'string') return null;
   return CHAIN_NAMES.get(raw.trim().toLowerCase()) ?? null;
+}
+
+/** The canonical chain for a name on an approved list, or null if an address there cannot be listed. */
+export function parseListChain(raw: unknown): VaultListChain | null {
+  if (typeof raw !== 'string') return null;
+  return LIST_CHAIN_NAMES.get(raw.trim().toLowerCase()) ?? null;
 }
 
 interface ChainRule {
@@ -46,20 +64,31 @@ interface ChainRule {
 // canonical one (the same form Verify's registry and lookups key on).
 const evm: ChainRule = { normalize: (raw) => (EVM_ADDRESS_ANY_PREFIX.test(raw) ? raw.toLowerCase() : null) };
 
-const CHAIN_RULES: Record<VaultChain, ChainRule> = {
+// A Tron address's letter case is part of the address: changing one letter's case is another address,
+// and almost always no address at all. It is kept exactly as typed, here and everywhere after.
+const tron: ChainRule = { normalize: (raw) => (isCheckedTronAddress(raw) ? raw : null) };
+
+const CHAIN_RULES: Record<VaultListChain, ChainRule> = {
   ethereum: evm,
   polygon: evm,
   avalanche: evm,
   base: evm,
+  tron,
 };
 
 /**
- * The normalized form of `raw` on `chain`, or null when the chain is not tracked or the text is
+ * An address as the Vault stores it, for looking a stored row up: a 0x address in lowercase, anything
+ * else exactly as it is, because letter case is part of it.
+ */
+export const storedCase = (address: string): string => (/^0x/i.test(address) ? address.toLowerCase() : address);
+
+/**
+ * The normalized form of `raw` on `chain`, or null when the chain cannot be listed or the text is
  * not an address there. Surrounding whitespace is ignored; nothing inside the address is
  * "repaired" (a typo is a rejection, not a guess).
  */
 export function normalizeAddress(chain: unknown, raw: unknown): string | null {
-  const c = parseChain(chain);
+  const c = parseListChain(chain);
   if (!c || typeof raw !== 'string') return null;
   return CHAIN_RULES[c].normalize(raw.trim());
 }
@@ -70,12 +99,21 @@ export const MAX_LABEL_LENGTH = 80;
 /** A pasted line longer than this is refused outright (it is not a destination row). */
 export const MAX_LINE_LENGTH = 500;
 
-export type RejectReason = 'no_address' | 'bad_address' | 'several_addresses' | 'unsupported_chain' | 'line_too_long';
+export type RejectReason =
+  | 'no_address'
+  | 'bad_address'
+  /** A T address with a mistyped character, a wrong length, or its capital letters lost. */
+  | 'bad_tron_address'
+  | 'several_addresses'
+  | 'unsupported_chain'
+  /** The address and the network do not go together: a 0x address as Tron, or a T address on a line that names another network. */
+  | 'wrong_chain'
+  | 'line_too_long';
 
 export interface ParsedEntry {
   /** 1-based line of the pasted text. */
   line: number;
-  chain: VaultChain;
+  chain: VaultListChain;
   /** Normalized (see normalizeAddress). */
   address: string;
   label: string | null;
@@ -96,6 +134,8 @@ export interface ParsedDestinations {
 // An EVM address as a token of its own: no letter or digit on either side, so the first 40 digits
 // of a longer hex value (a 32-byte address, a transaction hash) are never read as an address.
 const ADDRESS_TOKEN = new RegExp(`(?<![0-9A-Za-z])${EVM_ADDRESS_ANY_PREFIX_SOURCE}(?![0-9A-Za-z])`, 'g');
+// Any word of letters and digits long enough to be a Tron address; looksLikeTron and the checksum decide.
+const WORD_TOKEN = /(?<![0-9A-Za-z])[0-9A-Za-z]{30,38}(?![0-9A-Za-z])/g;
 // Any 0x-prefixed token, to tell "an address with a typo" from "no address on this line".
 const HEX_TOKEN = /(?<![0-9A-Za-z])0[xX][0-9A-Za-z]*/;
 // A long single word of letters and digits: what an address on another chain looks like.
@@ -145,13 +185,15 @@ function cleanLabel(parts: string[]): string | null {
  *   0x…                      address only
  *   0x…, Kraken deposit      address, label (or label, address)
  *   polygon, 0x…, Payroll    a chain name or ticker in any cell sets that line's chain
+ *   T…, USDT payouts         a Tron address, which is Tron whatever `defaultChain` is
  *
  * Cells are separated by comma, tab, semicolon or pipe ("double quotes" keep a cell whole). Blank
  * lines and lines starting with # or // are skipped, and so is a first line that is a header
  * ("address,label"). Every other line ends up in `entries` or in `rejected` with a reason, so
- * nothing a person pasted vanishes without a word. `defaultChain` applies to a line with no chain.
+ * nothing a person pasted vanishes without a word. `defaultChain` applies to a 0x line with no chain;
+ * with Tron as the default, such a line is refused (`wrong_chain`), never read as another chain's.
  */
-export function parseDestinationText(text: string, defaultChain: VaultChain): ParsedDestinations {
+export function parseDestinationText(text: string, defaultChain: VaultListChain): ParsedDestinations {
   const entries: ParsedEntry[] = [];
   const rejected: RejectedLine[] = [];
   const lines = String(text ?? '').split(/\r\n|\r|\n/);
@@ -173,11 +215,12 @@ export function parseDestinationText(text: string, defaultChain: VaultChain): Pa
     const found: Array<{ cell: number; address: string }> = [];
     for (const [cell, value] of cells.entries()) {
       for (const m of value.matchAll(ADDRESS_TOKEN)) found.push({ cell, address: m[0] });
+      for (const m of value.matchAll(WORD_TOKEN)) if (isCheckedTronAddress(m[0])) found.push({ cell, address: m[0] });
     }
 
     if (found.length === 0) {
       if (isFirst && cells.some((c) => HEADER_WORDS.has(c.toLowerCase()))) continue; // a header row
-      const reason: RejectReason = HEX_TOKEN.test(body) ? 'bad_address' : LONG_WORD.test(body) ? 'unsupported_chain' : 'no_address';
+      const reason: RejectReason = HEX_TOKEN.test(body) ? 'bad_address' : (body.match(WORD_TOKEN) ?? []).some(looksLikeTron) ? 'bad_tron_address' : LONG_WORD.test(body) ? 'unsupported_chain' : 'no_address';
       rejected.push({ line, reason, text: clip(body) });
       continue;
     }
@@ -187,20 +230,26 @@ export function parseDestinationText(text: string, defaultChain: VaultChain): Pa
     }
 
     const { cell: addressCell, address } = found[0];
-    let chain: VaultChain | null = null;
+    const onTron = isCheckedTronAddress(address);
+    let chain: VaultListChain | null = null;
     const labelParts: string[] = [];
     for (const [cell, value] of cells.entries()) {
       if (cell === addressCell) {
-        const rest = value.replace(ADDRESS_TOKEN, ' ').trim();
+        const rest = value.replace(address, ' ').trim();
         if (rest) labelParts.push(rest);
         continue;
       }
-      const named = parseChain(value);
+      const named = parseListChain(value);
       if (named && !chain) { chain = named; continue; }
       if (value) labelParts.push(value);
     }
 
-    const lineChain: VaultChain = chain ?? defaultChain;
+    // A T address is on Tron and nowhere else, so the chain picked for the paste does not apply to it.
+    const lineChain: VaultListChain = chain ?? (onTron ? 'tron' : defaultChain);
+    if (onTron !== (lineChain === 'tron')) {
+      rejected.push({ line, reason: 'wrong_chain', text: clip(body) });
+      continue;
+    }
     const normalized = normalizeAddress(lineChain, address);
     if (!normalized) {
       rejected.push({ line, reason: 'bad_address', text: clip(body) });
@@ -214,7 +263,7 @@ export function parseDestinationText(text: string, defaultChain: VaultChain): Pa
 
 export interface RepeatedEntry {
   line: number;
-  chain: VaultChain;
+  chain: VaultListChain;
   address: string;
 }
 

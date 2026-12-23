@@ -20,7 +20,7 @@ import type { BillingResult } from '@/lib/billing/products';
 import { startCheckout } from '@/lib/billing/server/checkout';
 import { openPortal, type PortalSpec } from '@/lib/billing/server/portal';
 import { firstPriceId, ownerMail, periodEndIso, tenantExists } from '@/lib/billing/server/stripeFacts';
-import { receivablesPath } from '../paths';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 import { ensureSubscriptionsTable } from './entitlements';
 import {
   CHECKOUT_MAX_BLOCKS, RECEIVABLES_BILLING_OPEN, RECEIVABLES_PRODUCT,
@@ -84,8 +84,8 @@ export async function startReceivablesCheckout(stripe: Stripe, tenantId: string,
     price,
     adjustableQuantity: { minimum: 1, maximum: CHECKOUT_MAX_BLOCKS },
     promotionCodes: false,
-    successPath: receivablesPath('desk', '?billing=done'),
-    cancelPath: receivablesPath('desk', '?billing=cancelled'),
+    successPath: `${PLAN_PAGES.receivables}?billing=done`,
+    cancelPath: `${PLAN_PAGES.receivables}?billing=cancelled`,
   });
 }
 
@@ -108,7 +108,7 @@ const portalSpec = (price: string): PortalSpec => ({
 export async function openReceivablesPortal(stripe: Stripe, tenantId: string, origin: string): Promise<BillingResult> {
   const price = receivablesPriceId();
   if (!price) return { ok: false, error: 'price_unset' };
-  return openPortal(stripe, portalSpec(price), await readRow(tenantId), `${origin}${receivablesPath('desk')}`);
+  return openPortal(stripe, portalSpec(price), await readRow(tenantId), `${origin}${PLAN_PAGES.receivables}`);
 }
 
 // ── Webhook ───────────────────────────────────────────────────────────────────────────────────────

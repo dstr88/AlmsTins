@@ -4,23 +4,29 @@
  * PUBLIC, login-free — the machine-readable pre-send destination check for payment
  * agents. Same proof registry as /api/verify/lookup, but with an agent-grade contract:
  *
- *   status: 'proven'     — level is 'verified' (a fresh domain anchor exists), and (no
- *                          `expect` given, or the anchoring domain matches it)
- *           'mismatch'   — level is 'verified', but the anchoring domain is DIFFERENT
+ *   status: 'proven'     — a website lists the address now (level 'verified' or 'listed'), and
+ *                          (no `expect` given, or that domain matches it)
+ *           'mismatch'   — a website lists it, but the domain is DIFFERENT
  *                          from `expect`. The loudest signal here: the invoice says one
  *                          business, the address belongs to another. Never soft-pedaled.
- *           'unanchored' — the destination HAS a proof on record (a self-send, a lapsed
- *                          listing, or a payment link registered to an account), but no
+ *           'unanchored' — the destination HAS a proof on record (a passed satoshi test, or a
+ *                          payment link registered to an account), but no
  *                          domain currently vouches for it. Not a fraud signal — treat it
  *                          the way `unknown` is treated: hold and confirm out of band.
  *           'unknown'    — no proof on record at all (registered-but-unproven is never
  *                          surfaced as positive, same rule as /lookup)
  *
+ * `level` says which facts stand behind the status: 'verified' (a website lists the address AND
+ * its owner passed the satoshi test), 'listed' (the website only: nobody tested the wallet) or
+ * 'claimed' (the test only). `claimedSince` and `lastTestedAt` are the oldest and newest test
+ * passed on the wallet, null when nobody tested it and for a payment link. `since` is the date
+ * behind the level, as before.
+ *
  * C5/S7b (this contract, replacing the earlier domain-match-only one): `status` used to
  * come from the domain match alone, so a stale anchor, or a self-send wallet whose
  * account merely HELD a business name, both answered `proven`; a self-send wallet with no
  * name answered `mismatch` whenever `expect` was passed. Gating on `level` first closes
- * both: only a currently-verified answer can be `proven` or `mismatch`, and `domain`
+ * both: only a domain that vouches now can make an answer `proven` or `mismatch`, and `domain`
  * below is now always the domain that actually anchors THIS destination (provingDomain),
  * never the account's business name — see VerifiedAddressHit in verifyEntities.ts.
  *
@@ -44,14 +50,21 @@
  * A KEYED call whose key is linked to one of the owner's Agent Vault tins is also written to that
  * tin's ledger, and its answer gains one more field, `vault` (cleared, answer, registry, history,
  * eventId, logged, screening): see src/lib/agentVault/checkLog.ts. On that path the address is also
- * screened (sanctions and security, src/lib/agentVault/checkScreening.ts), or the screening is reused
+ * screened (sanctions and security, src/lib/agentVault/checkScreening.ts; on Tron, sanctions and
+ * Tether's freeze list, with `screening.notRun` saying what no source screens there), or the screening is reused
  * from the account's warm-address cache when it passed within the last ten minutes of use
  * (src/lib/agentVault/warmCache.ts); a screening hit flags the vault answer. Nothing above changes,
  * anonymous calls never get the field and are never screened or recorded, and a failure there never
  * changes the public answer.
  *
+ * Every 200 answer also carries `addressFormat`: for a bc1…/ltc1… address, what its own format says
+ * (ok, typo, broken, open, unused-version; src/lib/segwitAddress.ts); for a Tron address, `typo` when
+ * its checksum is wrong (a mistyped character, or capital letters lost); else null. It is read from the
+ * address alone and never changes `status`.
+ *
  * Every 200 answer also carries `warning`: one sentence naming the hazard, what it costs and what
  * to do, built from the fields above by src/lib/verifyCheckWarning.ts. It never calls anything safe.
+ * A typo, broken, open or unused-version address leads with its own sentence.
  *
  * Every answer, anonymous or keyed, also adds one to a per-day total (src/lib/checkCounts.ts): the
  * UTC day, anonymous or keyed, and the status. Nothing about the call is kept, no address, no
@@ -68,7 +81,7 @@ import { authenticateAgentKey } from '@/lib/agentKeys';
 import type { VaultBlock } from '@/lib/agentVault/checkLog';
 import { json } from '@/lib/http';
 import { countCheck } from '@/lib/checkCounts';
-import { checkWarning } from '@/lib/verifyCheckWarning';
+import { addressFormatOf, checkWarning } from '@/lib/verifyCheckWarning';
 
 const HEADERS = {
   'Content-Type': 'application/json',
@@ -153,8 +166,8 @@ export const GET: APIRoute = async ({ request, url }) => {
   }
 
   // The domain that actually vouches for this destination right now, never the account's
-  // business-name domain (VerifiedAddressHit.provingDomain — null whenever level isn't
-  // 'verified', so this branch never runs on a stale or control-only hit).
+  // business-name domain (VerifiedAddressHit.provingDomain — null unless the level is 'verified'
+  // or 'listed', so this branch never runs on a stale or control-only hit).
   const provingDomain = normDomain(hit?.provingDomain);
   // Two accounts stand behind the destination (a platform list and a merchant's proof, or two
   // lists): nothing vouches for it until one withdraws, so it reads unknown, with reason
@@ -162,12 +175,13 @@ export const GET: APIRoute = async ({ request, url }) => {
   const disputed = hit?.level === 'disputed';
   const status =
     !hit || disputed ? 'unknown'
-    : hit.level !== 'verified' ? 'unanchored'
+    : hit.level !== 'verified' && hit.level !== 'listed' ? 'unanchored'
     : expect ? (provingDomain && domainMatches(provingDomain, expect) ? 'proven' : 'mismatch')
     : 'proven';
   const anchored = status === 'proven' || status === 'mismatch';
 
-  const since = hit?.since ? String(hit.since).slice(0, 10) : null;
+  const day = (v: string | null | undefined): string | null => (v ? String(v).slice(0, 10) : null);
+  const since = day(hit?.since);
   const proofAgeDays = since
     ? Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 86_400_000))
     : null;
@@ -177,6 +191,11 @@ export const GET: APIRoute = async ({ request, url }) => {
 
   const checkedAt = new Date();
 
+  // What a bc1…/ltc1… address's own format says (src/lib/segwitAddress.ts): typo, broken, open
+  // (anyone can take coins sent there), unused-version, or ok. A mistyped Tron address: typo. Null for
+  // anything else.
+  const addressFormat = isQrValue ? null : addressFormatOf(raw);
+
   // The sentence naming the hazard, its cost and the action, from the fields above only.
   const warning = checkWarning({
     status,
@@ -184,7 +203,9 @@ export const GET: APIRoute = async ({ request, url }) => {
     domain: anchored ? provingDomain : null,
     expect,
     since,
+    listedOnly: hit?.level === 'listed',
     isQrValue,
+    addressFormat,
   });
 
   // One more on the day's total; nothing about this call is kept (src/lib/checkCounts.ts).
@@ -225,8 +246,11 @@ export const GET: APIRoute = async ({ request, url }) => {
     chain: hit?.chain ?? null,
     since,
     proofAgeDays,
+    claimedSince: day(hit?.claimedSince),
+    lastTestedAt: day(hit?.lastTestedAt),
     checkedAt: checkedAt.toISOString(),
     reason: disputed ? 'disputed' : null,
+    addressFormat,
     warning,
     ...(vault ? { vault } : {}),
   }, 200, { headers: HEADERS });

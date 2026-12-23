@@ -1,6 +1,6 @@
 /**
  * The lifecycle rebuild the Bookkeeping page's Sync now button asks for (POST /api/lifecycle/rebuild),
- * written once so the weekly wallet sync (src/pages/api/cron/sync-wallets.ts) runs the same one for
+ * written once so the hourly wallet update (src/lib/sync/server/walletUpdates.ts) runs the same one for
  * each account that got new rows. Without it the cost basis caught up with a weekly sync only when
  * the customer pressed Sync now, ran a pricing pass or opened All Transactions.
  *

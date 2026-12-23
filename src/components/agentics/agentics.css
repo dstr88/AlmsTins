@@ -31,17 +31,17 @@
 }
 .ag-shell__nav a:hover { color: var(--text-primary); }
 .ag-shell__nav a[aria-current='page'] { color: var(--text-primary); border-bottom-color: var(--accent); }
-.ag-shell a:focus-visible, .ag-shell__out:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-.ag-shell__out {
-  background: transparent; border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-secondary);
-  padding: 0.3rem 0.75rem; font-size: 0.8rem; font-weight: 600; cursor: pointer;
-}
-.ag-shell__out:hover { background: var(--surface-hover); color: var(--text-primary); }
+.ag-shell a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* The site's Account menu (src/components/account/AccountMenu.astro) closes the bar, top right.
+   The meter beside it may wrap its words inside its pill, so it never pushes the menu to a second row. */
+.ag-shell__bar-in > .account-menu { flex: 0 0 auto; }
+.ag-shell .ag-meter { flex: 0 1 auto; max-width: 20rem; }
 
-/* On a phone the bar is three short rows: the name and the way out, the two places, the meter. */
+/* On a phone the bar is three short rows: the name and the Account menu, the places, the meter. */
 @media (max-width: 600px) {
   .ag-shell__bar-in { row-gap: 0.45rem; }
-  .ag-shell__out { order: 2; margin-left: auto; }
+  .ag-shell__bar-in > .account-menu { order: 2; margin-left: auto; }
+  .ag-shell .ag-meter { max-width: none; }
   .ag-shell__nav { order: 3; flex-basis: 100%; margin-right: 0; }
   .ag-shell .ag-meter { order: 4; align-self: flex-start; }
 }
@@ -226,7 +226,7 @@
 /* ── The usage meter in the bar ──────────────────────────────────────────── */
 .ag-meter {
   margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);
-  padding: 0.2rem 0.65rem; border-radius: 999px; border: 1px solid var(--border-bright); background: var(--surface-card-2);
+  padding: 0.2rem 0.65rem; border-radius: 0.9rem; border: 1px solid var(--border-bright); background: var(--surface-card-2);
 }
 
 /* ── More form controls ──────────────────────────────────────────────────── */
@@ -278,8 +278,21 @@
 .ag-addr { min-width: 0; font-size: 0.8rem; overflow-wrap: anywhere; word-break: break-all; }
 .ag-dest__meta { margin: 0.3rem 0 0; font-size: 0.78rem; color: var(--text-muted); overflow-wrap: anywhere; }
 .ag-dest__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; margin-top: 0.5rem; }
+.ag-dest > .ag-status { margin: 0.6rem 0 0; }
 .ag-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
 .ag-confirm__text { font-size: 0.8rem; color: var(--text-secondary); max-width: 34rem; }
+.ag-confirm__reason { display: flex; flex-direction: column; gap: 0.25rem; flex: 1 1 100%; min-width: 0; max-width: 34rem; }
+.ag-confirm__reason .ag-input { box-sizing: border-box; width: 100%; }
+.ag-confirm__help { font-size: 0.76rem; line-height: 1.45; color: var(--text-muted); }
+/* The form that puts a new address in the place of one on the list, open inside its row. */
+.ag-change { margin-top: 0.7rem; padding: 0.85rem 0.95rem 0.2rem; border-radius: 10px; background: var(--surface-card-2); border: 1px solid var(--accent-glow); }
+.ag-change__title { margin: 0 0 0.35rem; font-size: 0.95rem; font-weight: 800; color: var(--text-primary); }
+.ag-change__now { display: flex; flex-direction: column; gap: 0.2rem; margin: 0 0 0.9rem; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); overflow-wrap: anywhere; word-break: break-all; }
+.ag-change__field { display: flex; flex-direction: column; gap: 0.25rem; max-width: 34rem; margin: 0 0 0.9rem; }
+.ag-change__field .ag-input, .ag-change__field .ag-select { box-sizing: border-box; width: 100%; min-width: 0; background: var(--surface-card); }
+.ag-change__field [aria-invalid='true'] { border-color: var(--loss); }
+.ag-change__error { margin: 0; font-size: 0.8rem; color: var(--loss); }
+.ag-change__help { margin: 0; font-size: 0.78rem; line-height: 1.5; color: var(--text-muted); }
 .ag-readout { margin-top: 0.6rem; padding: 0.65rem 0.8rem; border-radius: 10px; background: var(--surface-card-2); border: 1px solid var(--border-subtle); }
 .ag-dl--tight { margin: 0 0 0.5rem; grid-template-columns: 9rem minmax(0, 1fr); }
 .ag-hits { margin: 0 0 0.5rem; padding-left: 1.1rem; font-size: 0.82rem; color: var(--loss); }
@@ -304,6 +317,8 @@
 .ag-event__line { margin: 0.2rem 0 0; font-size: 0.82rem; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
 .ag-event__line--warn { color: var(--warning); }
 .ag-event--unmatched { padding-left: 0.7rem; border-left: 3px solid var(--warning); }
+/* A change to the approved list stands apart from the checks and transfers around it. */
+.ag-event--list { padding-left: 0.7rem; border-left: 3px solid var(--accent-dim); }
 .ag-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0.8rem 0 0; }
 .ag-readresult { min-height: 0; margin: 0 0 0.6rem; }
 

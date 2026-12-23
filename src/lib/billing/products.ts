@@ -14,6 +14,7 @@ export const BILLING_TABLES = [
   { tag: 'almstins', table: 'subscriptions' },
   { tag: 'receivables', table: 'receivables_subscriptions' },
   { tag: 'agentics', table: 'agentics_subscriptions' },
+  { tag: 'verify', table: 'verify_subscriptions' },
 ] as const;
 
 export type BillingTag = (typeof BILLING_TABLES)[number]['tag'];

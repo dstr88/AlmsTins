@@ -47,6 +47,11 @@ describe('prove route outcome', () => {
     expect(await prove('d1')).toBe('reprove_required');
   });
 
+  it.each([['taken', 'website_taken'], ['setup', 'website_setup'], ['retry', 'website_unknown']])('a website the account does not have (%s) is %s', async (claim, outcome) => {
+    (mem.result as any).website = claim;
+    expect(await prove('a')).toBe(outcome);
+  });
+
   it('keeps the other codes: proven, anchored elsewhere, claimed elsewhere, not listed', async () => {
     mem.result = { flipped: ['a'], otherDomain: ['b'], claimedElsewhere: ['c'], legacyUnbound: ['d'] };
     expect(await prove('a')).toBe('proven');

@@ -24,6 +24,7 @@ const KEPT: Record<string, string> = {
 	receivable_offers: 'other parties’ offers',
 	receivable_reverifications: 'signed re-verification receipts others hold',
 	receivable_status_events: 'the dated extension/unpaid chain under kept claims; deleting it would misstate the promise history others rely on',
+	receivable_transport_doc_events: 'the dated, signed event on a kept financing record; the record would otherwise read as still missing the number its shipment match rests on',
 	cairn_projects: 'milestone-desk record other parties rely on',
 	cairn_milestones: 'milestone-desk record other parties rely on',
 	cairn_attestations: 'other parties’ attestations',

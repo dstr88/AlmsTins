@@ -36,6 +36,8 @@ export type WalletSyncChainStats = {
 	highestTimestamp: string | null;
 	error?: string | null;
 	ok?: boolean;
+	/** False when the read stopped part-way and goes on from there next time (Tron, XPR, Solana). */
+	complete?: boolean;
 };
 
 export type WalletSyncStats = {

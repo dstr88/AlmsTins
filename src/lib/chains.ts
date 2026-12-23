@@ -235,12 +235,6 @@ export const DEFAULT_WALLET_CHAINS = ['ethereum', 'polygon', 'avalanche'] as con
  */
 export const CREATE_WALLET_FALLBACK_CHAINS = ['ethereum', 'avalanche'] as const satisfies readonly ChainId[];
 
-/**
- * The chains the weekly sync-wallets cron assumes for a wallet row whose chains column is empty.
- * Differs from DEFAULT_WALLET_CHAINS (no Avalanche); the sync then adds Polygon in any case.
- */
-export const SYNC_CRON_FALLBACK_CHAINS = ['ethereum', 'polygon'] as const satisfies readonly ChainId[];
-
 /** The chains the EVM transaction sync (src/lib/sync/syncTransactions.ts) reads from Etherscan and Routescan. */
 export const WALLET_SYNC_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche'] as const satisfies readonly ChainId[];
 
@@ -270,6 +264,14 @@ export type ApprovalChain = (typeof APPROVAL_CHAINS)[number];
  */
 export const VAULT_CHAINS = ['ethereum', 'polygon', 'avalanche', 'base'] as const satisfies readonly ChainId[];
 
+/**
+ * The chains an address on an agent's approved list may be on: the watched ones, and Tron. Tron is
+ * here and not in VAULT_CHAINS on purpose: an agent may list and check a Tron address, but no Tron
+ * wallet is watched, so nothing that reads a chain (the watcher, its clock jobs, the explorers) ever
+ * takes one.
+ */
+export const VAULT_LIST_CHAINS = [...VAULT_CHAINS, 'tron'] as const satisfies readonly ChainId[];
+
 /** The rails Verify offers for a receiving address. */
 export const VERIFY_ADDRESS_RAILS = ['ethereum', 'polygon', 'avalanche', 'bitcoin', 'solana', 'litecoin', 'tron'] as const satisfies readonly ChainId[];
 
@@ -298,7 +300,7 @@ export const TIN_BADGE_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'arbitr
 
 /**
  * The chains an Add wallet form tags a wallet with when its owner names it by a coin symbol
- * (WalletOverview, the Research page). ETH means every default EVM chain. POL and its old name
+ * (AddWalletWindow, the Research page). ETH means every default EVM chain. POL and its old name
  * MATIC are Polygon. Any other symbol has no entry: the forms keep it as typed.
  */
 const SYMBOL_CHAINS: ReadonlyMap<string, readonly ChainId[]> = new Map<string, readonly ChainId[]>([
@@ -326,6 +328,9 @@ export const EXPLORER_CHAINS = (Object.keys(CHAINS) as ChainId[]).filter((c) => 
 
 /** The EVM chains with an explorer, in the order a picker shows them. */
 export const EXPLORER_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche', 'bsc'] as const satisfies readonly ExplorerChain[];
+
+/** The networks a saved address can be filed under in the address book, in the order its list shows them. */
+export const ADDRESS_BOOK_CHAINS = ['bitcoin', 'ethereum', 'polygon', 'avalanche', 'bsc', 'arbitrum', 'optimism', 'litecoin', 'solana', 'sui', 'tron'] as const satisfies readonly ChainId[];
 
 /** Sources stored in import_transactions / exchange_accounts that are blockchains, not exchanges. */
 export const CHAIN_IMPORT_SOURCES: ReadonlySet<string> = new Set(['bitcoin', 'solana', 'avalanche_cchain', 'litecoin', 'xpr', 'tron']);

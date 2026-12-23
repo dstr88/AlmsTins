@@ -11,13 +11,13 @@
  */
 export const TENANT_TABLES = [
   // PetroTins
-  'petro_tin_entries', 'petro_tins', 'petro_receipts', 'petro_shared_cc', 'petro_splits_assignments',
+  'petro_deleted', 'petro_tin_entries', 'petro_tins', 'petro_receipts', 'petro_shared_cc', 'petro_splits_assignments',
   'petro_splits_payments', 'petro_splits_bills', 'petro_splits_carried', 'petro_splits_people', 'petro_splits',
   'petro_subscriptions', 'petro_visits', 'dirty_tin_entries', 'dirty_tins',
   // Agentics signups (where the account came in, and whether its welcome letter went out)
   'agentics_signups',
   // Agent Vault (the owner's own records: the warm-address cache, delivery settings and alert claims, the ledger, its reports, the watcher's cursors and its daily reads, then destinations, then wallets, then tins)
-  'agent_warm_addresses', 'agent_alert_claims', 'agent_report_settings', 'agent_reports', 'agent_events', 'agent_watch_cursors', 'agent_wallet_cursors', 'agent_wallet_reads', 'agent_destinations', 'agent_wallets', 'agent_tins',
+  'agent_warm_addresses', 'agent_alert_claims', 'agent_report_settings', 'agent_reports', 'agent_events', 'agent_watch_cursors', 'agent_wallet_cursors', 'agent_wallet_reads', 'agent_list_changes', 'agent_destinations', 'agent_wallets', 'agent_tins',
   // Transactions, imports and wallets
   'transaction_annotations', 'transaction_screenshots', 'transfer_matches', 'transaction_costs', 'transactions', 'sui_transactions',
   'import_raw_rows', 'import_transactions', 'exchange_accounts', 'manual_cost_basis', 'protocol_positions',
@@ -33,16 +33,18 @@ export const TENANT_TABLES = [
   // Notes, labels, settings and alerts
   'vault_notes', 'vault_error_alerts', 'reconciliation_notes', 'portfolio_reconciliation_assets',
   'portfolio_reconciliation', 'address_quarantine', 'address_labels', 'address_labels_new', 'global_address_label_votes',
-  'own_address_suggestions',
+  'own_address_suggestions', 'wallet_risk_checks', 'lookalike_alerts', 'lookalike_alert_accounts',
   'price_alerts', 'price_alert_preferences', 'monthly_digests', 'tenant_settings', 'user_settings', 'tenant_intake',
   'tenant_outbound_emails',
   // The account's copy of each email Almstins sent it (the liquidation notice first)
   'account_messages',
+  // Who changed a setting that can quiet an alert; nothing else removes these lines
+  'setting_changes',
   // Community contributions, support, billing and the operator's activity log. The receivables
   // plan row is the account's own (which plan, and whether its free plan is locked), not a record
   // another party relies on, so it goes with the account. So do the Verify and Agentics plan rows.
   'address_fraud_reports', 'address_reviews', 'community_wallet_flags', 'support_messages',
-  'subscriptions', 'receivables_subscriptions', 'verify_subscriptions', 'agentics_subscriptions', 'admin_activity_log',
+  'subscriptions', 'receivables_subscriptions', 'receivable_contract_leases', 'verify_subscriptions', 'agentics_subscriptions', 'admin_activity_log',
   // The legacy profile row and memberships
   'users', 'memberships',
 ] as const;

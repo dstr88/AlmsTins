@@ -85,14 +85,15 @@ describe('the migration', () => {
 });
 
 describe('the account menu', () => {
-	const layout = read('src/layouts/Layout.astro');
+	// The menu is one component (src/components/account/AccountMenu.astro); its facts are read in
+	// src/lib/accountMenu.ts.
+	const facts = read('src/lib/accountMenu.ts');
+	const menu = read('src/components/account/AccountMenu.astro');
 	it('reads the product and country of the last sign-in on its own, and shows them after the time', () => {
-		expect(layout).toContain('SELECT last_login_service, last_login_country FROM auth_users WHERE id = ?');
-		expect(layout).toContain('serviceLabelForId(');
-		expect(layout).toContain('countryName(');
-		expect(layout).toContain("{lastLoginDisplay}{lastLoginPlace ? ` · ${lastLoginPlace}` : ''}");
-		// The template reads this at the top level, so the declaration must not sit inside the signed-in block.
-		expect(layout).toMatch(/^let lastLoginPlace: string \| null = null;$/m);
+		expect(facts).toContain('SELECT last_login_service, last_login_country FROM auth_users WHERE id = ?');
+		expect(facts).toContain('serviceLabelForId(');
+		expect(facts).toContain('countryName(');
+		expect(menu).toContain("{lastLogin}{facts.lastLoginPlace ? ` · ${facts.lastLoginPlace}` : ''}");
 	});
 });
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { PLAN_PAGES } from '../../src/lib/billing/planPages';
 import path from 'node:path';
 
 // Pin PetroTins to owner-only, so the sitemap cases hold whatever the committed switch says.
@@ -7,14 +8,14 @@ vi.mock('../../src/lib/petroTinsFlag.mjs', () => ({ PETRO_TINS_PUBLIC: false }))
 
 import { verifyBusinessCopy, type VerifyBusinessCopy } from '../../src/i18n/verifyBusiness';
 import {
-	AGENT_DOCS_HREF, CHECK_ANSWERS, MONITOR_EVERY_HOURS, PLANS_EMAIL, READER_HREFS, SCANNER_HREF, SCANNER_RENDERS_IN,
+	AGENT_DOCS_HREF, CHECK_ANSWERS, PLANS_EMAIL, READER_HREFS, SCANNER_HREF, SCANNER_RENDERS_IN,
 	VERIFY_BUSINESS_LANGS, VERIFY_SIGNIN_HREF, selfSendNetworks, verifyBusinessFacts, verifyBusinessPage,
 } from '../../src/lib/verifyBusiness';
 import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
 import { WELL_KNOWN_PATH } from '../../src/lib/verifyProof';
 import { testAmountSpec } from '../../src/lib/verifyTestAmount';
 import { VERIFY_ADDRESS_RAILS } from '../../src/lib/chains';
-import { verifyScanCopy } from '../../src/i18n/verifyScan';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import { getVerifyDashboard } from '../../src/i18n/dashboard/verify';
 import { isPublicPath } from '../../src/middleware/auth';
 import { sitemapFilter } from '../../src/lib/seo/sitemapFilter.mjs';
@@ -148,7 +149,7 @@ describe('the page renders in three languages', () => {
 		const p = page(lang);
 		expect(p.readers).toHaveLength(3);
 		expect(p.steps).toHaveLength(2);
-		expect(p.scan.results).toHaveLength(3);
+		expect(p.scan.results).toHaveLength(4);
 		expect(p.answers).toHaveLength(4);
 		expect(p.plans).toHaveLength(3);
 		expect(p.t.problem.body.length).toBeGreaterThanOrEqual(2);
@@ -286,7 +287,7 @@ describe("the words keep to the product's rules", () => {
 			expect(s.match(/ [:;?!»]|« /)?.[0] ?? null, s).toBeNull();
 		}
 		const all = strings(copy('fr')).join(' ');
-		expect(all).toContain('«\u00a0Vérifié\u00a0»');
+		expect(all).toContain('«\u00a0Vérifiée\u00a0»');
 		expect(all).toContain('\u00a0:');
 	});
 
@@ -302,7 +303,6 @@ describe('every number comes from the code that enforces it', () => {
 		expect(verifyBusinessFacts()).toEqual({
 			address: String(free.address),
 			qr: String(free.qr),
-			hours: String(MONITOR_EVERY_HOURS),
 			path: WELL_KNOWN_PATH,
 			networks: selfSendNetworks().join(', '),
 			email: PLANS_EMAIL,
@@ -326,7 +326,7 @@ describe('every number comes from the code that enforces it', () => {
 			expect(card.price.replace(/\D/g, '')).toBe(String(plan.monthlyUsd));
 			expect(card.yearly!.replace(/\D/g, '')).toBe(String(plan.yearlyUsd));
 			expect(card.items[0].startsWith(`${plan.limits.total} `), card.items[0]).toBe(true);
-			expect(card.href).toBe(`mailto:${PLANS_EMAIL}?subject=Almstins%20Verify%3A%20Business%20or%20Pro%20plan`);
+			expect(card.href).toBe(PLAN_PAGES.verify);
 		}
 	});
 
@@ -336,28 +336,32 @@ describe('every number comes from the code that enforces it', () => {
 		expect(business.items[0]).toBe('10 destinations, any mix of wallet addresses and payment QRs or links');
 		expect(pro.items[0]).toBe('50 destinations, any mix of wallet addresses and payment QRs or links');
 		expect([business.price, business.yearly, pro.price, pro.yearly]).toEqual(['$99', 'or $990/year', '$299', 'or $2,990/year']);
-		expect(business.items).toContain('Not sold online: ask by email');
-		expect(page('en').t.plans.lede).toBe('The Free plan stays free. The paid plans hold more destinations and are arranged by email.');
+		expect(business.items).toContain("Buy online, then change plan or cancel on Stripe's billing page");
+		expect(business.cta).toBe('Buy online');
+		expect(page('en').t.plans.lede).toBe('The Free plan stays free. The paid plans hold more destinations and are bought online.');
 	});
 
-	it.each(LANGS)('%s: the page description and the plans note carry the Free sizes and the plans mailbox', (lang) => {
+	it.each(LANGS)('%s: the page description carries the Free sizes, and the plans note says the paid plans are bought online', (lang) => {
 		const p = page(lang);
 		expect(p.t.meta.description).toMatch(new RegExp(`\\b${free.address}\\b.+\\b${free.qr}\\b`));
-		expect(p.t.plans.note).toContain(PLANS_EMAIL);
+		expect(p.t.plans.note).not.toContain(PLANS_EMAIL);
+		expect(p.t.plans.note).toMatch(/Stripe/);
 	});
 
-	it("the plans mailbox is the one the dashboard's plan notice names", () => {
-		expect(read('src/i18n/dashboard/verify.ts')).toContain(`available by email at ${PLANS_EMAIL}`);
+	it("the dashboard's plan notice no longer sends anyone to the mailbox for a plan", () => {
+		expect(read('src/i18n/dashboard/verify.ts')).not.toContain(`available by email at ${PLANS_EMAIL}`);
+		expect(read('src/i18n/dashboard/verify.ts')).toContain('you can buy one from Billing & Plan in the Account menu');
 	});
 
 	it('the re-check interval is the monitor job\'s schedule', () => {
 		const workflow = read('.github/workflows/verify-monitor.yml');
-		expect(workflow).toContain(`- cron: '30 */${MONITOR_EVERY_HOURS} * * *'`);
+		expect(workflow).toContain("- cron: '30 * * * *'");
 		expect(workflow).toContain('/api/cron/verify-monitor');
+		const everyHour = { en: 'every hour', es: 'cada hora', fr: 'toutes les heures' };
 		for (const lang of LANGS) {
 			const p = page(lang);
-			expect(p.t.limits.items[3].body, lang).toContain(` ${MONITOR_EVERY_HOURS} `);
-			expect(p.t.prove.more[2].body, lang).toContain(` ${MONITOR_EVERY_HOURS} `);
+			expect(p.t.limits.items[3].body, lang).toContain(everyHour[lang]);
+			expect(p.t.prove.more[2].body, lang).toContain(everyHour[lang]);
 		}
 	});
 
@@ -384,37 +388,37 @@ describe('every number comes from the code that enforces it', () => {
 		for (const lang of LANGS) expect(page(lang).answers.map((a) => a.code), lang).toEqual(codes);
 	});
 
-	it('the rule is the published one: proven, with the expected domain passed, and everything else held for a person', () => {
+	it('the rule is the published one: proven and verified, with the expected domain passed, and everything else held for a person', () => {
 		const docs = read('src/pages/agentics/docs.astro');
 		expect(docs).toContain('Hold everything else for a human.');
 		expect(docs).toContain('The API ignores an empty expect');
 		const en = page('en').t.agent;
-		expect(en.rule.body).toMatch(/^Proceed only when the answer is proven and you passed the domain you expected, taken from your own records and never from the invoice\./);
+		expect(en.rule.body).toMatch(/^Proceed only when the answer is proven, its level is verified, and you passed the domain you expected, taken from your own records and never from the invoice\./);
 		expect(en.rule.body).toContain('Hold everything else for a person.');
-		expect(en.answers.proven.p).toContain('the only answer to proceed on');
+		expect(en.answers.proven.p).toContain('The published rule asks for verified.');
 		for (const code of ['mismatch', 'unanchored', 'unknown'] as const) expect(en.answers[code].p, code).toMatch(/\bHold\b/);
-		for (const lang of ['es', 'fr'] as const) expect(page(lang).t.agent.rule.body, lang).toContain('proven');
+		for (const lang of ['es', 'fr'] as const) {
+			expect(page(lang).t.agent.rule.body, lang).toContain('proven');
+			expect(page(lang).t.agent.rule.body, lang).toContain('verified');
+		}
 	});
 
-	it("what a payer sees carries the scanner's own titles, in the language the scanner renders in", () => {
+	it("what a payer sees carries the scanner's own labels, in the language the scanner renders in", () => {
 		expect(SCANNER_RENDERS_IN).toBe('en');
 		const scanPage = read('src/pages/verify/scan.astro');
 		expect(scanPage).toContain('<html lang="en">');
 		expect(scanPage).toContain('<VerifyScan client:load initialAddress={initialAddress} />');
-		const scanner = verifyScanCopy[SCANNER_RENDERS_IN];
 		for (const lang of LANGS) {
 			const { titleLang, results } = page(lang).scan;
 			expect(titleLang).toBe('en');
-			expect(results.map((r) => [r.id, r.tone, r.title])).toEqual([
-				['verified', 'good', scanner.verifiedTitle],
-				['claimed', 'warn', scanner.claimedTitle.address],
-				['unproven', 'plain', scanner.notVerifiedTitle],
+			expect(results.map((r) => [r.id, r.label])).toEqual([
+				['verified', 'verified'], ['claimed', 'claimed'], ['listed', 'listed'], ['unproven', 'none'],
 			]);
 		}
 		// The Spanish and French pages say that the result is shown in English for now.
 		expect(page('es').t.payer.lede).toContain('en inglés');
 		expect(page('fr').t.payer.lede).toContain('en anglais');
-		expect(read(`${COMPONENT_DIR}/ScanResults.astro`)).toContain('lang={titleLang}');
+		expect(read(`${COMPONENT_DIR}/ScanResults.astro`)).toContain('<VerifyLabelBadge label={result.label} lang={titleLang} />');
 	});
 
 	it("the steps use the dashboard's own words for the test and the two marks", () => {
@@ -423,9 +427,10 @@ describe('every number comes from the code that enforces it', () => {
 		expect(en.steps[0].earns).toContain(`reads ${getVerifyDashboard('en').statusClaimed}`);
 		expect(en.steps[1].earns).toContain(`reads ${getVerifyDashboard('en').statusProven}`);
 		for (const lang of ['es', 'fr'] as const) {
-			const d = getVerifyDashboard(lang);
-			expect(page(lang).steps[0].earns, lang).toContain(d.statusClaimed);
-			expect(page(lang).steps[1].earns, lang).toContain(d.statusProven);
+			const { names } = verifyLabelsCopy[lang];
+			expect(page(lang).steps[0].earns, lang).toContain(names.claimed);
+			expect(page(lang).steps[1].earns, lang).toContain(names.verified);
+			expect(page(lang).steps[1].earns, lang).toContain(names.listed);
 		}
 		expect(page('es').steps[0].title).toContain('la prueba del satoshi (un autoenvío)');
 		expect(page('fr').steps[0].title).toContain('le test du satoshi (un auto-envoi)');
@@ -433,7 +438,7 @@ describe('every number comes from the code that enforces it', () => {
 
 	it('a DNS record is described as proving the domain and the name, never as listing addresses', () => {
 		expect(read('src/lib/verifyProof.ts')).toContain('a TXT record carries NO address list');
-		expect(page('en').t.prove.more[1].body).toBe('A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so the file or the roster is what earns Verified.');
+		expect(page('en').t.prove.more[1].body).toBe('A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so you still need the file or the roster for an address to read Verified.');
 	});
 });
 
@@ -449,7 +454,7 @@ describe('the limits are on the page, as a section of their own', () => {
 		expect(items[0].body).toMatch(/does not show who legally owns the business/);
 		expect(items[1].body).toMatch(/not a promise about any payment/);
 		expect(items[2].body).toMatch(/never in the path of a payment\. It holds no keys and no funds, and it moves and signs nothing\./);
-		expect(items[3].body).toMatch(/every 6 hours/);
+		expect(items[3].body).toMatch(/every hour/);
 	});
 
 	it.each(LANGS)('%s: four limits, each a title and a full sentence', (lang) => {

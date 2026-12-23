@@ -1,0 +1,35 @@
+/* What will disappear, while the question is open (DeletePrompt.tsx). An outline, so nothing moves. */
+.pt-going { outline: 3px solid var(--loss); outline-offset: 0.4rem; border-radius: 4px; }
+
+.pt-sure {
+  margin: 0 0 0.9rem;
+  padding: 0.9rem 1rem;
+  background: var(--loss-bg);
+  border: 1px solid var(--loss-border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  text-align: left;
+  scroll-margin: 8rem 0 1rem;
+}
+/* A question where nothing goes (bringing back a second register). */
+.pt-sure--plain { background: var(--surface-card-2); border-color: var(--border-bright); }
+.pt-sure--plain .pt-sure__delete { border-color: var(--accent); color: var(--accent); }
+.pt-sure__q { margin: 0 0 0.3rem; font-size: 1.1rem; font-weight: 700; }
+.pt-sure__what { margin: 0 0 0.8rem; font-size: 1rem; line-height: 1.5; }
+.pt-sure__buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.pt-sure__buttons button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pt-sure__keep { background: var(--surface-card-2); border: 1px solid var(--border-bright); color: var(--text-primary); }
+.pt-sure__delete { background: transparent; border: 1px solid var(--loss); color: var(--loss); overflow-wrap: anywhere; }
+.pt-sure__buttons button:hover { background: var(--surface-hover); }
+.pt-sure__buttons button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Where the thing fills its tile edge to edge, the border is drawn inside it. */
+.pt-going--inside { outline-offset: -3px; }

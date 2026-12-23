@@ -117,7 +117,7 @@ describe('POST /api/verify/receivables (create)', () => {
 		expect(mem.kicks).toBe(2);
 	});
 
-	it('any other account gets the state alone, on a 200 and on an id_collision', async () => {
+	it('any other account gets the state alone, also when it records the same details', async () => {
 		const first = await createAs(OWNER, INVOICE);
 		claimOn(first.id);
 		mem.verified = false;
@@ -126,17 +126,17 @@ describe('POST /api/verify/receivables (create)', () => {
 		expect(second).not.toHaveProperty('ownMatches');
 		expect(Object.keys(second)).toEqual(['ok', 'id', 'digest', 'signed', 'keyId', 'duplicateCheck']);
 
+		// Identical details from another account: a record of its own (IDs carry a random part), warned.
 		as(RIVAL);
-		const collision = await call('index', 'POST', { body: INVOICE });
-		expect(collision.status).toBe(409);
-		expect(collision.body).toEqual({
-			ok: false, error: 'id_collision',
-			message: 'A receivable with these exact details is already on record at Almstins under another account.',
-			duplicateCheck: { state: 'possible_duplicate' },
-		});
+		const own = await call('index', 'POST', { body: INVOICE });
+		expect(own.status).toBe(200);
+		expect(own.body.id).not.toBe(first.id);
+		expect(own.body.duplicateCheck).toEqual({ state: 'possible_duplicate' });
 
+		// The same account recording them again gets the same record back, with the full answer once verified.
 		mem.verified = true;
 		const detailed = await call('index', 'POST', { body: INVOICE });
+		expect(detailed.body.id).toBe(own.body.id);
 		expect(detailed.body.duplicateCheck).toEqual({ state: 'possible_duplicate', basis: 'invoice_number', encumbered: true, anySettled: false, hasDebtorReference: false });
 	});
 
@@ -592,6 +592,16 @@ describe('the transport document answer and the shipment key', () => {
 		expect(second.duplicateCheck).toEqual({ state: 'possible_duplicate', basis: 'same_shipment', encumbered: false, anySettled: false, hasDebtorReference: false });
 	});
 
+	it('a precheck that matches a financed record on the shipment alone never says it is financed or settled', async () => {
+		const financed = await createAs(OWNER, { ...INVOICE, details: { transportDoc: DOC('MAEU0123456') } });
+		claimOn(financed.id);
+		fake.rows('receivables').find((x) => x.id === financed.id)!.settled_at = '2026-11-01 10:00:00';
+		as(RIVAL);
+		const pre = await call('precheck', 'POST', { body: { ...INVOICE, invoiceNo: 'INV-0099', face: 1250, details: { transportDoc: DOC('MAEU0123456') } } });
+		expect(pre.status).toBe(200);
+		expect(pre.body.duplicateCheck).toEqual({ state: 'possible_duplicate', basis: 'same_shipment', encumbered: false, anySettled: false, hasDebtorReference: false });
+	});
+
 	it('"none" and "not known yet" never match each other', async () => {
 		await createAs(OWNER, { ...INVOICE, details: { transportDoc: { answer: 'none' } } });
 		const a = await createAs(RIVAL, { ...INVOICE, invoiceNo: 'INV-0099', details: { transportDoc: { answer: 'none' } } });
@@ -630,6 +640,6 @@ describe('the transport document answer and the shipment key', () => {
 		const r = await createAs(OWNER, { ...INVOICE, details: { buyerRef: 'PO-77', transportDoc: { answer: 'not_known' } } });
 		const v = await call('reverify', 'POST', { body: { receivableId: r.id } });
 		const row = v.body.checks.find((c: any) => c.key === 'duplicate');
-		expect(row).toMatchObject({ state: 'warn', detail: 'The transport document was not known when this receivable was recorded, so the check could not compare the shipment.' });
+		expect(row).toMatchObject({ state: 'warn', detail: 'The transport document was not known when this receivable was recorded, and no number has been added since, so the check could not compare the shipment.' });
 	});
 });

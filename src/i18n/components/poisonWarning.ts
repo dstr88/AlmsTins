@@ -30,6 +30,9 @@ export interface PoisonWarningLocale {
 	lookalikeExplain: (label: string) => string;
 	youEntered: string;
 	savedAs: (label: string) => string;
+	/** In place of a label, for an address the user never named but sent money to. */
+	sentTo: string;
+	sentToCaption: string;
 	saveAnyway: string;
 	cancel: string;
 }
@@ -54,6 +57,8 @@ const en: PoisonWarningLocale = {
 		`This address starts and ends like ${label}, but the highlighted characters are different. Addresses like this are often used in address poisoning. Save it only if you are sure it is right.`,
 	youEntered: 'You entered',
 	savedAs: (label) => `Saved as ${label}`,
+	sentTo: 'an address you have sent money to',
+	sentToCaption: 'You have sent money to',
 	saveAnyway: 'Save it anyway',
 	cancel: 'Cancel',
 };
@@ -78,6 +83,8 @@ const es: PoisonWarningLocale = {
 		`Esta dirección empieza y termina como ${label}, pero los caracteres resaltados son distintos. Direcciones así se usan a menudo en el envenenamiento de direcciones. Guárdala solo si estás seguro de que es correcta.`,
 	youEntered: 'Has introducido',
 	savedAs: (label) => `Guardada como ${label}`,
+	sentTo: 'una dirección a la que has enviado dinero',
+	sentToCaption: 'Has enviado dinero a',
 	saveAnyway: 'Guardarla de todos modos',
 	cancel: 'Cancelar',
 };
@@ -102,6 +109,8 @@ const fr: PoisonWarningLocale = {
 		`Cette adresse commence et finit comme ${label}, mais les caractères surlignés sont différents. Des adresses de ce type servent souvent à l'empoisonnement d'adresse. Enregistrez-la seulement si vous êtes sûr qu'elle est correcte.`,
 	youEntered: 'Vous avez saisi',
 	savedAs: (label) => `Enregistrée sous ${label}`,
+	sentTo: "une adresse à laquelle vous avez envoyé de l'argent",
+	sentToCaption: "Vous avez envoyé de l'argent à",
 	saveAnyway: 'L’enregistrer quand même',
 	cancel: 'Annuler',
 };
@@ -112,11 +121,11 @@ export function getPoisonWarning(lang: Lang): PoisonWarningLocale {
 	return MAP[lang] ?? en;
 }
 
-/** The sentence for a flag. */
+/** The sentence for a flag. A look-alike with no label imitates an address the user sent money to. */
 export function poisonSentence(t: PoisonWarningLocale, signal: string, imitates: string | null): string {
 	if (signal === 'quarantined') return t.quarantined;
-	if (signal === 'both' && imitates) return t.both(imitates);
-	if (signal === 'lookalike' && imitates) return t.lookalike(imitates);
+	if (signal === 'both') return t.both(imitates ?? t.sentTo);
+	if (signal === 'lookalike') return t.lookalike(imitates ?? t.sentTo);
 	return t.dustOnly;
 }
 

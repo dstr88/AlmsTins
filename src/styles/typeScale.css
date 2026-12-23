@@ -1,0 +1,23 @@
+/* The type scale for public pages: five sizes, each a range from a phone to a desktop.
+   Decided Dec 12, 2026 for /verify (body text there read about 16px on a wide screen):
+   in the middle of what sites built for reading use (GOV.UK 19px, Medium about 20px).
+
+     Level              Phone             Desktop
+     --type-hero        2.25rem (40px)    3.5rem (63px)     the page's one headline
+     --type-h2          1.6rem  (29px)    2.25rem (40px)    section headings
+     --type-h3          1.25rem (22.5px)  1.4rem (25px)     tile titles and card headings
+     --type-body        1rem    (18px)    1.125rem (20px)   paragraphs, lists, buttons
+     --type-small       0.9rem  (16px)    0.9rem (16px)     labels and hints, never smaller
+
+   Pixels are at the site's 18px root (rootSize.css). Between a phone (about 375px wide) and a
+   desktop (1280px and wider) each size grows with the window. A page uses these by name and sets
+   no text size of its own. */
+:root {
+  --type-hero: clamp(2.25rem, 1.7rem + 2.54vw, 3.5rem);
+  --type-h2: clamp(1.6rem, 1.36rem + 1.22vw, 2.25rem);
+  --type-h3: clamp(1.25rem, 1.19rem + 0.28vw, 1.4rem);
+  --type-body: clamp(1rem, 0.95rem + 0.25vw, 1.125rem);
+  --type-small: 0.9rem;
+  /* The longest comfortable line for a paragraph. */
+  --measure: 70ch;
+}

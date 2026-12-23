@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { mirrorInsertRows } from './mirrorInsertRows';
 
 /**
  * Platform lists (Verified Entities) are by approval during early access. A list is mirrored
@@ -41,6 +42,8 @@ const proof = vi.hoisted(() => ({
   })),
 }));
 const sendMail = vi.hoisted(() => vi.fn(async (_m: unknown) => {}));
+/** One account per website has its own tests (pgWebsiteGuard.test.ts); here it answers what a test says. */
+const guard = vi.hoisted(() => ({ claim: 'proven' as 'proven' | 'taken' | 'setup' | 'retry' }));
 
 vi.mock('@/lib/requireTenantSession', () => ({ requireTenantSession: async () => session.current }));
 vi.mock('@/lib/verifyCrypto', () => ({
@@ -57,8 +60,8 @@ vi.mock('@/lib/verifyRegistry', async (importOriginal) => {
   return {
     ...orig,
     ensureVerifyTables: async () => {},
+    claimForProof: async () => guard.claim,
     listProvenDomainsForMonitor: async () => [],
-    listMonitoredDestinations: async () => [],
     provenHoldersOf: async () => [],
     clearStalePlatformListed: async () => 0,
   };
@@ -122,16 +125,16 @@ vi.mock('@/lib/db', () => {
       return { rows: [], rowsAffected: 1 };
     }
     if (sql.startsWith('INSERT INTO verified_address_mirror')) {
-      const [id, entity_id, tenant_id, address, chain, entity_domain, status, refreshed_at] = args;
+      const { guard, rows } = mirrorInsertRows(sql, args);
       // The pull's insert is guarded by WHERE EXISTS (the entity is still there and proven).
-      if (/WHERE EXISTS/.test(sql) && !byIdTenant(entity_id, tenant_id).some((e) => e.proof_status === 'proven')) {
+      if (/WHERE EXISTS/.test(sql) && !byIdTenant(guard.entityId, guard.tenantId).some((e) => e.proof_status === 'proven')) {
         return { rows: [], rowsAffected: 0 };
       }
-      mem.mirror.push({ id, entity_id, tenant_id, address, chain, entity_domain, status, refreshed_at });
-      return { rows: [], rowsAffected: 1 };
+      mem.mirror.push(...(rows as Mirror[]));
+      return { rows: [], rowsAffected: rows.length };
     }
     // The cross-account guard (verifyMirrorGuard.ts): no merchant proofs and one list per address here.
-    if (sql.startsWith("SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ?")) return { rows: [] };
+    if (/^SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (paused_at IS NULL AND )?tenant_id <> \?/.test(sql)) return { rows: [] };
     if (sql.startsWith('SELECT m.address AS address FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith('SELECT 1 AS one FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith('DELETE FROM verified_entities WHERE id = ? AND tenant_id = ?')) {
@@ -226,6 +229,7 @@ beforeEach(() => {
   mem.entities = [];
   mem.mirror = [];
   mem.writes = [];
+  guard.claim = 'proven';
   session.current = null;
   proof.verifyDomainProof.mockClear();
   proof.pullEntityList.mockClear();
@@ -366,8 +370,19 @@ describe.each([
     expect(mem.mirror.map((m) => m.address)).toEqual([LIST_ADDR]);
 
     const hit = await lookupVerifiedAddress(LIST_ADDR);
-    expect(hit).toMatchObject({ source: 'entity', level: 'verified', domain: 'platform.example' });
+    expect(hit).toMatchObject({ source: 'entity', level: 'listed', domain: 'platform.example' });
     expect(JSON.stringify(hit)).not.toContain(tenant); // never exposes the tenant
+  });
+});
+
+describe('an approved platform follows the one-account rule', () => {
+  it.each([['taken', 'website_taken'], ['setup', 'website_setup'], ['retry', 'website_unknown']] as const)('%s: not proven, answers %s', async (claim, outcome) => {
+    session.current = { tenantId: LISTED };
+    const { body: { entity } } = await post(CREATE, '/api/verify/entities', { domain: 'platform.example' });
+    guard.claim = claim;
+    const proved = await post(PROVE, `/api/verify/entities/${entity.id}/prove`, {}, { id: entity.id });
+    expect(proved.body.outcome).toBe(outcome);
+    expect(mem.entities[0]).toMatchObject({ proof_status: 'unproven', proven_at: null });
   });
 });
 

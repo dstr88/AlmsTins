@@ -1,0 +1,38 @@
+/* The Vault's message above a wallet that was just added (walletAddedNotice.client.ts). */
+.wallet-added {
+	margin: 0;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--accent);
+	border-radius: 10px;
+	background: var(--accent-soft);
+	color: var(--text-primary);
+	font-size: 1rem;
+	line-height: 1.5;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+/* The same capitals as the wallet's name on its tin. */
+.wallet-added__name {
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.wallet-added__address {
+	display: inline-block;
+	white-space: nowrap;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.9rem;
+}
+
+.wallet-added__loading {
+	display: block;
+	color: var(--text-secondary);
+	font-size: 0.9rem;
+}
+
+.vault-stack-tin--added {
+	outline: 2px solid var(--accent);
+	outline-offset: 10px;
+	border-radius: 12px;
+}

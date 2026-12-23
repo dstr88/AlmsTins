@@ -695,7 +695,7 @@ describe('the account\'s copy of each alert (account_messages)', () => {
     expect(await alerts.alertCheck(info(), withRecord())).toBe('sent');
     expect(record).toHaveBeenCalledTimes(1);
     const [row, outcome] = record.mock.calls[0] as unknown as [Record<string, unknown>, Record<string, unknown>];
-    expect(row).toMatchObject({ tenantId: A, kind: 'agent_alert', ref: 'tin-1', lang: 'en', templateVersion: 'agent-alert/1', to: 'operator-a@example.test' });
+    expect(row).toMatchObject({ tenantId: A, kind: 'agent_alert', ref: 'tin-1', lang: 'en', templateVersion: 'agent-alert/2', to: 'operator-a@example.test' });
     expect(row.subject).toBe(outbox.sent[0].subject);
     expect(JSON.stringify(row)).not.toContain(addr(1));
     expect(outcome).toEqual({ status: 'sent', messageId: null, error: null });

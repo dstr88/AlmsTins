@@ -1,5 +1,9 @@
 /* ── Page layout ─────────────────────────────────────────────────────── */
 .transactions-page {
+	/* Both: the table scrolls in its own box instead of stretching the page on a phone. */
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 	max-width: 1200px;
 	margin: 0 auto;
 	padding: clamp(1.5rem, 4vw, 3rem);

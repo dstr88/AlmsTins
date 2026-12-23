@@ -1061,8 +1061,14 @@ const isLockedOut = message === 'LOCKED_OUT';
       flex-direction: column;
       gap: 0.75rem;
       animation: dropIn 0.18s ease;
+      /* The pill is fixed, so the page can't scroll the panel into view; it scrolls itself. */
+      max-height: calc(100dvh - 6rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .signin-dropdown[hidden] { display: none; }
+    /* Sections keep their height, so a tall panel scrolls instead of squeezing the email section. */
+    .signin-dropdown > * { flex-shrink: 0; }
     @keyframes dropIn {
       from { opacity: 0; transform: translateY(-6px) scale(0.98); }
       to   { opacity: 1; transform: none; }
@@ -1199,6 +1205,8 @@ const isLockedOut = message === 'LOCKED_OUT';
     .email-tab:hover:not(.active) { color: rgba(255,255,255,0.7); }
 
     .stack { display: grid; gap: 0.85rem; }
+    /* .stack sets display, which would beat the hidden attribute on the tab not chosen. */
+    .email-tab-panel[hidden] { display: none; }
     label { display: grid; gap: 0.4rem; color: rgba(255,255,255,0.8); font-weight: 500; font-size: 0.85rem; }
     input[type="email"], input[type="password"] {
       border-radius: 0.625rem; border: 1px solid rgba(255,255,255,0.15);

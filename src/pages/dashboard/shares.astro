@@ -19,7 +19,10 @@ const canShare = Boolean(session && !session.isDemo && plan && canDownloadHistor
 </Layout>
 
 <style>
+	/* A second <main> inside the layout's own, which Layout.css makes a flex row: stack it. */
 	.shares-page {
+		display: block;
+		width: 100%;
 		max-width: 52rem;
 		margin: 2rem auto;
 		padding: 0 1rem;

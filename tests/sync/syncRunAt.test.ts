@@ -94,7 +94,7 @@ describe('every writer and reader', () => {
       const src = read(file);
       expect(src, file).not.toMatch(/MAX\(\s*(\w+\.)?last_run_at\s*\)/i);
     }
-    for (const file of ['src/pages/api/cron/sync-wallets.ts', 'src/pages/api/cron/sync-solana.ts', 'src/pages/api/yearEnd/completeness.ts']) {
+    for (const file of ['src/pages/api/yearEnd/completeness.ts']) {
       expect(read(file), file).toContain('syncedSince(');
       expect(read(file), file).not.toMatch(/lastRun\s*>\s*staleThreshold|lastSync\s*<\s*staleISO/);
     }
@@ -103,13 +103,14 @@ describe('every writer and reader', () => {
   it('the readers named in the plan use the helper', () => {
     for (const file of [
       'src/pages/dashboard/bookkeeping.astro',
-      'src/pages/api/cron/sync-wallets.ts',
       'src/pages/api/yearEnd/completeness.ts',
       'src/components/dashboard/OnchainWalletTransactions.astro',
       'src/components/dashboard/SuiWalletTransactions.astro',
     ]) {
       expect(read(file), file).toContain('latestSyncRunSql(');
     }
+    // The hourly wallet update wants the chain furthest behind, so MIN, over the same one format.
+    expect(read('src/lib/sync/server/walletUpdates.ts')).toContain("MIN(${syncRunAtSql('COALESCE(s.read_through_at, s.last_run_at)')})");
     expect(read('src/pages/dashboard/bookkeeping.astro')).toContain('parseSyncRunAt(syncFreshRow.rows[0]?.last)');
   });
 });

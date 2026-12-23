@@ -180,6 +180,33 @@ describe('an answered link', () => {
 		expect((await download(a.token, 'answer')).body).toEqual({ ok: false, error: 'no_record' });
 	});
 
+	it('the receivable comes back only on a link its owner sent: a lender with a claim never gets its payment instructions', async () => {
+		const SECOND = 'tenant-second-lender';
+		const r = await reg.createReceivable(OWNER, {
+			supplier: 'Example Supplier Co', buyer: 'Example Buyer Co', invoiceNo: 'TEST-0093', face: 1000, currency: 'USD',
+			dueDate: '2027-01-31', isTest: true, details: { paymentInstructions: 'Pay to account 00-11-22 12345678' },
+		} as any);
+		if (!r.ok) throw new Error(JSON.stringify(r));
+		// The owner's own debtor request hands the receivable back, payment instructions and all.
+		const own = await reg.createInvite(OWNER, { role: 'buyer', receivableId: r.id, email: 'ap@example.test' } as any);
+		expect((await reg.confirmByToken((own as any).token, 'confirmed', debtorAnswers)).ok).toBe(true);
+		const whole = await download((own as any).token, 'receivable');
+		expect(whole.status).toBe(200);
+		expect(JSON.stringify(whole.body)).toContain('12345678');
+		// A second lender registers a one-unit claim and asks for a counter-signature. Its own
+		// token reads the answer, never the owner's signed receivable.
+		const claim = await reg.addClaim(SECOND, r.id, { financier: 'Second Lender', amount: 1 });
+		if (!claim.ok) throw new Error(JSON.stringify(claim));
+		const ask = await reg.createInvite(SECOND, { role: 'borrower', claimId: (claim as any).claimId, email: 'client@example.test' } as any);
+		const token = (ask as any).token as string;
+		expect((await reg.affirmClaimByToken(token, 'received', { by: 'Sam Supplier' })).ok).toBe(true);
+		expect(await reg.readAnswerProofByToken(token)).toMatchObject({ ok: true, receivable: null });
+		expect((await download(token, 'answer')).status).toBe(200);
+		const refused = await download(token, 'receivable');
+		expect(refused.status).toBe(404);
+		expect(JSON.stringify(refused.body)).not.toContain('12345678');
+	});
+
 	it('refuses a bad request shape', async () => {
 		const a = await answered();
 		expect((await download(a.token, 'everything')).status).toBe(400);

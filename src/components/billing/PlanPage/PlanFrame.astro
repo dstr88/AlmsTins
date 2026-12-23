@@ -1,0 +1,24 @@
+---
+// The frame of every product's Billing & Plan page: the product's name, the title, the banner
+// Stripe's return leaves (done or canceled), then the plan page (PlanPage.astro) in the slot and
+// the fine print in the "fine" slot. A <div>, not a <main>: it sits inside each product's own
+// layout, which has its <main> already.
+import './PlanFrame.css';
+
+interface Props {
+  /** The product, above the title: "Verify", "Agentics", "Receivables". */
+  kicker?: string;
+  title: string;
+  banner?: { kind: 'success' | 'warn'; text: string } | null;
+}
+const { kicker, title, banner } = Astro.props;
+---
+<div class="plan-frame">
+  <header class="plan-frame__header">
+    {kicker && <p class="plan-frame__kicker">{kicker}</p>}
+    <h1 class="plan-frame__title">{title}</h1>
+    {banner && <div class:list={['plan-frame__banner', `plan-frame__banner--${banner.kind}`]} role="status">{banner.text}</div>}
+  </header>
+  <slot />
+  {Astro.slots.has('fine') && <p class="plan-frame__fine"><slot name="fine" /></p>}
+</div>

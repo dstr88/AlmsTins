@@ -27,6 +27,278 @@ const t = getChangelog(lang);
       <p class="page-sub">{t.sub}</p>
 
       <div class="entries">
+        <article class="entry">
+          <time class="entry-date">December 21, 2026</time>
+          <div class="entry-body">
+            <p>Signing up through Verify or Agentics took a new account to the Vault. A new account finishes a short setup step after its first sign-in, and that step always ended on the Vault, whatever page the person had signed in for. Setup now returns you to the page you came for. With no page to return to, you still land on the Vault.</p>
+          </div>
+        </article>
+        <article class="entry">
+          <time class="entry-date">December 20, 2026</time>
+          <div class="entry-body">
+            <p>The Wallet &amp; Site Checker was talking people out of real warnings. When only one or two security companies flagged a website, we showed yellow and said that was often a false alarm. We tried 15 websites that financial regulators had just warned about, and four of them got that line. It's gone. The answer now says a source raised a warning, that it could be a mistake, and not to connect a wallet or send money until you've checked the site another way.</p>
+            <p>Every website answer now shows when the site's name was registered, if its registry publishes the date, and a site less than six months old never gets a green result. An older name clears nothing, because names get sold and reused.</p>
+            <p>There is also a link to I-SCAN, the public list where financial regulators share their warnings. It opens with the site's name filled in. We don't read that list ourselves. The scam lists we check mostly cover phishing, so look there before you invest, even when our answer is green.</p>
+            <p>On Bitcoin, Litecoin, Solana and Sui addresses, the safety report showed a green Clear for checks that never ran, because the scam service we use doesn't cover those networks. Those lines now say Unavailable. The headline already said the check was limited.</p>
+            <p>Google's check now uses Web Risk, its service for businesses. Privacy Policy version 1.33 and User Agreement version 1.33 are in effect. Section 10 of the policy says that a website's registered name goes to the public registry for its ending, so that we can show its age. The User Agreement's wording is unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
+            <p>In Almstins Agentics, the addresses an agent may pay can now be on Tron. Paste one into the agent's list, alone or among addresses on other networks, and it is recognized by its T. Change address works for it too, and it takes one place on your plan like any other address.</p>
+            <p>Tron gets fewer checks. We look at the sanctions lists, Tether's own list of frozen addresses, and Almstins Verify. If one of them can't run, the result is Limited. No scam service we use screens Tron, so when all three find nothing the address reads <strong>Pass, fewer checks</strong>, and the answer your agent gets says which check wasn't run. These checks won't catch a brand-new scam address unless it looks like one on your agents' lists.</p>
+            <p>If Tether has frozen an address, it is flagged: USDT there can't move, and that would include any USDT your agent sends. Because an address can be frozen at any time, we ask Tether's contract again when your agent asks, and never answer from a pass more than about a minute old.</p>
+            <p>The capital letters in a Tron address are part of it, so one that was mistyped or changed to small letters is refused. Agentics doesn't watch Tron wallets yet: you can't add one as an agent's own wallet, and a payment your agent makes on Tron won't appear in its ledger.</p>
+            <p>Privacy Policy version 1.32 and User Agreement version 1.32 are in effect. Sections 5 and 10 of the policy say that TronGrid receives a Tron address being checked, so that we can ask Tether's contract about it. B.9.3 of the User Agreement says a Tron address gets fewer checks.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
+            <p>The Wallet &amp; Site Checker now asks Tether whether it has frozen a Tron address. Tether is the company behind USDT, and USDT at a frozen address can't move, including any you send there. A frozen address shows as high risk. Tether's contract doesn't say why it froze one, so we can't either.</p>
+            <p>An address that isn't frozen is not cleared by this: Tether's list only has addresses it has already acted on. If we can't read the list, the result says so.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
+            <p>Almstins Agentics now records every change to the list of addresses an agent may pay. Until now, when a supplier moved to a new wallet, you removed the old address and added the new one, and the agent's ledger said nothing about it. Each address on the list now has a <strong>Change address</strong> button. You paste the new address, say how you confirmed it and write a short reason. The old address comes off and the new one goes on in one step, and it doesn't use another place on your plan.</p>
+            <p>The change shows in the agent's ledger with both addresses, the time in UTC, the sign-in that made it, how the new address was confirmed, the reason and what our checks said. Adding and removing an address get a line too, with a reason if you give one, and so does an address our checks flag. You can answer "Not confirmed", and the line says so. Nobody can edit or remove a line while the account exists, so leave private details out of the reason.</p>
+            <p>A line names the sign-in, not the person who used it, and it doesn't show that the change was right. Addresses you added or removed before this record began appear with their dates, and the line says that who did it and why weren't recorded. These lines are on the agent's page only: they are not in the signed file, the CSV or the reports yet.</p>
+            <p>Privacy Policy version 1.31 and User Agreement version 1.31 are in effect. Sections 3.1 and 5 of the policy describe the new record. The User Agreement's wording is unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
+            <p>When you add a wallet, the Vault now says which one was added and scrolls to it. Before, the page reloaded without a word, and the new wallet sat below the exchanges under the last five characters of its address, so a saved wallet could look like one that failed. If a wallet can't be added, the reason now shows in larger, red text.</p>
+            <p>A wallet with money in Aave now has a total above its two tins: the coins in the wallet, plus the Aave deposits, minus the Aave loan. Some wallet apps show Aave deposits without the loan, so their total can be higher. The FAQ explains the difference.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 19, 2026</time>
+          <div class="entry-body">
+            <p>In Almstins Verify, the first account to prove a website now keeps it. That covers the names under it: pay.shop.com belongs to the account that proved shop.com. Another account that tries gets a refusal, and we email the owner. Neither account is told who the other one is.</p>
+            <p>To prove a website you choose a control wallet, show it is yours with the satoshi test, and give two email addresses that are not at the website. The second person gets an email and has to agree. You can add a second control wallet at any time; from then on, every change needs both. Websites you proved before today keep showing next to your wallets. You can make the same choices for them under "Your websites" on your Verify dashboard.</p>
+            <p>A website moves to another account only with its control wallet, plus a confirmation from one of the two email addresses or your code on the website. The move takes 14 days. We email both addresses at the start, after a week and when it is done, and the control wallet can cancel it until then. Nobody can move a website without its control wallet, and that includes us, so keep its recovery phrase safe.</p>
+            <p>We now check your websites every hour. A wallet stops showing as listed when we haven't been able to read it on your website for 6 hours; that used to be 24. When a new wallet appears in your encrypted address list, we ask you before it shows as yours. Exchanges and platforms can give us a list of any length, in pages.</p>
+            <p>Privacy Policy version 1.30 and User Agreement version 1.30 are in effect. B.5.7 and B.8.4 of the User Agreement say who keeps a website and how it moves. Sections 4, 5 and 11 of the policy describe the emails and what we keep, also after you delete your account.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
+            <p>Older Litecoin addresses, the ones that start with L or M, are now added as Litecoin when you paste them into the Add box on the Vault. Almstins used to take them for Solana, and choosing Litecoin yourself didn't help because the list switched back. Now the network you choose stays, as long as the address could be on it.</p>
+            <p>If you added one of these addresses before, it may be saved as a Solana wallet. Delete that wallet and add the address again.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now emails you when a look-alike address turns up in one of your wallets. It's an address made to start and end like one of your contacts, or like one you have sent money to, so that you copy the wrong one next time. Until now it went to the Danger zone and you found it on your next visit. The email says which contact it imitates, in which wallet and when it arrived, and it says first if you have sent money to it. The address itself is never in the email.</p>
+            <p>Each look-alike gets one email. Wallets are read about once a day, so it can take that long, and nothing already in your history is emailed. A fake payment made to look like yours doesn't count as money you sent. You can turn the emails off on the Alerts page. Almstins Agentics has the same email for your agents' wallets, with its own switch on the Reports page.</p>
+            <p>Both emails are on unless you turn them off. Whoever gets into an account would turn its alerts off first, so every change of these switches is listed beside the switch, with the sign-in that made it and the time, and is emailed to you. That email can't be turned off.</p>
+            <p>Privacy Policy version 1.29 and User Agreement version 1.29 are in effect. Section 3.1 of the policy says what is kept about look-alike addresses and changed alert settings, and Section 5 describes the Agentics email. The User Agreement's wording is unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
+            <p>Almstins Verify now refuses an address that doesn't belong on the network you chose, and says what is wrong. Until now it checked Tron addresses and Bitcoin and Litecoin addresses starting with bc1 or ltc1, and saved almost anything else: a Tron address filed as Ethereum, or a 0x address with a character missing. An entry like that could never pass the satoshi test, but it used one of your plan's places and looked set up. Most typing mistakes are caught too, because most addresses carry a built-in check. A Solana address doesn't, and neither does a 0x address written all in small letters, so compare those with your wallet. Addresses you already registered are unchanged.</p>
+            <p>The Verify dashboard has one form for adding addresses and payment links. Paste one, or several on separate lines, with or without names, quotes or commas around them. Almstins shows every address in full with the network it recognized, and asks only when an address works on more than one. It never changes an address: a line it can't read stays in the box with the reason, and the others still go through.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 18, 2026</time>
+          <div class="entry-body">
+            <p>A fake payment no longer hides an address-poisoning warning. Anyone can make a token called "USDC" and have it write "500 USDC, sent by you" into your wallet's history, although nothing left your wallet. Almstins counted that line as a payment, so it removed the warning on the address that had sent you dust, and the address book listed the address as one you had paid. Now a token transfer counts as your payment only when the token is the real one, or when your own wallet sent the transaction. The line stays in your history.</p>
+            <p>Almstins also compares new addresses with every address you have sent money to. Until now it compared them only with the ones you had saved, so a copy of an address you never named went unnoticed. A look-alike goes to Quarantine, and you are asked before you save one.</p>
+            <p>In Agentics, the same kind of fake transfer could send you an "unmatched payment" email about money your agent never sent. It no longer does. The row stays in the ledger and says why it isn't counted.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>The Addresses page is wider, its text is larger, and it has a new order. Your own wallets come first, on a phone too, each with Copy, QR and Details. On a computer the exchanges are beside them. The people and wallets you named follow. Addresses you haven't named yet and apps stay closed until you open them, and the Danger zone is always last.</p>
+            <p>Each exchange shows the address you used most recently. A button opens the rest, and says how many are waiting for you to confirm. Sources that aren't exchanges, such as a network or your manual entries, no longer take up an empty row there. Their records are still in your history.</p>
+            <p>The Addresses page opens faster. It now asks for what it needs all at once instead of one piece at a time, and reads your history once instead of twice. What it shows is unchanged.</p>
+            <p>The demo's Addresses page now has something to show. Its wallets have a short history with a landlord, a freelance client, a sister and two addresses nobody named yet, a deposit address under Coinbase, and a Danger zone with a look-alike of the landlord's address, a quarantined address and one marked Do not send. One demo wallet has an approval to cancel, and its Approvals section lists it. Every address in it is made up. On a phone, a Demo tag sits beside the Almstins name.</p>
+            <p>Details, or a click on a wallet's name, opens a window with everything that used to be on the wallet's large card: whose account it is, security warnings, how far its history has been read, approvals, other addresses, quarantine, and the buttons to rename or delete it. A wallet with a red security warning has only the Details button, so you see the warning before you copy its address.</p>
+            <p>The amber warning on a wallet now says what it is. Its pill reads, for example, "3 approvals to cancel" or "Public key visible", and holding the pointer over it lists who holds each approval. The wallet's Details and the Vault give the full list: each contract's public name, or its address when it has none, what it can take and on which network, why it should be canceled first, and when it was given. The Vault line names the wallets. A wallet whose last check only counted its approvals is checked again within a few hours so the names can show.</p>
+            <p>Quarantine is easier to read. Its window is nearly twice as wide, with larger text and two columns on a computer. Look-alikes come first, with the characters they copied from your saved address in red, and there is a Close button. On a phone, the Messages and Help buttons no longer cover an open window.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>Addresses on other pages now open their entry in the address book. Click one in your Transactions, in the details of a transaction in Bookkeeping, on a wallet card or in a Research address lookup, and you can name it, check it or see your history with it right away. An address in the Danger zone opens there, with the warning and no QR code. In Bookkeeping, the small arrow beside an address still goes to the block explorer.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now warns you before you send coins to one of your own wallets that has a security risk, and tells you what to do about it. A red warning means a wallet that runs a flagged contract's code, a flagged contract that can still take your tokens, or an old Bitcoin or Litecoin wallet you told us was made on a website or in a browser. It shows on the wallet's card, in the address book and, signed in, in the Wallet &amp; Site Checker. The address book hides that wallet's QR code and Copy button until you press "Show it anyway".</p>
+            <p>If coins are in the wallet now, the warning is also at the top of your Vault with the amount, and it stays until the risk is gone. You get one email for each flagged contract. You can turn the emails off on the Alerts page. Risks that can wait, such as old unlimited approvals, or a Bitcoin address whose public key is already on the chain, show in amber.</p>
+            <p>Almstins looks for delegations about once a day and reads approvals about once a week on Ethereum, Polygon, Avalanche and Arbitrum. "Check approvals" still works right away. If a network doesn't answer, the wallet says so. No warning is not an all-clear, and Almstins can't stop a transfer.</p>
+            <p>Privacy Policy version 1.28 and User Agreement version 1.28 are in effect. Section 3.1 of the policy says what is kept about these checks. Section 10 says they also run on a schedule, so GoPlus Security receives the addresses of the contracts your wallets approved or delegated to without you pressing anything. The User Agreement's wording is unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>The address book on the Addresses page has a new layout, and it now lists every address in your history, with the ones you use most at the top. Wallets are in two columns. Each card shows when the address was last used, how many transfers you have with it, and which of your own wallets and named addresses it deals with. Addresses you never named have their own section, with an "Add a name" button on each.</p>
+            <p>Exchanges have wider rows below. An address that belongs to an exchange sits under it in a red border, because coins sent there are in the exchange's hands, and it tells you whether you once sent there or the address only ever paid you. Almstins finds these when your wallet and the exchange's file list the same transaction. If only the coin, the amount and the time agree, it asks you first and saves nothing until you say yes.</p>
+            <p>At the bottom is a Danger zone: addresses made to look like ones you saved, addresses you quarantined, and addresses you marked "Do not send". Clicking any address opens its window with the QR code, the full address and Copy at the top. There is no QR code for an exchange's address, an app's contract or anything in the Danger zone. Renaming, notes, "Do not send", quarantine and remove are in that window too.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now reads your wallets' new transactions about once a day instead of once a week, and then brings your cost basis up to date. It covers Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. If you haven't used Almstins for 30 days it goes back to about once a week. When you return it catches up by itself, and a line on the Vault, Addresses and Bookkeeping pages shows how far it has got.</p>
+            <p>This also fixes a fault in the weekly updates. For Bitcoin, Litecoin, Tron and XPR wallets they looked at when the balance was last saved, and opening the Vault saves it. So if you had opened your Vault in the six days before, the update skipped those wallets, and their new transactions waited until you pressed Sync. Now only the date the transactions were read counts. Nothing was lost: the next update reads everything since that date.</p>
+            <p>When Solana's network service didn't answer partway through an update, Almstins could pass over a transaction and not go back for it. It now stops there and carries on from the same place next time. If a Solana wallet's history doesn't add up to its balance, write to us and we'll have it read again from the start.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>You can now move an address to Quarantine from a transaction as well as from your address book. The "To quarantine" button is beside addresses on the Transactions page and in a transaction's details on the Bookkeeping page, except your own wallets. It asks why: the address looks like one you use, it sent you something you didn't expect, it's a scam or suspicious, or another reason. You can add a note, or skip both. Your answer stays in your account.</p>
+            <p>Quarantining an address also used to delete the name and notes you had saved for it. Now they are kept. Quarantine shows the old name beside your reason, your note and the date, and releasing the address brings back its name, its notes and any "Do not send" mark. An address you quarantined before this change lost its name then, so it still has to be typed again.</p>
+            <p>The Transactions page was too wide on a phone and ran off the side of the screen. It now fits, and the table scrolls sideways in its own box.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>An address you marked "Do not send" now keeps its red border and label when you come back to your address book. Until now they showed only until the page was reloaded. After that the row looked unmarked, and opening it showed the QR code the mark is meant to hide. The marks themselves were always saved, and the Wallet &amp; Site Checker kept warning about them, so there is nothing to mark again.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>On the Verify dashboard you can now add, change or remove your own label on a wallet address or payment link you have already registered. Until now a label could only be typed while adding one, so a missing or wrong label meant removing the destination, and a wallet's claim went with it. Each row has an "Add label" or "Edit label" button, and saving an empty field removes the label. This label is your own name for the destination, such as "Front counter", and is separate from Verified, Claimed and Listed. Changing it leaves the claim, the dates, the website listing and any test in progress as they were. As before, a label that matches your proven domain name becomes your public business name, and that name stays public if you later change or remove the label.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 17, 2026</time>
+          <div class="entry-body">
+            <p>Checking a wallet address with Almstins Verify now gives one of five labels, and each says what is behind it. Verified means both: the owner passed the satoshi test, and their website lists the address. Claimed means someone passed the test, and no website says who they are. Listed is new. It means a website lists the address, and nobody has tested who controls the wallet. Disputed means two accounts say the address is theirs, and No record means nobody has proven it with Almstins. Until now an address could read Verified on its website's list alone. Those addresses, and the addresses on platforms' published lists, now read Listed until the wallet is tested.</p>
+            <p>Each label has its dates: when the wallet was first claimed, when it was last tested, and since when the website has listed it. From the Verify dashboard, an owner can test a wallet again at any time. A pass updates the last test's date, and a test that isn't finished changes nothing. A key, "What the labels mean", sits beside the labels on the wallet checker, the scanner, the Verify dashboard and Agentics. Payment links read as they did.</p>
+            <p>For agents, the check's level can now be listed, and its answer adds claimedSince and lastTestedAt. Nothing was renamed or removed. The published rule still proceeds only on verified, so an agent that follows it will hold on an address whose wallet nobody has tested. The User Agreement (B.5.7, B.5.8 and B.8.6) and the Privacy Policy (sections 1, 5 and 6) describe the labels and move to version 1.27.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 16, 2026</time>
+          <div class="entry-body">
+            <p>The sanctions check was missing some addresses, and now has them. The U.S. Treasury's OFAC list files each crypto address under a currency name, and the public copy Almstins uses keeps one file per name. We loaded 8 of its 18 files, which left out 117 addresses. Most were Tron addresses listed under USDT. A check of one of those Tron addresses came back as a limited check with no sanctions match, when it should have been marked sanctioned. All 18 files now load, and the check reads each address by its own format instead of by the file it came from. This applies wherever Almstins checks sanctions: the Wallet &amp; Site Checker, Scan before you pay, the Verify dashboard and Agentics. If you checked a Tron address before today, check it again. Three addresses on the Treasury list, two Dogecoin and one BNB, aren't in the public copy and still can't be found, and the checker doesn't accept Monero addresses, so the 11 on the list can't be looked up there.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 16, 2026</time>
+          <div class="entry-body">
+            <p>In Receivables, a transport document number can now be added after the receivable is recorded. A record that answered "Not known yet" takes the number once, from the account that recorded it: a lender on the financing desk, or a client on the Client Portal. The number is a separate signed and dated entry with a Bitcoin timestamp, the original answer stays as it was signed, and the duplicate check runs again when the number is added. Until then the record shows how many days the number has been missing. Section B.10.5 of the User Agreement and section 3.1 of the Privacy Policy say this, and both move to version 1.26.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 15, 2026</time>
+          <div class="entry-body">
+            <p>User Agreement and Privacy Policy version 1.25 are in effect, with four changes to Receivables. A Receivable ID made from today has a random part, so nobody can work it out from the invoice details; an ID made before today works as it did. A lender with a claim on a receivable no longer sees its payment instructions, which only the account that recorded the receivable sees. Section B.10.9 now gives the lapse rule the desk has always applied: a claim lapses once 180 days pass without an update from its lender and, if the invoice has a promised payment date, 180 days have also passed since that date, so the later of the two decides. It also says that inspector links on the Milestone Desk expire 14 days after they are issued. Section B.10.11 and section 3.1 of the Privacy Policy say the same about IDs and payment instructions. Section B.10.10(e) says that a file link opens the files of the project or milestone it covers, and only the files it names when it names some.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
+            <p>Several Agentics texts now match what the product does. The User Agreement's Agentics section opens by saying there is a Free plan and paid plans, where it said Agentics was offered free, and section B.9.11 and the Agentics cards on the prices page give the yearly prices, $990 for 20 wallets and $2,990 for 100. Section 5 of the Privacy Policy now says the Agent Vault reads token transfers on Base from a Base node, as section 10 already listed. The letter sent when the vault opened no longer says paid plans come later, the welcome email says alert emails are always on, and the API docs say the free way to prove a destination is Verify's Free plan. The User Agreement and the Privacy Policy move to version 1.24.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
+            <p>The "Verify a sign" check on the Verify dashboard now gives the safety answer that Scan before you pay gives for the same address or link, because both read it with one shared rule, and so does the Verify card in the Wallet &amp; Site Checker. Until now the dashboard read the scam level alone. An address with community reports would have read "No known scam signals" there and "Caution" on the scanner, though community reports aren't switched on yet, so no result has shown that way. An answer that leaves out its scam level, or doesn't say whether every source ran, now reads as a check that couldn't finish or as not enough data, never as clean. The same check now shows the red warning for a mistyped bc1 or ltc1 address, as the scanner and the add form already did.</p>
+            <p>POST /api/verify-record, the endpoint a program uses to check a proof, now checks a Year Summary or Agent Vault proof against every key Almstins publishes, retired keys included. Until now it used the current key only, so a proof signed with an earlier key read "unknown key" there while the /verify-record page called it genuine. Receivables proof files were already checked against every published key.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
+            <p>Verify's wording now matches what it does. When a Verify list is full, the dashboard links to Billing &amp; Plan, where Business and Pro are bought online; before, it asked you to get in touch. The plan-end notice and its email do the same, and they now say that a plan holding all your destinations brings the paused ones back. On the Pro plan, a full list still asks you to contact us for something larger.</p>
+            <p>Several pages said Almstins re-checks any page you ask it to watch. Owners can't ask for that yet: the dashboard shows it as coming soon, so those pages now mention only the domain proof that Almstins re-checks every six hours. The Verify page also said a payment QR is proven when you register it. A QR or link is proven only once the account has proven a domain, and the page now says so. The scanner's tip, /learn and the Verify FAQ said a DNS record could prove an address; a DNS record proves the domain, and Verified needs the domain file or the encrypted list. The /verify-record page now says it checks against the key published on almstins.com unless you paste one, and points to the offline verifier for a check that doesn't depend on this site.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
+            <p>In Agentics, an account on the Free plan that reaches its 3 agents or 15 registered addresses now gets a link to upgrade, where before it was asked to write to us. A paid Agentics plan has never limited agents or registered addresses, only wallets, and keeps the Free plan's 5,000 recorded checks per agent per day and its daily signed report. The paid cards on the prices page and on Billing &amp; Plan now list each of these, and section B.9.11 of the User Agreement says the same. The User Agreement moves to version 1.23 for that change, and the Privacy Policy moves with it, without other changes.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 14, 2026</time>
+          <div class="entry-body">
+            <p>Verify's founding price now has a last day. Business and Pro plans bought by January 31, 2027 are half off for their first 12 months, and the prices page says so. Anyone who buys by then keeps the discount for the full 12 months. After that day the founding line comes off the prices page on its own, and checkout carries on at the full price.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
+            <p>You can now buy Verify Business and Pro, and the Agentics 20 and 100 wallet plans, online. Open Billing &amp; Plan from the Account menu, pick a plan, monthly or yearly, and pay through Stripe. Until today these plans were arranged by email. Changing plan, switching between monthly and yearly, updating your card and cancelling all happen on Stripe's billing page, from the button on your plan's card. A move up is charged at once for the rest of the period; a move down, or a cancellation, takes effect at the end of the period you've paid for. While Verify is in early access, its paid plans carry a founding price: half off for your first 12 months, shown on the prices page and at checkout. The User Agreement moves to version 1.22 to say all this in sections B.5.4 and B.9.11, and the Privacy Policy moves with it, without other changes.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
+            <p>On each product's Billing &amp; Plan page, the button to change or cancel a paid plan now sits on that plan's own card, where the "Current plan" mark used to be. A small Current plan tag at the top of the card still shows which plan you're on. Before, the button sat in the summary at the top of the page, away from the plan it changes. On the free plan the card looks as it did, since there's nothing to cancel.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
+            <p>The button that opens Stripe's billing page now says you can cancel there. It reads "Change plan or cancel" for wallet tracking, Verify and Agentics, and "Change blocks or cancel" for Receivables, in English, Spanish and French where the page has them. Cancelling already worked on that page, but the old labels ("Manage subscription", "Change plan or billing" and "Add or remove blocks") didn't say so.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 13, 2026</time>
+          <div class="entry-body">
+            <p>Almstins now reads the checksum and format of Bitcoin and Litecoin addresses that start with bc1 or ltc1. Until today it checked their shape only, so a typo in one of these addresses was checked exactly as typed. On December 12, 2026 CoinDesk reported that 23.2 BTC was taken from outputs whose bc1p address carried 20 bytes where Taproot needs 32; Bitcoin's rules let anyone spend such an output without a key. The Wallet &amp; Site Checker and Scan before you pay now show a red warning above the result when an address has a typo, isn't a valid address though it starts like one, or has that open format, and an amber notice for a version Bitcoin doesn't use yet. The warning comes from the address alone and doesn't change the scam score. Verify won't register an address with any of those three problems and shows the warning while you paste, and the check API returns the result in a new addressFormat field, with a sentence that leads the warning. Adding a wallet refuses the same three, and a version Bitcoin doesn't use yet. Addresses that start with 1 or 3 were already checked by their own checksum and are unchanged.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 12, 2026</time>
+          <div class="entry-body">
+            <p>Verify now says what happens when a paid plan ends or moves to a smaller one. Nothing new can be registered beyond the smaller plan's limits, and you get an email that day, a reminder a week later and a last one the day before anything changes. During those 14 days you choose on your Verify dashboard which destinations stay; if you choose none, the ones you registered first stay. On day 14 the destinations over the limits are paused. A paused destination keeps its proof and no one else can register it, but a payer who checks it gets the same answer as for an address nobody has registered. It is never shown as a warning, and nothing is deleted. A paid plan restores every paused destination at once, without proving it again. Privacy Policy version 1.21 and User Agreement version 1.21 are in effect: User Agreement section B.5.4 says the same, and the Privacy Policy changes no wording.</p>
+          </div>
+        </article>
 
         <article class="entry">
           <time class="entry-date">December 10, 2026</time>

@@ -5,7 +5,8 @@
  * chain confirmed them, with the hash, the other side's address, what the registry said about the
  * other side when the row was written (trusted, pending, flagged, or not on the list), and the
  * status it took from the check that came before. An outflow to an address not on the list with no
- * check before it is marked UNMATCHED. A switch narrows the list to the transfers whose other side
+ * check before it is marked UNMATCHED. A change to the approved list is a row too, in its place in time
+ * (./ListChangeItem.tsx); when the list changes on this page, the rows are read again. A switch narrows the list to the transfers whose other side
  * was not on the list. Above the rows, the totals: raw value received and sent, priced at
  * the time of each transfer, with nothing set against anything else. A button reads the chain now
  * instead of waiting for the daily job.
@@ -15,15 +16,16 @@
  * from a chain the Vault reads and a hash that is 0x and 64 hex digits (./paths.ts). Nothing here
  * builds HTML from data.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shortenAddress } from '@/lib/addressDisplay';
 import type { TinTotals } from '@/lib/agentVault/events';
-import { parseLedgerRows, type LedgerRow, type LedgerTransfer } from '@/lib/agentVault/ledgerView';
+import { isListChange, parseLedgerLines, type LedgerLine, type LedgerRow, type LedgerTransfer } from '@/lib/agentVault/ledgerView';
 import { formatUsd, formatUtc, plural } from '@/lib/agentVault/reportFormat';
 import { reasonText, VERIFY_STATUS_TITLE } from '@/lib/agentVault/reportText';
 import { failureText, send } from './client';
 import { clockOrDate, writtenIso } from './feedRows';
 import { copy } from './copy';
+import ListChangeItem from './ListChangeItem';
 import { explorerTxHref } from './paths';
 import { describeRefresh, passOf } from './refresh';
 import { Status } from './ui';
@@ -132,6 +134,7 @@ export function LedgerItem({ row, agent, label, recorded }: { row: LedgerRow; ag
           </p>
           <p className="ag-event__line">{row.linkReason ? copy.ledger.linkReason[row.linkReason] : copy.ledger.inheritedFrom}</p>
           {row.unmatched ? <p className="ag-event__line ag-event__line--warn">{copy.ledger.unmatched}</p> : null}
+          {row.doubt ? <p className="ag-event__line">{copy.ledger.doubt[row.doubt]}</p> : null}
           {row.contract ? <p className="ag-event__line">{copy.ledger.contractCall}</p> : null}
           <p className="ag-event__line ag-mono">
             {copy.ledger.hash(shortenAddress(tx.hash))}
@@ -149,7 +152,7 @@ export function LedgerItem({ row, agent, label, recorded }: { row: LedgerRow; ag
         <>
           <p className="ag-event__line">{reasonText(row.basis ?? 'other')}</p>
           {row.screening ? (
-            <p className={row.screening.result === 'pass' ? 'ag-event__line' : 'ag-event__line ag-event__line--warn'}>{copy.ledger.screening[row.screening.result]}</p>
+            <p className={row.screening.result === 'pass' ? 'ag-event__line' : 'ag-event__line ag-event__line--warn'}>{(row.screening.notRun ? copy.ledger.screeningTron : copy.ledger.screening)[row.screening.result]}</p>
           ) : null}
           {row.screening?.cached && row.screening.checkedAt ? <p className="ag-event__line">{copy.ledger.cached(formatUtc(row.screening.checkedAt))}</p> : null}
           {row.keyState === 'revoked' ? <p className="ag-event__line">{copy.ledger.keyRevoked}</p> : null}
@@ -163,12 +166,14 @@ export function LedgerItem({ row, agent, label, recorded }: { row: LedgerRow; ag
 
 export interface LedgerPanelProps {
   tinId: string;
-  ledger: { rows: LedgerRow[]; next: string | null };
+  ledger: { rows: LedgerLine[]; next: string | null };
   totals: TinTotals;
+  /** Goes up each time the approved list changes on this page, so the rows are read again. */
+  listVersion?: number;
 }
 
-export default function LedgerPanel({ tinId, ledger, totals: initialTotals }: LedgerPanelProps) {
-  const [rows, setRows] = useState<LedgerRow[]>(ledger.rows);
+export default function LedgerPanel({ tinId, ledger, totals: initialTotals, listVersion = 0 }: LedgerPanelProps) {
+  const [rows, setRows] = useState<LedgerLine[]>(ledger.rows);
   const [next, setNext] = useState<string | null>(ledger.next);
   const [totals, setTotals] = useState<TinTotals>(initialTotals);
   const [loading, setLoading] = useState(false);
@@ -182,13 +187,26 @@ export default function LedgerPanel({ tinId, ledger, totals: initialTotals }: Le
   const pageUrl = (narrow: boolean, before: string | null) =>
     `/api/agentics/events?tinId=${encodeURIComponent(tinId)}&limit=${PAGE}${narrow ? '&filter=unregistered' : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}`;
 
+  /** The first page again, as it stands now. What is shown stays when it cannot be read. */
+  async function readFirstPage(narrow: boolean) {
+    const r = await send('GET', pageUrl(narrow, null));
+    if (!r.ok) return setLoadError(failureText(r));
+    setRows(parseLedgerLines(r.body?.events));
+    setNext(typeof r.body?.next === 'string' ? r.body.next : null);
+  }
+
+  useEffect(() => {
+    if (listVersion > 0) void readFirstPage(unregisteredOnly);
+    // Only a change to the list reads again here: the switch reads for itself.
+  }, [listVersion]);
+
   async function loadMore() {
     if (!next) return;
     setLoading(true);
     setLoadError(null);
     const r = await send('GET', pageUrl(unregisteredOnly, next));
     if (r.ok) {
-      const more = parseLedgerRows(r.body?.events);
+      const more = parseLedgerLines(r.body?.events);
       setRows((prev) => {
         const seen = new Set(prev.map((x) => x.id));
         return [...prev, ...more.filter((x) => !seen.has(x.id))];
@@ -218,7 +236,7 @@ export default function LedgerPanel({ tinId, ledger, totals: initialTotals }: Le
       send('GET', `/api/agentics/totals?tinId=${encodeURIComponent(tinId)}`),
     ]);
     if (fresh.ok) {
-      setRows(parseLedgerRows(fresh.body?.events));
+      setRows(parseLedgerLines(fresh.body?.events));
       setNext(typeof fresh.body?.next === 'string' ? fresh.body.next : null);
     }
     const t = sums.ok ? totalsOf(sums.body) : null;
@@ -226,23 +244,17 @@ export default function LedgerPanel({ tinId, ledger, totals: initialTotals }: Le
     setReading(false);
   }
 
-  /** The switch: the first page again, narrowed or not. The rows the page opened with are the unnarrowed first page, so turning it off restores them. */
+  /** The switch: the first page again, narrowed or not. The rows the page opened with are the unnarrowed first page, so turning it off restores them, unless the list has changed since. */
   async function toggleUnregistered(on: boolean) {
     setUnregisteredOnly(on);
     setLoadError(null);
-    if (!on) {
+    if (!on && listVersion === 0) {
       setRows(ledger.rows);
       setNext(ledger.next);
       return;
     }
     setLoading(true);
-    const r = await send('GET', pageUrl(true, null));
-    if (r.ok) {
-      setRows(parseLedgerRows(r.body?.events));
-      setNext(typeof r.body?.next === 'string' ? r.body.next : null);
-    } else {
-      setLoadError(failureText(r));
-    }
+    await readFirstPage(on);
     setLoading(false);
   }
 
@@ -290,9 +302,7 @@ export default function LedgerPanel({ tinId, ledger, totals: initialTotals }: Le
         <p className="ag-empty">{unregisteredOnly ? copy.ledger.emptyFiltered : copy.ledger.empty}</p>
       ) : (
         <ol className="ag-events" aria-label={copy.ledger.listLabel}>
-          {rows.map((row) => (
-            <LedgerItem key={row.id} row={row} />
-          ))}
+          {rows.map((row) => (isListChange(row) ? <ListChangeItem key={row.id} row={row} /> : <LedgerItem key={row.id} row={row} />))}
         </ol>
       )}
       <Status kind="bad">{loadError}</Status>

@@ -11,7 +11,7 @@
  * one request, and a burst of reloads costs one.
  *
  * Where online billing is open to the account, a button opens Stripe: checkout on Free ("Move to
- * Standard"), Stripe's billing page on Standard ("Add or remove blocks"). Only an https address the
+ * Standard"), Stripe's billing page on Standard ("Change blocks or cancel"). Only an https address the
  * route returns is followed.
  *
  * Text is set with textContent only. Any failure leaves the line as it was, hidden on first load:

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll } from 'vitest';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -74,7 +75,7 @@ const HOSTILE = '"><script>alert(1)</script><img src=x onerror=alert(2)> & \'quo
 const FREE: PlanSummary = { plan: 'free', label: 'Free', limits: { bots: 3, addresses: 15, wallets: 5 }, use: { bots: 2, addresses: 9, wallets: 1 } };
 const UNLIMITED: PlanSummary = { plan: 'unlimited', label: 'Unlimited', limits: { bots: null, addresses: null, wallets: null }, use: { bots: 4, addresses: 17, wallets: 6 } };
 const readout = (over: Partial<TrustReadout> = {}): TrustReadout => ({
-  v: 1, checkedAt: '2026-10-17T09:30:00.000Z', result: 'pass', hits: [], limits: [], sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, communityReports: null, ...over,
+  v: 1, checkedAt: '2026-10-17T09:30:00.000Z', result: 'pass', hits: [], limits: [], sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, tested: null, communityReports: null, ...over,
 });
 const dest = (n: number, over: Partial<Destination> = {}): Destination => ({
   id: `d${n}`, tinId: 'tin-1', chain: 'ethereum', address: addr(n), label: `Label ${n}`, trustStatus: 'trusted', trustCheckedAt: '2026-10-17 09:30:00', trust: readout(), createdAt: '2026-10-01 00:00:00', ...over,
@@ -82,7 +83,7 @@ const dest = (n: number, over: Partial<Destination> = {}): Destination => ({
 const wallet = (n: number, over: Partial<AgentWallet> = {}): AgentWallet => ({ id: `w${n}`, tinId: 'tin-1', chain: 'ethereum', address: addr(900 + n), createdAt: '2026-10-01 00:00:00', ...over });
 const HASH = `0x${'ab'.repeat(32)}`;
 const row = (over: Partial<LedgerRow> = {}): LedgerRow => ({
-  id: 'e1', at: '2026-10-17T09:30:00.123Z', kind: 'checked', address: addr(1), chain: 'ethereum', answer: 'flagged', registry: 'flagged', basis: 'registry_flagged', linkReason: null, counterparty: null, unmatched: false, contract: null, limitReached: false, keyState: 'active', tx: null, screening: null, ...over,
+  id: 'e1', at: '2026-10-17T09:30:00.123Z', kind: 'checked', address: addr(1), chain: 'ethereum', answer: 'flagged', registry: 'flagged', basis: 'registry_flagged', linkReason: null, counterparty: null, unmatched: false, doubt: null, contract: null, limitReached: false, keyState: 'active', tx: null, screening: null, ...over,
 });
 const transfer = (over: Partial<LedgerRow> = {}): LedgerRow =>
   row({ id: 'e2', kind: 'transaction', answer: 'unknown', registry: 'trusted', counterparty: 'trusted', basis: null, keyState: null, linkReason: 'no_preceding_check', tx: { hash: HASH, direction: 'in', amount: '1.5', asset: 'ETH', usd: 4500.5, pricePending: false }, ...over });
@@ -178,7 +179,8 @@ describe('the home page', () => {
 
   it('at the agent limit the form is off and says why, calmly; an account with no limit is never held back', () => {
     const full = render(React.createElement(AgentsHome, { data: home({ plan: { ...FREE, use: { bots: 3, addresses: 9, wallets: 1 } } }) }));
-    expect(textOf(full)).toContain('You are at the most agents the free plan covers. Remove one to add another.');
+    expect(textOf(full)).toContain('You are at the most agents the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on agents. Upgrade your plan');
+    expect(full).toContain('href="/agentics/billing"');
     // Read-only and aria-disabled, never `disabled`: a field that goes disabled while it holds focus drops that focus to the page.
     expect(full).toMatch(/<input[^>]*\sreadonly=""[^>]*aria-disabled="true"|<input[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
@@ -272,9 +274,9 @@ describe('one agent', () => {
     expect(t).toContain('1 of 5 wallets used on this account');
   });
 
-  it('gives every control a label, every class to Agentics, and every link a real destination', () => {
+  it('gives every control a label, every class to Agentics or the shared label key, and every link a real destination', () => {
     expect(unlabelled(html)).toEqual([]);
-    for (const c of classes(html)) expect(c, c).toMatch(/^ag-/);
+    for (const c of classes(html)) expect(c, c).toMatch(/^(ag|vl)-/);
     for (const h of hrefs(html)) {
       expect(h, h).toMatch(/^(\/dashboard\/agentics|\/dashboard\/agentics\/wallets|\/verify\/agent-keys|\/verify-record|https:\/\/(etherscan\.io|polygonscan\.com|snowtrace\.io)\/tx\/0x[0-9a-f]{64})$/);
     }
@@ -399,7 +401,7 @@ describe('the registry', () => {
     const t = textOf(open);
     expect(t).toContain('Sanctions lists Flagged');
     expect(t).toContain('Security screening Could not run');
-    expect(t).toContain('Verify registry Proven by a domain proof on pay.example.test');
+    expect(t).toContain('Verify registry pay.example.test listed this address when it was last checked.');
     expect(t).toContain('On a sanctions list');
     expect(t).toContain('Mixer activity');
     expect(t).toContain('3 community scam reports on file. Shown for context; it is not part of the result.');
@@ -412,10 +414,17 @@ describe('the registry', () => {
   });
 
   it('words every way a check can come back, and a hit it has no words for as a plain hit', () => {
-    for (const verify of ['proven', 'claimed', 'unknown', 'unavailable'] as const) {
-      const t = textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout({ verify, provenBy: verify === 'proven' ? 'a.example.test' : null }) } })));
-      expect(t).toMatch(/Verify registry [A-Z]/);
-    }
+    const said = (over: Parameters<typeof readout>[0]) => textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout(over) } })));
+    const { names, meanings } = verifyLabelsCopy.en;
+    const provenBy = 'a.example.test';
+    expect(said({ verify: 'proven', provenBy, tested: true })).toContain(`Verify registry ${names.verified}: ${meanings.verified} Listed on ${provenBy}.`);
+    expect(said({ verify: 'proven', provenBy, tested: false })).toContain(`Verify registry ${names.listed}: ${meanings.listed} Listed on ${provenBy}.`);
+    expect(said({ verify: 'claimed', provenBy: null })).toContain(`Verify registry ${names.claimed}: ${meanings.claimed}`);
+    expect(said({ verify: 'disputed', provenBy: null })).toContain(`Verify registry ${names.disputed}: ${meanings.disputed}`);
+    expect(said({ verify: 'unknown', provenBy: null })).toContain(`Verify registry ${names.none}: ${meanings.none}`);
+    expect(said({ verify: 'unavailable', provenBy: null })).toContain('Verify registry Could not run');
+    // A readout stored before the two were told apart says only what that check established.
+    expect(said({ verify: 'proven', provenBy })).toContain(`Verify registry ${provenBy} listed this address when it was last checked.`);
     const odd = textOf(render(React.createElement(ui.Readout, { id: 'x', d: { trust: readout({ hits: ['something new' as never] }) } })));
     expect(odd).toContain('Flagged');
     expect(odd).not.toContain('something new');
@@ -449,7 +458,9 @@ describe('the registry', () => {
 
   it('at the limit the paste box and its button are off and the plan says why, calmly, with no price', () => {
     const full = panel([dest(1)], { ...FREE, use: { bots: 2, addresses: 15, wallets: 1 } });
-    expect(textOf(full)).toContain('You are at the most addresses the free plan covers. Remove one to add another.');
+    expect(textOf(full)).toContain('You are at the most addresses the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on addresses. Upgrade your plan');
+    expect(full).toContain('href="/agentics/billing"');
+    expect(textOf(full)).not.toMatch(/\$\d/);
     expect(full).toMatch(/<textarea[^>]*\sreadonly=""[^>]*aria-disabled="true"|<textarea[^>]*aria-disabled="true"[^>]*\sreadonly=""/i);
     expect(full).toMatch(/<select[^>]*aria-disabled="true"/);
     expect(full).not.toMatch(/<(textarea|select)[^>]*\sdisabled=""/);
@@ -773,8 +784,13 @@ describe('the words on the screens', () => {
   });
 
   it('never name a price, a gain, a loss, a profit or a net figure, and never call an address safe outside a denial', () => {
+    // The one exception to "no billing, no upgrade" (owner decision, Dec 14, 2026): the free plan's agent and address
+    // limits send the account to Billing & Plan, since a paid plan has no limit on either. Still no price.
+    const upgradeWords = new Set([copy.plan.full.bots, copy.plan.full.addresses, copy.plan.upgrade]);
+    const isUpgradeWord = (s: string) => upgradeWords.has(s) || /^Your free plan covers .+ (agents|addresses)\. A paid plan has no limit on \1: upgrade on Billing & Plan, in the Account menu\.$/.test(s);
     for (const s of screens.flatMap((x) => strings(x))) {
-      expect(s, s).not.toMatch(/cost[ -]basis|capital gain|realized|unrealized|\bP\/L\b|\bprofit|\bloss\b|\bnet\b|\b8949\b|\$\d|\bprices?\b|\bpricing\b|\bbilling\b|\bupgrade/i);
+      expect(s, s).not.toMatch(/cost[ -]basis|capital gain|realized|unrealized|\bP\/L\b|\bprofit|\bloss\b|\bnet\b|\b8949\b|\$\d|\bprices?\b|\bpricing\b/i);
+      if (!isUpgradeWord(s)) expect(s, s).not.toMatch(/\bbilling\b|\bupgrade/i);
       if (/\bsafe\b/i.test(s)) expect(s, s).toMatch(/\b(never|not|no)\b/i);
     }
   });
@@ -807,7 +823,7 @@ describe('a transfer\'s USD value, as a row and the Live card say it', () => {
 
 describe('the files', () => {
   const files = [
-    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'PlanBilling.tsx', 'ExportCard.tsx', 'ui.tsx',
+    'AgentsHome.tsx', 'AgentPage.tsx', 'RegistryPanel.tsx', 'WalletsPanel.tsx', 'WalletQr.tsx', 'LedgerPanel.tsx', 'AgentKeyCard.tsx', 'RemoveAgent.tsx', 'PlanMeter.tsx', 'PlanBilling.tsx', 'ExportCard.tsx', 'ChangeAddress.tsx', 'ListChangeItem.tsx', 'ui.tsx',
   ].map((f) => `src/components/agentics/${f}`);
 
   it('build no HTML from data, run no code from a string, and never make an element out of a div or a span that is clicked', () => {
@@ -964,6 +980,8 @@ describe('keyboard and screen readers', () => {
       ['WalletsPanel.tsx', 'input', true],
       ['RegistryPanel.tsx', 'select', false],
       ['RegistryPanel.tsx', 'textarea', true],
+      ['RegistryPanel.tsx', 'input', true],
+      ['ChangeAddress.tsx', 'select', false],
       ['AgentKeyCard.tsx', 'select', false],
       ['AgentsHome.tsx', 'select', false],
       ['AgentsHome.tsx', 'input', true],
@@ -978,6 +996,7 @@ describe('keyboard and screen readers', () => {
     // Every submit button that can be unavailable has its form refuse the press as well (aria-disabled does not stop a submit).
     for (const [f, guard] of [
       ['RegistryPanel.tsx', /if \(busy !== null \|\| full \|\| !text\.trim\(\)\) return;/],
+      ['ChangeAddress.tsx', /if \(working\) return;/],
       ['WalletsPanel.tsx', /if \(busy \|\| full \|\| !address\.trim\(\)\) return;/],
       ['AgentsHome.tsx', /if \(busy \|\| full \|\| !name\.trim\(\)\) return;/],
       ['AgentKeyCard.tsx', /if \(busy\) return;/],

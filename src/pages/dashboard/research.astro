@@ -14,6 +14,7 @@ import { getCache, setCache } from '../../lib/tursoCache';
 import { getLang } from '@/lib/i18n/locale';
 import { getResearch } from '@/i18n/dashboard/research';
 import AddressText from '@/components/ui/AddressText.astro';
+import { getAddressBookLink } from '@/i18n/components/addressBookLink';
 
 const lang = getLang(Astro.request);
 const t = getResearch(lang);
@@ -469,6 +470,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
   addrInfoTitle:             t.lang === 'es' ? "Información de la dirección" : t.lang === 'fr' ? "Infos sur l'adresse" : "Address info",
   addrCommunityLabel:        t.lang === 'es' ? "lista de Almstins" : t.lang === 'fr' ? "liste Almstins" : "Almstins list",
   addrYourWallet:            t.lang === 'es' ? "Tu wallet: __L__" : t.lang === 'fr' ? "Votre wallet : __L__" : "Your wallet: __L__",
+  addrOpenInBook:            getAddressBookLink(lang).open,
   addrUnknown:               t.lang === 'es' ? "Dirección desconocida" : t.lang === 'fr' ? "Adresse inconnue" : "Unknown address",
   addrAddAsWallet:           t.lang === 'es' ? "＋ Añadir como mi wallet" : t.lang === 'fr' ? "＋ Ajouter comme mon wallet" : "＋ Add as my wallet",
   addrWalletLabel:           t.lang === 'es' ? "Etiqueta del wallet (p. ej. Mi wallet LTC)" : t.lang === 'fr' ? "Nom du wallet (ex. Mon wallet LTC)" : "Wallet label (e.g. My LTC wallet)",
@@ -588,6 +590,7 @@ import { DEFAULT_WALLET_CHAINS, chainsForSymbol } from '../../lib/chains';
 import { formatDate, formatTime, formatUsd } from '../../lib/format';
 import { getClientLang } from '../../lib/i18n/clientLang';
 import { shortenAddress } from '../../lib/addressDisplay';
+import { addressBookHref } from '../../lib/addressLabels/addressLink';
 import { copyText } from '../../lib/clipboard';
 
 // ── i18n ─────────────────────────────────────────────────────────────────────
@@ -2520,6 +2523,8 @@ function renderAddressPanel(data) {
       html += '<span class="addr-community-badge">' + i18n('addrCommunityLabel','Almstins list') + '</span>';
     }
   }
+  const bookHref = addressBookHref(data.address);
+  if (bookHref) html += `<a class="addr-copy-btn addr-book-btn" href="${escapeHtml(bookHref)}">${escapeHtml(i18n('addrOpenInBook','Open in your Address Book'))} →</a>`;
   html += `</div>`;
 
   // Chips row

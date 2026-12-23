@@ -1,5 +1,7 @@
-import { useState, useCallback, useMemo } from 'react';
+import { Fragment, useState, useCallback, useMemo } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
+import DeletePrompt from './DeletePrompt';
+import { deleteEntry as removeEntry } from './deletedStore';
 import './DebtTin.css';
 import { formatUsd } from '@/lib/format';
 
@@ -97,10 +99,17 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
     onRefresh();
   }, [recurring, tin.id, onRefresh]);
 
+  /** The delete being asked about: the card, or one charge by id. A payment or one-time charge goes at once. */
+  const [asking, setAsking] = useState<'card' | { charge: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const isAsking = (id: string) => typeof asking === 'object' && asking?.charge === id;
+
   const deleteEntry = useCallback(async (entryId: string) => {
-    await fetch(`/api/petro-tins/entries?id=${entryId}&tinId=${tin.id}`, { method: 'DELETE' });
+    setAsking(null);
+    const saved = await removeEntry(entryId);
+    setError(saved.ok ? null : saved.message);
     onRefresh();
-  }, [tin.id, onRefresh]);
+  }, [onRefresh]);
 
   const saveEditEntry = useCallback(async () => {
     if (!editingEntry) return;
@@ -138,7 +147,7 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="pt-debt-tin" data-tin-id={tin.id}>
+    <div className={`pt-debt-tin${asking === 'card' ? ' pt-going' : ''}`} data-tin-id={tin.id}>
       {isSample && <span className="pt-debt-tin__sample">sample</span>}
       <span className="pt-debt-tin__label">Debt</span>
 
@@ -147,9 +156,16 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
         <span className="pt-debt-tin__name">{tin.name}</span>
         <div className="pt-debt-tin__actions">
           <button className="pt-debt-tin__icon-btn" title="Edit" onClick={() => onEdit(tin.id)}>✏️</button>
-          <button className="pt-debt-tin__icon-btn pt-debt-tin__icon-btn--del" title="Delete" onClick={() => onDelete(tin.id)}>🗑</button>
+          <button className="pt-debt-tin__icon-btn pt-debt-tin__icon-btn--del" title={`Delete ${tin.name}`} aria-label={`Delete ${tin.name}`} onClick={() => setAsking('card')}>🗑</button>
         </div>
       </div>
+
+      {asking === 'card' && (
+        <DeletePrompt name={tin.name} onKeep={() => setAsking(null)} onDelete={() => { setAsking(null); onDelete(tin.id); }}>
+          Everything inside the red border will be deleted: {tin.name}, with every charge and payment on it. Your other cards and your register stay as they are.
+        </DeletePrompt>
+      )}
+      {error && <p className="pt-pair__error" role="alert">{error}</p>}
 
       {/* Utilization bar */}
       {limit > 0 && (
@@ -213,7 +229,8 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
         {sortEntries(recurring).map(e => {
           const isEditing = editingEntry?.id === e.id;
           return (
-            <div key={e.id} className={`pt-debt-register__row${e.checked ? ' checked' : ''}`}>
+            <Fragment key={e.id}>
+            <div className={`pt-debt-register__row${e.checked ? ' checked' : ''}${isAsking(e.id) ? ' pt-going pt-going--inside' : ''}`}>
               <input type="checkbox" className="pt-debt-register__chk"
                 checked={e.checked} onChange={() => toggleChecked(e.id, e.checked)}
                 title="Mark as posted to card this month" />
@@ -239,10 +256,16 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
                     onClick={() => setEditingEntry({ id: e.id, amount: String(e.amount), desc: e.description ?? '' })}>
                     {formatUsd(e.amount)}
                   </span>
-                  <button className="pt-debt-register__del-btn" onClick={() => deleteEntry(e.id)} title="Remove">✕</button>
+                  <button className="pt-debt-register__del-btn" onClick={() => setAsking({ charge: e.id })} title="Delete">✕</button>
                 </>
               )}
             </div>
+            {isAsking(e.id) && (
+              <DeletePrompt name={e.description || 'this charge'} onKeep={() => setAsking(null)} onDelete={() => void deleteEntry(e.id)}>
+                Only this charge, inside the red border, will be deleted. It stops repeating. The balance on {tin.name} stays as it is.
+              </DeletePrompt>
+            )}
+            </Fragment>
           );
         })}
 

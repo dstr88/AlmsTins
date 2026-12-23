@@ -15,20 +15,23 @@
  * Browser-side: no database, no server module. `fetchImpl` is passed in so a test needs no network.
  */
 import { goplusRanForAddress, goplusRanForSite } from './goplusCredit';
-import { addressSafetyVerdict, type PublicVerifyLookup } from './verifyPublicCard';
+import type { PublicVerifyLookup } from './verifyPublicCard';
+import { addressScreen, siteScreen } from './safetyScreen';
 
 /** What the scanner keeps of GET /api/verify/lookup. */
 export interface ScanLookup {
   verified: boolean;
   level: PublicVerifyLookup['level'];
   since: string | null;
+  claimedSince: string | null;
+  lastTestedAt: string | null;
   source: 'entity' | 'merchant' | null;
   domain: string | null;
   provingDomain: string | null;
   label: string | null;
 }
 
-export type ScanSafety = 'idle' | 'checking' | 'clean' | 'caution' | 'danger' | 'unclear' | 'error';
+export type ScanSafety = 'idle' | 'checking' | 'clean' | 'caution' | 'danger' | 'unclear' | 'new' | 'error';
 
 /** The noun the result words use for the checked value (src/i18n/verifyScan.ts ScanNoun). */
 export type ScanValueNoun = 'address' | 'link' | 'code';
@@ -45,9 +48,9 @@ export interface ScanCheckResult {
   lookup: ScanLookup;
   /**
    * True only when the lookup itself answered. False when the value was refused (not a valid
-   * address), the caller was rate limited, or the request failed. The scanner shows "not a
-   * verified destination" either way; a caller that acts on "nobody has proven this" must read
-   * this first, because an unanswered lookup says nothing about who holds the value.
+   * address), the caller was rate limited, the registry could not be read, or the request failed.
+   * Anything that says "nobody has proven this" must read this first, because an unanswered
+   * lookup says nothing about who holds the value.
    */
   lookupAnswered: boolean;
   safety: ScanSafety;
@@ -56,7 +59,7 @@ export interface ScanCheckResult {
 }
 
 const NO_HIT: ScanLookup = {
-  verified: false, level: null, since: null, source: null, domain: null, provingDomain: null, label: null,
+  verified: false, level: null, since: null, claimedSince: null, lastTestedAt: null, source: null, domain: null, provingDomain: null, label: null,
 };
 
 /** What kind of value this is: a payment link, a PIX or UPI payment code, or a wallet address. */
@@ -89,28 +92,21 @@ export async function runScanCheck(value: string, fetchImpl: typeof fetch = fetc
       fetchImpl(`/api/verify/lookup?address=${encodeURIComponent(q)}`).then((r) => r.json()).catch(() => null),
       safetyFetch,
     ]);
-    const lookupAnswered = !!(lk && lk.ok);
+    // `unavailable`: the endpoint is up and the registry behind it could not be read.
+    const lookupAnswered = !!(lk && lk.ok && !lk.unavailable);
     const lookup: ScanLookup = lookupAnswered
       ? {
-          verified: !!lk.verified, level: lk.level ?? null, since: lk.since ?? null, source: lk.source ?? null,
+          verified: !!lk.verified, level: lk.level ?? null, since: lk.since ?? null,
+          claimedSince: lk.claimedSince ?? null, lastTestedAt: lk.lastTestedAt ?? null, source: lk.source ?? null,
           domain: lk.domain ?? null, provingDomain: lk.provingDomain ?? null, label: lk.label ?? null,
         }
       : { ...NO_HIT };
 
     if (isPaymentQr) return { lookup, lookupAnswered, safety: 'idle', goplus: false };
-    if (isUrl) {
-      // dapp-check returns verdict: 'red' | 'yellow' | 'green'
-      const v = sf?.verdict;
-      const safety: ScanSafety = v === 'red' ? 'danger' : v === 'green' ? 'clean' : v === 'yellow' ? 'unclear' : 'error';
-      return { lookup, lookupAnswered, safety, goplus: goplusRanForSite(sf) };
-    }
-    if (sf && sf.ok && sf.result) {
-      // Community reports count as a caution flag, as on the wallet-checker.
-      const lvl = addressSafetyVerdict(sf.result.scamLevel, sf.result.chainabuseReports);
-      const safety: ScanSafety = lvl === 'danger' ? 'danger' : lvl === 'caution' ? 'caution' : sf.result.partialCoverage ? 'unclear' : 'clean';
-      return { lookup, lookupAnswered, safety, goplus: goplusRanForAddress(sf.result) };
-    }
-    return { lookup, lookupAnswered, safety: 'error', goplus: false };
+    // One reading of the answer for every screen (lib/safetyScreen.ts).
+    if (isUrl) return { lookup, lookupAnswered, safety: siteScreen(sf), goplus: goplusRanForSite(sf) };
+    const safety = addressScreen(sf);
+    return { lookup, lookupAnswered, safety, goplus: safety !== 'error' && goplusRanForAddress(sf.result) };
   } catch {
     return miss();
   }

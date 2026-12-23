@@ -17,10 +17,3 @@
 
 /* A term explained on hover (the Claimed card's "accountable domain"). */
 .vs__tip { text-decoration: underline dotted; text-underline-offset: 2px; cursor: help; }
-
-/* Caution-tape frame around a Claimed card: "proceed with awareness", not a solid danger box. */
-.vs__tape {
-  border-radius: 14px; padding: 3px; margin-bottom: 0.9rem;
-  background: repeating-linear-gradient(45deg, var(--warning) 0 9px, var(--gain) 9px 18px);
-}
-.vs__card--taped { margin: 0; border-radius: 11px; border: none; }

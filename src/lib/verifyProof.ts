@@ -40,7 +40,12 @@ export const WELL_KNOWN_ADDRESSES_PATH = '/.well-known/payment-addresses';
 
 const CHALLENGE_PREFIX = 'almstins-verify-';
 const FETCH_TIMEOUT_MS = 8_000;
-const MAX_BYTES = 64 * 1024; // a proof file is tiny; cap to avoid a hostile large body
+const MAX_BYTES = 64 * 1024; // any other page: cap to avoid a hostile large body
+/** One proof file, encrypted list or list page: about ten thousand addresses. Over it is an error, never a shorter list. */
+const MAX_LIST_BYTES = 1024 * 1024;
+/** The time one platform's whole list may take, however many pages it has. */
+const LIST_BUDGET_MS = 5 * 60_000;
+const LIST_PAGE_TIMEOUT_MS = 20_000;
 
 /** Outcome codes — each maps to a localized string in src/i18n/dashboard/verify.ts. */
 export type ProofFailCode =
@@ -150,6 +155,18 @@ async function hostResolvesPublic(host: string): Promise<boolean> {
   }
 }
 
+/** A user-supplied address we're willing to fetch, before its host is resolved: https, a dotted public name. */
+function publicHttpsUrl(raw: string, base?: URL): URL | null {
+  try {
+    const s = (raw ?? '').trim();
+    if (!base && !/^https?:\/\//i.test(s)) return null;
+    const u = new URL(s, base);
+    return u.protocol === 'https:' && normalizeProofDomain(u.hostname) ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SafeFetchResult =
   | { ok: true; text: string }
   | { ok: false; code: 'invalid_url' | 'unreachable' };
@@ -157,27 +174,18 @@ export type SafeFetchResult =
 /**
  * SSRF-guarded GET of a user-supplied public URL (full URL, may have a path). Same
  * defense as the proof fetch: https-only, reject IP-literal/localhost hosts, resolve
- * DNS and block any private result, no redirects, hard timeout, capped body. Used by
+ * DNS and block any private result, no redirects, hard timeout, capped body (`whole`: a body
+ * over the cap is a failure instead of its start). Used by
  * the published-source swap monitor to read a merchant's OWN public page server-side.
  */
 export async function safeFetchPublicUrl(
   rawUrl: string,
-  opts: { timeoutMs?: number; maxBytes?: number; accept?: string } = {},
+  opts: { timeoutMs?: number; maxBytes?: number; accept?: string; whole?: boolean } = {},
 ): Promise<SafeFetchResult> {
   const timeoutMs = opts.timeoutMs ?? FETCH_TIMEOUT_MS;
   const maxBytes = opts.maxBytes ?? MAX_BYTES;
-  let u: URL;
-  try {
-    const s = (rawUrl ?? '').trim();
-    if (!/^https?:\/\//i.test(s)) return { ok: false, code: 'invalid_url' };
-    u = new URL(s);
-  } catch {
-    return { ok: false, code: 'invalid_url' };
-  }
-  if (u.protocol !== 'https:') return { ok: false, code: 'invalid_url' }; // https only
-  const host = normalizeProofDomain(u.hostname);
-  if (!host) return { ok: false, code: 'invalid_url' };
-  if (!(await hostResolvesPublic(host))) return { ok: false, code: 'invalid_url' };
+  const u = publicHttpsUrl(rawUrl);
+  if (!u || !(await hostResolvesPublic(u.hostname))) return { ok: false, code: 'invalid_url' };
   try {
     const res = await fetch(u.toString(), {
       redirect: 'error', // a redirect could bounce us to an internal host — refuse it
@@ -185,10 +193,80 @@ export async function safeFetchPublicUrl(
       headers: { Accept: opts.accept ?? 'text/html,application/xhtml+xml' },
     });
     if (!res.ok) return { ok: false, code: 'unreachable' };
-    const body = await res.text();
-    return { ok: true, text: body.length > maxBytes ? body.slice(0, maxBytes) : body };
+    const { text, truncated } = await readUpTo(res, maxBytes);
+    // `whole`: half of a list is never read as the list.
+    return truncated && opts.whole ? { ok: false, code: 'unreachable' } : { ok: true, text };
   } catch {
     return { ok: false, code: 'unreachable' };
+  }
+}
+
+export type SafePageResult =
+  /** `truncated`: the page is longer than maxBytes and `text` is only its start. */
+  | { ok: true; text: string; truncated: boolean }
+  | { ok: false; code: 'invalid_url' | 'unreachable' | 'redirects' };
+
+/**
+ * The same guarded GET for a web page a customer would open, which may redirect (http://shop.com to
+ * https://www.shop.com/pay). Each step is a new user-controlled address, so each one passes the
+ * whole guard before it is fetched: https, a public name, and public IPs only. At most
+ * `maxRedirects` steps, one deadline for all of them, and the body is read only up to maxBytes.
+ */
+export async function safeFetchPublicPage(
+  rawUrl: string,
+  opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number } = {},
+): Promise<SafePageResult> {
+  const maxBytes = opts.maxBytes ?? MAX_BYTES;
+  const maxRedirects = opts.maxRedirects ?? 3;
+  const signal = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+  let u = publicHttpsUrl(rawUrl);
+  for (let step = 0; ; step++) {
+    if (!u || !(await hostResolvesPublic(u.hostname))) return { ok: false, code: step === 0 ? 'invalid_url' : 'unreachable' };
+    try {
+      const res: Response = await fetch(u.toString(), {
+        redirect: 'manual', // followed here, so every step is checked first
+        signal,
+        headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'AlmstinsVerify/1.0 (+https://almstins.com/verify)' },
+      });
+      const to = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (to) {
+        await res.body?.cancel().catch(() => undefined);
+        if (step >= maxRedirects) return { ok: false, code: 'redirects' };
+        u = publicHttpsUrl(to, u);
+        continue;
+      }
+      if (!res.ok) {
+        await res.body?.cancel().catch(() => undefined);
+        return { ok: false, code: 'unreachable' };
+      }
+      return { ok: true, ...(await readUpTo(res, maxBytes)) };
+    } catch {
+      return { ok: false, code: 'unreachable' };
+    }
+  }
+}
+
+/** The first maxBytes of a body, and whether there was more. The rest is never downloaded. */
+async function readUpTo(res: Response, maxBytes: number): Promise<{ text: string; truncated: boolean }> {
+  const reader = res.body?.getReader?.();
+  if (!reader) {
+    const body = typeof res.text === 'function' ? await res.text() : '';
+    return { text: body.slice(0, maxBytes), truncated: body.length > maxBytes };
+  }
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return { text: text + decoder.decode(), truncated: false };
+    const room = maxBytes - size;
+    if (value.byteLength > room) {
+      text += decoder.decode(value.subarray(0, room));
+      await reader.cancel().catch(() => undefined);
+      return { text, truncated: true };
+    }
+    size += value.byteLength;
+    text += decoder.decode(value, { stream: true });
   }
 }
 
@@ -224,8 +302,9 @@ export async function verifyDomainProof(rawDomain: string, expectedChallenge: st
       headers: { Accept: 'application/json' },
     });
     if (!res.ok) return { ok: false, code: 'unreachable' };
-    const body = await res.text();
-    text = body.length > MAX_BYTES ? body.slice(0, MAX_BYTES) : body;
+    const body = await readUpTo(res, MAX_LIST_BYTES);
+    if (body.truncated) return { ok: false, code: 'unreachable' }; // Too long to read whole: never judged by its start.
+    text = body.text;
   } catch {
     return { ok: false, code: 'unreachable' };
   }
@@ -363,7 +442,7 @@ export async function verifyRosterDocument(rawDomain: string, expectedChallenge:
   const url = await resolveRosterDocumentUrl(rawDomain);
   if (!url) return { ok: false, code: 'no_pointer' };
 
-  const fetched = await safeFetchPublicUrl(url, { accept: 'application/json' });
+  const fetched = await safeFetchPublicUrl(url, { accept: 'application/json', maxBytes: MAX_LIST_BYTES, whole: true });
   if (!fetched.ok) return { ok: false, code: fetched.code === 'invalid_url' ? 'invalid_domain' : 'unreachable' };
 
   const decrypted = await decryptRosterDocument(fetched.text);
@@ -392,7 +471,8 @@ export async function verifyRosterDocument(rawDomain: string, expectedChallenge:
 // (or a subdomain), so reachability there proves control. The key is access control
 // + live updates, not the root of trust.
 
-export type EntityPullCode = 'invalid_endpoint' | 'unreachable' | 'unauthorized' | 'malformed';
+/** 'too_long': one page is over the size a page may have. The platform has to split it. */
+export type EntityPullCode = 'invalid_endpoint' | 'unreachable' | 'unauthorized' | 'malformed' | 'too_long';
 export type EntityPullResult =
   | { ok: true; addresses: Array<{ address: string; chain: string }> }
   | { ok: false; code: EntityPullCode };
@@ -419,59 +499,82 @@ function normalizeEvm(a: string): string {
   return EVM_ADDRESS.test(s) ? s.toLowerCase() : s;
 }
 
-/** Tolerant parser: {addresses:[{address,chain}]} | {addresses:["0x…"]} | ["0x…"]. */
-function parseEntityList(text: string): Array<{ address: string; chain: string }> | null {
+type ListedAddress = { address: string; chain: string };
+
+/** One page: {addresses:[{address,chain}], next?} | {addresses:["0x…"], next?} | ["0x…"]. `next` is the address of the page after it. */
+function parseEntityPage(text: string): { addresses: ListedAddress[]; next: string | null } | null {
   let data: any;
   try { data = JSON.parse(text); } catch { return null; }
   const arr = Array.isArray(data) ? data : Array.isArray(data?.addresses) ? data.addresses : null;
   if (!arr) return null;
-  const out: Array<{ address: string; chain: string }> = [];
+  const addresses: ListedAddress[] = [];
   for (const item of arr) {
     if (typeof item === 'string') {
       const address = normalizeEvm(item);
-      if (address) out.push({ address, chain: '' });
+      if (address) addresses.push({ address, chain: '' });
     } else if (item && typeof item.address === 'string') {
       const address = normalizeEvm(item.address);
-      if (address) out.push({ address, chain: typeof item.chain === 'string' ? item.chain.trim() : '' });
+      if (address) addresses.push({ address, chain: typeof item.chain === 'string' ? item.chain.trim() : '' });
     }
   }
-  // de-dup by address+chain
-  const seen = new Set<string>();
-  return out.filter((e) => { const k = `${e.address}|${e.chain}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  const next = Array.isArray(data) ? null : data.next;
+  // A `next` that isn't a web address is a broken page: stopping there would read half a list as the list.
+  if (next !== undefined && next !== null && next !== '' && typeof next !== 'string') return null;
+  return { addresses, next: next || null };
+}
+
+/** The page after this one, on the same verified domain; null when it points anywhere else. */
+function nextPageUrl(next: string, from: string, verifiedDomain: string): string | null {
+  try { return validateEntityEndpoint(new URL(next, from).toString(), verifiedDomain); } catch { return null; }
 }
 
 /**
- * Pull a Verified Entity's live address list from its hosted endpoint using the
- * API key it issued us. Anchored to the verified domain, SSRF-guarded, key sent as
- * a Bearer token. Returns the published addresses, or a structured failure code.
+ * Pull a Verified Entity's live address list from its hosted endpoint using the API key it issued
+ * us. Anchored to the verified domain, SSRF-guarded, key sent as a Bearer token.
+ *
+ * The list may have as many pages as it needs: each one may carry `next`, the address of the page
+ * after it, on the same verified domain. All of them are read, or the pull fails: a page that
+ * can't be read, is too long, or leads back to one already read never gives a shorter list.
  */
-export async function pullEntityList(endpoint: string, apiKey: string, verifiedDomain: string): Promise<EntityPullResult> {
-  const url = validateEntityEndpoint(endpoint, verifiedDomain);
+export async function pullEntityList(
+  endpoint: string, apiKey: string, verifiedDomain: string, budgetMs: number = LIST_BUDGET_MS,
+): Promise<EntityPullResult> {
+  let url = validateEntityEndpoint(endpoint, verifiedDomain);
   if (!url) return { ok: false, code: 'invalid_endpoint' };
-  if (!(await hostResolvesPublic(new URL(url).hostname))) return { ok: false, code: 'invalid_endpoint' };
-
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      redirect: 'error',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
-    });
-  } catch {
-    return { ok: false, code: 'unreachable' };
+  const deadline = Date.now() + budgetMs;
+  const read = new Set<string>();
+  const publicHosts = new Set<string>();
+  const found = new Map<string, ListedAddress>();
+  while (url) {
+    const host = new URL(url).hostname;
+    if (!publicHosts.has(host)) {
+      if (!(await hostResolvesPublic(host))) return { ok: false, code: read.size ? 'malformed' : 'invalid_endpoint' };
+      publicHosts.add(host);
+    }
+    read.add(url);
+    if (Date.now() >= deadline) return { ok: false, code: 'unreachable' };
+    let res: Response;
+    let text: string;
+    try {
+      res = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(Math.min(LIST_PAGE_TIMEOUT_MS, Math.max(1, deadline - Date.now()))),
+        headers: { Accept: 'application/json', Authorization: `Bearer ${apiKey}` },
+      });
+      if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
+      if (!res.ok) return { ok: false, code: 'unreachable' };
+      const body = await readUpTo(res, MAX_LIST_BYTES);
+      if (body.truncated) return { ok: false, code: 'too_long' };
+      text = body.text;
+    } catch {
+      return { ok: false, code: 'unreachable' };
+    }
+    const page = parseEntityPage(text);
+    if (!page) return { ok: false, code: 'malformed' };
+    for (const a of page.addresses) found.set(`${a.address}|${a.chain}`, found.get(`${a.address}|${a.chain}`) ?? a);
+    if (!page.next) break;
+    url = nextPageUrl(page.next, url, verifiedDomain);
+    if (!url || read.has(url)) return { ok: false, code: 'malformed' };
   }
-  if (res.status === 401 || res.status === 403) return { ok: false, code: 'unauthorized' };
-  if (!res.ok) return { ok: false, code: 'unreachable' };
-
-  let text: string;
-  try {
-    const body = await res.text();
-    text = body.length > MAX_BYTES ? body.slice(0, MAX_BYTES) : body;
-  } catch {
-    return { ok: false, code: 'unreachable' };
-  }
-
-  const parsed = parseEntityList(text);
-  if (!parsed) return { ok: false, code: 'malformed' };
-  return { ok: true, addresses: parsed };
+  return { ok: true, addresses: [...found.values()] };
 }

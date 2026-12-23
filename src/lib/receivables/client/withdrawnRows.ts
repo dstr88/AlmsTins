@@ -6,7 +6,9 @@
  *     own withdrawn records are not listed to the owner (listReceivables).
  *   - possible duplicate (S4): another record at Almstins matches the row (possibleDuplicate);
  *   - same shipment: the row's only matches are on the shipment key (sameShipment, sent to a
- *     verified account only), in place of "possible duplicate".
+ *     verified account only), in place of "possible duplicate";
+ *   - the desk's book only: how long a row has waited for its transport document number, as a plain
+ *     line under the row's state (bookTransportDocAges in transportDocView.ts).
  *
  * The page entry modules call these after each redraw, with the IDs from bookWithdrawnIds
  * (src/lib/receivables/withdrawn.ts) and bookDuplicateIds (src/lib/receivables/duplicateView.ts).
@@ -87,5 +89,20 @@ function markClient(root: ParentNode, ids: ReadonlySet<string>, t: RowTag): void
 		const text = btn.previousElementSibling as HTMLElement | null;
 		if (!id || !ids.has(id) || !text) continue;
 		addTag(text, t);
+	}
+}
+
+/** The desk book's age line, under the State cell's open or settled: text only, one per row. */
+export function markDeskBookTransportDocAges(root: ParentNode, lines: ReadonlyMap<string, string>): void {
+	if (!lines.size) return;
+	for (const row of Array.from(root.querySelectorAll<HTMLElement>('tr.book-row'))) {
+		const line = lines.get(row.querySelector<HTMLElement>('[data-open]')?.dataset.open ?? '');
+		const state = row.lastElementChild as HTMLElement | null;
+		if (!line || !state || state.querySelector('[data-rcv-doc-age]')) continue;
+		const el = document.createElement('span');
+		el.dataset.rcvDocAge = '';
+		el.className = 'rcv-row-note';
+		el.textContent = line;
+		state.append(el);
 	}
 }

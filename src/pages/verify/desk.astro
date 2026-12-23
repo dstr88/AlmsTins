@@ -21,6 +21,7 @@ import DuplicateFlag from '@/components/receivables/DuplicateFlag/DuplicateFlag.
 import SeenBeforeForm from '@/components/receivables/SeenBeforeForm/SeenBeforeForm.astro';
 import BuyerRefField from '@/components/receivables/BuyerRefField/BuyerRefField.astro';
 import TransportDocField from '@/components/receivables/TransportDocField/TransportDocField.astro';
+import TransportDocLater from '@/components/receivables/TransportDocLater/TransportDocLater.astro';
 import TransportDocCheck from '@/components/receivables/TransportDocCheck/TransportDocCheck.astro';
 import NoticeInbox from '@/components/receivables/NoticeInbox/NoticeInbox.astro';
 import PlanLine from '@/components/receivables/PlanLine/PlanLine.astro';
@@ -538,7 +539,8 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       <p class="hint">
         He is across the desk with his paperwork. Three steps, all on this card. Only the four
         marked fields and the transport document question are required; fill in whatever else the
-        contract in front of you says.
+        contract in front of you says. No shipping papers yet? Answer “Not known yet”, and add the
+        number from the record when they arrive.
       </p>
 
       <div class="modes" id="modes">
@@ -726,6 +728,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
         <h2>The record</h2>
         <p class="hint">What the parties have put their name to.</p>
         <div id="facts" class="facts"></div>
+        <TransportDocLater variant="desk" id="rv-tdl" />
         <TransportDocCheck id="rv-tdc" />
         <div id="evidence" class="evidence"></div>
       </div>
@@ -980,7 +983,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       document.getElementById('facts')!.innerHTML =
         f('Client', r.supplier) + f('Debtor', r.buyer) + f('Invoice', r.invoiceNo) +
         (det.buyerRef ? f("Debtor's ref", det.buyerRef) : '') +
-        ((t) => f(t.label, t.value))(transportDocFact(det, r.transportDocNumber)) +
+        ((t) => f(t.label, t.value))(transportDocFact(det, r.transportDocNumber, r.transportDocAdded)) +
         (det.invoiceDate ? f('Invoiced', det.invoiceDate) : '') +
         (det.deliveryDate ? f('Delivered', det.deliveryDate) : '') +
         f('Terms', r.terms || (r.limited ? NOT_IN_PUBLIC_VIEW : 'not stated')) + f('Due', r.dueDate || 'not stated') +
@@ -2069,6 +2072,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     }
     loadWaiting();
 
+    hostBridge.onRecordRefresh((id) => { check(id); loadBook(); });
     document.getElementById('q-go')?.addEventListener('click', () => check());
     $('q-id')?.addEventListener('keydown', (e: any) => { if (e.key === 'Enter') check(); });
     document.getElementById('c-go')?.addEventListener('click', () => submitClaim(deskClaim));

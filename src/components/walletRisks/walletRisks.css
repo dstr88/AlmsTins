@@ -1,0 +1,116 @@
+/* Security warnings on the user's own wallets (src/components/walletRisks/). Design tokens only. */
+
+.wrisk {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--warning-border);
+	border-left: 4px solid var(--warning);
+	border-radius: 10px;
+	background: var(--warning-bg);
+	color: var(--text-primary);
+	font-size: 0.95rem;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
+}
+.wrisk--red { border: 2px solid var(--loss); background: var(--loss-bg); }
+.wrisk--ask { border-color: var(--border-bright); border-left-color: var(--accent); background: var(--surface-card-2); }
+.wrisk p { margin: 0; }
+.wrisk__title { font-weight: 800; color: var(--warning); }
+.wrisk--red .wrisk__title { color: var(--loss); }
+.wrisk--ask .wrisk__title { color: var(--text-primary); }
+.wrisk__list { display: flex; flex-direction: column; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
+.wrisk__fix { font-weight: 700; }
+.wrisk__small { font-size: 0.88rem; color: var(--text-secondary); }
+.wrisk__links { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.2rem; }
+.wrisk__links a,
+.wrisk__link { color: var(--accent); font-size: 0.9rem; font-weight: 600; }
+
+.wrisk__link { padding: 0; border: 0; background: transparent; font-family: inherit; text-decoration: underline; cursor: pointer; }
+.wrisk__buttons { display: flex; gap: 0.5rem; }
+.wrisk__buttons button,
+.wrisk-show {
+	min-height: 2.25rem;
+	padding: 0.35rem 1rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-primary);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+.wrisk__buttons button:hover,
+.wrisk-show:hover { background: var(--surface-hover); }
+
+.wrisk-answer p,
+.wrisk-status p { margin: 0; font-size: 0.88rem; line-height: 1.5; color: var(--text-secondary); }
+.wrisk-status { display: flex; flex-direction: column; gap: 0.3rem; }
+.wrisk-status:empty { display: none; }
+
+.wrisk-hidden { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; font-size: 0.95rem; color: var(--text-secondary); }
+.wrisk-hidden p { margin: 0; }
+
+.wrisk-checker { display: flex; flex-direction: column; gap: 0.6rem; }
+.wrisk-checker__title { margin: 0; font-weight: 700; color: var(--text-primary); }
+
+/* The top of the Vault */
+.wrisk-vault { display: flex; flex-direction: column; gap: 0.75rem; margin: 0 clamp(0.75rem, 3vw, 1.5rem) 1.25rem; }
+.wrisk-vault__red { display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem 1.1rem; border: 2px solid var(--loss); border-radius: 14px; background: var(--surface-card); }
+.wrisk-vault__title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--loss); }
+.wrisk-vault__wallet { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45rem; }
+.wrisk-vault__wallet .wrisk { align-self: stretch; }
+.wrisk-vault__name { margin: 0; font-size: 0.92rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.wrisk-vault__name strong { color: var(--text-primary); }
+.wrisk-vault__amber { padding: 0.7rem 1rem; border: 1px solid var(--warning-border); border-radius: 12px; background: var(--surface-card); }
+.wrisk-vault__amber summary { cursor: pointer; font-size: 0.88rem; font-weight: 600; color: var(--warning); }
+.wrisk-vault__amber .wrisk-vault__wallet { margin-top: 0.8rem; }
+
+/* The Alerts page */
+.wrisk-switch { display: flex; flex-direction: column; gap: 0.6rem; padding: 1.1rem 1.25rem; border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--surface-card); scroll-margin-top: 6rem; }
+.wrisk-switch p { margin: 0; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); }
+.wrisk-switch label { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.9rem; color: var(--text-primary); cursor: pointer; }
+.wrisk-switch input { margin-top: 0.25rem; accent-color: var(--accent); }
+.wrisk-switch .wrisk-switch__failed { color: var(--loss); }
+
+/* The approvals behind an amber "Revoke first" warning, one by one (ToCancel.tsx). */
+.wrisk__cancel { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.1rem 0 0.2rem; padding: 0 0 0 1.1rem; }
+.wrisk__cancel a { color: var(--text-primary); font-weight: 700; }
+.wrisk__why { display: block; font-size: 0.86rem; color: var(--text-secondary); }
+.wrisk__more { list-style: none; margin-left: -1.1rem; font-size: 0.88rem; color: var(--text-secondary); }
+.wrisk-vault__line { display: inline; }
+.wrisk-vault__line + .wrisk-vault__line::before { content: '; '; }
+
+/* The amber pill on a wallet card, with its list on hover or keyboard focus. */
+.wrisk-pill { position: relative; display: inline-flex; flex-shrink: 0; }
+.wrisk-pill__btn { font-family: inherit; line-height: inherit; cursor: pointer; }
+.wrisk-pill__btn:hover { border-color: var(--warning); }
+.wrisk-pill__btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrisk-pill__tip {
+	position: absolute;
+	top: calc(100% + 0.4rem);
+	left: 0;
+	z-index: 20;
+	display: none;
+	flex-direction: column;
+	gap: 0.35rem;
+	width: max-content;
+	max-width: min(24rem, 80vw);
+	padding: 0.6rem 0.75rem;
+	border: 1px solid var(--warning-border);
+	border-radius: 8px;
+	background: var(--surface-card-2);
+	color: var(--text-primary);
+	font-size: 0.85rem;
+	font-weight: 500;
+	line-height: 1.45;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.wrisk-pill:hover .wrisk-pill__tip,
+.wrisk-pill:focus-within .wrisk-pill__tip { display: flex; }
+@media (hover: none) {
+	.wrisk-pill:hover .wrisk-pill__tip,
+	.wrisk-pill:focus-within .wrisk-pill__tip { display: none; }
+}

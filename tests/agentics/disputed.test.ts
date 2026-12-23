@@ -16,6 +16,7 @@ import { ANSWER_BASES } from '../../src/lib/agentVault/report';
 import { reasonText } from '../../src/lib/agentVault/reportText';
 import { getAgentReportEmail } from '../../src/i18n/emails/agentReport';
 import { copy } from '../../src/components/agentics/copy';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import { walletResult } from '../helpers/agentVault';
 
 /**
@@ -88,6 +89,7 @@ describe('the add-time trust check reads a disputed level as pending, never trus
   it('a stored readout with the disputed state parses, and the readout has a sentence for it', () => {
     const r = summarizeChecks({ wallet: walletResult(), verify: { level: 'disputed', domain: null, claimedElsewhere: false }, checkedAt: AT });
     expect(parseReadout(JSON.stringify(r))).toEqual(r);
-    expect(copy.readout.verify.disputed).toMatch(/two accounts/i);
+    expect(verifyLabelsCopy.en.meanings.disputed).toMatch(/two accounts/i);
+    expect(copy.readout.verify.disputedPending).toBe('Pending until then.');
   });
 });

@@ -4,17 +4,17 @@ import path from 'node:path';
 import * as copy from '../../src/i18n/components/addressLabels';
 
 /**
- * The address details modal on the Wallets page's Address Labels list
- * (src/components/dashboard/AddressDetailsModal.tsx), the row that opens it, and the
- * Transactions page link it uses.
+ * The window of one address in the address book (src/components/dashboard/AddressDetailsModal.tsx),
+ * what opens it, and the Transactions page link it uses.
  *
  *   - The copy is EN/ES/FR with the same keys and no em dash; the Verify texts never call an
  *     address safe or unsafe.
  *   - The modal is an accessible dialog (the shared <Modal> shell, named by its title, focus on
  *     Close) and renders user-typed text as React text only.
- *   - It calls /api/verify/lookup and /api/address-history and nothing else; Verify and the QR
- *     code sit behind isOnchainAddress, and the QR encodes the bare address.
- *   - Each Address Labels row opens it from a button; copy and Remove stay their own buttons.
+ *   - It calls /api/verify/lookup and /api/address-history and nothing else (changes go through the
+ *     handlers it is given); the QR encodes the bare address and comes first, only for an address
+ *     coins are meant for.
+ *   - A card opens it from its name, its address and its QR button.
  *   - /dashboard/transactions honors ?wallet= only for one of the tenant's own wallets.
  *
  * React and Astro cannot run hermetically here, so this pins the source.
@@ -25,7 +25,9 @@ const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 const LANGS = ['en', 'es', 'fr'] as const;
 
 const modal = read('src/components/dashboard/AddressDetailsModal.tsx');
-const labels = read('src/components/dashboard/AddressLabels.tsx');
+const page = read('src/components/dashboard/AddressLabels.tsx');
+const card = read('src/components/dashboard/addressBook/EntryCard.tsx');
+const actions = read('src/components/dashboard/addressBook/EntryActions.tsx');
 const transactions = read('src/pages/dashboard/transactions.astro');
 
 /** Every string a locale's details copy can produce, functions called with sample values. */
@@ -55,17 +57,12 @@ describe('the copy', () => {
 			expect(s.trim()).not.toBe('');
 			expect(s).not.toMatch(/—/);
 		}
-		const verify = [copy[lang].details.verifyIntro, copy[lang].details.verifyNotClaimed, copy[lang].details.verifyFailed].join(' ');
+		const verify = [copy[lang].details.verifyIntro, copy[lang].details.verifyFailed].join(' ');
 		expect(verify).not.toMatch(/\b(un)?safe\b|segur|sûr|danger|peligr|risk|riesgo|risque/i);
 	});
 
-	it.each(LANGS)('%s: Verify and the date are interpolated, with and without a date', (lang) => {
+	it.each(LANGS)('%s: the dates are interpolated, with and without a date', (lang) => {
 		const d = copy[lang].details;
-		expect(d.verifyVerified('shop.example', '2026-01-02')).toContain('shop.example');
-		expect(d.verifyVerified('shop.example', '2026-01-02')).toContain('2026-01-02');
-		expect(d.verifyVerified('shop.example', null)).not.toContain('null');
-		expect(d.verifyClaimed('2026-01-02')).toContain('2026-01-02');
-		expect(d.verifyClaimed(null)).not.toContain('null');
 		expect(d.ownWallet(null)).not.toContain('null');
 		expect(d.latest(500)).toContain('500');
 	});
@@ -84,7 +81,8 @@ describe('the modal', () => {
 
 	it('renders user text as React text only', () => {
 		expect(modal).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
-		expect(modal).toMatch(/\{label\.label\}/);
+		expect(modal).toMatch(/\{entryName\(entry\)\}/);
+		expect(actions).not.toMatch(/dangerouslySetInnerHTML|innerHTML/);
 		expect(modal).toMatch(/\{label\.notes\}/);
 		expect(modal).toMatch(/\{label\.phone_number\}/);
 	});
@@ -99,19 +97,31 @@ describe('the modal', () => {
 		expect(modal).not.toMatch(/XMLHttpRequest|sendBeacon|method:\s*'(POST|PUT|PATCH|DELETE)'/);
 	});
 
-	it('shows Verify and the QR code only for an on-chain address', () => {
-		expect(modal).toMatch(/const onchain = isOnchainAddress\(label\.address\)/);
+	it('shows Verify only for an on-chain address, and the QR code only for one coins are meant for', () => {
+		expect(modal).toMatch(/const onchain = isOnchainAddress\(address\)/);
 		expect(modal).toMatch(/\{onchain && <VerifySection /);
-		// ...and never for an address the user marked "Do not send" (a QR code is made to be paid).
-		expect(modal).toMatch(/\{onchain && network && !marked && <QrSection /);
-		expect(modal).toMatch(/const marked = label\.do_not_send === true;/);
+		// Never for an exchange's address, a contract, or anything in the Danger zone, which holds
+		// what the user marked "Do not send" (a QR code is made to be paid).
+		expect(modal).toMatch(/const PAYABLE = new Set<DirectoryEntry\['kind'\]>\(\['own', 'saved', 'unnamed'\]\)/);
+		expect(modal).toMatch(/const qr = payable && onchain && network \? <QrSection /);
+		// One of the user's own wallets: behind its security warnings (tests/walletRisks/copy.test.ts).
+		expect(modal).toMatch(/\{qr && \(entry\.walletId \? <OwnWalletSend risk=\{risk\}>\{qr\}<\/OwnWalletSend> : qr\)\}/);
+		expect(modal).toMatch(/\{!payable && <NoSendSection /);
+		expect(modal).toMatch(/\{!payable && entry\.kind !== 'danger' && <CopyButton /);
 		expect(modal).toMatch(/if \(!onchain\) return;/);
+	});
+
+	it('the QR code, the address and Copy come before everything else in the window', () => {
+		const body = modal.slice(modal.indexOf('export function AddressDetailsModal'));
+		const at = ['<QrSection', '<NoSendSection', '<EntryActions', 'title={t.secDetails}', '<VerifySection', '<HistorySection'].map((x) => body.indexOf(x));
+		expect(at.every((n) => n > -1)).toBe(true);
+		expect([...at].sort((x, y) => x - y)).toEqual(at);
 	});
 
 	it('a failed or refused lookup reads as "couldn\'t check", never as not claimed', () => {
 		expect(modal).toMatch(/res\.ok \? readLookup\(/);
 		expect(modal).toMatch(/: \(\{ kind: 'failed' \} as const\)/);
-		expect(modal).toMatch(/if \(data\.ok !== true\) return \{ kind: 'failed' \}/);
+		expect(modal).toMatch(/if \(data\.ok !== true \|\| data\.unavailable\) return \{ kind: 'failed' \}/);
 	});
 
 	it('says, for Bitcoin, Litecoin, Solana and Sui, that only rows synced since the counterparty was kept show up', () => {
@@ -143,8 +153,8 @@ describe('the modal', () => {
 	});
 
 	it('an EVM address with no chain gets one link per EVM explorer', () => {
-		expect(modal).toMatch(/network === 'evm' \? evmExplorerLinks\(label\.address\)/);
-		expect(modal).toMatch(/explorerAddressUrl\(chain, label\.address\)/);
+		expect(modal).toMatch(/network === 'evm' \? evmExplorerLinks\(address\)/);
+		expect(modal).toMatch(/explorerAddressUrl\(chain, address\)/);
 	});
 
 	it('external links open without an opener', () => {
@@ -155,27 +165,22 @@ describe('the modal', () => {
 	});
 });
 
-describe('the Address Labels row', () => {
-	it('uses the shared address recognizer, with no local copy left', () => {
-		expect(labels).toMatch(/import \{ addressNetwork \} from '@\/lib\/addressNetwork'/);
-		expect(labels).not.toMatch(/function detectNetwork/);
+describe('what opens the window', () => {
+	it('the name, the address and the QR button of a card, each a button named for the entry', () => {
+		expect(page).toMatch(/import \{ AddressDetailsModal \} from '\.\/AddressDetailsModal'/);
+		expect(card.match(/onClick=\{\(\) => onOpen\(entry\)\}/g)).toHaveLength(3);
+		expect(card).toMatch(/aria-label=\{t\.openEntry\(name\)\}/);
+		expect(read('src/components/dashboard/addressBook/Pills.tsx')).toMatch(/aria-label=\{t\.showQr\(name\)\}/);
 	});
 
-	it('opens the modal from a button named for the label', () => {
-		expect(labels).toMatch(/import \{ AddressDetailsModal \} from '\.\/AddressDetailsModal'/);
-		expect(labels).toMatch(/aria-label=\{t\.details\.openDetails\(l\.label\)\}/);
-		expect(labels).toMatch(/onClick=\{e => \{ e\.currentTarget\.focus\(\); setSelected\(l\); \}\}/);
-		expect(labels).toMatch(/\{selected && <AddressDetailsModal label=\{selected\} onClose=\{\(\) => setSelected\(null\)\} \/>\}/);
+	it('a link from another screen, from the part of the web address after the #', () => {
+		expect(page).toMatch(/addressFromHash\(window\.location\.hash\)/);
+		expect(page).toMatch(/addEventListener\('hashchange', follow\)/);
 	});
 
-	it('keeps copy and Remove outside the button that opens the modal', () => {
-		const start = labels.indexOf('aria-label={t.details.openDetails(l.label)}');
-		const button = labels.slice(start, labels.indexOf('</button>', start));
-		expect(button).toContain('{shortenAddress(l.address)}');
-		expect(button).toContain('{l.label}');
-		expect(button).not.toContain('<CopyButton');
-		expect(button).not.toContain('handleDelete');
-		expect(labels).toMatch(/onClick=\{\(\) => handleDelete\(l\.id\)\}/);
+	it('Remove is offered only for an entry the user saved or released, and for none of their tracked wallets', () => {
+		expect(actions).toMatch(/const removable = label && \(label\.source === 'user' \|\| label\.source === SOURCE_RELEASED\)/);
+		expect(actions).toMatch(/if \(entry\.quarantine\) return <a /);
 	});
 });
 

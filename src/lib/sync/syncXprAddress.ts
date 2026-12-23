@@ -1,6 +1,6 @@
 /**
  * XPR Network sync: an account's balance snapshot and its transfer history. Shared by the bulk
- * /api/import/xpr-sync route (Sync Tins), the weekly sync-xpr cron and the wallet's own sync
+ * /api/import/xpr-sync route (Sync Tins), the hourly wallet update and the wallet's own sync
  * (POST /api/wallets/{id}/sync), the way src/lib/sync/syncBtcAddress.ts serves Bitcoin and Litecoin.
  *
  * Reads public servers with failover (src/lib/xpr/client.ts). A balance that cannot be read writes
@@ -306,18 +306,20 @@ export async function syncXprAddress(tenantId: string, rawName: string, knownWal
 
 // ── Sync a wallet: the WalletSyncStats shape the wallet routes return ────────
 
-export async function syncXprWallet(tenantId: string, walletId: string, address: string, opts?: XprSyncOptions): Promise<WalletSyncStats> {
+export async function syncXprWallet(tenantId: string, walletId: string, address: string, opts?: XprSyncOptions, followUp = true): Promise<WalletSyncStats> {
 	const result = await syncXprAddress(tenantId, address, walletId, opts);
 
-	void runTransferMatching(tenantId);
-	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(
-		tenantId,
-		'import',
-		`${result.inserted} imported, ${result.skipped} skipped`,
-		{ walletId, inserted: result.inserted, skipped: result.skipped, complete: result.complete },
-		{ source: 'xpr_sync', chain: 'xpr' },
-	);
+	if (followUp) {
+		void runTransferMatching(tenantId);
+		void autoClassifyOwnWalletTransfers(tenantId);
+		logActivity(
+			tenantId,
+			'import',
+			`${result.inserted} imported, ${result.skipped} skipped`,
+			{ walletId, inserted: result.inserted, skipped: result.skipped, complete: result.complete },
+			{ source: 'xpr_sync', chain: 'xpr' },
+		);
+	}
 
 	return {
 		walletId,
@@ -334,6 +336,7 @@ export async function syncXprWallet(tenantId: string, walletId: string, address:
 			highestBlock: 0,
 			highestTimestamp: null,
 			ok: result.snapshotWritten,
+			complete: result.complete,
 		}],
 	};
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { isInsider, outsiderView, withholdAnswerer } from '../../src/lib/receivables/publicView';
+import { claimantView, isInsider, outsiderView, viewFor, withholdAnswerer } from '../../src/lib/receivables/publicView';
 import { answerTextHtml, limitedNoteHtml } from '../../src/components/receivables/PublicView/publicView';
 import * as copy from '../../src/lib/receivables/copy/publicView';
 
@@ -216,6 +216,36 @@ describe('outsiderView', () => {
 	});
 });
 
+describe('claimantView: a lender with a claim, not the record\'s owner', () => {
+	const mine = claimantView(STATUS) as any;
+
+	it('everything but the payment instructions, and the input never changes', () => {
+		const before = JSON.stringify(STATUS);
+		const { paymentInstructions: _left, ...kept } = STATUS.details;
+		expect(mine).toEqual({ ...STATUS, details: kept });
+		expect(JSON.stringify(mine)).not.toMatch(/12345678|"paymentInstructions"/);
+		expect(JSON.stringify(STATUS)).toBe(before);
+		expect(mine).not.toHaveProperty('limited');
+	});
+
+	it('a status with no details passes through', () => {
+		expect(claimantView({ id: 'r1' })).toEqual({ id: 'r1' });
+		expect(claimantView({ id: 'r1', details: null })).toEqual({ id: 'r1', details: null });
+	});
+});
+
+describe('viewFor', () => {
+	it('the owner gets the payment instructions; a claimant of any size and a stranger never do', () => {
+		expect(viewFor(STATUS, { receivable: true, claimIds: [] })).toBe(STATUS);
+		expect(viewFor(STATUS, { receivable: true, claimIds: ['claim-a'] })).toBe(STATUS);
+		expect(viewFor(STATUS, { receivable: false, claimIds: ['claim-b'] })).toEqual(claimantView(STATUS));
+		expect(viewFor(STATUS, { receivable: false, claimIds: [], answerIds: ['a1'] })).toEqual(outsiderView(STATUS, { answerIds: ['a1'] }));
+		for (const own of [{ receivable: false, claimIds: ['claim-b'] }, { receivable: false, claimIds: [] }]) {
+			expect(JSON.stringify(viewFor(STATUS, own))).not.toContain('12345678');
+		}
+	});
+});
+
 describe('the fragments', () => {
 	it('signed wording goes in quotation marks; trimmed wording does not, and says what is missing', () => {
 		expect(answerTextHtml({ statement: 'Counted 400 bags.' })).toBe('“Counted 400 bags.”');
@@ -235,7 +265,7 @@ describe('the fragments', () => {
 		expect(copy.THROUGH_A_LINK).toBe('through a single-use link');
 		expect(copy.ANSWERER_NOT_SHOWN).toBe('name and role not shown here');
 		expect(copy.NOT_IN_PUBLIC_VIEW).toBe('not shown in the public view');
-		expect(copy.LIMITED_VIEW_NOTE).toBe('This is the public view. It leaves out the payment instructions, other contract details and the names of the people who answered. The account that recorded this receivable and lenders with a claim on it see the whole record. Sign in if that is you.');
+		expect(copy.LIMITED_VIEW_NOTE).toBe('This is the public view. It leaves out the payment instructions, other contract details and the names of the people who answered. The account that recorded this receivable sees the whole record, and a lender with a claim on it sees all of it except the payment instructions. Sign in if that is you.');
 	});
 });
 

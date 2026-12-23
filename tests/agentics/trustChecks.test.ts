@@ -133,7 +133,7 @@ describe('the default checks are the ones the app already has', () => {
     mocks.isClaimedElsewhere.mockResolvedValue(false);
     const answer = await defaultTrustDeps.verify(TENANT, addr(1));
     expect(mocks.lookupVerifiedAddress).toHaveBeenCalledWith(addr(1));
-    expect(mocks.isClaimedElsewhere).toHaveBeenCalledWith(TENANT, 'address', addr(1));
+    expect(mocks.isClaimedElsewhere).toHaveBeenCalledWith(TENANT, 'address', addr(1), { shownOnly: true });
     expect(answer).toEqual({ level: null, domain: null, claimedElsewhere: false });
   });
 

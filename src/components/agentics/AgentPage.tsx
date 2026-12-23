@@ -24,10 +24,16 @@ import WalletsPanel from './WalletsPanel';
 
 export default function AgentPage({ data }: { data: AgentPageData }) {
   const [plan, setPlan] = useState(data.plan);
+  const [listVersion, setListVersion] = useState(0);
 
   async function planChanged() {
     const fresh = await announcePlan();
     if (fresh) setPlan(fresh);
+  }
+  /** The approved list changed: its line is in the ledger now, and a place may have been taken or freed. */
+  async function listChanged() {
+    setListVersion((v) => v + 1);
+    await planChanged();
   }
 
   return (
@@ -49,9 +55,9 @@ export default function AgentPage({ data }: { data: AgentPageData }) {
       {data.logLimit?.reached ? <p className="ag-notice ag-notice--warn">{copy.agent.logLimitReached(data.logLimit.perDay, data.logLimit.reachedAt ? data.logLimit.reachedAt.slice(11, 16) : null, data.logLimit.flaggedExtra)}</p> : null}
 
       <AgentKeyCard tinId={data.tin.id} linked={data.key} available={data.availableKeys} />
-      <RegistryPanel tinId={data.tin.id} destinations={data.destinations} plan={plan} onChanged={planChanged} />
+      <RegistryPanel tinId={data.tin.id} destinations={data.destinations} plan={plan} onChanged={listChanged} />
       <WalletsPanel tinId={data.tin.id} wallets={data.wallets} plan={plan} />
-      <LedgerPanel tinId={data.tin.id} ledger={data.ledger} totals={data.totals} />
+      <LedgerPanel tinId={data.tin.id} ledger={data.ledger} totals={data.totals} listVersion={listVersion} />
       <ExportCard tinId={data.tin.id} since={data.since} today={data.today} signing={data.signing} />
       <RemoveAgent tinId={data.tin.id} />
     </div>

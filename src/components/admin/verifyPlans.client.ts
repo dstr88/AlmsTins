@@ -26,6 +26,8 @@ interface PlanRow {
 	live: boolean;
 	readsAs: string;
 	destinations: number;
+	/** The day the destinations over the plan's limits pause (or paused), when a notice is running. */
+	pauseOn: string | null;
 }
 
 /** The rows on screen, by tenant id, so Edit can fill the form from the row it sits in. */
@@ -49,7 +51,7 @@ function renderRow(r: PlanRow): string {
 		<td><span class="vplans__pill vplans__pill--${state}">${escapeHtml(copy.states[state])}</span>${statusWord}</td>
 		<td>${escapeHtml(r.readsAs)}</td>
 		<td>${escapeHtml(r.paidThrough ?? copy.noEndDate)}</td>
-		<td>${escapeHtml(held)}</td>
+		<td>${escapeHtml(held)}${r.pauseOn ? ` <span class="vplans__muted">${escapeHtml(copy.pausesOn.replace('{date}', r.pauseOn))}</span>` : ''}</td>
 		<td class="vplans__note">${escapeHtml(r.note ?? '')}</td>
 		<td>${escapeHtml((r.updatedAt ?? r.createdAt ?? '').slice(0, 16))}</td>
 		<td><button class="vplans__edit" type="button">${escapeHtml(copy.edit)}</button></td>

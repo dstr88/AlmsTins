@@ -1,7 +1,9 @@
 /**
- * The Addresses page has two islands, the wallet cards (WalletOverview) and the address book
- * (AddressLabels), and quarantine actions happen in both. They keep each other in step with two
- * window events instead of a page reload.
+ * Quarantine actions happen in a wallet's Details and in the address book, both on the Addresses
+ * page. They keep each other in step with two window events instead of a page reload.
+ *
+ * The Transactions page draws its rows in a plain script, so two more events go between that script
+ * and the shared prompt (QuarantinePromptHost): asking for it, and the address that then moved.
  */
 
 import type { QuarantineEntry } from '@/lib/quarantineEntry';
@@ -29,4 +31,29 @@ export function onReleased(fn: (row: Record<string, unknown>) => void): () => vo
 	const h = (e: Event) => fn((e as CustomEvent<Record<string, unknown>>).detail);
 	window.addEventListener(RELEASED, h);
 	return () => window.removeEventListener(RELEASED, h);
+}
+
+const ASK = 'almstins:ask-quarantine';
+const MOVED = 'almstins:address-quarantined';
+
+/** Ask the page's QuarantinePromptHost to open the prompt for an address. */
+export function askQuarantine(address: string): void {
+	window.dispatchEvent(new CustomEvent(ASK, { detail: address }));
+}
+
+export function onAskQuarantine(fn: (address: string) => void): () => void {
+	const h = (e: Event) => fn((e as CustomEvent<string>).detail);
+	window.addEventListener(ASK, h);
+	return () => window.removeEventListener(ASK, h);
+}
+
+/** An address the user just moved to quarantine, in its stored form. */
+export function emitMoved(address: string): void {
+	window.dispatchEvent(new CustomEvent(MOVED, { detail: address }));
+}
+
+export function onMoved(fn: (address: string) => void): () => void {
+	const h = (e: Event) => fn((e as CustomEvent<string>).detail);
+	window.addEventListener(MOVED, h);
+	return () => window.removeEventListener(MOVED, h);
 }

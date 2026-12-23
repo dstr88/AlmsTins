@@ -4,7 +4,8 @@
  * Hermetic: no Postgres, no network. It parses the small SQL subset the registry uses
  * (CREATE TABLE / CREATE INDEX / ALTER TABLE ADD COLUMN, INSERT [ON CONFLICT], UPDATE, DELETE,
  * and single-table or one-[LEFT] JOIN SELECTs with AND / OR / IS NULL / LIKE / IN (?, ...), a
- * comparison on substr(col, <start>, <length>) (the drip engine's "day of a stored timestamp") and a
+ * comparison on substr(col, <start>, <length>) (the drip engine's "day of a stored timestamp"), on
+ * lower(<operand>) and strpos(<operand>, <operand>) (Verify's case-folded address match) and a
  * correlated EXISTS (SELECT 1 FROM t c WHERE ...) in WHERE and ON, select items that are columns,
  * COALESCE(a, b, ...) AS x or a parenthesized comparison or EXISTS ((a = ?) AS x,
  * (EXISTS (...)) AS x) or a correlated sum ((SELECT COALESCE(SUM(c.col), 0) FROM t c WHERE ...)
@@ -12,8 +13,9 @@
  * expressions with ASC / DESC and NULLS FIRST / LAST) and evaluates it against
  * plain row objects. It also runs the Agent Vault's capped insert, INSERT INTO t (cols) SELECT ?, ... WHERE
  * (SELECT COUNT(*) FROM u WHERE ...) < ? (a row goes in only while the count is under the cap), and
- * accepts SELECT pg_advisory_xact_lock(<n>, hashtext(?)) as a lock that does nothing: with no
- * concurrency here, the real race is proved on a real Postgres, not in this stand-in.
+ * the line that records a change to an agent's list, INSERT INTO t (cols) SELECT ?, col, ... FROM u WHERE
+ * <expr> (a row for each row kept), and it accepts SELECT pg_advisory_xact_lock(<n>, hashtext(?)) as a
+ * lock that does nothing: with no concurrency here, the real race is proved on a real Postgres, not in this stand-in.
  * db.batch runs its statements in order as one transaction: when one throws,
  * every table is put back the way it was before the batch. SET LOCAL lock_timeout is accepted and
  * does nothing (there are no locks here). Because the registry's real WHERE clauses run here, a dropped
@@ -127,7 +129,11 @@ type Operand =
 	| { kind: 'param'; index: number }
 	| { kind: 'lit'; value: unknown }
 	/** substr(<operand>, <start>, <length>), 1-based like Postgres; NULL in, NULL out. */
-	| { kind: 'substr'; of: Operand; start: number; length: number };
+	| { kind: 'substr'; of: Operand; start: number; length: number }
+	/** lower(<operand>); NULL in, NULL out. */
+	| { kind: 'lower'; of: Operand }
+	/** strpos(<operand>, <operand>), 1-based like Postgres, 0 when absent; NULL in, NULL out. */
+	| { kind: 'strpos'; of: Operand; needle: Operand };
 type Expr =
 	| { kind: 'and' | 'or'; left: Expr; right: Expr }
 	| { kind: 'cmp'; op: string; left: Operand; right: Operand }
@@ -259,6 +265,20 @@ class ExprParser {
 				if (start?.t !== 'num' || length?.t !== 'num') throw new Error('fake db: substr takes a literal start and length');
 				return { kind: 'substr', of, start: Number(start.v), length: Number(length.v) };
 			}
+			if (u === 'LOWER' && this.toks[this.pos]?.v === '(') {
+				this.pos++;
+				const of = this.operand();
+				this.expect(')');
+				return { kind: 'lower', of };
+			}
+			if (u === 'STRPOS' && this.toks[this.pos]?.v === '(') {
+				this.pos++;
+				const of = this.operand();
+				this.expect(',');
+				const needle = this.operand();
+				this.expect(')');
+				return { kind: 'strpos', of, needle };
+			}
 			return { kind: 'col', name: t.v };
 		}
 		throw new Error(`fake db: unsupported operand ${t.v}`);
@@ -269,7 +289,8 @@ class ExprParser {
 function exprColumns(e: Expr, out: string[] = []): string[] {
 	const op = (o: Operand) => {
 		if (o.kind === 'col') out.push(o.name);
-		else if (o.kind === 'substr') op(o.of);
+		else if (o.kind === 'substr' || o.kind === 'lower') op(o.of);
+		else if (o.kind === 'strpos') { op(o.of); op(o.needle); }
 	};
 	switch (e.kind) {
 		case 'and': case 'or': exprColumns(e.left, out); exprColumns(e.right, out); break;
@@ -331,6 +352,15 @@ function evalExpr(e: Expr, get: (col: string) => unknown, args: unknown[], env?:
 		if (o.kind === 'substr') {
 			const v = val(o.of);
 			return v == null ? null : String(v).slice(o.start - 1, o.start - 1 + o.length);
+		}
+		if (o.kind === 'lower') {
+			const v = val(o.of);
+			return v == null ? null : String(v).toLowerCase();
+		}
+		if (o.kind === 'strpos') {
+			const v = val(o.of);
+			const n = val(o.needle);
+			return v == null || n == null ? null : String(v).indexOf(String(n)) + 1;
 		}
 		return o.value;
 	};
@@ -462,7 +492,35 @@ export function createReceivablesDbFake(options: ReceivablesDbFakeOptions = {}):
 		throw new Error(`fake db: unsupported value expression ${v}`);
 	}
 
-	function insert(sql: string, args: unknown[]) {
+	let madeIds = 0;
+	/** INSERT INTO t (cols) SELECT <value>, ... FROM u WHERE <expr>: a row for each row of u the WHERE keeps
+	 *  (the line that records a change to an agent's list). A value is ?, a literal, a column of u, or
+	 *  gen_random_uuid()::text. */
+	function insertFrom(sql: string, args: unknown[]) {
+		const m = sql.match(/^INSERT INTO (\w+) \(([^)]*)\) SELECT (.*)$/is);
+		const fromAt = m ? topLevelIndexOf(m[3], ' FROM ') : -1;
+		const from = m && fromAt >= 0 ? m[3].slice(fromAt).match(/^ FROM (\w+) WHERE (.*)$/is) : null;
+		if (!m || !from) return null;
+		const [, table, colList] = m;
+		const [, source, whereSrc] = from;
+		const sourceCols = requireTable(source);
+		const cursor = { next: 0 };
+		const values = splitTopLevel(m[3].slice(0, fromAt)).map((v): ((row: Row) => unknown) => {
+			if (/^gen_random_uuid\(\)::text$/i.test(v)) return () => `00000000-0000-4000-8000-${(++madeIds).toString(16).padStart(12, '0')}`;
+			if (/^\w+$/.test(v) && sourceCols.has(v)) return (row) => row[v] ?? null;
+			const given = literal(v, args, cursor);
+			return () => given;
+		});
+		const where = new ExprParser(tokenize(whereSrc), cursor).parse();
+		exprColumns(where).forEach((c) => requireColumn(source, c));
+		const kept = rowsOf(source).filter((row) => evalExpr(where, (c) => row[c], args, env));
+		for (const row of kept) insert(`INSERT INTO ${table} (${colList}) VALUES (${values.map(() => '?').join(', ')})`, values.map((v) => v(row)));
+		return { rows: [], rowsAffected: kept.length };
+	}
+
+	function insert(sql: string, args: unknown[]): { rows: Row[]; rowsAffected: number } {
+		const copied = insertFrom(sql, args);
+		if (copied) return copied;
 		// INSERT INTO t (cols) SELECT ?, ... WHERE <guard> [AND (SELECT COUNT(*) FROM u [alias] WHERE <expr>) < ?]
 		// The row goes in only while the guard holds (an EXISTS about another table, such as "the agent is
 		// still live") and, when there is a count, while the count is under the cap; otherwise nothing is written.
@@ -553,7 +611,7 @@ export function createReceivablesDbFake(options: ReceivablesDbFakeOptions = {}):
 		exprColumns(expr).forEach((c) => requireColumn(table, c));
 		let n = 0;
 		for (const row of rowsOf(table)) {
-			if (!evalExpr(expr, (c) => row[c], args)) continue;
+			if (!evalExpr(expr, (c) => row[c], args, env)) continue;
 			assignments.forEach((a, i) => { row[a.col] = values[i]; });
 			n++;
 		}

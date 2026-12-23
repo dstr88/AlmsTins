@@ -22,6 +22,7 @@ import { accountEntry } from '@/lib/agenticsAccountEntry';
 import { canAccessAgenticsVault } from '@/lib/agenticsAccess';
 import { getAuthSession } from '@/lib/authSession';
 import { requireTenantSession } from '@/lib/requireTenantSession';
+import { websitesToRelease } from '@/lib/websiteGuard/server/views';
 
 export const prerender = false;
 
@@ -36,9 +37,10 @@ const plan = await getEntitlements(entry.session.tenantId).then((e) => e.plan, (
 // The Plan card: checkout, Stripe's billing page, or how to ask (src/lib/billing/server/agentics.ts).
 const action = await agenticsBillingAction(entry.session.tenantId, !!entry.session.isDemo).catch(() => null);
 const billing = { action, intervals: agenticsIntervalsOnSale() };
+const websites = entry.session.isDemo ? [] : await websitesToRelease(entry.session.tenantId).catch(() => []);
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 
 <AgenticsShell title="Account" active="account" vault={canAccessAgenticsVault(entry.session)}>
-  <AccountPanel client:load email={email} plan={plan} billing={billing} />
+  <AccountPanel client:load email={email} plan={plan} billing={billing} websites={websites} />
 </AgenticsShell>

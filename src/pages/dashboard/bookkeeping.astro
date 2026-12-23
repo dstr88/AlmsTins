@@ -16,6 +16,7 @@ import { getLang } from '@/lib/i18n/locale';
 import { getBookkeeping } from '@/i18n/dashboard/bookkeeping';
 import { getHistoryExport } from '@/i18n/historyExport';
 import HistoryDownload from '../../components/dashboard/HistoryDownload.astro';
+import WalletsUpdating from '@/components/dashboard/WalletsUpdating';
 import { canDownloadBookkeepingCsv, canDownloadHistoryByWallet } from '../../lib/historyAccess';
 import { formatDate, formatUsd } from '@/lib/format';
 import NeedsAttentionRow from '../../components/bookkeeping/NeedsAttentionRow.astro';
@@ -189,7 +190,7 @@ const defiCostBasis   = defiHoldings.reduce((s, p)   => s + (p.costUsd ?? 0), 0)
 
 // ── On-chain transaction-sync freshness (drives the "synced N ago" strip) ──────
 // Reads wallet_sync_state.last_run_at — stamped after the EVM ledger is pulled
-// (sync-wallets cron OR the in-app sync). If it's old, the bookkeeping data is
+// (the hourly sync-due-wallets job OR the in-app sync). If it's old, the bookkeeping data is
 // behind, which is otherwise silent. Thresholds: ok ≤8d, warn ≤30d, else stale.
 // The value is read in either format it was ever written in (src/lib/sync/syncRunAt.ts):
 // an ISO value from the Solana sync once showed "never synced".
@@ -258,6 +259,8 @@ const syncRelative = !hasSync ? '' :
     <div class="downloads-row">
       <HistoryDownload lang={lang} canDownload={canDownloadHistory} year={selectedYear} layout="bar" />
     </div>
+
+    <WalletsUpdating client:only="react" />
 
     <!-- ══ On-chain transaction-sync freshness strip ═══════════════════════ -->
     <div class={`sync-strip sync-strip--${syncLevel}`}>

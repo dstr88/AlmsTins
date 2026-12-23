@@ -107,8 +107,8 @@ describe('loadReportsPage', () => {
     expect((await pages.loadReportsPage(A, NOW)).delivery).toMatchObject({ settings: { cadence: 'off', establishedAlerts: false } });
     await delivery.writeSettings(A, { cadence: 'weekly', establishedAlerts: true }, '2026-10-01 00:00:00');
     await delivery.writeSettings(B, { cadence: 'daily', establishedAlerts: false }, '2026-10-01 00:00:00');
-    expect((await pages.loadReportsPage(A, NOW)).delivery.settings).toEqual({ cadence: 'weekly', establishedAlerts: true });
-    expect((await pages.loadReportsPage(B, NOW)).delivery.settings).toEqual({ cadence: 'daily', establishedAlerts: false });
+    expect((await pages.loadReportsPage(A, NOW)).delivery.settings).toEqual({ cadence: 'weekly', establishedAlerts: true, lookalikeAlerts: true });
+    expect((await pages.loadReportsPage(B, NOW)).delivery.settings).toEqual({ cadence: 'daily', establishedAlerts: false, lookalikeAlerts: true });
     expect(JSON.stringify((await pages.loadReportsPage(A, NOW)).delivery)).not.toContain('@'); // never an email address
   });
 });

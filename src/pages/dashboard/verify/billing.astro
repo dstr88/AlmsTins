@@ -1,0 +1,45 @@
+---
+// Verify's Billing & Plan page: Free, Business and Pro on the shared plan page
+// (src/components/billing/PlanPage), the account's plan bordered. A plan button buys, changes the
+// plan on Stripe's billing page, or, where online billing is not open to the account, asks by
+// email (src/lib/billing/productPlanViews.ts). Stripe sends the buyer back here.
+import Layout from '../../../layouts/Layout.astro';
+import PlanFrame from '@/components/billing/PlanPage/PlanFrame.astro';
+import PlanPage from '@/components/billing/PlanPage/PlanPage.astro';
+import { requireTenantSession } from '@/lib/requireTenantSession';
+import { getVerifyEntitlements } from '@/lib/verifyEntitlements';
+import { verifyBillingAction, verifyIntervalsOnSale } from '@/lib/billing/server/verify';
+import { planPageCopy, stripeReturnBanner, verifyPlanCards } from '@/lib/billing/productPlanViews';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
+import { getLang } from '@/lib/i18n/locale';
+import { getBilling } from '@/i18n/dashboard/billing';
+import { getVerifyDashboard } from '@/i18n/dashboard/verify';
+import { getPrices } from '@/i18n/prices';
+
+const session = await requireTenantSession(Astro.request);
+if (!session) return Astro.redirect(`/verify/login?next=${PLAN_PAGES.verify}`);
+
+const lang = getLang(Astro.request);
+const t = getBilling(lang);
+const v = getVerifyDashboard(lang);
+
+const ent = await getVerifyEntitlements(session.tenantId);
+const action = await verifyBillingAction(session.tenantId, !!session.isDemo).catch(() => null);
+const cards = verifyPlanCards({ current: ent.plan, action, intervals: verifyIntervalsOnSale(), prices: getPrices(lang), t });
+const limit = ent.limits.total !== null
+  ? v.planLimitTotal.replace('{n}', String(ent.limits.total))
+  : ent.limits.address !== null
+    ? v.planLimitFree.replace('{a}', String(ent.limits.address)).replace('{q}', String(ent.limits.qr ?? 0))
+    : undefined;
+---
+<Layout title={`${t.heroTitle} · Verify`} noindex={true} logoutRedirect="/verify">
+  <PlanFrame kicker="Almstins Verify" title={t.heroTitle} banner={stripeReturnBanner(Astro.url.searchParams, { done: v.billingDone, canceled: v.billingCanceled })}>
+    <PlanPage
+      current={{ label: t.currentPlanLabel, plan: ent.label, detail: limit, manageLabel: action === 'manage' ? t.manageSubscription : undefined }}
+      cards={cards}
+      copy={planPageCopy(t)}
+      endpoints={{ checkout: '/api/verify/billing/checkout', portal: '/api/verify/billing/portal' }}
+    />
+    <Fragment slot="fine">{v.billingManageLede}</Fragment>
+  </PlanFrame>
+</Layout>

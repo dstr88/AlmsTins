@@ -110,26 +110,26 @@ describe('loadVerifyFirstRunFacts: what the page reads for one session', () => {
 
 describe('proveGuideFor: the two proving steps of a just-registered address', () => {
   it('a registered address: claim it next, and the website file is open from the start', () => {
-    expect(proveGuideFor({ kind: 'address', proofStatus: 'unproven', verified: false }))
+    expect(proveGuideFor({ kind: 'address', label: 'none' }))
       .toEqual({ kind: 'address', claim: 'next', list: 'open' });
   });
 
   it('a claimed address: step 1 is done, the website file is next', () => {
-    expect(proveGuideFor({ kind: 'address', proofStatus: 'proven', verified: false }))
+    expect(proveGuideFor({ kind: 'address', label: 'claimed' }))
       .toEqual({ kind: 'address', claim: 'done', list: 'next' });
   });
 
   it('a verified address has nothing left to do', () => {
-    expect(proveGuideFor({ kind: 'address', proofStatus: 'proven', verified: true })).toBeNull();
+    expect(proveGuideFor({ kind: 'address', label: 'verified' })).toBeNull();
   });
 
-  it('a lapsed address starts over at step 1', () => {
-    expect(proveGuideFor({ kind: 'address', proofStatus: 'lapsed', verified: false }))
-      .toEqual({ kind: 'address', claim: 'next', list: 'open' });
+  it('a listed address: the website file is done, and the satoshi test is what is left', () => {
+    expect(proveGuideFor({ kind: 'address', label: 'listed' }))
+      .toEqual({ kind: 'address', claim: 'next', list: 'done' });
   });
 
   it('a payment link or QR has no proving step of its own', () => {
-    expect(proveGuideFor({ kind: 'qr', proofStatus: 'unproven', verified: false })).toEqual({ kind: 'qr' });
+    expect(proveGuideFor({ kind: 'qr', label: 'none' })).toEqual({ kind: 'qr' });
   });
 });
 
@@ -144,6 +144,7 @@ describe('the code facts the guide is worded from', () => {
     const { decideAnchorLoss } = await import('../../src/lib/verifyAnchor');
     expect(decideAnchorLoss('micro_deposit')).toBe('unanchor');
     expect(decideAnchorLoss('well_known')).toBe('lapse');
+    expect(decideAnchorLoss('roster_encrypted')).toBe('lapse');
   });
 });
 

@@ -86,6 +86,25 @@
 	padding: 0 1px;
 }
 
+/* A listed look-alike: what it copied, in red (CopiedLine). */
+.addr-copied {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.95rem;
+	overflow-wrap: anywhere;
+	color: var(--text-primary);
+}
+
+.addr-copied b {
+	color: var(--loss);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.addr-copied__caption {
+	font-size: 0.85rem;
+	color: var(--text-secondary);
+}
+
 .lookalike-prompt__actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -160,4 +179,34 @@
 .checker-do-not-send__title {
 	margin: 0 0 0.3rem;
 	font-weight: 700;
+}
+
+/* A segwit address's own format (AddressFormatWarning.tsx): a typo, a broken address, one anyone
+   can take coins from, or a version not in use yet. Red with a solid edge for the first three,
+   like "Do not send"; amber for a version not in use. */
+.address-format-warning {
+	margin: 0 0 1rem;
+	padding: 0.75rem 0.9rem;
+	font-size: 0.85rem;
+}
+
+.address-format-warning--stop {
+	border: 2px solid var(--loss);
+}
+
+.address-format-warning--compact {
+	flex: 1 1 100%;
+	margin: 0.5rem 0 0;
+	padding: 0.5rem 0.7rem;
+	font-size: 0.8rem;
+}
+
+.address-format-warning__title {
+	margin: 0 0 0.3rem;
+	font-weight: 700;
+}
+
+.address-format-warning__body {
+	margin: 0;
+	color: var(--text-secondary);
 }

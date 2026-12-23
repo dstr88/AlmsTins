@@ -19,6 +19,12 @@ const mem = vi.hoisted(() => ({
   session: { tenantId: 'merchant', isDemo: false } as any,
 }));
 
+// One account per website has its own tests (websiteGuardRules.test.ts, pgWebsiteGuard.test.ts); here the
+// website is always this account's.
+vi.mock('@/lib/websiteGuard/server/store', async (original) => ({
+  ...(await original<typeof import('@/lib/websiteGuard/server/store')>()), claimWebsite: async () => ({ claim: 'proven' as const, lock: null }),
+}));
+
 vi.mock('@/lib/db', () => {
   const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
   const project = (sql: string, rows: any[]) => {
@@ -73,7 +79,7 @@ vi.mock('@/lib/db', () => {
     // The cross-account guard's reads (verifyEntities.ts lookup): no platform list and no second account here.
     if (sql.startsWith('SELECT 1 AS one FROM verified_address_mirror m')) return { rows: [] };
     if (sql.startsWith("SELECT value FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND tenant_id <> ?")) return { rows: [] };
-    if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND (value = ? OR lower(value) = ?)")) {
+    if (sql.includes("FROM verify_destinations WHERE kind = 'address' AND proof_status = 'proven' AND paused_at IS NULL AND (value = ? OR lower(value) = ?)")) {
       return { rows: project(sql, mem.dests.filter((d) => d.proof_status === 'proven'
         && (d.value === args[0] || d.value.toLowerCase() === args[1]))) };
     }
@@ -210,9 +216,9 @@ describe('an old plain cache is sealed when read; anything else unsealed reads a
     await recordRosterProofResult('merchant', DOMAIN, ENTRIES);
     mem.proofs[0].roster_cache_json = 'not json'; // a damaged cache
     expect(await getCachedRoster('merchant', DOMAIN)).toBeNull();
-    // Verified for the domain, and the roster label stays out of the public answer.
+    // Listed on the domain, and the roster label stays out of the public answer.
     expect(await lookupVerifiedAddress(WALLET)).toMatchObject({
-      source: 'merchant', level: 'verified', domain: DOMAIN, provingDomain: DOMAIN, label: null,
+      source: 'merchant', level: 'listed', domain: DOMAIN, provingDomain: DOMAIN, label: null,
     });
   });
 });

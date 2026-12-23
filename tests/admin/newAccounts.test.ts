@@ -22,7 +22,10 @@ const mem = vi.hoisted(() => ({
 	statements: [] as Array<{ sql: string; args: unknown[] }>,
 }));
 
-vi.mock('@/lib/verifyRegistry', () => ({ ensureVerifyTables: async () => {} }));
+vi.mock('@/lib/verifyRegistry', async (importOriginal) => ({
+	addressKey: (await importOriginal<typeof import('../../src/lib/verifyRegistry')>()).addressKey,
+	ensureVerifyTables: async () => {},
+}));
 vi.mock('@/lib/db', () => {
 	const execute = async (stmt: any) => {
 		const sql = String(typeof stmt === 'string' ? stmt : stmt.sql).replace(/\s+/g, ' ').trim();
@@ -33,7 +36,7 @@ vi.mock('@/lib/db', () => {
 		if (sql.startsWith('SELECT column_name FROM information_schema.columns')) return ok([{ column_name: 'signup_service' }, { column_name: 'last_active_on' }]);
 		if (sql.startsWith('SELECT u.id, u.email, u.email_verified, u.created_at')) return ok(mem.accounts.slice(0, Number(args[0])));
 		if (sql.startsWith('SELECT u.id FROM auth_users u WHERE u.id IN (')) return ok(mem.withRecords.filter((id) => args.includes(id)).map((id) => ({ id })));
-		if (sql.startsWith('SELECT tenant_id, kind, proof_status')) return ok(mem.destinations.filter((d) => args.slice(1).includes(d.tenant_id)));
+		if (sql.startsWith('SELECT tenant_id, kind, value, proof_status')) return ok(mem.destinations.filter((d) => args.slice(1).includes(d.tenant_id)));
 		if (sql.startsWith('SELECT tenant_id, plan, status, paid_through FROM verify_subscriptions')) return ok(mem.plans.filter((p) => args.includes(p.tenant_id)));
 		if (sql.startsWith('SELECT last_login_country AS country, COUNT(*) AS accounts')) return ok(mem.countries);
 		throw new Error(`unexpected SQL in test: ${sql}`);
@@ -374,7 +377,7 @@ describe('the list, from the database', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		mem.accounts = [row({ id: 'u-a', email: at('gmail.com'), created_at: '2026-11-19 00:58:00', active_tenant_id: 't-a', providers: 'github' })];
 		mem.withRecords = ['u-a'];
-		mem.failOn = /^SELECT tenant_id, kind, proof_status/;
+		mem.failOn = /^SELECT tenant_id, kind, value, proof_status/;
 		const view = await listNewAccounts();
 		expect(view.verifyKnown).toBe(false);
 		expect(view.rows[0].tags.map((t) => t.id)).toEqual(['proven-sign-in', 'set-up']);

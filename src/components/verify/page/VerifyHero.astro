@@ -1,0 +1,29 @@
+---
+// The top of /verify: the headline, the badge and the line under it, and one button on the left;
+// on the right, the page's first thing to do (the "see what a payer sees" check, passed in the
+// slot). Side by side from a laptop up; one column on a phone, headline first.
+import './VerifyHero.css';
+import VerifyLogo from '../../../assets/verify-logo.svg?url';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props {
+  t: VerifyCopy;
+  /** The page's start button: sign-in, or the dashboard when signed in. */
+  start: { href: string; label: string };
+}
+const { t, start } = Astro.props;
+---
+<header class="vhero">
+  <div class="vhero__lead">
+    <div class="vhero__badge-row">
+      <img class="vhero__mark" src={VerifyLogo} width="64" height="64" alt="Almstins Verify" loading="eager" decoding="async" />
+      <span class="vhero__eyebrow">{t.hero.eyebrow}</span>
+    </div>
+    <h1 class="vhero__title">{t.hero.title}</h1>
+    <p class="vhero__sub">{t.hero.sub}</p>
+    <a class="vbtn" href={start.href}>{start.label}</a>
+  </div>
+  <div class="vhero__check">
+    <slot />
+  </div>
+</header>

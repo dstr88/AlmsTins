@@ -1,4 +1,4 @@
-// The read line on each wallet card (EN · ES · FR): how far the wallet's history has been read and,
+// The read line in each wallet's Details (EN · ES · FR): how far the wallet's history has been read and,
 // for Bitcoin, Litecoin, Tron and XPR wallets, whether the history adds up to the balance
 // (src/components/dashboard/WalletReadProgress.tsx).
 //

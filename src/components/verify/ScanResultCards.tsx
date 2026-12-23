@@ -1,6 +1,8 @@
-import { publisherText, fillTemplate, splitTip, type PublicVerifyCard } from '../../lib/verifyPublicCard';
-import type { ScanSafety } from '../../lib/verifyScanCheck';
-import type { ScanNoun, VerifyScanCopy } from '../../i18n/verifyScan';
+import { publicVerifyCard, publisherText, fillTemplate, splitTip, type PublicVerifyCard } from '../../lib/verifyPublicCard';
+import { walletLabelView } from '../../lib/verifyLabels';
+import type { ScanCheckResult, ScanSafety } from '../../lib/verifyScanCheck';
+import type { ScanLang, ScanLinkNoun, ScanNoun, VerifyScanCopy } from '../../i18n/verifyScan';
+import { WalletLabelCard } from './labels/WalletLabelCard';
 import PoweredByGoPlus from '../PoweredByGoPlus';
 import './ScanResultCards.css';
 
@@ -12,8 +14,11 @@ import './ScanResultCards.css';
  * payer sees" field on the public Verify page (VerifyCheckFirst.tsx). Keeping them out of
  * VerifyScan.tsx also keeps the camera QR reader off pages that only show a result.
  *
- * Presentation only. src/lib/verifyPublicCard.ts decides what a card may say: never a freeform
- * label, and no name at all on a Claimed result.
+ * A wallet address gets its label (labels/WalletLabelCard.tsx, the wallet checker's own card). A
+ * payment link or payment code has no label and keeps the card below.
+ *
+ * Presentation only. src/lib/verifyPublicCard.ts and src/lib/verifyLabels.ts decide what a card
+ * may say: never a freeform label, and no name at all on a Claimed result.
  */
 
 /** Renders "text with an [[accountable domain]] in it" with the term explained on hover. */
@@ -29,11 +34,21 @@ function withTip(text: string, tip: string) {
   );
 }
 
+/** What Verify says about a checked value: a wallet's label, or a link's or code's card. */
+export function ScanVerifyAnswer({ result, noun, t, lang = 'en' }: {
+  result: Pick<ScanCheckResult, 'lookup' | 'lookupAnswered' | 'safety'>; noun: ScanNoun; t: VerifyScanCopy; lang?: ScanLang;
+}) {
+  if (noun !== 'address') return <ScanVerifyCard card={publicVerifyCard(result.lookup, result.safety)} noun={noun} t={t} />;
+  const view = result.lookupAnswered ? walletLabelView(result.lookup, result.safety) : null;
+  if (!view) return <div className="vs__card"><p className="vs__detail">{t.addressNotChecked}</p></div>;
+  return <WalletLabelCard view={view} lang={lang} />;
+}
+
 /**
- * The Verify card for a finished scan. `card` comes from publicVerifyCard(); null means no
+ * The Verify card for a payment link or code. `card` comes from publicVerifyCard(); null means no
  * Verify hit. It never receives the lookup's label, so it cannot print a freeform one.
  */
-export function ScanVerifyCard({ card, noun, t }: { card: PublicVerifyCard | null; noun: ScanNoun; t: VerifyScanCopy }) {
+export function ScanVerifyCard({ card, noun, t }: { card: PublicVerifyCard | null; noun: ScanLinkNoun; t: VerifyScanCopy }) {
   if (!card) {
     return (
       <div className="vs__card vs__card--warn">
@@ -68,31 +83,15 @@ export function ScanVerifyCard({ card, noun, t }: { card: PublicVerifyCard | nul
       </div>
     );
   }
-  const claimed = (
-    <>
+  // Claimed: a plain card, with no name. Its mark goes when the safety screen flagged the value.
+  return (
+    <div className="vs__card">
+      <div className="vs__verdict">{card.afterSafety ? '' : '◑ '}{t.claimedTitle[noun]}</div>
       <p className="vs__detail">{withTip(t.claimedBody[noun], t.accountableDomainTip)}</p>
       {card.afterSafety && <p className="vs__detail vs__detail--spaced">{t.flaggedNote[noun]}</p>}
       {card.since && (
         <p className="vs__detail vs__detail--spaced vs__detail--since">{fillTemplate(t.claimedSince, { date: card.since })}</p>
       )}
-    </>
-  );
-  if (card.tone === 'caution') {
-    // Caution-tape frame: "proceed with awareness," not a solid danger box. No name.
-    return (
-      <div className="vs__tape">
-        <div className="vs__card vs__card--taped">
-          <div className="vs__verdict">◑ {t.claimedTitle[noun]}</div>
-          {claimed}
-        </div>
-      </div>
-    );
-  }
-  // Claimed, and the safety screen flagged it: neutral card after the warning. No name.
-  return (
-    <div className="vs__card">
-      <div className="vs__verdict">{t.claimedTitle[noun]}</div>
-      {claimed}
     </div>
   );
 }
@@ -122,6 +121,7 @@ export function safetySentence(safety: ScanSafety, noun: ScanNoun, t: VerifyScan
     case 'caution': return t.safetyCaution[noun];
     case 'danger': return t.safetyDanger[noun];
     case 'unclear': return t.safetyUnclear[noun];
+    case 'new': return t.safetyNew;
     case 'error': return t.safetyError;
   }
 }

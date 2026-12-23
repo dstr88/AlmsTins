@@ -41,6 +41,7 @@ const COPY_MODULES: Record<string, Record<string, unknown>> = {
 	confirmRetired: confirmRetiredCopy,
 	ownerActions: ownerActionsCopy,
 	publicView: publicViewCopy,
+	transportDoc: transportDocCopy,
 };
 
 /** Every string in a copy value, with its path. null (a "show nothing" slot) is skipped. */
@@ -111,7 +112,7 @@ describe('claim, status pill, withdrawn, duplicate and seen-before copy never re
 	// the pill. The anchor module is left out on purpose ("pending a block" is a Bitcoin block).
 	const CLAIM_BAN = /\b(refus|reject|block|den(y|ied))\w*/i;
 
-	for (const [path, value] of stringsOf(['claim', 'statusPill', 'withdrawn', 'duplicate', 'seenBefore', 'aging', 'notices'])) {
+	for (const [path, value] of stringsOf(['claim', 'statusPill', 'withdrawn', 'duplicate', 'seenBefore', 'aging', 'notices', 'transportDoc'])) {
 		it(path, () => {
 			expect(value.match(CLAIM_BAN)?.[0] ?? null).toBeNull();
 		});
@@ -316,11 +317,11 @@ describe('S3 duplicate copy', () => {
 		});
 	}
 
-	it('the Verify now row and the collision answer read as planned', () => {
+	it('the Verify now row reads as planned, and the old collision answer is gone', () => {
 		expect(duplicateCopy.DUPLICATE_CHECK_LABEL).toBe('Duplicate check');
 		expect(duplicateCopy.DUPLICATE_DETAIL_FINANCED).toContain('recorded as financed');
-		expect(duplicateCopy.ID_COLLISION_MESSAGE).toBe('A receivable with these exact details is already on record at Almstins under another account.');
-		expect(duplicateCopy.ID_COLLISION_MESSAGE).not.toMatch(/change at least one field/i);
+		// IDs carry a random part (Dec 2026): identical details from another account get a record of their own.
+		expect(duplicateCopy).not.toHaveProperty('ID_COLLISION_MESSAGE');
 	});
 
 	it('the wording for an account that is not verified says nothing about financing or which details matched', () => {
@@ -355,6 +356,8 @@ describe('copy placeholders', () => {
 		// Tier T1: the plan line's figures and the lock's two dates. Figures, dates and the plan's
 		// name only; still no party-name placeholder anywhere.
 		'used', 'limit', 'plan', 'dates',
+		// Transport document added later: the day the number was added.
+		'added',
 	]);
 
 	for (const [path, value] of ALL_STRINGS) {

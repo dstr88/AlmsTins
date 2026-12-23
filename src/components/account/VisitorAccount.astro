@@ -1,0 +1,49 @@
+---
+// The top-right corner of a public page: the Account menu for a signed-in visitor, a Sign in link
+// for everyone else. The page reads the visitor once (getVisitor in src/lib/visitor.ts) and passes
+// it here, along with where its own Sign in goes and how that link is styled on the page.
+//
+// The menu links back into the account: the page's dashboard, and Billing & Plan where the plan has
+// a page of its own. The Receivables landing passes a desk instead and gets the desks' menu
+// (src/components/verify/AccountMenu.astro), with links to the other desks.
+import AccountMenu from '@/components/account/AccountMenu.astro';
+import DeskMenu from '@/components/verify/AccountMenu.astro';
+import { getDashboardCommon } from '@/i18n/dashboard/common';
+import type { Lang } from '@/lib/i18n/locale';
+import type { Visitor } from '@/lib/visitor';
+
+interface Props {
+  visitor: Visitor;
+  lang?: Lang;
+  /** Signed out: where Sign in goes, its words and its class on this page. Omit signInLabel to show nothing. */
+  signInHref?: string;
+  signInLabel?: string;
+  signInClass?: string;
+  /** Signed in: the dashboard this page belongs to. */
+  dashboardHref?: string;
+  /** Signed in: the plan page for this product; null when the plan shows on the dashboard itself. */
+  planHref?: string | null;
+  /** Where Log out lands. Defaults to this page. */
+  logoutNext?: string;
+  /** Show the Receivables desks' menu instead, for this desk. */
+  desk?: 'landing' | 'client' | 'desk' | 'project';
+}
+const {
+  visitor, lang = 'en', signInHref = '/login', signInLabel, signInClass,
+  dashboardHref = '/dashboard', planHref = '/dashboard/billing', logoutNext = Astro.url.pathname, desk,
+} = Astro.props;
+const c = getDashboardCommon(lang).chrome;
+---
+{visitor.signedIn
+  ? (desk
+      ? <DeskMenu tenantId={visitor.tenantId} email={visitor.facts.email} current={desk} />
+      : <AccountMenu
+          lang={lang}
+          image={visitor.user.image}
+          name={visitor.user.name}
+          facts={visitor.facts}
+          tenantId={visitor.tenantId}
+          links={[{ href: dashboardHref, label: c.yourDashboard }, ...(planHref ? [{ href: planHref, label: c.billingPlan }] : [])]}
+          logoutNext={logoutNext}
+        />)
+  : signInLabel && <a class={signInClass} href={signInHref}>{signInLabel}</a>}

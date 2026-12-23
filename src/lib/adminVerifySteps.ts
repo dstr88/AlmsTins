@@ -1,17 +1,20 @@
 /**
  * The Verify steps table on the owner's admin page: for each account that signed up through
  * Verify, or that holds any Verify destination, how many wallet addresses it has registered,
- * claimed and verified, with totals above.
+ * claimed, listed and verified, with totals above.
  *
- * The three steps are the ones the Verify dashboard shows for an address
+ * The steps are the labels the Verify dashboard shows for an address
  * (src/components/verify/VerifyDashboard.tsx), read from verify_destinations:
  *   - Registered: a row with kind = 'address'.
- *   - Claimed: its control is proven (proof_status = 'proven').
- *   - Verified: proven, anchored to a proven domain, and that anchor re-confirmed within the
- *     last 24 hours. Decided by merchantAddressAssurance (src/lib/verifyAnchor.ts), the same
- *     function the public lookup and the dashboard use, so this table never calls an address
- *     Verified that a payer's check would call Claimed.
- * Each step counts the ones after it: a verified address is also claimed and registered.
+ *   - Claimed: its owner passed the satoshi test.
+ *   - Listed: a proven domain lists it, re-confirmed within the last 6 hours, and nobody tested
+ *     the wallet.
+ *   - Verified: both.
+ * Decided by walletStanding (src/lib/verifyAnchor.ts), the same function the public lookup and
+ * the dashboard use, over the account's rows for the wallet, so this table never calls an address
+ * Verified that a payer's check would call Claimed.
+ * Registered counts every address and Claimed counts the Verified ones too. Listed is on its own:
+ * a listed address was never claimed by a test.
  *
  * A payment QR or link (kind = 'qr') is a destination but not an address. It is counted on its
  * own, so an account that registered only a QR is in the table with a reason to be there.
@@ -22,8 +25,8 @@
 import { db } from './db';
 import { DEMO_TENANT_ID } from './demo';
 import { ensureAccountActivityColumns } from './accountActivity';
-import { ensureVerifyTables } from './verifyRegistry';
-import { merchantAddressAssurance, staleCutoffUtc } from './verifyAnchor';
+import { addressKey, ensureVerifyTables } from './verifyRegistry';
+import { staleCutoffUtc, walletStanding } from './verifyAnchor';
 
 /** The id src/lib/signupService.ts gives a sign-in headed for Verify. */
 export const VERIFY_SIGNUP_SERVICE = 'verify';
@@ -34,55 +37,60 @@ export const VERIFY_STEPS_LIMIT = 100;
 /** The columns of a verify_destinations row that decide its step. */
 export interface VerifyDestinationState {
 	kind: string;
+	value: string;
 	proofStatus: string;
 	proofMethod: string;
 	proofDomain: string | null;
 	provenAt: string | null;
 	domainAnchoredAt: string | null;
 	lastConfirmedAt: string | null;
+	lastTestedAt: string | null;
 }
 
-export type VerifyStep = 'registered' | 'claimed' | 'verified';
+export type VerifyStep = 'registered' | 'claimed' | 'listed' | 'verified';
 
 export interface VerifyStepCounts {
 	/** Wallet addresses registered, whatever their state. */
 	registered: number;
-	/** Of those, the ones whose control is proven. */
+	/** Of those, the ones whose owner passed the satoshi test. */
 	claimed: number;
+	/** Of those, the ones a website lists and nobody tested. */
+	listed: number;
 	/** Of those, the ones a payer's check answers Verified today. */
 	verified: number;
 	/** Payment QRs or links registered. */
 	qrs: number;
 }
 
-const NONE: VerifyStepCounts = { registered: 0, claimed: 0, verified: 0, qrs: 0 };
+const NONE: VerifyStepCounts = { registered: 0, claimed: 0, listed: 0, verified: 0, qrs: 0 };
 
-/** The step one registered address has reached. `staleCutoff` is verifyAnchor's staleCutoffUtc(). */
-export function verifyStepOf(d: VerifyDestinationState, staleCutoff: string): VerifyStep {
+/** The step one registered address has reached. `wallet` is every row the account holds for it
+ *  (itself included); `staleCutoff` is verifyAnchor's staleCutoffUtc(). */
+export function verifyStepOf(
+	d: VerifyDestinationState, staleCutoff: string, wallet: VerifyDestinationState[] = [d],
+): VerifyStep {
 	if (d.proofStatus !== 'proven') return 'registered';
-	return merchantAddressAssurance(
-		{
-			proofMethod: d.proofMethod,
-			proofDomain: d.proofDomain,
-			provenAt: d.provenAt,
-			domainAnchoredAt: d.domainAnchoredAt,
-			lastConfirmedAt: d.lastConfirmedAt,
-		},
-		staleCutoff,
-	).level;
+	return walletStanding(wallet.filter((w) => w.proofStatus === 'proven'), staleCutoff).level ?? 'registered';
 }
 
 /** One account's destinations, counted by step. */
 export function countVerifySteps(destinations: VerifyDestinationState[], staleCutoff: string): VerifyStepCounts {
 	const counts = { ...NONE };
+	const wallets = new Map<string, VerifyDestinationState[]>();
+	for (const d of destinations) {
+		if (d.kind === 'qr') continue;
+		const key = addressKey(d.value);
+		wallets.set(key, [...(wallets.get(key) ?? []), d]);
+	}
 	for (const d of destinations) {
 		if (d.kind === 'qr') {
 			counts.qrs += 1;
 			continue;
 		}
 		counts.registered += 1;
-		const step = verifyStepOf(d, staleCutoff);
-		if (step !== 'registered') counts.claimed += 1;
+		const step = verifyStepOf(d, staleCutoff, wallets.get(addressKey(d.value)));
+		if (step === 'claimed' || step === 'verified') counts.claimed += 1;
+		if (step === 'listed') counts.listed += 1;
 		if (step === 'verified') counts.verified += 1;
 	}
 	return counts;
@@ -91,6 +99,7 @@ export function countVerifySteps(destinations: VerifyDestinationState[], staleCu
 const add = (a: VerifyStepCounts, b: VerifyStepCounts): VerifyStepCounts => ({
 	registered: a.registered + b.registered,
 	claimed: a.claimed + b.claimed,
+	listed: a.listed + b.listed,
 	verified: a.verified + b.verified,
 	qrs: a.qrs + b.qrs,
 });
@@ -107,7 +116,7 @@ export async function verifyCountsByTenant(tenantIds?: string[]): Promise<Map<st
 	await ensureVerifyTables();
 	const only = tenantIds ? ` AND tenant_id IN (${tenantIds.map(() => '?').join(', ')})` : '';
 	const res = await db.execute({
-		sql: `SELECT tenant_id, kind, proof_status, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at
+		sql: `SELECT tenant_id, kind, value, proof_status, proof_method, proof_domain, proven_at, domain_anchored_at, last_confirmed_at, last_tested_at
 		        FROM verify_destinations
 		       WHERE tenant_id <> ?${only}`,
 		args: [DEMO_TENANT_ID, ...(tenantIds ?? [])],
@@ -118,12 +127,14 @@ export async function verifyCountsByTenant(tenantIds?: string[]): Promise<Map<st
 		const list = byTenant.get(tenantId) ?? [];
 		list.push({
 			kind: String(r.kind) === 'qr' ? 'qr' : 'address',
+			value: String(r.value ?? ''),
 			proofStatus: String(r.proof_status ?? 'unproven'),
 			proofMethod: String(r.proof_method ?? 'none'),
 			proofDomain: text(r.proof_domain),
 			provenAt: text(r.proven_at),
 			domainAnchoredAt: text(r.domain_anchored_at),
 			lastConfirmedAt: text(r.last_confirmed_at),
+			lastTestedAt: text(r.last_tested_at),
 		});
 		byTenant.set(tenantId, list);
 	}
@@ -150,9 +161,10 @@ export interface VerifyStepTotals {
 	/** Accounts that reached each step with at least one address. */
 	registered: number;
 	claimed: number;
+	listed: number;
 	verified: number;
 	/** Addresses at each step, each tenant counted once. */
-	addresses: { registered: number; claimed: number; verified: number };
+	addresses: { registered: number; claimed: number; listed: number; verified: number };
 }
 
 /**
@@ -168,8 +180,9 @@ export function verifyStepTotals(rows: VerifyStepRow[], byTenant: Map<string, Ve
 		accounts: rows.length,
 		registered: rows.filter((r) => r.counts.registered > 0).length,
 		claimed: rows.filter((r) => r.counts.claimed > 0).length,
+		listed: rows.filter((r) => r.counts.listed > 0).length,
 		verified: rows.filter((r) => r.counts.verified > 0).length,
-		addresses: { registered: addresses.registered, claimed: addresses.claimed, verified: addresses.verified },
+		addresses: { registered: addresses.registered, claimed: addresses.claimed, listed: addresses.listed, verified: addresses.verified },
 	};
 }
 

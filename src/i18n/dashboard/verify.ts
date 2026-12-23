@@ -35,15 +35,51 @@ export interface VerifyDashboardLocale {
   copied: string;
   loading: string;
   limitReached: string; // "… ({n}) …"
-  planLimitReached: string; // a paid plan at its total: "{plan}", "{n}"
+  planLimitReached: string; // a paid plan at its total with a larger plan to buy: "{plan}", "{n}"
+  planLimitReachedTop: string; // the largest plan at its total: "{plan}", "{n}"
+  upgradeLink: string; // the link to Verify's Billing & Plan page under a limit or plan-end notice
+  // When a plan ends (PlanNotice.tsx): "{plan}", "{limit}", "{held}", "{date}"
+  planNoticeTitle: string;
+  planNoticeBody: string;
+  planPausedTitle: string;
+  planPausedBody: string;
+  planNoticeRestore: string;
+  planLimitTotal: string; // "{n}"
+  planLimitFree: string; // "{a}", "{q}"
+  keepLabel: string;
+  keepFull: string;
+  keepError: string;
+  pausedLabel: string;
+  // The plan line and online billing (PlanBilling.tsx): "{plan}", "{held}", "{limit}", "{n}", "{price}"
+  planLine: string;
+  planLineFree: string;
+  billingBuyLede: string;
+  billingBuy: string;
+  billingPerMonth: string;
+  billingPerYear: string;
+  billingMonthly: string;
+  billingYearly: string;
+  billingIntervalLabel: string;
+  billingManage: string;
+  billingManageLede: string;
+  billingBusy: string;
+  billingFailed: string;
+  billingDone: string;
+  billingCanceled: string;
   // Row
   confirmRemove: string;
   removeAria: string;
+  // The owner's own label on a row (DestinationLabelEditor.tsx), never the status a payer sees
+  labelAddBtn: string;
+  labelEditBtn: string;
+  labelFieldName: string;
+  labelSaveBtn: string;
+  labelSavingBtn: string;
+  labelCancelBtn: string;
+  labelRemoveHint: string; // shown before labelNote when there is a label to remove
+  labelNote: string;
+  labelSaveError: string;
   // Add form
-  chainAria: string;
-  addrPlaceholder: string;
-  qrPlaceholder: string;
-  labelPlaceholder: string;
   registerBtn: string;
   addingBtn: string;
   addError: string;
@@ -78,6 +114,8 @@ export interface VerifyDashboardLocale {
   safetyClean: string;
   safetyCaution: string;
   safetyUnclear: string;
+  /** A payment link whose website is under six months old. */
+  safetyNew: string;
   safetyDanger: string;
   safetyError: string;
   // GoPlus API License Agreement s.3 credit, shown under the safety check when GoPlus answered.
@@ -99,8 +137,8 @@ export interface VerifyDashboardLocale {
   statusProven: string;
   statusLapsed: string;
   statusRevoked: string;
-  // Three-tier destination labels: Registered (asserted, no proof) → Claimed (control
-  // proven, no domain) → Verified (control + published on a proven domain).
+  // Registered: asserted, no proof yet. statusClaimed and statusProven are for payment links, QRs
+  // and domains only: a proven wallet address has a label, whose words are src/i18n/verifyLabels.ts.
   statusRegistered: string;
   statusClaimed: string;
   // "Prove ownership" panel
@@ -169,6 +207,16 @@ export interface VerifyDashboardLocale {
   ssUnavailable: string; // "… {chain} …"
   // Tron: the node refuses a send to yourself, so the test goes to a second address the owner names.
   ssTronIntro: string;
+  // The test on a proven address: another one ("Test again"), or the first one for an address
+  // only a website's list stands behind.
+  testAgainBtn: string;
+  testFirstBtn: string;
+  testAgainHint: string;
+  testFirstHint: string;
+  ssIntroAgain: string;
+  ssTronIntroAgain: string;
+  ssProvenAgain: string;
+  ssProvenListed: string;
   ssTronReceiverLabel: string;
   ssTronReceiverHint: string;
   ssTronAddressStep: string; // "… {last} … {rFirst} … {rLast} …"
@@ -184,7 +232,6 @@ export interface VerifyDashboardLocale {
   paymentQrHint: string;
   qrBadgeHint: string;
   qrBadgeDownload: string;
-  provenBy: string; // "… ({domain})"
   // F12: the badge follows the same 24h freshness rule as the public answer.
   lastConfirmed: string; // "Last confirmed {time}"
   confirmationLapsed: string; // shown instead of lastConfirmed once it drops to Claimed
@@ -201,21 +248,8 @@ export interface VerifyDashboardLocale {
   alertsSaved: string;
   alertsPlaceholder: string;
   alertsInvalid: string;
-  monitorBtn: string;
   monitorSoonBtn: string;
   monitorSoonTitle: string;
-  monitorOnBtn: string;
-  monitorHint: string;
-  monitorPlaceholder: string;
-  monitorSaveBtn: string;
-  monitorSavingBtn: string;
-  monitorStopBtn: string;
-  monitorError: string;
-  monitorDemoNote: string;
-  monitorStatusPresent: string;
-  monitorStatusSwapped: string;
-  monitorStatusMissing: string;
-  monitorStatusUnreachable: string;
   // Verified entities (hosted-API-endpoint variant) — exchanges / large platforms.
   entHeading: string;
   entIntro: string;
@@ -236,6 +270,10 @@ export interface VerifyDashboardLocale {
   entUnauthorized: string;
   entUnreachable: string;
   entMalformed: string;
+  /** One page of a list is over the size a page may have. */
+  entTooLong: string;
+  /** A long list is still being read when the connect request has to answer. */
+  entStillReading: string;
   entError: string;
   // Platform lists are by approval during early access (verifyEntityAccess.ts).
   entApprovalNotice: string; // "… {email} …", rendered as a mailto link
@@ -286,14 +324,14 @@ export interface VerifyDashboardLocale {
   guideClaimTitle: string;
   guideClaimBody: string;
   guideClaimCost: string;
-  guideClaimEarns: string; // "… {status} …" (statusClaimed)
+  guideClaimEarns: string; // "… {status} …" (a label's name, src/i18n/verifyLabels.ts)
   guideClaimBtn: string;
   guideListTitle: string;
   guideListBody: string;
   guideListCost: string;
-  guideListEarns: string; // "… {status} …" (statusProven)
+  guideListEarns: string; // "… {status} …" (a label's name)
   guideListBtn: string;
-  guideOrderNote: string; // "… {verified} … {claimed} … {lapsed} …"
+  guideOrderNote: string; // "… {claimed} … {listed} … {verified} …"
   guideStepDone: string;
   // A payment link or QR has no proving step of its own. The payer's view is the public scanner's
   // own title (src/i18n/verifyScan.ts), which renders in English today.
@@ -325,7 +363,7 @@ export const en: VerifyDashboardLocale = {
   heroTitle: 'Watch your receiving addresses',
   heroSub: 'Register the payment destinations you publish — Almstins watches them for swaps.',
   heroAlt: "A merchant's Scan-to-Pay crypto QR protected by a glowing Almstins Verify shield",
-  notice: "The Free plan of Almstins Verify holds 2 wallet addresses and 1 payment QR or link, and it stays free. The Business and Pro plans hold more and are available by email at support@almstins.com. Once a destination is proven, anyone can check it. Its label is not shown publicly, except a label that matches your proven domain name, which becomes your public business name. So don't use a personal name as a label.",
+  notice: "The Free plan of Almstins Verify holds 2 wallet addresses and 1 payment QR or link, and it stays free. The Business and Pro plans hold more, and you can buy one from Billing & Plan in the Account menu. Once a destination is proven, anyone can check it. Its label is not shown publicly, except a label that matches your proven domain name, which becomes your public business name. So don't use a personal name as a label.",
   loadError: 'Could not load your destinations.',
   railUrl: 'Link / URL',
   addressesTitle: 'Receiving addresses',
@@ -337,14 +375,47 @@ export const en: VerifyDashboardLocale = {
   copyAria: 'Copy',
   copied: 'Copied',
   loading: 'Loading…',
-  limitReached: "You have reached the Free plan's limit ({n}). Get in touch to move up.",
-  planLimitReached: 'This account has all {n} destinations of the {plan} plan. Remove one to add another, or contact us for a larger plan.',
+  limitReached: "You have reached the Free plan's limit ({n}). Remove one to add another, or upgrade to a paid plan on Billing & Plan, in the Account menu.",
+  planLimitReached: 'This account has all {n} destinations of the {plan} plan. Remove one to add another, or upgrade to a larger plan on Billing & Plan, in the Account menu.',
+  planLimitReachedTop: 'This account has all {n} destinations of the {plan} plan. Remove one to add another, or contact us for a larger plan.',
+  upgradeLink: 'Upgrade your plan',
+  planNoticeTitle: 'Your Verify plan has changed',
+  planNoticeBody: 'This account is on the {plan} plan, which holds {limit}, and it has {held} destinations. On {date}, the destinations over that limit will be paused. A paused destination stays here with its proof, but it is no longer shown as verified. Tick Keep on the ones that should stay. If you tick none, the ones you registered first stay.',
+  planPausedTitle: 'Some destinations are paused',
+  planPausedBody: 'This account is on the {plan} plan, which holds {limit}. A destination marked Paused is not shown as verified: a payer who checks it gets the same answer as for an address nobody has registered. Its proof is kept. To change which ones stay, tick Keep.',
+  planNoticeRestore: 'A plan that holds them all restores every paused destination at once, without proving it again. You can upgrade on Billing & Plan, in the Account menu.',
+  planLimitTotal: '{n} destinations',
+  planLimitFree: '{a} wallet addresses and {q} payment QR',
+  keepLabel: 'Keep',
+  keepFull: 'Untick another destination to keep this one.',
+  keepError: 'Your choice could not be saved. Try again.',
+  pausedLabel: 'Paused: not shown as verified',
+  planLine: '{plan} plan: {held} of {limit}',
+  planLineFree: '{plan} plan: {limit}',
+  billingBuyLede: 'Pay by card through Stripe. A paid plan counts wallet addresses and payment QRs together, and you can cancel at any time.',
+  billingBuy: '{plan}, {n} destinations: {price}',
+  billingPerMonth: '{price} a month',
+  billingPerYear: '{price} a year',
+  billingMonthly: 'Monthly',
+  billingYearly: 'Yearly',
+  billingIntervalLabel: 'Billing',
+  billingManage: 'Change plan or cancel',
+  billingManageLede: 'Move between Business and Pro, switch between monthly and yearly, update your card, see invoices or cancel, on Stripe\'s billing page. A move down takes effect at the end of the period already paid. If the plan ends, you get 14 days\' notice before anything is paused.',
+  billingBusy: 'Opening Stripe…',
+  billingFailed: 'Stripe could not be opened. Try again in a moment.',
+  billingDone: 'Thank you. Your plan shows here as soon as Stripe confirms the payment, usually within a minute.',
+  billingCanceled: 'Checkout was closed. Nothing was charged.',
   confirmRemove: 'Remove this destination?',
   removeAria: 'Remove destination',
-  chainAria: 'Chain',
-  addrPlaceholder: 'Receiving address',
-  qrPlaceholder: 'Payment link or address the QR encodes',
-  labelPlaceholder: 'Label (optional)',
+  labelAddBtn: 'Add label',
+  labelEditBtn: 'Edit label',
+  labelFieldName: 'Your label',
+  labelSaveBtn: 'Save',
+  labelSavingBtn: 'Saving…',
+  labelCancelBtn: 'Cancel',
+  labelRemoveHint: 'To remove the label, empty the field and save.',
+  labelNote: 'A label is your own name for this destination, such as “Front counter”. It is separate from Verified, Claimed and Listed. It is not shown publicly, except a label that matches your proven domain name, which becomes your public business name. That public name stays if you later change or remove the label.',
+  labelSaveError: 'Could not save the label. Try again.',
   registerBtn: 'Register',
   addingBtn: 'Adding…',
   addError: 'Could not add that destination.',
@@ -377,9 +448,10 @@ export const en: VerifyDashboardLocale = {
   safetyCaution: '⚠ Some caution signals — review before you pay.',
   safetyUnclear: 'Not enough data to clear it — treat with caution.',
   safetyDanger: '⛔ Scam signals detected — do not pay this.',
+  safetyNew: 'Nothing flagged this link, but its website is less than six months old.',
   safetyError: 'Could not complete the safety check.',
   poweredByGoPlus: 'Powered by GoPlus Security',
-  proofProven: '✓ Ownership proven — this domain published your address.',
+  proofProven: '✓ Listed. Your website lists this address. Pass the satoshi test as well, and it shows as Verified.',
   proofNameAttached: '✓ Domain verified — your business name is now attached. (Verify each wallet separately with a self-send if you haven’t.)',
   proveDnsOr: 'No website to host a file? Use a DNS record instead:',
   proveDnsStep: 'Add a TXT record to your domain (host “@”, or “_almstins-verify”) with this exact value, then verify:',
@@ -405,9 +477,9 @@ export const en: VerifyDashboardLocale = {
   proveVerifyingBtn: 'Verifying…',
   proveError: 'Something went wrong. Try again.',
   anchorBtn: 'Verify domain',
-  anchorHint: 'Your self-send proved you control this wallet, so it shows as Claimed. To show it as Verified, list it in your domain’s verification file: enter your domain, publish the file we give you, then verify. If the file stops listing it later, it goes back to Claimed.',
-  proofAnchored: '✓ Verified. Your domain’s file lists this address, so scans now show it with your domain.',
-  proofOtherDomain: '⚠ This address is already verified through a different domain. To move it, remove it from that domain’s file first, then verify here again after our next check.',
+  anchorHint: 'You passed the satoshi test for this wallet, so it shows as Claimed. To show it as Verified, list it on your website: enter your domain, publish the file we give you, then verify. If the file stops listing it later, it goes back to Claimed.',
+  proofAnchored: '✓ Verified. Your website lists this address, and you passed the satoshi test.',
+  proofOtherDomain: '⚠ This address is already listed by a different domain. To move it, remove it from that domain’s file first, then verify here again after our next check.',
   proofReproveRequired: '⚠ This wallet was claimed with our earlier self-send check, which didn’t ask for an exact amount, so no domain can verify it yet. Take the satoshi test on it once, with “Prove again” on its row. It stays Claimed while you do. Your domain file stays valid, so verify the domain again after that.',
   reproveBtn: 'Prove again',
   reproveHint: 'This wallet was claimed with our earlier self-send check, which didn’t ask for an exact amount. Before a domain can verify it, take the satoshi test on it once. It stays Claimed while you do.',
@@ -448,6 +520,14 @@ export const en: VerifyDashboardLocale = {
   ssUnsupported: 'The satoshi test isn’t available for this network yet.',
   ssUnavailable: 'We couldn’t reach {chain} just now. Your test is still valid, so don’t send again. Check again in a moment.',
   ssTronIntro: 'Claim this address with the satoshi test. Tron doesn’t let an address send to itself, so on Tron you send a tiny, exact amount from this address to a second Tron address of your own. Tell us that second address first. When you tap below, we give you the exact amount. It is valid for 24 hours.',
+  testAgainBtn: 'Test again',
+  testFirstBtn: 'Take the satoshi test',
+  testAgainHint: 'Show that you still control this wallet. A pass updates “Last tested” and nothing else. If you don’t finish, nothing changes.',
+  testFirstHint: 'A website lists this address, but nobody has tested who controls the wallet. Pass the satoshi test, and while your website lists the address it shows as Verified.',
+  ssIntroAgain: 'This is the same satoshi test (a self-send). From your own wallet app, you send a tiny, exact amount from this address back to itself. The coins stay in your wallet, and you pay only the normal network fee. When you tap below, we give you the exact amount. It is valid for 24 hours.',
+  ssTronIntroAgain: 'This is the same satoshi test. Tron doesn’t let an address send to itself, so on Tron you send a tiny, exact amount from this address to a second Tron address of your own. Tell us that second address first. When you tap below, we give you the exact amount. It is valid for 24 hours.',
+  ssProvenAgain: '✓ Passed. “Last tested” now shows today’s date.',
+  ssProvenListed: '✓ Verified. You passed the satoshi test, and your website lists this address.',
   ssTronReceiverLabel: 'Your second Tron address',
   ssTronReceiverHint: 'An address in your own wallet, not this one. Copy it from your wallet’s Receive screen. Use one that has received TRX before: Tron charges 1 TRX to activate an address that never has.',
   ssTronAddressStep: 'In your wallet app, open the account that ends in {last}, tap Send, and paste your second address. It starts with {rFirst} and ends with {rLast}.',
@@ -459,10 +539,9 @@ export const en: VerifyDashboardLocale = {
   ssTronReceiverIsSelf: 'That’s the address you’re proving. Tron won’t send to itself, so use a different address of yours.',
   qrBadgeBtn: '📱 QR badge',
   paymentQrBtn: '📥 Download QR',
-  paymentQrHint: 'A printable QR of this receiving destination — put it on your counter, invoice, or checkout. Customers scan it to pay, and can check it against Almstins before they send. (Prove the destination so the check shows “verified.”)',
-  qrBadgeHint: 'Customers scan this to confirm this address is really yours. Print it or add it to your sign, invoice, or checkout.',
+  paymentQrHint: 'A printable QR of this receiving destination. Put it on your counter, invoice or checkout. Customers scan it to pay, and can check it against Almstins before they send. Prove the destination first, so the check has something to show them.',
+  qrBadgeHint: 'Customers scan this to see what Almstins shows for this address: its label, its dates, and your website once it lists the address. Print it or add it to your sign, invoice or checkout.',
   qrBadgeDownload: 'Download PNG',
-  provenBy: 'Published by {domain}',
   lastConfirmed: 'Last confirmed {time}',
   confirmationLapsed: 'Confirmation lapsed — waiting on the next check',
   timeAgoJustNow: 'just now',
@@ -477,21 +556,8 @@ export const en: VerifyDashboardLocale = {
   alertsSaved: 'Saved.',
   alertsPlaceholder: 'you@example.com',
   alertsInvalid: 'Enter a valid email address.',
-  monitorBtn: '👁 Watch page',
   monitorSoonBtn: '👁 Live monitoring — coming soon',
-  monitorSoonTitle: 'Continuous swap-monitoring with alerts is a paid feature, coming soon. On-demand checks stay free.',
-  monitorOnBtn: '👁 Watching',
-  monitorHint: 'Paste the public web page where you publish this — a "pay here" page, donation page, invoice, or checkout. We re-check it regularly and email you if the address or link shown there ever changes from what you registered (a swap). Works best on a normal web page; values drawn by JavaScript may not be readable.',
-  monitorPlaceholder: 'https://yourshop.com/pay',
-  monitorSaveBtn: 'Watch this page',
-  monitorSavingBtn: 'Saving…',
-  monitorStopBtn: 'Stop watching',
-  monitorError: 'Couldn’t save that. Use the full https:// address of the page.',
-  monitorDemoNote: 'In the live app, you can attach the public page where you publish this destination. We re-check it and email you if the address or link shown there is ever swapped. Sign up free to use it.',
-  monitorStatusPresent: '✓ Last check: your destination is still the one shown on that page.',
-  monitorStatusSwapped: '⛔ Last check: the page is showing a DIFFERENT destination — possible swap. We’ve emailed your alert address.',
-  monitorStatusMissing: 'Last check: we couldn’t find your destination on that page (it may have changed, or be drawn by JavaScript). No alert sent.',
-  monitorStatusUnreachable: 'Last check: we couldn’t reach that page. We’ll keep trying; no alert sent.',
+  monitorSoonTitle: 'Continuous swap-monitoring with alerts is coming soon. On-demand checks stay free.',
   entHeading: 'Exchanges & large platforms',
   entIntro: 'Publish many receiving addresses? Verify them all from your own domain. Prove the domain, then connect a read-only endpoint and we keep your list in sync.',
   entEmpty: 'No domains yet.',
@@ -511,12 +577,14 @@ export const en: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Your endpoint rejected the key (401/403). Check the key.',
   entUnreachable: "⚠ Couldn't reach your endpoint. Check the URL and that it's live.",
   entMalformed: "⚠ Your endpoint's response wasn't in the expected format.",
+  entTooLong: '⚠ One page of your list is too long. A page can be up to 1 MB. Split the list into pages: each one gives the address of the next in "next".',
+  entStillReading: 'Your list is long, so we’re still reading it. Reload this page in a few minutes to see the count.',
   entError: 'Something went wrong. Try again.',
   entApprovalNotice: 'Platform lists are by approval during early access. To request access, contact {email}.',
   entNotApproved: '⚠ Platform lists are by approval during early access. Contact support@almstins.com to request access.',
   entNotPublished: 'Not published (approval required)',
-  listedPill: 'Listed by a platform',
-  listedTitle: "A platform's published list also carries this address. Your proof stands; the platform has been told.",
+  listedPill: 'Also on a platform’s list',
+  listedTitle: 'A platform’s published list also carries this address, so a check shows Disputed and names neither of you until one withdraws. Your proof is kept, and the platform has been told.',
   entConflicts: '{n} entries another account has proven. They are shown to no one until the conflict clears.',
   entConflictsOne: '1 entry another account has proven. It is shown to no one until the conflict clears.',
   entConflictsShow: 'Show the entries',
@@ -556,7 +624,7 @@ export const en: VerifyDashboardLocale = {
   guideListCost: 'Costs: nothing from Almstins. You need a website you control.',
   guideListEarns: 'Earns: {status}, with your domain shown beside the address.',
   guideListBtn: 'Start the domain proof',
-  guideOrderNote: 'You can skip step 1: the file alone takes a registered address to {verified}. If the file later no longer lists it, an address that took the satoshi test goes back to {claimed}, and one that skipped it shows as {lapsed}.',
+  guideOrderNote: 'You can do these in either order. The satoshi test alone earns {claimed}. The file alone earns {listed}. With both, the address shows as {verified}.',
   guideStepDone: 'Done',
   guideQrTitleLink: 'Registered. This payment link is saved to your account.',
   guideQrTitleCode: 'Registered. This payment QR code is saved to your account.',
@@ -569,16 +637,16 @@ export const en: VerifyDashboardLocale = {
   howToHeading: 'How to register your own',
   howToWalletTitle: 'Add a wallet address',
   howToWalletSteps: [
-    'Pick the chain — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, or Tron.',
-    'Paste the receiving address your customers actually pay — the same one on your sign, invoice, or checkout — give it a label, and Register.',
+    'Paste the receiving address your customers actually pay, the same one on your sign, invoice, or checkout. You can paste several at once, each on its own line. Verify takes Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin, and Tron.',
+    'Almstins shows each address in full with the network it recognized, and asks when an address works on more than one. Give it a label if you like (you can change it later), and add it.',
     'Prove you control it: send the tiny amount we show you, from that wallet. We watch the public chain for it — we never ask you to connect a wallet or sign anything.',
     'Once we see it, the address shows as Claimed and is locked to your account: claimed once, so no one else can list it as theirs.',
-    'No keys to that address (a custodial or exchange deposit address)? It still lists under your account as Self-listed — a clearly lower tier than Verified.',
+    'No keys to that address (a custodial or exchange deposit address)? You can still list it on your own website, and it shows as Listed, with your domain. Until then it stays Registered here, and a check shows No record.',
   ],
   howToStripeTitle: 'Add a Stripe payment link',
   howToStripeSteps: [
     'In Stripe, create a Payment Link (Product catalog → Payment links) and copy its URL — it looks like https://buy.stripe.com/…',
-    'Here, under Payment QR, paste that URL and Register it. Registering a link while signed in locks it to your account the moment you save it (claimed once, no one else can list it), and customers see it as Verified once your domain is proven.',
+    'Here, paste that URL in the same box and add it. Registering a link while signed in locks it to your account the moment you save it (claimed once, no one else can list it), and customers see it as Verified once your domain is proven.',
     'You never log in to Stripe through us, and we never ask for keys. We never see your balance, payouts, customers, or payment rails — there is nothing connected to expose.',
     'Now a customer who scans that QR sees that it’s registered to your account: ✓ Verified with your verified domain once your domain is proven, or Registered with Almstins, with no name, until then. The label you type isn’t shown on the scan card. If a scammer swaps your sticker for a different link, their scan shows ⚠ Not a verified destination, a warning to hold off before paying.',
   ],
@@ -592,8 +660,9 @@ export const en: VerifyDashboardLocale = {
   howToCustomerTitle: 'What your customers see',
   howToCustomerSteps: [
     'Your customer scans the QR or address on your sign, invoice, or checkout.',
-    'If it matches a destination you’ve proven, they see ✓ Verified with your verified domain (and your business name, when it matches that domain): a payment link once your domain is proven, an address once your domain’s verification file lists it. Until then they see Claimed, with no name. The label you type isn’t shown on the scan card.',
-    'If your QR was swapped for someone else’s address, it shows ⚠ Not a verified destination, a warning to hold off before paying a scammer.',
+    'For an address, they see its label. Verified means you passed the satoshi test and your website lists it. Claimed means you passed the test, with no name shown. Listed means your website lists it and the wallet has not been tested.',
+    'For a payment link, they see ✓ Verified with your verified domain (and your business name, when it matches that domain) once your domain is proven. The label you type isn’t shown on either card.',
+    'If your QR was swapped for someone else’s address, your website doesn’t appear, and the check usually shows No record. That is a reason to hold off before paying.',
     'Every scan also runs a free safety screen — scam, sanctions, and honeypot lists for an address; phishing and scam-site lists for a payment link — flagging a dangerous destination even if it isn’t yours.',
   ],
 };
@@ -605,7 +674,7 @@ export const es: VerifyDashboardLocale = {
   heroTitle: 'Vigila tus direcciones de cobro',
   heroSub: 'Registra los destinos de pago que publicas — Almstins los vigila por si los cambian.',
   heroAlt: 'El QR cripto de cobro de un comercio protegido por un escudo brillante de Almstins Verify',
-  notice: 'El plan gratuito de Almstins Verify incluye 2 direcciones de billetera y 1 QR o enlace de pago, y sigue siendo gratis. Los planes Business y Pro admiten más y se contratan por email en support@almstins.com. Cuando un destino queda demostrado, cualquiera puede consultarlo. Su etiqueta no se muestra públicamente, salvo una etiqueta que coincida con el nombre de tu dominio comprobado, que se convierte en tu nombre de negocio público. Así que no uses un nombre personal como etiqueta.',
+  notice: 'El plan gratuito de Almstins Verify incluye 2 direcciones de billetera y 1 QR o enlace de pago, y sigue siendo gratis. Los planes Business y Pro admiten más, y puedes comprar uno desde Facturación y plan, en el menú de la cuenta. Cuando un destino queda demostrado, cualquiera puede consultarlo. Su etiqueta no se muestra públicamente, salvo una etiqueta que coincida con el nombre de tu dominio comprobado, que se convierte en tu nombre de negocio público. Así que no uses un nombre personal como etiqueta.',
   loadError: 'No se pudieron cargar tus destinos.',
   railUrl: 'Enlace / URL',
   addressesTitle: 'Direcciones de cobro',
@@ -617,14 +686,47 @@ export const es: VerifyDashboardLocale = {
   copyAria: 'Copiar',
   copied: 'Copiado',
   loading: 'Cargando…',
-  limitReached: 'Has alcanzado el límite del plan gratuito ({n}). Escríbenos para pasar a un plan mayor.',
-  planLimitReached: 'Esta cuenta ya tiene los {n} destinos del plan {plan}. Elimina uno para añadir otro, o escríbenos para un plan mayor.',
+  limitReached: 'Has alcanzado el límite del plan gratuito ({n}). Elimina uno para añadir otro, o pasa a un plan de pago en Facturación y plan, en el menú de la cuenta.',
+  planLimitReached: 'Esta cuenta ya tiene los {n} destinos del plan {plan}. Elimina uno para añadir otro, o pasa a un plan mayor en Facturación y plan, en el menú de la cuenta.',
+  planLimitReachedTop: 'Esta cuenta ya tiene los {n} destinos del plan {plan}. Elimina uno para añadir otro, o escríbenos para un plan mayor.',
+  upgradeLink: 'Mejorar tu plan',
+  planNoticeTitle: 'Tu plan de Verify ha cambiado',
+  planNoticeBody: 'Esta cuenta está en el plan {plan}, que admite {limit}, y tiene {held} destinos. El {date} se pausarán los destinos que superen ese límite. Un destino pausado sigue aquí con su prueba, pero ya no se muestra como verificado. Marca Conservar en los que deben quedarse. Si no marcas ninguno, se quedan los que registraste primero.',
+  planPausedTitle: 'Algunos destinos están pausados',
+  planPausedBody: 'Esta cuenta está en el plan {plan}, que admite {limit}. Un destino marcado como Pausado no se muestra como verificado: quien lo compruebe antes de pagar recibe la misma respuesta que para una dirección que nadie ha registrado. Su prueba se conserva. Para cambiar cuáles se quedan, marca Conservar.',
+  planNoticeRestore: 'Un plan que los admita todos restablece de inmediato todos los destinos pausados, sin volver a probarlos. Puedes cambiar de plan en Facturación y plan, en el menú de la cuenta.',
+  planLimitTotal: '{n} destinos',
+  planLimitFree: '{a} direcciones de billetera y {q} QR de pago',
+  keepLabel: 'Conservar',
+  keepFull: 'Desmarca otro destino para conservar este.',
+  keepError: 'No se pudo guardar tu elección. Inténtalo de nuevo.',
+  pausedLabel: 'Pausado: no se muestra como verificado',
+  planLine: 'Plan {plan}: {held} de {limit}',
+  planLineFree: 'Plan {plan}: {limit}',
+  billingBuyLede: 'Pago con tarjeta a través de Stripe. Un plan de pago cuenta juntas las direcciones de billetera y los QR de pago, y puedes cancelarlo cuando quieras.',
+  billingBuy: '{plan}, {n} destinos: {price}',
+  billingPerMonth: '{price} al mes',
+  billingPerYear: '{price} al año',
+  billingMonthly: 'Mensual',
+  billingYearly: 'Anual',
+  billingIntervalLabel: 'Facturación',
+  billingManage: 'Cambiar de plan o cancelar',
+  billingManageLede: 'Pasa de Business a Pro o al revés, cambia entre mensual y anual, actualiza tu tarjeta, consulta facturas o cancela, en la página de facturación de Stripe. Un cambio a un plan menor se aplica al final del período ya pagado. Si el plan termina, recibes un aviso de 14 días antes de que se pause nada.',
+  billingBusy: 'Abriendo Stripe…',
+  billingFailed: 'No se pudo abrir Stripe. Inténtalo de nuevo en un momento.',
+  billingDone: 'Gracias. Tu plan aparece aquí en cuanto Stripe confirme el pago, normalmente en menos de un minuto.',
+  billingCanceled: 'Se cerró el pago. No se cobró nada.',
   confirmRemove: '¿Eliminar este destino?',
   removeAria: 'Eliminar destino',
-  chainAria: 'Cadena',
-  addrPlaceholder: 'Dirección de cobro',
-  qrPlaceholder: 'Enlace de pago o dirección que codifica el QR',
-  labelPlaceholder: 'Etiqueta (opcional)',
+  labelAddBtn: 'Añadir etiqueta',
+  labelEditBtn: 'Editar etiqueta',
+  labelFieldName: 'Tu etiqueta',
+  labelSaveBtn: 'Guardar',
+  labelSavingBtn: 'Guardando…',
+  labelCancelBtn: 'Cancelar',
+  labelRemoveHint: 'Para quitar la etiqueta, vacía el campo y guarda.',
+  labelNote: 'Una etiqueta es el nombre que tú le das a este destino, como «Mostrador». Es aparte de Verificada, Reclamada y Publicada. No se muestra públicamente, salvo una etiqueta que coincida con el nombre de tu dominio comprobado, que se convierte en tu nombre de negocio público. Ese nombre público se mantiene si después cambias o quitas la etiqueta.',
+  labelSaveError: 'No se pudo guardar la etiqueta. Inténtalo de nuevo.',
   registerBtn: 'Registrar',
   addingBtn: 'Añadiendo…',
   addError: 'No se pudo añadir ese destino.',
@@ -657,9 +759,10 @@ export const es: VerifyDashboardLocale = {
   safetyCaution: '⚠ Algunas señales de precaución — revísalo antes de pagar.',
   safetyUnclear: 'No hay datos suficientes para descartarlo — trátalo con precaución.',
   safetyDanger: '⛔ Señales de estafa detectadas — no pagues esto.',
+  safetyNew: 'Nada ha señalado este enlace, pero su sitio web tiene menos de seis meses.',
   safetyError: 'No se pudo completar el control de seguridad.',
   poweredByGoPlus: 'Powered by GoPlus Security',
-  proofProven: '✓ Propiedad verificada — este dominio publicó tu dirección.',
+  proofProven: '✓ Publicada. Tu sitio web publica esta dirección. Pasa también la prueba del satoshi y aparecerá como Verificada.',
   proofNameAttached: '✓ Dominio verificado — tu nombre de negocio ya está adjunto. (Verifica cada billetera por separado con un autoenvío si aún no lo has hecho.)',
   proveDnsOr: '¿Sin sitio web para alojar un archivo? Usa un registro DNS:',
   proveDnsStep: 'Añade un registro TXT a tu dominio (host «@» o «_almstins-verify») con este valor exacto, y luego verifica:',
@@ -685,12 +788,12 @@ export const es: VerifyDashboardLocale = {
   proveVerifyingBtn: 'Verificando…',
   proveError: 'Algo salió mal. Inténtalo de nuevo.',
   anchorBtn: 'Verificar dominio',
-  anchorHint: 'Tu autoenvío demostró que controlas esta billetera, así que aparece como «Control confirmado». Para que aparezca como «Verificado», inclúyela en el archivo de verificación de tu dominio: escribe tu dominio, publica el archivo que te damos y luego verifica. Si el archivo deja de incluirla, vuelve a «Control confirmado».',
-  proofAnchored: '✓ Verificada. El archivo de tu dominio incluye esta dirección, así que los escaneos ahora la muestran con tu dominio.',
-  proofOtherDomain: '⚠ Esta dirección ya está verificada con otro dominio. Para moverla, quítala primero del archivo de ese dominio y vuelve a verificar aquí después de nuestra próxima comprobación.',
-  proofReproveRequired: '⚠ Esta billetera se reclamó con nuestra comprobación de autoenvío anterior, que no pedía una cantidad exacta, así que ningún dominio puede verificarla todavía. Haz una vez la prueba del satoshi con ella, con «Volver a demostrar» en su fila. Mientras tanto sigue en «Control confirmado». El archivo de tu dominio sigue siendo válido, así que después vuelve a verificar el dominio.',
+  anchorHint: 'Pasaste la prueba del satoshi con esta billetera, así que aparece como «Reclamada». Para que aparezca como «Verificada», publícala en tu sitio web: escribe tu dominio, publica el archivo que te damos y luego verifica. Si el archivo deja de incluirla, vuelve a «Reclamada».',
+  proofAnchored: '✓ Verificada. Tu sitio web publica esta dirección y pasaste la prueba del satoshi.',
+  proofOtherDomain: '⚠ Otro dominio ya publica esta dirección. Para moverla, quítala primero del archivo de ese dominio y vuelve a verificar aquí después de nuestra próxima comprobación.',
+  proofReproveRequired: '⚠ Esta billetera se reclamó con nuestra comprobación de autoenvío anterior, que no pedía una cantidad exacta, así que ningún dominio puede verificarla todavía. Haz una vez la prueba del satoshi con ella, con «Volver a demostrar» en su fila. Mientras tanto sigue en «Reclamada». El archivo de tu dominio sigue siendo válido, así que después vuelve a verificar el dominio.',
   reproveBtn: 'Volver a demostrar',
-  reproveHint: 'Esta billetera se reclamó con nuestra comprobación de autoenvío anterior, que no pedía una cantidad exacta. Antes de que un dominio pueda verificarla, haz una vez la prueba del satoshi con ella. Mientras tanto sigue en «Control confirmado».',
+  reproveHint: 'Esta billetera se reclamó con nuestra comprobación de autoenvío anterior, que no pedía una cantidad exacta. Antes de que un dominio pueda verificarla, haz una vez la prueba del satoshi con ella. Mientras tanto sigue en «Reclamada».',
   proveMethodSelfSend: 'Prueba del satoshi (autoenvío)',
   proveMethodDomain: 'Dominio',
   ssIntro: 'Reclama esta dirección con la prueba del satoshi (un autoenvío). Desde tu propia app de billetera, envías una cantidad pequeña y exacta desde esta dirección a sí misma. Las monedas se quedan en tu billetera y solo pagas la comisión normal de la red. Cuando toques abajo, te daremos la cantidad exacta. Es válida por 24 horas.',
@@ -718,7 +821,7 @@ export const es: VerifyDashboardLocale = {
   ssRateLimited: 'Hoy ya pediste varias cantidades nuevas para esta dirección. Podrás obtener otra después de {time}.',
   ssIssueUnavailable: 'No pudimos acceder a {chain} en este momento, así que todavía no te dimos una cantidad. Inténtalo de nuevo en un momento.',
   ssBusy: 'No pudimos darte una cantidad en este momento. Inténtalo más tarde.',
-  ssProven: '✓ Control confirmado. Demostraste que controlas esta dirección.',
+  ssProven: '✓ Reclamada. Demostraste que controlas esta dirección.',
   ssNotYet: 'Todavía no hay nada desde esta dirección. Si acabas de enviarlo, espera unos minutos. Comprueba que tu billetera esté en {chain} y que la cuenta que muestra termine en {last}.',
   ssExpired: 'Tu cantidad de prueba venció antes de que la viéramos. Si ya la enviaste, las monedas siguen en tu billetera; solo se gastó la comisión.',
   ssWrongAmount: 'Encontramos una transacción desde esta dirección, pero no era la prueba exacta. Envía exactamente {amount} {unit} a la misma dirección, en {unit}, no en USDT ni en otro token.',
@@ -728,6 +831,14 @@ export const es: VerifyDashboardLocale = {
   ssUnsupported: 'La prueba del satoshi aún no está disponible para esta red.',
   ssUnavailable: 'No pudimos acceder a {chain} en este momento. Tu prueba sigue siendo válida, así que no vuelvas a enviar. Comprueba de nuevo en un momento.',
   ssTronIntro: 'Reclama esta dirección con la prueba del satoshi. Tron no deja que una dirección se envíe a sí misma, así que en Tron envías una cantidad pequeña y exacta desde esta dirección a una segunda dirección de Tron que sea tuya. Primero dinos esa segunda dirección. Cuando toques abajo, te daremos la cantidad exacta. Es válida por 24 horas.',
+  testAgainBtn: 'Probar otra vez',
+  testFirstBtn: 'Hacer la prueba del satoshi',
+  testAgainHint: 'Muestra que sigues controlando esta billetera. Si la pasas, solo cambia la «Última prueba». Si no la terminas, no cambia nada.',
+  testFirstHint: 'Un sitio web publica esta dirección, pero nadie ha comprobado quién controla la billetera. Pasa la prueba del satoshi y, mientras tu sitio web la publique, aparecerá como Verificada.',
+  ssIntroAgain: 'Es la misma prueba del satoshi (un autoenvío). Desde tu propia app de billetera, envías una cantidad pequeña y exacta desde esta dirección a sí misma. Las monedas se quedan en tu billetera y solo pagas la comisión normal de la red. Cuando toques abajo, te daremos la cantidad exacta. Es válida por 24 horas.',
+  ssTronIntroAgain: 'Es la misma prueba del satoshi. Tron no deja que una dirección se envíe a sí misma, así que en Tron envías una cantidad pequeña y exacta desde esta dirección a una segunda dirección de Tron que sea tuya. Primero dinos esa segunda dirección. Cuando toques abajo, te daremos la cantidad exacta. Es válida por 24 horas.',
+  ssProvenAgain: '✓ Superada. La «Última prueba» muestra ahora la fecha de hoy.',
+  ssProvenListed: '✓ Verificada. Pasaste la prueba del satoshi y tu sitio web publica esta dirección.',
   ssTronReceiverLabel: 'Tu segunda dirección de Tron',
   ssTronReceiverHint: 'Una dirección de tu propia billetera, no esta. Cópiala de la pantalla Recibir de tu billetera. Usa una que ya haya recibido TRX: Tron cobra 1 TRX por activar una dirección que nunca lo ha hecho.',
   ssTronAddressStep: 'En tu app de billetera, abre la cuenta que termina en {last}, toca Enviar y pega tu segunda dirección. Empieza con {rFirst} y termina con {rLast}.',
@@ -739,10 +850,9 @@ export const es: VerifyDashboardLocale = {
   ssTronReceiverIsSelf: 'Esa es la dirección que estás probando. Tron no envía a la misma dirección, así que usa otra dirección tuya.',
   qrBadgeBtn: '📱 Código QR',
   paymentQrBtn: '📥 Descargar QR',
-  paymentQrHint: 'Un QR imprimible de este destino de cobro — ponlo en tu mostrador, factura o pantalla de pago. Los clientes lo escanean para pagar, y pueden comprobarlo contra Almstins antes de enviar. (Demuestra el destino para que la comprobación muestre «verificado».)',
-  qrBadgeHint: 'Los clientes lo escanean para confirmar que esta dirección es realmente tuya. Imprímelo o añádelo a tu letrero, factura o pantalla de pago.',
+  paymentQrHint: 'Un QR imprimible de este destino de cobro. Ponlo en tu mostrador, factura o pantalla de pago. Los clientes lo escanean para pagar, y pueden comprobarlo con Almstins antes de enviar. Demuestra primero el destino, para que la comprobación tenga algo que mostrarles.',
+  qrBadgeHint: 'Los clientes lo escanean para ver qué muestra Almstins sobre esta dirección: su etiqueta, sus fechas y tu sitio web cuando la publique. Imprímelo o añádelo a tu letrero, factura o pantalla de pago.',
   qrBadgeDownload: 'Descargar PNG',
-  provenBy: 'Publicado por {domain}',
   lastConfirmed: 'Última confirmación: {time}',
   confirmationLapsed: 'La confirmación caducó — esperando la próxima comprobación',
   timeAgoJustNow: 'justo ahora',
@@ -757,21 +867,8 @@ export const es: VerifyDashboardLocale = {
   alertsSaved: 'Guardado.',
   alertsPlaceholder: 'tu@ejemplo.com',
   alertsInvalid: 'Introduce una dirección de correo válida.',
-  monitorBtn: '👁 Vigilar página',
   monitorSoonBtn: '👁 Monitoreo en vivo — próximamente',
-  monitorSoonTitle: 'La supervisión continua de sustituciones con alertas es una función de pago, próximamente. Las comprobaciones a demanda siguen siendo gratis.',
-  monitorOnBtn: '👁 Vigilando',
-  monitorHint: 'Pega la página web pública donde publicas esto — una página de "paga aquí", de donaciones, una factura o un checkout. La revisamos con regularidad y te enviamos un correo si la dirección o el enlace que aparece allí cambia respecto a lo que registraste (una sustitución). Funciona mejor en una página web normal; los valores generados por JavaScript pueden no ser legibles.',
-  monitorPlaceholder: 'https://tutienda.com/pagar',
-  monitorSaveBtn: 'Vigilar esta página',
-  monitorSavingBtn: 'Guardando…',
-  monitorStopBtn: 'Dejar de vigilar',
-  monitorError: 'No se pudo guardar. Usa la dirección https:// completa de la página.',
-  monitorDemoNote: 'En la app real, puedes adjuntar la página pública donde publicas este destino. La revisamos y te enviamos un correo si la dirección o el enlace que aparece allí es sustituido. Regístrate gratis para usarlo.',
-  monitorStatusPresent: '✓ Última revisión: tu destino sigue siendo el que aparece en esa página.',
-  monitorStatusSwapped: '⛔ Última revisión: la página muestra un destino DIFERENTE — posible sustitución. Enviamos un correo a tu dirección de alertas.',
-  monitorStatusMissing: 'Última revisión: no encontramos tu destino en esa página (puede haber cambiado o estar generado por JavaScript). No se envió alerta.',
-  monitorStatusUnreachable: 'Última revisión: no pudimos acceder a esa página. Seguiremos intentándolo; no se envió alerta.',
+  monitorSoonTitle: 'La supervisión continua de sustituciones con alertas llegará pronto. Las comprobaciones a demanda siguen siendo gratis.',
   entHeading: 'Exchanges y plataformas grandes',
   entIntro: '¿Publicas muchas direcciones de cobro? Verifícalas todas desde tu propio dominio. Verifica el dominio, luego conecta un endpoint de solo lectura y mantenemos tu lista sincronizada.',
   entEmpty: 'Ningún dominio todavía.',
@@ -791,12 +888,14 @@ export const es: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Tu endpoint rechazó la clave (401/403). Revisa la clave.',
   entUnreachable: '⚠ No se pudo acceder a tu endpoint. Revisa la URL y que esté activo.',
   entMalformed: '⚠ La respuesta de tu endpoint no tenía el formato esperado.',
+  entTooLong: '⚠ Una página de tu lista es demasiado larga. Cada página puede tener hasta 1 MB. Divide la lista en páginas: cada una da la dirección de la siguiente en "next".',
+  entStillReading: 'Tu lista es larga, así que todavía la estamos leyendo. Vuelve a cargar esta página en unos minutos para ver el total.',
   entError: 'Algo salió mal. Inténtalo de nuevo.',
   entApprovalNotice: 'Las listas de plataformas requieren aprobación durante el acceso anticipado. Para solicitar acceso, escribe a {email}.',
   entNotApproved: '⚠ Las listas de plataformas requieren aprobación durante el acceso anticipado. Escribe a support@almstins.com para solicitar acceso.',
   entNotPublished: 'No publicada (requiere aprobación)',
-  listedPill: 'Listada por una plataforma',
-  listedTitle: 'La lista publicada de una plataforma también incluye esta dirección. Tu prueba se mantiene; la plataforma ha sido avisada.',
+  listedPill: 'También en la lista de una plataforma',
+  listedTitle: 'La lista publicada de una plataforma también incluye esta dirección, así que una comprobación muestra «En disputa» y no nombra a ninguno hasta que uno se retire. Tu prueba se conserva y la plataforma ha sido avisada.',
   entConflicts: '{n} entradas que otra cuenta ha demostrado. No se muestran a nadie hasta que el conflicto se resuelva.',
   entConflictsOne: '1 entrada que otra cuenta ha demostrado. No se muestra a nadie hasta que el conflicto se resuelva.',
   entConflictsShow: 'Ver las entradas',
@@ -836,7 +935,7 @@ export const es: VerifyDashboardLocale = {
   guideListCost: 'Cuesta: nada por parte de Almstins. Necesitas un sitio web que controles.',
   guideListEarns: 'Obtienes: «{status}», con tu dominio junto a la dirección.',
   guideListBtn: 'Empezar la prueba de dominio',
-  guideOrderNote: 'Puedes saltarte el paso 1: el archivo por sí solo lleva una dirección registrada a «{verified}». Si más adelante el archivo deja de incluirla, una dirección que hizo la prueba del satoshi vuelve a «{claimed}», y una que se la saltó aparece como «{lapsed}».',
+  guideOrderNote: 'Puedes hacerlos en cualquier orden. La prueba del satoshi por sí sola da «{claimed}». El archivo por sí solo da «{listed}». Con los dos, la dirección aparece como «{verified}».',
   guideStepDone: 'Hecho',
   guideQrTitleLink: 'Registrado. Este enlace de pago quedó guardado en tu cuenta.',
   guideQrTitleCode: 'Registrado. Este código QR de pago quedó guardado en tu cuenta.',
@@ -845,20 +944,20 @@ export const es: VerifyDashboardLocale = {
   demoBanner: 'Esta es una cuenta de comercio de demostración — los destinos de abajo son ejemplos. Prueba “Verifica un letrero” para comprobar uno y luego mira cómo registrar los tuyos.',
   demoSignupCta: 'Regístrate gratis →',
   demoBannerText: 'Estás en la demo para comercios. Inicia sesión para registrar y demostrar tus propias direcciones.',
-  demoProveNote: 'En la app real, demuestras esta dirección enviando el pequeño monto que te mostramos, desde esa misma billetera — solo observamos la cadena, así que nunca te pedimos conectar ni firmar nada. Cuando llega, la dirección aparece como «Control confirmado» y queda bloqueada a tu cuenta. Regístrate gratis para demostrar la tuya.',
+  demoProveNote: 'En la app real, demuestras esta dirección enviando el pequeño monto que te mostramos, desde esa misma billetera — solo observamos la cadena, así que nunca te pedimos conectar ni firmar nada. Cuando llega, la dirección aparece como «Reclamada» y queda bloqueada a tu cuenta. Regístrate gratis para demostrar la tuya.',
   howToHeading: 'Cómo registrar los tuyos',
   howToWalletTitle: 'Agregar una dirección de billetera',
   howToWalletSteps: [
-    'Elige la cadena — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin o Tron.',
-    'Pega la dirección de cobro que tus clientes realmente pagan — la misma de tu letrero, factura o checkout — ponle una etiqueta y Regístrala.',
+    'Pega la dirección de cobro que tus clientes realmente pagan, la misma de tu letrero, factura o checkout. Puedes pegar varias a la vez, cada una en su propia línea. Verify acepta Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin y Tron.',
+    'Almstins muestra cada dirección completa con la red que reconoció, y pregunta cuando una dirección sirve en más de una. Ponle una etiqueta si quieres (puedes cambiarla después) y agrégala.',
     'Demuestra que la controlas: envía el pequeño monto que te mostramos, desde esa billetera. Observamos la cadena pública — nunca te pedimos conectar una billetera ni firmar nada.',
-    'En cuanto lo vemos, la dirección aparece como «Control confirmado» y queda bloqueada a tu cuenta: reclamada una sola vez, así nadie más puede listarla como suya.',
-    '¿No tienes las llaves de esa dirección (es de custodia o de un exchange)? Igual aparece en tu cuenta como Autolistada — un nivel claramente menor que Verificada.',
+    'En cuanto lo vemos, la dirección aparece como «Reclamada» y queda bloqueada a tu cuenta: reclamada una sola vez, así nadie más puede listarla como suya.',
+    '¿No tienes las llaves de esa dirección (es de custodia o de un exchange)? Igual puedes publicarla en tu propio sitio web, y aparece como Publicada, con tu dominio. Hasta entonces sigue aquí como Registrada, y una comprobación muestra «Sin registro».',
   ],
   howToStripeTitle: 'Agregar un enlace de pago de Stripe',
   howToStripeSteps: [
     'En Stripe, crea un Payment Link (Catálogo de productos → Payment links) y copia su URL — se ve como https://buy.stripe.com/…',
-    'Aquí, en QR de pago, pega esa URL y Regístrala. Al registrar un enlace con tu sesión iniciada, queda vinculado a tu cuenta en el momento en que lo guardas (reclamado una sola vez, nadie más puede listarlo), y tus clientes lo ven como Verificado cuando tu dominio quede demostrado.',
+    'Aquí, pega esa URL en el mismo cuadro y agrégala. Al registrar un enlace con tu sesión iniciada, queda vinculado a tu cuenta en el momento en que lo guardas (reclamado una sola vez, nadie más puede listarlo), y tus clientes lo ven como Verificado cuando tu dominio quede demostrado.',
     'Nunca inicias sesión en Stripe a través de nosotros y nunca te pedimos claves. Nunca vemos tu saldo, tus pagos, tus clientes ni tus medios de cobro — no hay nada conectado que exponer.',
     'Ahora, un cliente que escanea ese QR ve que está registrado en tu cuenta: ✓ Verificado con tu dominio verificado cuando tu dominio quede demostrado, o Registrado en Almstins, sin nombre, hasta entonces. La etiqueta que escribes no se muestra en la tarjeta del escaneo. Si un estafador sustituye tu calcomanía por otro enlace, su escaneo muestra ⚠ Destino no verificado, una advertencia para esperar antes de pagar.',
   ],
@@ -872,8 +971,9 @@ export const es: VerifyDashboardLocale = {
   howToCustomerTitle: 'Lo que ven tus clientes',
   howToCustomerSteps: [
     'Tu cliente escanea el QR o la dirección de tu letrero, factura o checkout.',
-    'Si coincide con un destino que demostraste, ve ✓ Verificada con tu dominio verificado (y el nombre de tu negocio, cuando coincide con ese dominio): un enlace de pago cuando tu dominio quede demostrado, y una dirección cuando el archivo de verificación de tu dominio la incluya. Hasta entonces ve Reclamada, sin nombre. La etiqueta que escribes no se muestra en la tarjeta del escaneo.',
-    'Si sustituyeron tu QR por otra dirección, muestra ⚠ Destino no verificado, una advertencia para esperar antes de pagarle a un estafador.',
+    'Con una dirección, ve su etiqueta. Verificada significa que pasaste la prueba del satoshi y que tu sitio web la publica. Reclamada significa que pasaste la prueba, sin mostrar ningún nombre. Publicada significa que tu sitio web la publica y que la billetera no se ha probado.',
+    'Con un enlace de pago, ve ✓ Verificado con tu dominio verificado (y el nombre de tu negocio, cuando coincide con ese dominio) en cuanto tu dominio quede demostrado. La etiqueta que escribes no se muestra en ninguna de las dos tarjetas.',
+    'Si sustituyeron tu QR por la dirección de otra persona, tu sitio web no aparece, y la comprobación suele mostrar «Sin registro». Es un motivo para esperar antes de pagar.',
     'Cada escaneo también corre un chequeo de seguridad gratuito — listas de estafas, sanciones y honeypots para una dirección; listas de phishing y sitios fraudulentos para un enlace de pago — marcando un destino peligroso aunque no sea tuyo.',
   ],
 };
@@ -885,7 +985,7 @@ export const fr: VerifyDashboardLocale = {
   heroTitle: 'Surveillez vos adresses de réception',
   heroSub: 'Enregistrez les destinations de paiement que vous publiez — Almstins les surveille contre les substitutions.',
   heroAlt: 'Le QR crypto « Scan-to-Pay » d’un commerçant protégé par un bouclier lumineux Almstins Verify',
-  notice: 'Le forfait gratuit d’Almstins Verify comprend 2 adresses de portefeuille et 1 QR ou lien de paiement, et il reste gratuit. Les forfaits Business et Pro en contiennent davantage et sont disponibles par e-mail à support@almstins.com. Une fois une destination prouvée, n’importe qui peut la vérifier. Son libellé n’est pas affiché publiquement, sauf un libellé qui correspond au nom de votre domaine prouvé, qui devient votre nom d’entreprise public. N’utilisez donc pas un nom personnel comme libellé.',
+  notice: 'Le forfait gratuit d’Almstins Verify comprend 2 adresses de portefeuille et 1 QR ou lien de paiement, et il reste gratuit. Les forfaits Business et Pro en contiennent davantage, et vous pouvez en acheter un depuis Facturation et plan, dans le menu du compte. Une fois une destination prouvée, n’importe qui peut la vérifier. Son libellé n’est pas affiché publiquement, sauf un libellé qui correspond au nom de votre domaine prouvé, qui devient votre nom d’entreprise public. N’utilisez donc pas un nom personnel comme libellé.',
   loadError: 'Impossible de charger vos destinations.',
   railUrl: 'Lien / URL',
   addressesTitle: 'Adresses de réception',
@@ -897,14 +997,47 @@ export const fr: VerifyDashboardLocale = {
   copyAria: 'Copier',
   copied: 'Copié',
   loading: 'Chargement…',
-  limitReached: 'Vous avez atteint la limite du forfait gratuit ({n}). Écrivez-nous pour passer à un forfait supérieur.',
-  planLimitReached: 'Ce compte a déjà les {n} destinations du forfait {plan}. Supprimez-en une pour en ajouter une autre, ou écrivez-nous pour un forfait supérieur.',
+  limitReached: 'Vous avez atteint la limite du forfait gratuit ({n}). Supprimez-en une pour en ajouter une autre, ou passez à un forfait payant dans Facturation et plan, dans le menu du compte.',
+  planLimitReached: 'Ce compte a déjà les {n} destinations du forfait {plan}. Supprimez-en une pour en ajouter une autre, ou passez à un forfait supérieur dans Facturation et plan, dans le menu du compte.',
+  planLimitReachedTop: 'Ce compte a déjà les {n} destinations du forfait {plan}. Supprimez-en une pour en ajouter une autre, ou écrivez-nous pour un forfait supérieur.',
+  upgradeLink: 'Changer de forfait',
+  planNoticeTitle: 'Votre forfait Verify a changé',
+  planNoticeBody: 'Ce compte est au forfait {plan}, qui comprend {limit}, et il a {held} destinations. Le {date}, les destinations au-delà de cette limite seront mises en pause. Une destination en pause reste ici avec sa preuve, mais elle n\'est plus affichée comme vérifiée. Cochez Garder sur celles qui doivent rester. Si vous n\'en cochez aucune, celles que vous avez enregistrées en premier restent.',
+  planPausedTitle: 'Certaines destinations sont en pause',
+  planPausedBody: 'Ce compte est au forfait {plan}, qui comprend {limit}. Une destination marquée En pause n\'est pas affichée comme vérifiée : un payeur qui la vérifie obtient la même réponse que pour une adresse que personne n\'a enregistrée. Sa preuve est conservée. Pour changer celles qui restent, cochez Garder.',
+  planNoticeRestore: 'Un forfait qui les comprend toutes rétablit aussitôt toutes les destinations en pause, sans nouvelle preuve. Vous pouvez changer de forfait dans Facturation et plan, dans le menu du compte.',
+  planLimitTotal: '{n} destinations',
+  planLimitFree: '{a} adresses de portefeuille et {q} QR de paiement',
+  keepLabel: 'Garder',
+  keepFull: 'Décochez une autre destination pour garder celle-ci.',
+  keepError: 'Votre choix n\'a pas pu être enregistré. Réessayez.',
+  pausedLabel: 'En pause : pas affichée comme vérifiée',
+  planLine: 'Forfait {plan}\u00a0: {held} sur {limit}',
+  planLineFree: 'Forfait {plan}\u00a0: {limit}',
+  billingBuyLede: 'Paiement par carte via Stripe. Un forfait payant compte ensemble les adresses de portefeuille et les QR de paiement, et vous pouvez le résilier à tout moment.',
+  billingBuy: '{plan}, {n} destinations\u00a0: {price}',
+  billingPerMonth: '{price} par mois',
+  billingPerYear: '{price} par an',
+  billingMonthly: 'Mensuel',
+  billingYearly: 'Annuel',
+  billingIntervalLabel: 'Facturation',
+  billingManage: 'Changer de forfait ou annuler',
+  billingManageLede: 'Passez de Business à Pro ou l\'inverse, entre mensuel et annuel, mettez à jour votre carte, consultez vos factures ou résiliez, sur la page de facturation de Stripe. Un passage à un forfait inférieur prend effet à la fin de la période déjà payée. Si le forfait prend fin, vous recevez un préavis de 14\u00a0jours avant toute mise en pause.',
+  billingBusy: 'Ouverture de Stripe…',
+  billingFailed: 'Impossible d\'ouvrir Stripe. Réessayez dans un instant.',
+  billingDone: 'Merci. Votre forfait s\'affiche ici dès que Stripe confirme le paiement, en général en moins d\'une minute.',
+  billingCanceled: 'Le paiement a été fermé. Rien n\'a été débité.',
   confirmRemove: 'Supprimer cette destination ?',
   removeAria: 'Supprimer la destination',
-  chainAria: 'Chaîne',
-  addrPlaceholder: 'Adresse de réception',
-  qrPlaceholder: 'Lien de paiement ou adresse encodée par le QR',
-  labelPlaceholder: 'Libellé (facultatif)',
+  labelAddBtn: 'Ajouter un libellé',
+  labelEditBtn: 'Modifier le libellé',
+  labelFieldName: 'Votre libellé',
+  labelSaveBtn: 'Enregistrer',
+  labelSavingBtn: 'Enregistrement…',
+  labelCancelBtn: 'Annuler',
+  labelRemoveHint: 'Pour supprimer le libellé, videz le champ et enregistrez.',
+  labelNote: 'Un libellé est le nom que vous donnez vous-même à cette destination, par exemple « Comptoir ». Il est distinct de Vérifiée, Revendiquée et Publiée. Il n’est pas affiché publiquement, sauf un libellé qui correspond au nom de votre domaine prouvé, qui devient votre nom d’entreprise public. Ce nom public reste si vous modifiez ou supprimez ensuite le libellé.',
+  labelSaveError: 'Impossible d’enregistrer le libellé. Réessayez.',
   registerBtn: 'Enregistrer',
   addingBtn: 'Ajout…',
   addError: 'Impossible d’ajouter cette destination.',
@@ -937,9 +1070,10 @@ export const fr: VerifyDashboardLocale = {
   safetyCaution: '⚠ Quelques signaux de prudence — vérifiez avant de payer.',
   safetyUnclear: 'Données insuffisantes pour l’écarter — à traiter avec prudence.',
   safetyDanger: '⛔ Signaux d’arnaque détectés — ne payez pas.',
+  safetyNew: 'Rien n’a signalé ce lien, mais son site web a moins de six mois.',
   safetyError: 'Impossible de terminer le contrôle de sécurité.',
   poweredByGoPlus: 'Powered by GoPlus Security',
-  proofProven: '✓ Propriété prouvée — ce domaine a publié votre adresse.',
+  proofProven: '✓ Publiée. Votre site web publie cette adresse. Réussissez aussi le test du satoshi et elle s’affichera comme Vérifiée.',
   proofNameAttached: '✓ Domaine vérifié — votre nom d’entreprise est maintenant rattaché. (Vérifiez chaque portefeuille séparément par auto-envoi si ce n’est pas déjà fait.)',
   proveDnsOr: 'Pas de site pour héberger un fichier ? Utilisez un enregistrement DNS :',
   proveDnsStep: 'Ajoutez un enregistrement TXT à votre domaine (hôte « @ » ou « _almstins-verify ») avec cette valeur exacte, puis vérifiez :',
@@ -965,12 +1099,12 @@ export const fr: VerifyDashboardLocale = {
   proveVerifyingBtn: 'Vérification…',
   proveError: 'Une erreur s’est produite. Réessayez.',
   anchorBtn: 'Vérifier le domaine',
-  anchorHint: 'Votre auto-envoi a prouvé que vous contrôlez ce portefeuille, il apparaît donc comme « Contrôle confirmé ». Pour qu’il apparaisse comme « Vérifié », listez-le dans le fichier de vérification de votre domaine : saisissez votre domaine, publiez le fichier que nous vous donnons, puis vérifiez. Si le fichier cesse de le lister, il repasse en « Contrôle confirmé ».',
-  proofAnchored: '✓ Vérifié. Le fichier de votre domaine liste cette adresse, les scans l’affichent donc maintenant avec votre domaine.',
-  proofOtherDomain: '⚠ Cette adresse est déjà vérifiée via un autre domaine. Pour la déplacer, retirez-la d’abord du fichier de ce domaine, puis revérifiez ici après notre prochain contrôle.',
-  proofReproveRequired: '⚠ Ce portefeuille a été revendiqué avec notre ancienne vérification par auto-envoi, qui ne demandait pas de montant exact : aucun domaine ne peut donc encore le vérifier. Faites une fois le test du satoshi avec lui, avec « Prouver de nouveau » sur sa ligne. Il reste en « Contrôle confirmé » pendant ce temps. Le fichier de votre domaine reste valable : revérifiez ensuite le domaine.',
+  anchorHint: 'Vous avez réussi le test du satoshi pour ce portefeuille, il apparaît donc comme « Revendiquée ». Pour que l’adresse apparaisse comme « Vérifiée », publiez-la sur votre site web : saisissez votre domaine, publiez le fichier que nous vous donnons, puis vérifiez. Si le fichier cesse de la lister, elle repasse en « Revendiquée ».',
+  proofAnchored: '✓ Vérifiée. Votre site web publie cette adresse, et vous avez réussi le test du satoshi.',
+  proofOtherDomain: '⚠ Un autre domaine publie déjà cette adresse. Pour la déplacer, retirez-la d’abord du fichier de ce domaine, puis revérifiez ici après notre prochain contrôle.',
+  proofReproveRequired: '⚠ Ce portefeuille a été revendiqué avec notre ancienne vérification par auto-envoi, qui ne demandait pas de montant exact : aucun domaine ne peut donc encore le vérifier. Faites une fois le test du satoshi avec lui, avec « Prouver de nouveau » sur sa ligne. Il reste en « Revendiquée » pendant ce temps. Le fichier de votre domaine reste valable : revérifiez ensuite le domaine.',
   reproveBtn: 'Prouver de nouveau',
-  reproveHint: 'Ce portefeuille a été revendiqué avec notre ancienne vérification par auto-envoi, qui ne demandait pas de montant exact. Avant qu’un domaine puisse le vérifier, faites une fois le test du satoshi avec lui. Il reste en « Contrôle confirmé » pendant ce temps.',
+  reproveHint: 'Ce portefeuille a été revendiqué avec notre ancienne vérification par auto-envoi, qui ne demandait pas de montant exact. Avant qu’un domaine puisse le vérifier, faites une fois le test du satoshi avec lui. Il reste en « Revendiquée » pendant ce temps.',
   proveMethodSelfSend: 'Test du satoshi (auto-envoi)',
   proveMethodDomain: 'Domaine',
   ssIntro: 'Revendiquez cette adresse avec le test du satoshi (un auto-envoi). Depuis votre propre application de portefeuille, vous envoyez un petit montant exact de cette adresse vers elle-même. Les fonds restent dans votre portefeuille et vous ne payez que les frais de réseau habituels. Quand vous appuyez ci-dessous, nous vous donnons le montant exact. Il est valable 24 heures.',
@@ -998,7 +1132,7 @@ export const fr: VerifyDashboardLocale = {
   ssRateLimited: 'Vous avez déjà demandé plusieurs nouveaux montants pour cette adresse aujourd’hui. Vous pourrez en obtenir un autre après le {time}.',
   ssIssueUnavailable: 'Impossible d’accéder à {chain} pour le moment, donc nous ne vous avons pas encore donné de montant. Réessayez dans un instant.',
   ssBusy: 'Nous n’avons pas pu vous donner de montant pour le moment. Réessayez plus tard.',
-  ssProven: '✓ Contrôle confirmé. Vous avez prouvé que vous contrôlez cette adresse.',
+  ssProven: '✓ Revendiquée. Vous avez prouvé que vous contrôlez cette adresse.',
   ssNotYet: 'Rien depuis cette adresse pour l’instant. Si vous venez de l’envoyer, attendez quelques minutes. Vérifiez que votre portefeuille est sur {chain} et que le compte affiché se termine par {last}.',
   ssExpired: 'Votre montant de test a expiré avant que nous le voyions. Si vous l’avez déjà envoyé, les fonds sont toujours dans votre portefeuille ; seuls les frais ont été dépensés.',
   ssWrongAmount: 'Nous avons trouvé une transaction depuis cette adresse, mais ce n’était pas le test exact. Envoyez exactement {amount} {unit} vers la même adresse, en {unit}, pas en USDT ni dans un autre jeton.',
@@ -1008,6 +1142,14 @@ export const fr: VerifyDashboardLocale = {
   ssUnsupported: 'Le test du satoshi n’est pas encore disponible pour ce réseau.',
   ssUnavailable: 'Impossible d’accéder à {chain} pour le moment. Votre test reste valable, donc ne renvoyez rien. Vérifiez à nouveau dans un instant.',
   ssTronIntro: 'Revendiquez cette adresse avec le test du satoshi. Tron ne permet pas à une adresse de s’envoyer des fonds à elle-même : sur Tron, vous envoyez donc un petit montant exact de cette adresse vers une deuxième adresse Tron qui vous appartient. Indiquez-nous d’abord cette deuxième adresse. Quand vous appuyez ci-dessous, nous vous donnons le montant exact. Il est valable 24 heures.',
+  testAgainBtn: 'Tester à nouveau',
+  testFirstBtn: 'Faire le test du satoshi',
+  testAgainHint: 'Montrez que vous contrôlez toujours ce portefeuille. Un test réussi met à jour le « Dernier test » et rien d’autre. Si vous ne le terminez pas, rien ne change.',
+  testFirstHint: 'Un site web publie cette adresse, mais personne n’a testé qui contrôle le portefeuille. Réussissez le test du satoshi et, tant que votre site web la publie, elle s’affiche comme Vérifiée.',
+  ssIntroAgain: 'C’est le même test du satoshi (un auto-envoi). Depuis votre propre application de portefeuille, vous envoyez un petit montant exact de cette adresse vers elle-même. Les fonds restent dans votre portefeuille et vous ne payez que les frais de réseau habituels. Quand vous appuyez ci-dessous, nous vous donnons le montant exact. Il est valable 24 heures.',
+  ssTronIntroAgain: 'C’est le même test du satoshi. Tron ne permet pas à une adresse de s’envoyer des fonds à elle-même : sur Tron, vous envoyez donc un petit montant exact de cette adresse vers une deuxième adresse Tron qui vous appartient. Indiquez-nous d’abord cette deuxième adresse. Quand vous appuyez ci-dessous, nous vous donnons le montant exact. Il est valable 24 heures.',
+  ssProvenAgain: '✓ Réussi. Le « Dernier test » affiche maintenant la date d’aujourd’hui.',
+  ssProvenListed: '✓ Vérifiée. Vous avez réussi le test du satoshi, et votre site web publie cette adresse.',
   ssTronReceiverLabel: 'Votre deuxième adresse Tron',
   ssTronReceiverHint: 'Une adresse de votre propre portefeuille, pas celle-ci. Copiez-la depuis l’écran Recevoir de votre portefeuille. Choisissez-en une qui a déjà reçu des TRX : Tron facture 1 TRX pour activer une adresse qui n’en a jamais reçu.',
   ssTronAddressStep: 'Dans votre application de portefeuille, ouvrez le compte qui se termine par {last}, appuyez sur Envoyer et collez votre deuxième adresse. Elle commence par {rFirst} et se termine par {rLast}.',
@@ -1019,10 +1161,9 @@ export const fr: VerifyDashboardLocale = {
   ssTronReceiverIsSelf: 'C’est l’adresse que vous prouvez. Tron n’envoie pas vers la même adresse : utilisez une autre de vos adresses.',
   qrBadgeBtn: '📱 Badge QR',
   paymentQrBtn: '📥 Télécharger le QR',
-  paymentQrHint: 'Un QR imprimable de cette destination de réception — mettez-le sur votre comptoir, facture ou page de paiement. Les clients le scannent pour payer, et peuvent le vérifier auprès d’Almstins avant d’envoyer. (Prouvez la destination pour que la vérification affiche « vérifié ».)',
-  qrBadgeHint: 'Les clients le scannent pour confirmer que cette adresse est bien la vôtre. Imprimez-le ou ajoutez-le à votre panneau, facture ou page de paiement.',
+  paymentQrHint: 'Un QR imprimable de cette destination de réception. Mettez-le sur votre comptoir, facture ou page de paiement. Les clients le scannent pour payer, et peuvent le vérifier auprès d’Almstins avant d’envoyer. Prouvez d’abord la destination, pour que la vérification ait quelque chose à leur montrer.',
+  qrBadgeHint: 'Les clients le scannent pour voir ce qu’Almstins affiche pour cette adresse : son étiquette, ses dates, et votre site web une fois qu’il la publie. Imprimez-le ou ajoutez-le à votre affiche, facture ou page de paiement.',
   qrBadgeDownload: 'Télécharger le PNG',
-  provenBy: 'Publié par {domain}',
   lastConfirmed: 'Dernière confirmation : {time}',
   confirmationLapsed: 'Confirmation expirée — en attente de la prochaine vérification',
   timeAgoJustNow: 'à l’instant',
@@ -1037,21 +1178,8 @@ export const fr: VerifyDashboardLocale = {
   alertsSaved: 'Enregistré.',
   alertsPlaceholder: 'vous@exemple.com',
   alertsInvalid: 'Saisissez une adresse e-mail valide.',
-  monitorBtn: '👁 Surveiller la page',
   monitorSoonBtn: '👁 Surveillance en direct — bientôt',
-  monitorSoonTitle: 'La surveillance continue des substitutions avec alertes est une fonction payante, bientôt disponible. Les vérifications à la demande restent gratuites.',
-  monitorOnBtn: '👁 Surveillance active',
-  monitorHint: 'Collez la page web publique où vous publiez ceci — une page « payez ici », une page de dons, une facture ou une page de paiement. Nous la revérifions régulièrement et vous envoyons un e-mail si l’adresse ou le lien qui y figure change par rapport à ce que vous avez enregistré (une substitution). Fonctionne mieux sur une page web classique ; les valeurs générées par JavaScript peuvent ne pas être lisibles.',
-  monitorPlaceholder: 'https://votreboutique.com/payer',
-  monitorSaveBtn: 'Surveiller cette page',
-  monitorSavingBtn: 'Enregistrement…',
-  monitorStopBtn: 'Arrêter la surveillance',
-  monitorError: 'Enregistrement impossible. Utilisez l’adresse https:// complète de la page.',
-  monitorDemoNote: 'Dans l’app réelle, vous pouvez rattacher la page publique où vous publiez cette destination. Nous la revérifions et vous envoyons un e-mail si l’adresse ou le lien qui y figure est substitué. Inscrivez-vous gratuitement pour l’utiliser.',
-  monitorStatusPresent: '✓ Dernière vérification : votre destination est toujours celle affichée sur cette page.',
-  monitorStatusSwapped: '⛔ Dernière vérification : la page affiche une destination DIFFÉRENTE — substitution possible. Nous avons envoyé un e-mail à votre adresse d’alerte.',
-  monitorStatusMissing: 'Dernière vérification : nous n’avons pas trouvé votre destination sur cette page (elle a peut-être changé ou est générée par JavaScript). Aucune alerte envoyée.',
-  monitorStatusUnreachable: 'Dernière vérification : nous n’avons pas pu joindre cette page. Nous réessaierons ; aucune alerte envoyée.',
+  monitorSoonTitle: 'La surveillance continue des substitutions avec alertes sera bientôt disponible. Les vérifications à la demande restent gratuites.',
   entHeading: 'Exchanges et grandes plateformes',
   entIntro: 'Vous publiez de nombreuses adresses de réception ? Vérifiez-les toutes depuis votre propre domaine. Prouvez le domaine, puis connectez un endpoint en lecture seule et nous gardons votre liste synchronisée.',
   entEmpty: 'Aucun domaine pour l’instant.',
@@ -1071,12 +1199,14 @@ export const fr: VerifyDashboardLocale = {
   entUnauthorized: '⚠ Votre endpoint a rejeté la clé (401/403). Vérifiez la clé.',
   entUnreachable: '⚠ Impossible de joindre votre endpoint. Vérifiez l’URL et qu’il est actif.',
   entMalformed: '⚠ La réponse de votre endpoint n’était pas au format attendu.',
+  entTooLong: '⚠ Une page de votre liste est trop longue. Une page peut faire jusqu’à 1 Mo. Divisez la liste en pages : chacune donne l’adresse de la suivante dans « next ».',
+  entStillReading: 'Votre liste est longue, nous sommes encore en train de la lire. Rechargez cette page dans quelques minutes pour voir le total.',
   entError: 'Une erreur s’est produite. Réessayez.',
   entApprovalNotice: 'Pendant l’accès anticipé, les listes de plateformes sont soumises à approbation. Pour demander l’accès, écrivez à {email}.',
   entNotApproved: '⚠ Pendant l’accès anticipé, les listes de plateformes sont soumises à approbation. Écrivez à support@almstins.com pour demander l’accès.',
   entNotPublished: 'Non publiée (approbation requise)',
-  listedPill: 'Listée par une plateforme',
-  listedTitle: 'La liste publiée d’une plateforme contient aussi cette adresse. Votre preuve reste valable ; la plateforme a été prévenue.',
+  listedPill: 'Aussi sur la liste d’une plateforme',
+  listedTitle: 'La liste publiée d’une plateforme contient aussi cette adresse : une vérification affiche donc « Contestée » et ne nomme aucun de vous deux tant que l’un ne se retire pas. Votre preuve est conservée, et la plateforme a été prévenue.',
   entConflicts: '{n} entrées qu’un autre compte a prouvées. Elles ne sont montrées à personne tant que le conflit n’est pas levé.',
   entConflictsOne: '1 entrée qu’un autre compte a prouvée. Elle n’est montrée à personne tant que le conflit n’est pas levé.',
   entConflictsShow: 'Voir les entrées',
@@ -1116,7 +1246,7 @@ export const fr: VerifyDashboardLocale = {
   guideListCost: 'Coût : rien de la part d’Almstins. Il vous faut un site web que vous contrôlez.',
   guideListEarns: 'Résultat : « {status} », avec votre domaine affiché à côté de l’adresse.',
   guideListBtn: 'Commencer la preuve de domaine',
-  guideOrderNote: 'Vous pouvez sauter l’étape 1 : le fichier seul fait passer une adresse enregistrée à « {verified} ». Si le fichier ne la liste plus par la suite, une adresse qui a passé le test du satoshi revient à « {claimed} », et une adresse qui l’a sauté apparaît comme « {lapsed} ».',
+  guideOrderNote: 'Vous pouvez les faire dans n’importe quel ordre. Le test du satoshi seul donne « {claimed} ». Le fichier seul donne « {listed} ». Avec les deux, l’adresse s’affiche comme « {verified} ».',
   guideStepDone: 'Fait',
   guideQrTitleLink: 'Enregistré. Ce lien de paiement est conservé dans votre compte.',
   guideQrTitleCode: 'Enregistré. Ce code QR de paiement est conservé dans votre compte.',
@@ -1125,20 +1255,20 @@ export const fr: VerifyDashboardLocale = {
   demoBanner: 'Ceci est un compte marchand de démonstration — les destinations ci-dessous sont des exemples. Essayez « Vérifier un panneau » pour en vérifier une, puis voyez comment enregistrer les vôtres.',
   demoSignupCta: 'Inscrivez-vous gratuitement →',
   demoBannerText: 'Vous êtes dans la démo commerçant. Connectez-vous pour enregistrer et prouver vos propres adresses.',
-  demoProveNote: 'Dans l’app réelle, vous prouvez cette adresse en envoyant le petit montant que nous indiquons, depuis ce même portefeuille — nous observons simplement la chaîne, donc nous ne vous demandons jamais de connecter ni de signer quoi que ce soit. Une fois reçu, l’adresse apparaît comme « Contrôle confirmé » et est verrouillée à votre compte. Inscrivez-vous gratuitement pour prouver la vôtre.',
+  demoProveNote: 'Dans l’app réelle, vous prouvez cette adresse en envoyant le petit montant que nous indiquons, depuis ce même portefeuille — nous observons simplement la chaîne, donc nous ne vous demandons jamais de connecter ni de signer quoi que ce soit. Une fois reçu, l’adresse apparaît comme « Revendiquée » et est verrouillée à votre compte. Inscrivez-vous gratuitement pour prouver la vôtre.',
   howToHeading: 'Comment enregistrer les vôtres',
   howToWalletTitle: 'Ajouter une adresse de portefeuille',
   howToWalletSteps: [
-    'Choisissez la chaîne — Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin ou Tron.',
-    'Collez l’adresse de réception que vos clients paient réellement — la même que sur votre panneau, facture ou page de paiement — donnez-lui un libellé, puis Enregistrez-la.',
+    'Collez l’adresse de réception que vos clients paient réellement, la même que sur votre panneau, facture ou page de paiement. Vous pouvez en coller plusieurs à la fois, chacune sur sa ligne. Verify accepte Bitcoin, Ethereum, Polygon, Avalanche, Solana, Litecoin et Tron.',
+    'Almstins montre chaque adresse en entier avec le réseau reconnu, et vous le demande quand une adresse fonctionne sur plusieurs. Donnez-lui un libellé si vous le souhaitez (vous pourrez le modifier plus tard), puis ajoutez-la.',
     'Prouvez que vous la contrôlez : envoyez le petit montant que nous indiquons, depuis ce portefeuille. Nous observons la chaîne publique — nous ne vous demandons jamais de connecter un portefeuille ni de signer quoi que ce soit.',
-    'Dès que nous le voyons, l’adresse apparaît comme « Contrôle confirmé » et est verrouillée à votre compte : revendiquée une seule fois, donc personne d’autre ne peut la lister comme sienne.',
-    'Pas les clés de cette adresse (une adresse de dépôt en garde ou d’un exchange) ? Elle figure quand même sous votre compte comme Autodéclarée — un niveau clairement inférieur à Vérifiée.',
+    'Dès que nous le voyons, l’adresse apparaît comme « Revendiquée » et est verrouillée à votre compte : revendiquée une seule fois, donc personne d’autre ne peut la lister comme sienne.',
+    'Pas les clés de cette adresse (une adresse de dépôt en garde ou d’un exchange) ? Vous pouvez quand même la publier sur votre propre site web : elle s’affiche alors comme Publiée, avec votre domaine. D’ici là, elle reste ici comme Enregistrée, et une vérification affiche « Aucun enregistrement ».',
   ],
   howToStripeTitle: 'Ajouter un lien de paiement Stripe',
   howToStripeSteps: [
     'Dans Stripe, créez un Payment Link (Catalogue de produits → Payment links) et copiez son URL — elle ressemble à https://buy.stripe.com/…',
-    'Ici, sous QR de paiement, collez cette URL et Enregistrez-la. Enregistrer un lien en étant connecté le rattache à votre compte dès que vous l’enregistrez (revendiqué une seule fois, personne d’autre ne peut le lister), et vos clients le voient comme Vérifié une fois votre domaine prouvé.',
+    'Ici, collez cette URL dans le même cadre et ajoutez-la. Enregistrer un lien en étant connecté le rattache à votre compte dès que vous l’enregistrez (revendiqué une seule fois, personne d’autre ne peut le lister), et vos clients le voient comme Vérifié une fois votre domaine prouvé.',
     'Vous ne vous connectez jamais à Stripe via nous et nous ne demandons jamais de clés. Nous ne voyons jamais votre solde, vos versements, vos clients ni vos canaux de paiement — il n’y a rien de connecté à exposer.',
     'Désormais, un client qui scanne ce QR voit qu’il est enregistré sur votre compte : ✓ Vérifié avec votre domaine vérifié une fois votre domaine prouvé, ou Enregistré sur Almstins, sans nom, d’ici là. Le libellé que vous saisissez n’apparaît pas sur la carte du scan. Si un fraudeur remplace votre autocollant par un autre lien, son scan affiche ⚠ Destination non vérifiée, un avertissement pour attendre avant de payer.',
   ],
@@ -1152,8 +1282,9 @@ export const fr: VerifyDashboardLocale = {
   howToCustomerTitle: 'Ce que voient vos clients',
   howToCustomerSteps: [
     'Votre client scanne le QR ou l’adresse sur votre panneau, facture ou page de paiement.',
-    'Si cela correspond à une destination que vous avez prouvée, il voit ✓ Vérifiée avec votre domaine vérifié (et le nom de votre entreprise, s’il correspond à ce domaine) : un lien de paiement une fois votre domaine prouvé, une adresse une fois que le fichier de vérification de votre domaine la liste. D’ici là, il voit Revendiquée, sans nom. Le libellé que vous saisissez n’apparaît pas sur la carte du scan.',
-    'Si votre QR a été remplacé par une autre adresse, il affiche ⚠ Destination non vérifiée, un avertissement pour attendre avant de payer un fraudeur.',
+    'Pour une adresse, il voit son étiquette. Vérifiée signifie que vous avez réussi le test du satoshi et que votre site web la publie. Revendiquée signifie que vous avez réussi le test, sans qu’aucun nom ne s’affiche. Publiée signifie que votre site web la publie et que le portefeuille n’a pas été testé.',
+    'Pour un lien de paiement, il voit ✓ Vérifié avec votre domaine vérifié (et le nom de votre entreprise, s’il correspond à ce domaine) une fois votre domaine prouvé. Le libellé que vous saisissez n’apparaît sur aucune des deux cartes.',
+    'Si votre QR a été remplacé par l’adresse de quelqu’un d’autre, votre site web n’apparaît pas, et la vérification affiche le plus souvent « Aucun enregistrement ». C’est une raison d’attendre avant de payer.',
     'Chaque scan lance aussi un contrôle de sécurité gratuit — listes d’arnaques, sanctions et honeypots pour une adresse ; listes de phishing et de sites frauduleux pour un lien de paiement — signalant une destination dangereuse même si elle n’est pas la vôtre.',
   ],
 };

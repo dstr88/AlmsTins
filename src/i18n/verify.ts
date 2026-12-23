@@ -95,6 +95,8 @@ export interface VerifyCopy {
     dnsDemo: { watchLabel: string; label: string; hint: string };
     scan: { badge: string; title: string; body: string; cta: string };
     login: { heading: string; body: string; button: string };
+    /** A signed-in visitor's words in place of the sign-in prompts. {email} is the account's address. */
+    signedIn: { cta: string; agentKeys: string; heading: string; body: string; button: string };
     /** Under the Domain-verified tile's button: a pointer to the business page (its href comes from src/lib/verifyBusinessHref.ts). */
     businessLine: { text: string; link: string };
   };
@@ -124,11 +126,11 @@ const en: VerifyCopy = {
     tagline: 'Verify your crypto receiving addresses before you trust them',
     ogImageAlt: 'Almstins Verify: prove your receiving addresses. Payers check before they send. almstins.com/verify',
     description:
-      'Register the crypto addresses and payment QR your business publishes, prove they are yours (no wallet connection), then check any sign or invoice against them before you rely on it. Free, always: 2 wallets and 1 QR. Almstins re-checks your domain proof, and any page you ask it to watch, every six hours and emails you if something changes.',
+      'Register the crypto addresses and payment QR your business publishes, prove they are yours (no wallet connection), then check any sign or invoice against them before you rely on it. Free, always: 2 wallets and 1 QR. Almstins re-checks your domain proof every hour and emails you if something changes.',
   },
   jsonld: {
     description:
-      'Register the payment destinations your business publishes, prove you control them, and verify any published address or QR on demand before you trust it. No wallet connection, no custody. Almstins re-checks your domain proof, and any page you ask it to watch, every six hours and emails you if something changes.',
+      'Register the payment destinations your business publishes, prove you control them, and verify any published address or QR on demand before you trust it. No wallet connection, no custody. Almstins re-checks your domain proof every hour and emails you if something changes.',
     featureList: [
       'Register crypto receiving addresses',
       'Register a payment QR',
@@ -194,8 +196,8 @@ const en: VerifyCopy = {
       {
         persona: 'For businesses with one or two receiving addresses',
         title: 'Domain-verified',
-        body: 'Prove your domain with a DNS record or a small file on your site, then list your addresses there. A swapped address on a fake page fails the check. More than a couple of addresses? Publish an encrypted roster instead.',
-        price: 'Free, or Business and Pro by email',
+        body: 'Prove your domain with a DNS record or a small file on your site, then list your addresses there. A listed address shows as Listed, and as Verified once you also pass the satoshi test for it. A swapped address on a fake page fails the check. More than a couple of addresses? Publish an encrypted roster instead.',
+        price: 'Free, or Business and Pro online',
         cta: 'Log in to get started',
       },
     ],
@@ -208,7 +210,7 @@ const en: VerifyCopy = {
       placeholder: 'Paste any wallet address',
       button: 'Watch a demo',
       checking: 'Checking…',
-      result: '✓ Proven — this is how your own wallet will look once you claim it.',
+      result: 'Claimed ◑ This is how your own wallet will look once you pass the satoshi test.',
       hint: 'A preview, not a real check yet.',
     },
     dnsDemo: {
@@ -227,6 +229,13 @@ const en: VerifyCopy = {
       body: 'New here? Google, GitHub, or an email link creates your free account. No card, no wallet connection.',
       button: 'Log in to get started',
     },
+    signedIn: {
+      cta: 'Open your dashboard',
+      agentKeys: 'Open your agent keys',
+      heading: 'You’re signed in',
+      body: 'Signed in as {email}.',
+      button: 'Open your dashboard',
+    },
   },
   problem: {
     heading: 'The problem',
@@ -244,11 +253,11 @@ const en: VerifyCopy = {
       },
       {
         title: "Prove they're yours",
-        body: 'For a wallet address, send yourself a tiny amount or host a small file on your site — never a wallet connection, never signing. For a payment link (like Stripe), register it in your account; payers see it as verified once your account has proven your website’s domain. No keys. Ever.',
+        body: 'For a wallet address, send yourself a tiny amount (the satoshi test) and list the address in a small file on your site. With both, it shows as Verified. There is no wallet connection and nothing to sign. For a payment link (like Stripe), register it in your account; payers see it as verified once your account has proven your website’s domain. No keys. Ever.',
       },
       {
         title: 'Verify before you trust',
-        body: "Before you rely on a published QR or address, scan or paste it and we'll tell you instantly whether it still matches what you registered. Almstins re-checks your domain proof, and any page you ask it to watch, every six hours and emails you if something changes.",
+        body: "Before you rely on a published QR or address, scan or paste it and we'll tell you instantly whether it still matches what you registered. Almstins re-checks your domain proof every hour and emails you if something changes.",
       },
     ],
   },
@@ -261,7 +270,7 @@ const en: VerifyCopy = {
       'No wallet connection, ever — we read public data you point us to',
       "Your data stays yours — we never learn who your customers are, and we can't move your funds",
     ],
-    note: 'The Free plan stays free. The Business and Pro plans hold more destinations: ask by email at support@almstins.com.',
+    note: 'The Free plan stays free. The Business and Pro plans hold more destinations, and you buy them online from your Verify dashboard.',
   },
   trust: {
     heading: 'Why you can trust it',
@@ -296,11 +305,11 @@ const en: VerifyCopy = {
     howToLabel: 'How to get verified',
     steps: [
       'Create a free account and add the receiving addresses and payment QR you publish.',
-      "Prove they're yours — for a wallet, send yourself a tiny amount or host a small file on your site; a payment QR is proven when you register it. No wallet connection, no keys, ever.",
-      'Verify them on demand before you rely on them: scan a sign and we confirm it still matches. Almstins re-checks your domain proof, and any page you ask it to watch, every six hours and emails you if something changes.',
+      "Prove they're yours. For a wallet, send yourself a tiny amount (the satoshi test) and list the address in a small file on your site. The test alone shows as Claimed, the file alone as Listed, and both together as Verified. A payment QR or link is proven once your account has proven a domain. No wallet connection, no keys, ever.",
+      'Verify them on demand before you rely on them: scan a sign and we confirm it still matches. Almstins re-checks your domain proof every hour and emails you if something changes.',
     ],
     scaleLabel: 'Publishing many addresses?',
-    scaleBody: 'Exchanges and large platforms can verify everything from their own domain at once (by approval during early access): prove your domain, then host a read-only endpoint and issue us an API key. We pull your list so it can be verified — no adding addresses one by one. Live monitoring is on the way.',
+    scaleBody: 'Exchanges and large platforms can list everything from their own domain at once (by approval during early access): prove your domain, then host a read-only endpoint and issue us an API key. We pull your list, and each address on it shows as Listed on your domain, with no adding addresses one by one. A list can be as long as you need: split it into pages of up to 1 MB each, and give the address of the next page in "next". Leave "next" out on the last page. Live monitoring is on the way.',
     contractLabel: 'Your endpoint returns:',
     earlyNote: 'Early access. Any key you give us only reads a list you already publish — it can never move funds or see anything private. To request access, email <a href="mailto:support@almstins.com">support@almstins.com</a>.',
   },
@@ -309,14 +318,16 @@ const en: VerifyCopy = {
     items: [
       { q: 'Which of the three tools is right for me?', a: "If you're building something that sends payments automatically, start with Agents. If you take crypto in one or two wallets and want to prove they're really yours, use Proven wallet. If you have several receiving addresses to prove at once, or you'd rather publish through your own domain, use Domain-verified." },
       { q: 'I put a crypto address on my invoices. Where do I start?', a: `Verify for business walks through it: how to prove the address on your invoices, what a payer sees when they check it, and what payment systems and AI agents get from the check API. The Free plan covers ${FREE.address} wallet addresses and ${FREE.qr} payment link or QR.`, businessLink: 'Open Verify for business' },
-      { q: 'Is this actually free?', a: 'Yes. The Free plan is always free: 2 wallets and 1 payment QR. The Business and Pro plans hold more destinations; ask by email at support@almstins.com.' },
-      { q: 'Do I have to connect my wallet?', a: 'No, never. Proving a wallet is yours means sending yourself a tiny amount or hosting a small file on your own site — not connecting a wallet or signing anything. Verification never asks for signing permission and can’t move a coin.' },
+      { q: 'Is this actually free?', a: 'Yes. The Free plan is always free: 2 wallets and 1 payment QR. The Business and Pro plans hold more destinations; you buy them online from your Verify dashboard.' },
+      { q: 'Do I have to connect my wallet?', a: 'No, never. Proving a wallet is yours means sending yourself a tiny amount, and listing it means hosting a small file on your own site. Neither one connects a wallet or signs anything. Verification never asks for signing permission and can’t move a coin.' },
       { q: 'What’s the difference between the tools above and "Scan before you pay"?', a: 'The three tools above are for publishers — proving that an address, QR, or domain you control is really yours. "Scan before you pay" is the free side for the other direction: checking an address, link, or QR someone else gave you, before you send them money. No login needed for that one.' },
       { q: 'What does the box at the top of this page check?', a: 'It runs the same free check as "Scan before you pay", on the address or payment link you ask people to pay, so you see what a payer sees today. No login needed. If nobody has proven it with Almstins, you can sign in and prove it is yours. Your browser then keeps what you checked, in that tab only, so it is already filled in on your first screen after you sign in. It is not put in a link, and nothing is saved to an account until you register it.' },
       { q: 'Can Almstins see who my customers are?', a: 'No. You check your own published addresses, never the people who pay them, and nothing here links an address or a check to a customer’s identity. When anyone runs a check, we keep one-way hashes of the address or site checked and of their IP address, plus their country, so we can count checks. Like the rest of the site, these pages use Google Analytics.' },
-      { q: 'What does "verified" actually mean here?', a: 'It means you proved control of that specific address, file, or DNS record — by a tiny self-send, or by publishing something only you could publish — not that Almstins is vouching for your business. It’s your own provable record, checkable by anyone you hand it to.' },
-      { q: 'Which networks can I prove an address on?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin and Tron. On every network but Tron, the satoshi test is a send from the address back to itself. Tron doesn’t allow that, so on Tron you send the exact amount from the address to a second Tron address of your own, which you name before we give you the amount. A file on your own website proves a Tron address the same way it proves the others.' },
-      { q: 'Can I change my addresses later?', a: 'Yes — add, prove, or remove addresses any time from your dashboard. A check always reflects what you have registered right now, not a cached list.' },
+      { q: 'What does "verified" actually mean here?', a: 'It means both things are true: the owner passed the satoshi test, and their own website lists the address. With the test alone, the address shows as Claimed, with no name. With the website alone, it shows as Listed, and the wallet has not been tested. Almstins re-checks the website’s listing, and if it can no longer confirm it, Verified goes back to Claimed and Listed stops showing. A DNS record proves the domain, not an address. None of this means Almstins vouches for your business. It’s your own provable record, checkable by anyone you hand it to.' },
+      { q: 'What do the dates on a wallet address mean?', a: 'Claimed since is the first time this account passed the satoshi test for the wallet. Last tested is the most recent time. On your website since is how long that website has listed the address. You can test a wallet again whenever you like from your dashboard. A pass updates Last tested, and a test you don’t finish changes nothing. No label drops because a test is old.' },
+      { q: 'Which networks can I prove an address on?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin and Tron. On every network but Tron, the satoshi test is a send from the address back to itself. Tron doesn’t allow that, so on Tron you send the exact amount from the address to a second Tron address of your own, which you name before we give you the amount. A file on your own website lists a Tron address the same way it lists the others. A Bitcoin or Litecoin address that starts with bc1 or ltc1 has to be one a wallet can receive at: Verify won’t register one with a typo, one that isn’t a valid address, or one whose format lets anyone take coins sent to it.' },
+      { q: 'Can I change my addresses later?', a: 'Yes — add, prove, or remove addresses any time from your dashboard. A check always reflects what you have registered right now, not a cached list. You can also add, change or remove your own label for each address or payment link, such as “Front counter”. A label is not shown publicly, unless it matches your proven domain name, which makes it your public business name.' },
+      { q: 'Can two accounts prove the same website?', a: 'No. The first account to prove a website keeps it. That covers www.shop.com and every name under shop.com, such as pay.shop.com. To prove a website you choose a control wallet, show it is yours with the satoshi test, and give two email addresses that are not at the website. To move the website to another account, you show ownership of that wallet again, and confirm from one of the two email addresses or with your code on the website. The move takes 14 days, we email both addresses, and the control wallet can cancel it. Taking over a website from someone else? Its owner has to release it first. Without the control wallet nobody can move it, and that includes us, so keep its recovery phrase safe. We never tell either account who the other one is.' },
       { q: 'I run an exchange or a large platform — is there a bulk option?', a: 'Yes — see Verified vendors below for the API-based path exchanges and platforms use to publish many addresses at once.' },
     ],
   },
@@ -327,11 +338,11 @@ const es: VerifyCopy = {
     tagline: 'Verifica tus direcciones de cobro antes de confiar en ellas',
     ogImageAlt: 'Almstins Verify: demuestra tus direcciones de cobro. Quien te paga las comprueba antes de enviar. almstins.com/verify/es',
     description:
-      'Registra las direcciones cripto y el QR de pago que publica tu negocio, demuestra que son tuyos (sin conectar la billetera) y luego comprueba cualquier letrero o factura contra ellas antes de fiarte. Gratis, siempre: 2 direcciones y 1 QR. Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada seis horas y te avisa por correo si algo cambia.',
+      'Registra las direcciones cripto y el QR de pago que publica tu negocio, demuestra que son tuyos (sin conectar la billetera) y luego comprueba cualquier letrero o factura contra ellas antes de fiarte. Gratis, siempre: 2 direcciones y 1 QR. Almstins vuelve a comprobar tu prueba de dominio cada hora y te avisa por correo si algo cambia.',
   },
   jsonld: {
     description:
-      'Registra los destinos de pago que publica tu negocio, demuestra que los controlas y verifica cualquier dirección o QR publicado a demanda antes de confiar en él. Sin conexión de billetera, sin custodia. Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada seis horas y te avisa por correo si algo cambia.',
+      'Registra los destinos de pago que publica tu negocio, demuestra que los controlas y verifica cualquier dirección o QR publicado a demanda antes de confiar en él. Sin conexión de billetera, sin custodia. Almstins vuelve a comprobar tu prueba de dominio cada hora y te avisa por correo si algo cambia.',
     featureList: [
       'Registrar direcciones de recepción de cripto',
       'Registrar un QR de pago',
@@ -397,8 +408,8 @@ const es: VerifyCopy = {
       {
         persona: 'Para negocios con una o dos direcciones de recepción',
         title: 'Dominio verificado',
-        body: 'Demuestra tu dominio con un registro DNS o un pequeño archivo en tu sitio, y luego incluye tus direcciones ahí. Una dirección sustituida en una página falsa no pasa la comprobación. ¿Más de un par de direcciones? Publica una lista cifrada en su lugar.',
-        price: 'Gratis, o Business y Pro por email',
+        body: 'Demuestra tu dominio con un registro DNS o un pequeño archivo en tu sitio, y luego incluye tus direcciones ahí. Una dirección publicada ahí aparece como Publicada, y como Verificada cuando también pasas con ella la prueba del satoshi. Una dirección sustituida en una página falsa no pasa la comprobación. ¿Más de un par de direcciones? Publica una lista cifrada en su lugar.',
+        price: 'Gratis, o Business y Pro en línea',
         cta: 'Inicia sesión para empezar',
       },
     ],
@@ -411,7 +422,7 @@ const es: VerifyCopy = {
       placeholder: 'Pega cualquier dirección de billetera',
       button: 'Ver una demo',
       checking: 'Comprobando…',
-      result: '✓ Probada — así se verá tu propia billetera una vez que la reclames.',
+      result: 'Reclamada ◑ Así se verá tu propia billetera cuando pases la prueba del satoshi.',
       hint: 'Una vista previa, aún no una comprobación real.',
     },
     dnsDemo: {
@@ -430,6 +441,13 @@ const es: VerifyCopy = {
       body: '¿Eres nuevo? Google, GitHub o un enlace por email crean tu cuenta gratuita. Sin tarjeta, sin conectar la billetera.',
       button: 'Inicia sesión para empezar',
     },
+    signedIn: {
+      cta: 'Abrir tu panel',
+      agentKeys: 'Abrir tus claves de agente',
+      heading: 'Sesión iniciada',
+      body: 'Cuenta: {email}.',
+      button: 'Abrir tu panel',
+    },
   },
   problem: {
     heading: 'El problema',
@@ -447,11 +465,11 @@ const es: VerifyCopy = {
       },
       {
         title: 'Demuestra que son tuyas',
-        body: 'Para una dirección de billetera, envíate un pequeño monto o aloja un pequeño archivo en tu sitio — nunca conectas la billetera ni firmas nada. Para un enlace de pago (como Stripe), regístralo en tu cuenta; quien paga lo ve como verificado cuando tu cuenta haya demostrado el dominio de tu sitio web. Sin claves. Nunca.',
+        body: 'Para una dirección de billetera, envíate un pequeño monto (la prueba del satoshi) e incluye la dirección en un pequeño archivo en tu sitio. Con las dos cosas aparece como Verificada. No conectas la billetera ni firmas nada. Para un enlace de pago (como Stripe), regístralo en tu cuenta; quien paga lo ve como verificado cuando tu cuenta haya demostrado el dominio de tu sitio web. Sin claves. Nunca.',
       },
       {
         title: 'Verifica antes de confiar',
-        body: 'Antes de fiarte de un QR o una dirección publicados, escanéalos o pégalos y te diremos al instante si siguen coincidiendo con lo que registraste. Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada seis horas y te avisa por correo si algo cambia.',
+        body: 'Antes de fiarte de un QR o una dirección publicados, escanéalos o pégalos y te diremos al instante si siguen coincidiendo con lo que registraste. Almstins vuelve a comprobar tu prueba de dominio cada hora y te avisa por correo si algo cambia.',
       },
     ],
   },
@@ -464,7 +482,7 @@ const es: VerifyCopy = {
       'Sin conectar la billetera, nunca — leemos datos públicos que tú nos indicas',
       'Tus datos siguen siendo tuyos — nunca sabemos quiénes son tus clientes, y no podemos mover tus fondos',
     ],
-    note: 'El plan gratuito sigue siendo gratis. Los planes Business y Pro admiten más destinos: pídelos por email a support@almstins.com.',
+    note: 'El plan gratuito sigue siendo gratis. Los planes Business y Pro admiten más destinos, y se compran en línea desde tu panel de Verify.',
   },
   trust: {
     heading: 'Por qué puedes confiar',
@@ -499,11 +517,11 @@ const es: VerifyCopy = {
     howToLabel: 'Cómo verificarte',
     steps: [
       'Crea una cuenta gratis y añade las direcciones de cobro y el QR de pago que publicas.',
-      'Demuestra que son tuyas — para una billetera, envíate un pequeño monto o aloja un pequeño archivo en tu sitio; un QR de pago queda demostrado al registrarlo. Sin conectar la wallet, sin claves, nunca.',
-      'Verifícalas a demanda antes de fiarte: escanea un letrero y confirmamos que sigue coincidiendo. Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada seis horas y te avisa por correo si algo cambia.',
+      'Demuestra que son tuyas. Para una billetera, envíate un pequeño monto (la prueba del satoshi) e incluye la dirección en un pequeño archivo en tu sitio. Solo con la prueba aparece como Reclamada, solo con el archivo como Publicada, y con las dos cosas como Verificada. Un QR o enlace de pago queda demostrado cuando tu cuenta ya ha demostrado un dominio. Sin conectar la wallet, sin claves, nunca.',
+      'Verifícalas a demanda antes de fiarte: escanea un letrero y confirmamos que sigue coincidiendo. Almstins vuelve a comprobar tu prueba de dominio cada hora y te avisa por correo si algo cambia.',
     ],
     scaleLabel: '¿Publicas muchas direcciones?',
-    scaleBody: 'Los exchanges y las plataformas grandes pueden verificarlo todo desde su propio dominio a la vez (con aprobación durante el acceso anticipado): verifica tu dominio, luego aloja un endpoint de solo lectura y emítenos una clave de API. Extraemos tu lista para que pueda verificarse — sin añadir direcciones una por una. La supervisión en vivo está en camino.',
+    scaleBody: 'Los exchanges y las plataformas grandes pueden publicarlo todo desde su propio dominio a la vez (con aprobación durante el acceso anticipado): verifica tu dominio, luego aloja un endpoint de solo lectura y emítenos una clave de API. Extraemos tu lista y cada dirección que contiene aparece como Publicada en tu dominio, sin añadir direcciones una por una. La lista puede ser tan larga como necesites: divídela en páginas de hasta 1 MB y da la dirección de la página siguiente en "next". En la última página, omite "next". La supervisión en vivo está en camino.',
     contractLabel: 'Tu endpoint devuelve:',
     earlyNote: 'Acceso anticipado. Cualquier clave que nos des solo lee una lista que ya publicas — nunca puede mover fondos ni ver nada privado. Para solicitar acceso, escribe a <a href="mailto:support@almstins.com">support@almstins.com</a>.',
   },
@@ -512,14 +530,16 @@ const es: VerifyCopy = {
     items: [
       { q: '¿Cuál de las tres herramientas es para mí?', a: '¿Estás construyendo algo que envía pagos automáticamente? Empieza con Agentes. ¿Recibes cripto en una o dos billeteras y quieres demostrar que son realmente tuyas? Usa Billetera probada. ¿Tienes varias direcciones de cobro que probar a la vez, o prefieres publicar a través de tu propio dominio? Usa Dominio verificado.' },
       { q: 'Pongo una dirección cripto en mis facturas. ¿Por dónde empiezo?', a: `Verify para empresas lo explica paso a paso: cómo demostrar la dirección de tus facturas, qué ve quien paga cuando la comprueba y qué obtienen los sistemas de pago y los agentes de IA de la API de comprobación. El plan Free cubre ${FREE.address} direcciones de billetera y ${FREE.qr} enlace de pago o QR.`, businessLink: 'Abrir Verify para empresas' },
-      { q: '¿Esto es realmente gratis?', a: 'Sí. El plan gratuito es siempre gratis: 2 billeteras y 1 QR de pago. Los planes Business y Pro admiten más destinos; pídelos por email a support@almstins.com.' },
-      { q: '¿Tengo que conectar mi billetera?', a: 'No, nunca. Demostrar que una billetera es tuya significa enviarte un pequeño monto o alojar un pequeño archivo en tu propio sitio — no conectar una billetera ni firmar nada. La verificación nunca pide permiso de firma y no puede mover ni una moneda.' },
+      { q: '¿Esto es realmente gratis?', a: 'Sí. El plan gratuito es siempre gratis: 2 billeteras y 1 QR de pago. Los planes Business y Pro admiten más destinos; se compran en línea desde tu panel de Verify.' },
+      { q: '¿Tengo que conectar mi billetera?', a: 'No, nunca. Demostrar que una billetera es tuya significa enviarte un pequeño monto, y publicarla significa alojar un pequeño archivo en tu propio sitio. Ninguna de las dos cosas conecta una billetera ni firma nada. La verificación nunca pide permiso de firma y no puede mover ni una moneda.' },
       { q: '¿Cuál es la diferencia entre las herramientas de arriba y "Escanea antes de pagar"?', a: 'Las tres herramientas de arriba son para quien publica — demostrar que una dirección, un QR o un dominio que controlas es realmente tuyo. "Escanea antes de pagar" es el lado gratuito para la otra dirección: comprobar una dirección, enlace o QR que alguien más te dio, antes de enviarle dinero. Ese no necesita cuenta.' },
       { q: '¿Qué comprueba el cuadro de la parte superior de esta página?', a: 'Hace la misma comprobación gratuita que "Escanea antes de pagar", con la dirección o el enlace de pago al que pides que te paguen, para que veas lo que ve hoy quien paga. Sin iniciar sesión. Si nadie lo ha demostrado con Almstins, puedes iniciar sesión y demostrar que te pertenece. Tu navegador conserva entonces lo que comprobaste, solo en esa pestaña, para que ya esté escrito en tu primera pantalla después de iniciar sesión. No se pone en ningún enlace, y nada queda en una cuenta hasta que lo registres.' },
       { q: '¿Puede Almstins ver quiénes son mis clientes?', a: 'No. Tú compruebas tus propias direcciones publicadas, nunca a las personas que te pagan, y nada aquí vincula una dirección o una comprobación con la identidad de un cliente. Cuando alguien hace una comprobación, guardamos hashes unidireccionales de la dirección o el sitio comprobado y de su dirección IP, más su país, para poder contar las comprobaciones. Como el resto del sitio, estas páginas usan Google Analytics.' },
-      { q: '¿Qué significa realmente "verificado" aquí?', a: 'Significa que demostraste tener control sobre esa dirección, archivo o registro DNS específico — con un pequeño autoenvío, o publicando algo que solo tú podrías publicar — no que Almstins responde por tu negocio. Es tu propio registro comprobable, verificable por cualquiera a quien se lo muestres.' },
-      { q: '¿En qué redes puedo demostrar una dirección?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin y Tron. En todas las redes salvo Tron, la prueba del satoshi es un envío desde la dirección a sí misma. Tron no lo permite, así que en Tron envías la cantidad exacta desde la dirección a una segunda dirección de Tron que sea tuya, que nos indicas antes de que te demos la cantidad. Un archivo en tu propio sitio web demuestra una dirección de Tron igual que las demás.' },
-      { q: '¿Puedo cambiar mis direcciones más adelante?', a: 'Sí — agrega, prueba o quita direcciones cuando quieras desde tu panel. Una comprobación siempre refleja lo que tienes registrado en este momento, no una lista guardada.' },
+      { q: '¿Qué significa realmente "verificado" aquí?', a: 'Significa que se cumplen las dos cosas: el titular pasó la prueba del satoshi y su propio sitio web publica la dirección. Solo con la prueba, la dirección aparece como Reclamada, sin nombre. Solo con el sitio web, aparece como Publicada, y la billetera no se ha probado. Almstins vuelve a comprobar lo que publica el sitio web y, si ya no puede confirmarlo, Verificada vuelve a Reclamada y Publicada deja de mostrarse. Un registro DNS demuestra el dominio, no una dirección. Nada de esto significa que Almstins responda por tu negocio. Es tu propio registro comprobable, verificable por cualquiera a quien se lo muestres.' },
+      { q: '¿Qué significan las fechas de una dirección de billetera?', a: 'Reclamada desde es la primera vez que esta cuenta pasó la prueba del satoshi con la billetera. Última prueba es la vez más reciente. La fecha junto al sitio web indica desde cuándo ese sitio publica la dirección. Puedes volver a probar una billetera cuando quieras desde tu panel. Si pasas la prueba, se actualiza la Última prueba, y una prueba que no terminas no cambia nada. Ninguna etiqueta baja porque una prueba sea antigua.' },
+      { q: '¿En qué redes puedo demostrar una dirección?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin y Tron. En todas las redes salvo Tron, la prueba del satoshi es un envío desde la dirección a sí misma. Tron no lo permite, así que en Tron envías la cantidad exacta desde la dirección a una segunda dirección de Tron que sea tuya, que nos indicas antes de que te demos la cantidad. Un archivo en tu propio sitio web publica una dirección de Tron igual que las demás. Una dirección de Bitcoin o Litecoin que empieza por bc1 o ltc1 tiene que ser una en la que una billetera pueda recibir: Verify no registra una con un error de escritura, una que no es válida ni una cuyo formato permite a cualquiera tomar las monedas enviadas.' },
+      { q: '¿Puedo cambiar mis direcciones más adelante?', a: 'Sí — agrega, prueba o quita direcciones cuando quieras desde tu panel. Una comprobación siempre refleja lo que tienes registrado en este momento, no una lista guardada. También puedes añadir, cambiar o quitar tu propia etiqueta de cada dirección o enlace de pago, como «Mostrador». Una etiqueta no se muestra públicamente, salvo que coincida con el nombre de tu dominio comprobado: entonces se convierte en tu nombre de negocio público.' },
+      { q: '¿Pueden dos cuentas probar el mismo sitio web?', a: 'No. La primera cuenta que prueba un sitio web se lo queda. Eso incluye www.shop.com y todos los nombres que dependen de shop.com, como pay.shop.com. Para probar un sitio web eliges una billetera de control, demuestras que es tuya con la prueba del satoshi y das dos direcciones de correo que no sean del propio sitio web. Para moverlo a otra cuenta, demuestras otra vez que eres dueño de esa billetera y lo confirmas desde una de las dos direcciones de correo o con tu código en el sitio web. El traslado tarda 14 días, escribimos a las dos direcciones y la billetera de control puede cancelarlo. ¿Vas a hacerte cargo del sitio web de otra persona? Su dueño tiene que liberarlo primero. Sin la billetera de control nadie puede moverlo, y nosotros tampoco, así que guarda bien su frase de recuperación. Nunca le decimos a ninguna de las dos cuentas quién es la otra.' },
       { q: 'Tengo un exchange o una plataforma grande — ¿hay una opción masiva?', a: 'Sí — mira Comercios verificados más abajo para conocer el camino basado en API que usan los exchanges y plataformas para publicar muchas direcciones a la vez.' },
     ],
   },
@@ -530,11 +550,11 @@ const fr: VerifyCopy = {
     tagline: 'Vérifiez vos adresses de réception crypto avant de leur faire confiance',
     ogImageAlt: 'Almstins Verify : prouvez vos adresses de réception. Vos payeurs les vérifient avant d’envoyer. almstins.com/verify/fr',
     description:
-      'Enregistrez les adresses crypto et le QR de paiement que votre entreprise publie, prouvez qu\'ils sont à vous (sans connexion de portefeuille), puis vérifiez n\'importe quelle pancarte ou facture par rapport à elles avant de vous y fier. Gratuit, toujours : 2 adresses et 1 QR. Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les six heures et vous prévient par e-mail si quelque chose change.',
+      'Enregistrez les adresses crypto et le QR de paiement que votre entreprise publie, prouvez qu\'ils sont à vous (sans connexion de portefeuille), puis vérifiez n\'importe quelle pancarte ou facture par rapport à elles avant de vous y fier. Gratuit, toujours : 2 adresses et 1 QR. Almstins revérifie votre preuve de domaine toutes les heures et vous prévient par e-mail si quelque chose change.',
   },
   jsonld: {
     description:
-      'Enregistrez les destinations de paiement que votre entreprise publie, prouvez que vous les contrôlez et vérifiez n\'importe quelle adresse ou QR publié à la demande avant de vous y fier. Sans connexion de portefeuille, sans garde des fonds. Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les six heures et vous prévient par e-mail si quelque chose change.',
+      'Enregistrez les destinations de paiement que votre entreprise publie, prouvez que vous les contrôlez et vérifiez n\'importe quelle adresse ou QR publié à la demande avant de vous y fier. Sans connexion de portefeuille, sans garde des fonds. Almstins revérifie votre preuve de domaine toutes les heures et vous prévient par e-mail si quelque chose change.',
     featureList: [
       'Enregistrer des adresses de réception crypto',
       'Enregistrer un QR de paiement',
@@ -600,8 +620,8 @@ const fr: VerifyCopy = {
       {
         persona: 'Pour les entreprises avec une ou deux adresses de réception',
         title: 'Domaine vérifié',
-        body: "Prouvez votre domaine avec un enregistrement DNS ou un petit fichier sur votre site, puis listez vos adresses là. Une adresse remplacée sur une fausse page échoue à la vérification. Plus de deux adresses ? Publiez plutôt une liste chiffrée.",
-        price: 'Gratuit, ou Business et Pro par e-mail',
+        body: "Prouvez votre domaine avec un enregistrement DNS ou un petit fichier sur votre site, puis listez vos adresses là. Une adresse listée là s’affiche comme Publiée, et comme Vérifiée une fois que vous avez aussi réussi le test du satoshi pour elle. Une adresse remplacée sur une fausse page échoue à la vérification. Plus de deux adresses ? Publiez plutôt une liste chiffrée.",
+        price: 'Gratuit, ou Business et Pro en ligne',
         cta: 'Connectez-vous pour commencer',
       },
     ],
@@ -614,7 +634,7 @@ const fr: VerifyCopy = {
       placeholder: 'Collez n\'importe quelle adresse de portefeuille',
       button: 'Voir une démo',
       checking: 'Vérification…',
-      result: '✓ Prouvé — voici à quoi ressemblera votre portefeuille une fois réclamé.',
+      result: 'Revendiquée ◑ Voici comment votre propre portefeuille s’affichera une fois le test du satoshi réussi.',
       hint: "Un aperçu, pas encore une vérification réelle.",
     },
     dnsDemo: {
@@ -633,6 +653,13 @@ const fr: VerifyCopy = {
       body: 'Nouveau ? Google, GitHub ou un lien par e-mail crée votre compte gratuit. Sans carte, sans connexion de portefeuille.',
       button: 'Connectez-vous pour commencer',
     },
+    signedIn: {
+      cta: 'Ouvrir votre tableau de bord',
+      agentKeys: 'Ouvrir vos clés d’agent',
+      heading: 'Session ouverte',
+      body: 'Compte : {email}.',
+      button: 'Ouvrir votre tableau de bord',
+    },
   },
   problem: {
     heading: 'Le problème',
@@ -650,11 +677,11 @@ const fr: VerifyCopy = {
       },
       {
         title: "Prouvez qu'ils sont à vous",
-        body: 'Pour une adresse de portefeuille, envoyez-vous un petit montant ou hébergez un petit fichier sur votre site — jamais de connexion de portefeuille, jamais de signature. Pour un lien de paiement (comme Stripe), enregistrez-le dans votre compte ; les payeurs le voient comme vérifié une fois que votre compte a prouvé le domaine de votre site web. Sans clés. Jamais.',
+        body: 'Pour une adresse de portefeuille, envoyez-vous un petit montant (le test du satoshi) et listez l’adresse dans un petit fichier sur votre site. Avec les deux, elle s’affiche comme Vérifiée. Aucune connexion de portefeuille, rien à signer. Pour un lien de paiement (comme Stripe), enregistrez-le dans votre compte ; les payeurs le voient comme vérifié une fois que votre compte a prouvé le domaine de votre site web. Sans clés. Jamais.',
       },
       {
         title: 'Vérifiez avant de faire confiance',
-        body: "Avant de vous fier à un QR ou une adresse publiés, scannez-les ou collez-les et nous vous dirons instantanément s'ils correspondent toujours à ce que vous avez enregistré. Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les six heures et vous prévient par e-mail si quelque chose change.",
+        body: "Avant de vous fier à un QR ou une adresse publiés, scannez-les ou collez-les et nous vous dirons instantanément s'ils correspondent toujours à ce que vous avez enregistré. Almstins revérifie votre preuve de domaine toutes les heures et vous prévient par e-mail si quelque chose change.",
       },
     ],
   },
@@ -667,7 +694,7 @@ const fr: VerifyCopy = {
       'Sans connexion de portefeuille, jamais — nous lisons les données publiques que vous nous indiquez',
       'Vos données restent les vôtres — nous ne savons jamais qui sont vos clients, et nous ne pouvons pas déplacer vos fonds',
     ],
-    note: 'Le forfait gratuit reste gratuit. Les forfaits Business et Pro contiennent davantage de destinations : demandez-les par e-mail à support@almstins.com.',
+    note: 'Le forfait gratuit reste gratuit. Les forfaits Business et Pro contiennent davantage de destinations et s’achètent en ligne depuis votre tableau de bord Verify.',
   },
   trust: {
     heading: 'Pourquoi vous pouvez avoir confiance',
@@ -702,11 +729,11 @@ const fr: VerifyCopy = {
     howToLabel: 'Comment se faire vérifier',
     steps: [
       'Créez un compte gratuit et ajoutez les adresses de réception et le QR de paiement que vous publiez.',
-      'Prouvez qu’elles sont à vous — pour un portefeuille, envoyez-vous un petit montant ou hébergez un petit fichier sur votre site ; un QR de paiement est prouvé dès que vous l’enregistrez. Sans connexion de wallet, sans clés, jamais.',
-      'Vérifiez-les à la demande avant de vous y fier: scannez une pancarte et nous confirmons qu’elle correspond toujours. Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les six heures et vous prévient par e-mail si quelque chose change.',
+      'Prouvez qu’elles sont à vous. Pour un portefeuille, envoyez-vous un petit montant (le test du satoshi) et listez l’adresse dans un petit fichier sur votre site. Le test seul donne Revendiquée, le fichier seul Publiée, et les deux ensemble Vérifiée. Un QR ou lien de paiement est prouvé une fois que votre compte a prouvé un domaine. Sans connexion de wallet, sans clés, jamais.',
+      'Vérifiez-les à la demande avant de vous y fier: scannez une pancarte et nous confirmons qu’elle correspond toujours. Almstins revérifie votre preuve de domaine toutes les heures et vous prévient par e-mail si quelque chose change.',
     ],
     scaleLabel: 'Vous publiez de nombreuses adresses ?',
-    scaleBody: 'Les exchanges et les grandes plateformes peuvent tout vérifier depuis leur propre domaine d’un coup (sur approbation pendant l’accès anticipé) : prouvez votre domaine, puis hébergez un endpoint en lecture seule et émettez-nous une clé API. Nous récupérons votre liste pour qu’elle puisse être vérifiée — sans ajouter les adresses une par une. La surveillance en direct arrive bientôt.',
+    scaleBody: 'Les exchanges et les grandes plateformes peuvent tout publier depuis leur propre domaine d’un coup (sur approbation pendant l’accès anticipé) : prouvez votre domaine, puis hébergez un endpoint en lecture seule et émettez-nous une clé API. Nous récupérons votre liste, et chaque adresse qu’elle contient s’affiche comme Publiée sur votre domaine, sans ajouter les adresses une par une. La liste peut être aussi longue que nécessaire : divisez-la en pages de 1 Mo au maximum et donnez l’adresse de la page suivante dans "next". Sur la dernière page, omettez "next". La surveillance en direct arrive bientôt.',
     contractLabel: 'Votre endpoint renvoie :',
     earlyNote: 'Accès anticipé. Toute clé que vous nous donnez lit seulement une liste que vous publiez déjà — elle ne peut jamais déplacer de fonds ni voir quoi que ce soit de privé. Pour demander l’accès, écrivez à <a href="mailto:support@almstins.com">support@almstins.com</a>.',
   },
@@ -715,14 +742,16 @@ const fr: VerifyCopy = {
     items: [
       { q: 'Quel outil, parmi les trois, est fait pour moi ?', a: 'Vous construisez quelque chose qui envoie des paiements automatiquement ? Commencez par Agents. Vous acceptez la crypto sur un ou deux portefeuilles et voulez prouver qu’ils sont bien à vous ? Utilisez Portefeuille prouvé. Vous avez plusieurs adresses de réception à prouver à la fois, ou préférez publier via votre propre domaine ? Utilisez Domaine vérifié.' },
       { q: 'Je mets une adresse crypto sur mes factures. Par où commencer ?', a: `Verify pour les entreprises explique tout : comment prouver l’adresse de vos factures, ce que voit un payeur quand il la vérifie, et ce que les systèmes de paiement et les agents IA obtiennent de l’API de vérification. Le plan Free couvre ${FREE.address} adresses de portefeuille et ${FREE.qr} lien de paiement ou QR.`, businessLink: 'Ouvrir Verify pour les entreprises' },
-      { q: 'Est-ce vraiment gratuit ?', a: 'Oui. Le forfait gratuit est toujours gratuit : 2 portefeuilles et 1 QR de paiement. Les forfaits Business et Pro contiennent davantage de destinations ; demandez-les par e-mail à support@almstins.com.' },
-      { q: 'Dois-je connecter mon portefeuille ?', a: 'Non, jamais. Prouver qu’un portefeuille est le vôtre signifie vous envoyer un petit montant ou héberger un petit fichier sur votre propre site — pas connecter un portefeuille ni rien signer. La vérification ne demande jamais de permission de signature et ne peut déplacer aucune pièce.' },
+      { q: 'Est-ce vraiment gratuit ?', a: 'Oui. Le forfait gratuit est toujours gratuit : 2 portefeuilles et 1 QR de paiement. Les forfaits Business et Pro contiennent davantage de destinations ; ils s’achètent en ligne depuis votre tableau de bord Verify.' },
+      { q: 'Dois-je connecter mon portefeuille ?', a: 'Non, jamais. Prouver qu’un portefeuille est le vôtre signifie vous envoyer un petit montant, et le publier signifie héberger un petit fichier sur votre propre site. Ni l’un ni l’autre ne connecte un portefeuille ni ne signe quoi que ce soit. La vérification ne demande jamais de permission de signature et ne peut déplacer aucune pièce.' },
       { q: 'Quelle est la différence entre les outils ci-dessus et « Scannez avant de payer » ?', a: 'Les trois outils ci-dessus s’adressent à celui qui publie — prouver qu’une adresse, un QR ou un domaine que vous contrôlez est bien à vous. « Scannez avant de payer » est le côté gratuit pour l’autre sens : vérifier une adresse, un lien ou un QR que quelqu’un d’autre vous a donné, avant de lui envoyer de l’argent. Celui-là ne demande aucun compte.' },
       { q: 'Que vérifie le champ en haut de cette page ?', a: 'Il fait la même vérification gratuite que « Scannez avant de payer », sur l’adresse ou le lien de paiement auquel vous demandez d’être payé, pour que vous voyiez ce qu’un payeur voit aujourd’hui. Sans connexion. Si personne ne l’a prouvé avec Almstins, vous pouvez vous connecter et prouver que c’est à vous. Votre navigateur conserve alors ce que vous avez vérifié, dans cet onglet uniquement, afin que ce soit déjà rempli sur votre premier écran après votre connexion. Ce n’est placé dans aucun lien, et rien n’est conservé dans un compte tant que vous ne l’avez pas enregistré.' },
       { q: 'Almstins peut-il voir qui sont mes clients ?', a: 'Non. Vous vérifiez vos propres adresses publiées, jamais les personnes qui vous paient, et rien ici ne relie une adresse ou une vérification à l’identité d’un client. Quand quelqu’un lance une vérification, nous conservons des hachages à sens unique de l’adresse ou du site vérifié et de son adresse IP, plus son pays, afin de compter les vérifications. Comme le reste du site, ces pages utilisent Google Analytics.' },
-      { q: 'Que signifie vraiment « vérifié » ici ?', a: 'Cela signifie que vous avez prouvé le contrôle de cette adresse, ce fichier ou cet enregistrement DNS précis — par un petit auto-envoi, ou en publiant quelque chose que vous seul pouviez publier — pas qu’Almstins se porte garant de votre entreprise. C’est votre propre preuve vérifiable, consultable par quiconque à qui vous la montrez.' },
-      { q: 'Sur quels réseaux puis-je prouver une adresse ?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin et Tron. Sur tous les réseaux sauf Tron, le test du satoshi est un envoi de l’adresse vers elle-même. Tron ne le permet pas : sur Tron, vous envoyez donc le montant exact de l’adresse vers une deuxième adresse Tron qui vous appartient, que vous nous indiquez avant que nous vous donnions le montant. Un fichier sur votre propre site web prouve une adresse Tron de la même façon que les autres.' },
-      { q: 'Puis-je modifier mes adresses plus tard ?', a: 'Oui — ajoutez, prouvez ou retirez des adresses à tout moment depuis votre tableau de bord. Une vérification reflète toujours ce que vous avez enregistré à l’instant, pas une liste mise en cache.' },
+      { q: 'Que signifie vraiment « vérifié » ici ?', a: 'Cela signifie que les deux choses sont vraies : le titulaire a réussi le test du satoshi, et son propre site web publie l’adresse. Avec le test seul, l’adresse s’affiche comme Revendiquée, sans nom. Avec le site web seul, elle s’affiche comme Publiée, et le portefeuille n’a pas été testé. Almstins revérifie ce que publie le site web et, s’il ne peut plus le confirmer, Vérifiée repasse à Revendiquée et Publiée cesse de s’afficher. Un enregistrement DNS prouve le domaine, pas une adresse. Rien de tout cela ne veut dire qu’Almstins se porte garant de votre entreprise. C’est votre propre preuve vérifiable, consultable par quiconque à qui vous la montrez.' },
+      { q: 'Que signifient les dates d’une adresse de portefeuille ?', a: 'Revendiquée depuis est la première fois que ce compte a réussi le test du satoshi pour le portefeuille. Dernier test est la fois la plus récente. La date à côté du site web indique depuis quand ce site publie l’adresse. Vous pouvez tester à nouveau un portefeuille quand vous voulez depuis votre tableau de bord. Un test réussi met à jour le Dernier test, et un test que vous ne terminez pas ne change rien. Aucune étiquette ne baisse parce qu’un test est ancien.' },
+      { q: 'Sur quels réseaux puis-je prouver une adresse ?', a: 'Ethereum, Polygon, Avalanche, Bitcoin, Solana, Litecoin et Tron. Sur tous les réseaux sauf Tron, le test du satoshi est un envoi de l’adresse vers elle-même. Tron ne le permet pas : sur Tron, vous envoyez donc le montant exact de l’adresse vers une deuxième adresse Tron qui vous appartient, que vous nous indiquez avant que nous vous donnions le montant. Un fichier sur votre propre site web publie une adresse Tron de la même façon que les autres. Une adresse Bitcoin ou Litecoin qui commence par bc1 ou ltc1 doit être une adresse où un portefeuille peut recevoir : Verify n’enregistre pas une adresse avec une faute de frappe, une adresse non valide ni une adresse dont le format permet à n’importe qui de prendre les fonds envoyés.' },
+      { q: 'Puis-je modifier mes adresses plus tard ?', a: 'Oui — ajoutez, prouvez ou retirez des adresses à tout moment depuis votre tableau de bord. Une vérification reflète toujours ce que vous avez enregistré à l’instant, pas une liste mise en cache. Vous pouvez aussi ajouter, modifier ou supprimer votre propre libellé pour chaque adresse ou lien de paiement, par exemple « Comptoir ». Un libellé n’est pas affiché publiquement, sauf s’il correspond au nom de votre domaine prouvé : il devient alors votre nom d’entreprise public.' },
+      { q: 'Deux comptes peuvent-ils prouver le même site web ?', a: 'Non. Le premier compte qui prouve un site web le garde. Cela comprend www.shop.com et tous les noms qui dépendent de shop.com, comme pay.shop.com. Pour prouver un site web, vous choisissez un portefeuille de contrôle, vous montrez qu’il est à vous avec le test du satoshi et vous donnez deux adresses e-mail qui ne sont pas celles du site web. Pour le transférer vers un autre compte, vous montrez de nouveau que ce portefeuille est à vous, puis vous confirmez depuis l’une des deux adresses e-mail ou avec votre code sur le site web. Le transfert prend 14 jours, nous écrivons aux deux adresses et le portefeuille de contrôle peut l’annuler. Vous reprenez le site web de quelqu’un d’autre ? Son propriétaire doit d’abord le libérer. Sans le portefeuille de contrôle, personne ne peut le transférer, nous non plus : gardez sa phrase de récupération en lieu sûr. Nous ne disons jamais à l’un des comptes qui est l’autre.' },
       { q: 'Je gère un exchange ou une grande plateforme — existe-t-il une option groupée ?', a: 'Oui — voir Commerçants vérifiés plus bas pour le chemin basé sur une API qu’utilisent les exchanges et les plateformes pour publier de nombreuses adresses à la fois.' },
     ],
   },

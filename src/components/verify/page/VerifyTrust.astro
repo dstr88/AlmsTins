@@ -1,0 +1,20 @@
+---
+// "Why you can trust it" on /verify: what Almstins never does, and the brand line.
+import './VerifyTrust.css';
+import { BRAND_QUOTE, type VerifyCopy } from '../../../i18n/verify';
+
+interface Props { t: VerifyCopy }
+const { t } = Astro.props;
+---
+<section class="vsection vtrust" aria-labelledby="vtrust-h">
+  <h2 id="vtrust-h" class="vsection__heading">{t.trust.heading}</h2>
+  <div class="vtrust__points">
+    {t.trust.points.map((p) => (
+      <div class="vtrust__point">
+        <h3 class="vtrust__point-title">{p.title}</h3>
+        <p class="vtrust__point-body">{p.body}</p>
+      </div>
+    ))}
+  </div>
+  <blockquote class="vtrust__quote">{BRAND_QUOTE}</blockquote>
+</section>

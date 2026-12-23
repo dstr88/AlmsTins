@@ -1,0 +1,21 @@
+/* "Verified vendors" on /verify (VerifyVendors.astro): two columns from a laptop up. */
+.vexch { border-top: 1px solid var(--border-subtle); padding-top: 3rem; }
+.vexch__cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 3rem; }
+@media (min-width: 64rem) { .vexch__cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.vexch__intro { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.75; margin: 0 0 1.25rem; }
+.vexch__sub { font-size: var(--type-h3); font-weight: 700; color: var(--text-primary); margin: 1.5rem 0 0.8rem; }
+.vexch__steps { margin: 0 0 1.5rem; padding-left: 1.3rem; display: grid; gap: 0.75rem; }
+.vexch__step { font-size: var(--type-body); color: var(--text-secondary); line-height: 1.65; }
+.vexch__label {
+  font-size: var(--type-small); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--text-muted); margin: 0 0 0.6rem;
+}
+.vexch__code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--type-small); line-height: 1.6;
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 0.75rem;
+  padding: 1rem 1.1rem; margin: 0 0 1.25rem; overflow-x: auto; color: var(--text-primary); white-space: pre;
+}
+.vexch__note { font-size: var(--type-small); color: var(--text-muted); line-height: 1.7; margin: 0; }
+.vexch__note a { color: var(--accent); text-decoration: none; }
+.vexch__note a:hover { text-decoration: underline; }

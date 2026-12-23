@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { en, type VerifyDashboardLocale } from '../../src/i18n/dashboard/verify';
+import { getVerifyPaymentForm } from '../../src/i18n/dashboard/verifyPaymentForm';
 import { isVerifyFirstRun } from '../../src/lib/verifyFirstRun';
 import { readDestinationInput } from '../../src/lib/verifyDestinationInput';
 
@@ -24,6 +25,7 @@ import { readDestinationInput } from '../../src/lib/verifyDestinationInput';
  */
 
 const T = en as VerifyDashboardLocale;
+const FORM = getVerifyPaymentForm('en');
 const FREE = { address: 2, qr: 1, total: null };
 const ADDRESS = `bc1q${'qpzry9x8gf2tvdw0s3jn54khce6mua7l'}`;
 const LINK = 'https://buy.example.com/test_made_up_123';
@@ -53,6 +55,7 @@ beforeAll(async () => {
 function render(state: {
   destinations?: Dest[]; isDemo?: boolean; platformAccount?: boolean; entitiesApproved?: boolean;
   loading?: boolean; firstId?: string | null; error?: string | null;
+  billing?: { action: 'buy' | 'manage' | null; intervals: Array<'monthly' | 'yearly'> } | null;
 }): string {
   const destinations = state.destinations ?? [];
   const isDemo = state.isDemo ?? false;
@@ -62,7 +65,7 @@ function render(state: {
   return renderToStaticMarkup(React.createElement(View, {
     t: T, isDemo, entitiesApproved: state.entitiesApproved ?? false, firstRun,
     destinations, limits: FREE, planName: 'Free', loading: state.loading ?? false, error: state.error ?? null,
-    firstId: state.firstId ?? null, proveRequest: null,
+    firstId: state.firstId ?? null, proveRequest: null, billing: state.billing ?? null,
     onChange: () => {}, onRegisteredFirst: () => {}, onStartProof: () => {},
   }));
 }
@@ -99,15 +102,35 @@ describe('an empty account: the three steps and one card, nothing else', () => {
     expect(prove).toBeLessThan(share);
     expect(share).toBeLessThan(card);
     expect(html.match(/aria-current="step"/g)).toHaveLength(1);
-    expect(html).toMatch(/vfr-steps__step--current" aria-current="step"><span class="vfr-steps__num" aria-hidden="true">1</);
+    expect(html).toMatch(/vfr-steps__step--current" aria-current="step"><a class="vfr-steps__link" href="#vfr-card-value"><span class="vfr-steps__num" aria-hidden="true">1</);
+    // Each step is a link: the field on this screen, then the business page's sections.
+    expect(html).toContain('href="/verify/business#prove"');
+    expect(html).toContain('href="/verify/business#payer"');
   });
 
   it('keeps everything else out of the way: plan notice, both panels, "Verify a sign", platform lists, how-to', () => {
     const shown = text(render({}));
     for (const hidden of [
       T.notice, T.addressesTitle, T.qrTitle, T.emptyNone, T.emptyAddrBody, T.emptyQrBody,
-      T.verifyTitle, T.entHeading, T.howToHeading, T.demoBanner, T.labelPlaceholder,
+      T.verifyTitle, T.entHeading, T.howToHeading, T.demoBanner, FORM.title,
     ]) expect(shown).not.toContain(hidden);
+  });
+
+  it('where online billing is offered, the plan and its Buy buttons follow the card', () => {
+    const html = render({ billing: { action: 'buy', intervals: ['monthly', 'yearly'] } });
+    const shown = text(html);
+    expect(html.indexOf('vfr-card__title')).toBeLessThan(html.indexOf('class="vd-plan"'));
+    expect(shown).toContain('Free plan: 2 wallet addresses and 1 payment QR');
+    expect(shown).toContain('Business, 10 destinations: $99 a month');
+    expect(shown).toContain('Pro, 50 destinations: $299 a month');
+    // The demo never gets them, and nothing shows before the list has loaded.
+    expect(render({ isDemo: true, billing: { action: 'buy', intervals: ['monthly'] } })).not.toContain('vd-plan');
+    expect(render({ loading: true, billing: { action: 'buy', intervals: ['monthly'] } })).not.toContain('vd-plan');
+  });
+
+  it('where it is not offered, the card stays alone', () => {
+    expect(render({ billing: { action: null, intervals: [] } })).not.toContain('vd-plan');
+    expect(render({})).not.toContain('vd-plan');
   });
 
   it('is there before the list has loaded, and a load error still shows', () => {
@@ -173,8 +196,8 @@ describe('right after the first address: how to prove it, as two ordered steps',
     const out = html();
     expect(out).toContain(`<h1 id="vpg-title" class="vpg__title">${T.guideAddressTitle}</h1>`);
     expect(out.indexOf('class="vpg"')).toBeLessThan(out.indexOf('class="vd__notice"'));
-    expect(out).toMatch(/vfr-steps__step--done"><span class="vfr-steps__num" aria-hidden="true">✓</);
-    expect(out).toMatch(/vfr-steps__step--current" aria-current="step"><span class="vfr-steps__num" aria-hidden="true">2</);
+    expect(out).toMatch(/vfr-steps__step--done"><a class="vfr-steps__link" href="#vd-sec-address"><span class="vfr-steps__num" aria-hidden="true">✓</);
+    expect(out).toMatch(/vfr-steps__step--current" aria-current="step"><a class="vfr-steps__link" href="#vpg-title"><span class="vfr-steps__num" aria-hidden="true">2</);
     // The dashboard itself is all there under it.
     for (const section of [T.notice, T.addressesTitle, T.qrTitle, T.verifyTitle]) expect(text(out)).toContain(section);
   });
@@ -190,17 +213,16 @@ describe('right after the first address: how to prove it, as two ordered steps',
     expect(shown).toContain('No wallet connection and no signature.');
   });
 
-  it('step 2 is the file on your own website: free, needs a website, and Verified with the domain shown', () => {
+  it('step 2 is the file on your own website: free, needs a website, and Listed with the domain shown', () => {
     const shown = text(html());
     expect(shown).toContain('List it in a file on your own website');
     expect(shown).toContain('Costs: nothing from Almstins. You need a website you control.');
-    expect(shown).toContain('Earns: Verified, with your domain shown beside the address.');
+    expect(shown).toContain('Earns: Listed, with your domain shown beside the address.');
   });
 
-  it('says the file can be used without the test, and what skipping it costs', () => {
+  it('says either can come first, what each earns alone, and that Verified takes both', () => {
     const shown = text(html());
-    expect(shown).toContain('You can skip step 1: the file alone takes a registered address to Verified.');
-    expect(shown).toContain('goes back to Claimed, and one that skipped it shows as Lapsed.');
+    expect(shown).toContain('You can do these in either order. The satoshi test alone earns Claimed. The file alone earns Listed. With both, the address shows as Verified.');
     expect(shown).not.toMatch(/\{\w+\}/);
   });
 
@@ -280,9 +302,9 @@ describe('the demo and accounts that already have destinations are unchanged', (
     const shown = text(html);
     for (const part of [T.notice, T.addressesTitle, T.qrTitle, T.verifyTitle, T.entHeading, T.statusClaimed, 'Front counter'])
       expect(shown).toContain(part);
-    // Its add forms are the dashboard's own: chain picker, label field, Register.
-    expect(html).toContain('class="vd-add__rail"');
-    expect(html).toContain(`placeholder="${T.labelPlaceholder}"`);
+    // One form takes addresses and payment links.
+    expect(html.match(/<textarea/g)).toHaveLength(1);
+    expect(html).toContain(`aria-label="${FORM.boxLabel}"`);
   });
 
   it('a platform account with no destination keeps the dashboard and its list controls', () => {

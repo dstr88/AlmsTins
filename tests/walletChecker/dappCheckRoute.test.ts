@@ -43,6 +43,18 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
 		if (url.includes('urlscan-down')) return new Response('upstream exploded: stack at /srv/urlscan/x.js:12', { status: 503 });
 		return json({ results: [{ task: { time: '2026-10-01T00:00:00Z' }, verdicts: { overall: { malicious: false, score: 0 } } }] });
 	}
+	if (url === 'https://data.iana.org/rdap/dns.json') return json({ services: [[['com'], ['https://rdap.registry.test/']]] });
+	if (url.startsWith('https://rdap.registry.test/domain/')) {
+		if (url.includes('registry-down')) throw new Error('registry down');
+		const months = url.includes('young') ? 3 : 30;
+		const date = new Date(); date.setUTCMonth(date.getUTCMonth() - months);
+		return json({ events: [{ eventAction: 'registration', eventDate: date.toISOString() }] });
+	}
+	if (url.startsWith('https://webrisk.googleapis.com/v1/uris:search?')) {
+		const uri = new URL(url).searchParams.get('uri') ?? '';
+		if (uri.includes('google-down')) return json({ error: { message: 'API key expired: secret' } }, 403);
+		return json(uri.includes('google-flagged') ? { threat: { threatTypes: ['SOCIAL_ENGINEERING'], expireTime: '2027-01-01T00:00:00Z' } } : {});
+	}
 	throw new Error(`unexpected fetch in a hermetic test: ${url}`);
 });
 vi.stubGlobal('fetch', fetchMock);
@@ -66,7 +78,7 @@ const source = (r: DappResult, name: string) => r.sources.find((s) => s.name ===
 
 beforeAll(async () => {
 	vi.stubEnv('VIRUSTOTAL_API_KEY', '');
-	vi.stubEnv('GOOGLE_SAFE_BROWSING_KEY', '');
+	vi.stubEnv('GOOGLE_WEB_RISK_KEY', '');
 	({ GET } = (await import('../../src/pages/api/dapp-check')) as unknown as { GET: typeof GET });
 	// The lists load in the background at import; wait until they have arrived.
 	await vi.waitFor(async () => {
@@ -205,5 +217,68 @@ describe('input', () => {
 		const { status } = await call(`https://example.io/${'a'.repeat(2100)}`);
 		expect(status).toBe(400);
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('the age of the website (Dec 20, 2026)', () => {
+	const reply = async (t: string) => (await check(t)) as DappResult & { reason: string; site: string; age: { status: string; isNew?: boolean } };
+
+	it('under six months old → never green, and the reply says why', async () => {
+		const r = await reply('pay.young-site.com');
+		expect(r.verdict).toBe('yellow');
+		expect(r.reason).toBe('new');
+		expect(r.site).toBe('young-site.com');
+		expect(r.age).toMatchObject({ status: 'known', domain: 'young-site.com', isNew: true });
+	});
+
+	it('older → the date is shown and nothing changes', async () => {
+		const r = await reply('older-site.com');
+		expect(r.verdict).toBe('green');
+		expect(r.age).toMatchObject({ status: 'known', isNew: false });
+	});
+
+	it('no date → nothing changes, and it is not a limited check', async () => {
+		for (const t of ['registry-down.com', 'some-site.zz']) {
+			const r = await reply(t);
+			expect(r.age).toEqual({ status: 'unknown' });
+			expect(r.verdict).toBe('green');
+			expect(r.limited).toBe(false);
+		}
+	});
+});
+
+describe('Google Web Risk (Dec 20, 2026)', () => {
+	const google = (r: DappResult) => source(r, 'Google Web Risk');
+
+	it('is not asked without a key, and the old free API is never asked', async () => {
+		fetchMock.mockClear();
+		expect(google(await check('older-site.com')).verdict).toBe('skipped');
+		expect(fetchMock.mock.calls.filter(([u]) => /googleapis/.test(String(u)))).toEqual([]);
+	});
+
+	it('flags a listed link, clears nothing else, and keeps the key out of the link', async () => {
+		vi.stubEnv('GOOGLE_WEB_RISK_KEY', 'test-web-risk-key');
+		try {
+			fetchMock.mockClear();
+			const flagged = await check('google-flagged.com');
+			expect(flagged.verdict).toBe('red');
+			expect(google(flagged).detail).toBe('Google lists this link as suspected phishing or another deceptive page');
+			expect(google(await check('older-site.com')).verdict).toBe('clean');
+			const calls = fetchMock.mock.calls.filter(([u]) => String(u).includes('webrisk')) as unknown as [string, RequestInit][];
+			expect(calls).toHaveLength(2);
+			expect(new URL(calls[0][0]).searchParams.getAll('threatTypes')).toEqual(['SOCIAL_ENGINEERING', 'MALWARE', 'UNWANTED_SOFTWARE']);
+			expect(calls[0][0]).not.toContain('test-web-risk-key');
+			expect(calls[0][1].headers).toEqual({ 'X-Goog-Api-Key': 'test-web-risk-key' });
+		} finally { vi.stubEnv('GOOGLE_WEB_RISK_KEY', ''); }
+	});
+
+	it('a failure is a limited check in plain words', async () => {
+		vi.stubEnv('GOOGLE_WEB_RISK_KEY', 'test-web-risk-key');
+		try {
+			const { data, body } = await call('google-down.com');
+			expect(data.verdict).toBe('yellow');
+			expect(data.limited).toBe(true);
+			expect(body).not.toContain('secret');
+		} finally { vi.stubEnv('GOOGLE_WEB_RISK_KEY', ''); }
 	});
 });

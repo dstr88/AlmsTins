@@ -18,7 +18,7 @@
  * Lazy ensureCairnTables() + app-enforced tenant isolation, mirroring receivablesRegistry.ts.
  */
 import { db } from '@/lib/db';
-import { gateNewContract } from '@/lib/receivables/server/entitlements';
+import { gateNewContract, onContractTurn } from '@/lib/receivables/server/entitlements';
 import { createHash, randomBytes, randomUUID } from 'crypto';
 import {
   canonicalManifestBytes,
@@ -285,6 +285,9 @@ export async function ensureCairnTables(): Promise<void> {
   await db.execute({ sql: ENSURE_CAIRN_SHARE_IDX, args: [] });
   // A link can be limited to one milestone (an inspector's): NULL means the whole project.
   await db.execute({ sql: `ALTER TABLE cairn_share_links ADD COLUMN IF NOT EXISTS milestone_id TEXT`, args: [] });
+  // A link can name its files (a JSON array of document ids): it then opens those files and no
+  // others, and a file added later is not on it. NULL means every live file in the link's scope.
+  await db.execute({ sql: `ALTER TABLE cairn_share_links ADD COLUMN IF NOT EXISTS document_ids TEXT`, args: [] });
   // The anchor cron's bookkeeping for this desk's timestamps (src/lib/anchoring/server/anchorQueue.ts).
   await db.execute({ sql: ENSURE_CAIRN_ANCHOR_ATTEMPTS_SQL, args: [] });
   ensured = true;
@@ -405,6 +408,8 @@ const ENSURE_CAIRN_DOCS_IDX =
 // paperwork read-only, expires (180 days by default, 365 at most), and can be revoked.
 const CAIRN_SHARE_DEFAULT_DAYS = 180;
 const CAIRN_SHARE_MAX_DAYS = 365;
+/** The most files one link may name. */
+export const CAIRN_SHARE_MAX_FILES = 50;
 
 const ENSURE_CAIRN_SHARE_SQL = `
   CREATE TABLE IF NOT EXISTS cairn_share_links (
@@ -674,6 +679,24 @@ export async function sealProject(
   projectId: string,
 ): Promise<{ ok: true; digest: string; milestones: number; anchored: boolean } | { ok: false; error: string; message?: string }> {
   await ensureCairnTables();
+  // On the account's turn (receivables/server/contractLease.ts): the plan check and the write that
+  // makes the project a contract happen with no other seal or claim of this account in between, so
+  // two seals sent together can't both pass the limit. The Bitcoin stamp comes after the turn.
+  const sealed = await onContractTurn(tenantId, () => sealProjectOnTurn(tenantId, projectId));
+  if (!sealed.ok) return sealed;
+
+  // Stamp the sealed schedule's digest to Bitcoin while the moment is fresh (non-fatal; the cron
+  // stamps it later if this attempt fails).
+  const anchored = await stampCairnRecord(sealed.stampTenant, 'cairn_seal', sealed.projectId);
+
+  await touchProject(sealed.projectId);
+  return { ok: true, digest: sealed.digest, milestones: sealed.milestones, anchored };
+}
+
+async function sealProjectOnTurn(
+  tenantId: string,
+  projectId: string,
+): Promise<{ ok: true; digest: string; milestones: number; projectId: string; stampTenant: string } | { ok: false; error: string; message?: string }> {
   const pr = await db.execute({
     sql: `SELECT id, name, counterparty, total_value, currency, description, is_test, signed_at
             FROM cairn_projects WHERE id = ? AND tenant_id = ? LIMIT 1`,
@@ -743,13 +766,7 @@ export async function sealProject(
     sql: `UPDATE cairn_projects SET manifest_json = ?, signature_json = ?, digest = ?, signed_at = ? WHERE id = ?`,
     args: [JSON.stringify(manifest), signature ? JSON.stringify(signature) : null, digest, nowUtc(), String(p.id)],
   });
-
-  // Stamp the sealed schedule's digest to Bitcoin while the moment is fresh (non-fatal; the cron
-  // stamps it later if this attempt fails).
-  const anchored = await stampCairnRecord(String(p.tenant_id ?? tenantId), 'cairn_seal', String(p.id));
-
-  await touchProject(String(p.id));
-  return { ok: true, digest, milestones: schedule.length, anchored };
+  return { ok: true, digest, milestones: schedule.length, projectId: String(p.id), stampTenant: String(p.tenant_id ?? tenantId) };
 }
 
 // ── Read ──────────────────────────────────────────────────────────────────
@@ -1620,17 +1637,39 @@ export interface ShareLinkSummary {
   /** The one milestone this link is limited to, or null for the whole project. */
   milestoneId: string | null;
   milestoneTitle: string | null;
+  /** How many files the link names, or null when it opens every live file in its scope. */
+  documentCount: number | null;
   createdAt: string;
   expiresAt: string;
   lastUsedAt: string | null;
   state: 'active' | 'expired' | 'revoked';
 }
 
+/** The files a link names, from the stored JSON. Null: no names, every live file in scope. A
+ *  stored value that does not read as a list of ids opens nothing, rather than everything. */
+function shareDocIds(raw: unknown): string[] | null {
+  if (raw == null) return null;
+  try {
+    const list = JSON.parse(String(raw));
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+type ShareCreateError =
+  | { ok: false; error: 'not_found' | 'milestone_not_found' }
+  | { ok: false; error: 'invalid_documents' | 'document_not_found'; message: string };
+
 /** Mint a download link for one party. The token comes back once; only its hash is kept. */
 export async function createShareLink(
   tenantId: string,
-  input: { projectId: string; label?: string | null; days?: unknown; milestoneId?: string | null },
-): Promise<{ ok: true; id: string; token: string; expiresAt: string } | { ok: false; error: string }> {
+  input: {
+    projectId: string; label?: string | null; days?: unknown; milestoneId?: string | null;
+    /** Name the files the link opens. Left out (or null): every live file in its scope. */
+    documentIds?: unknown;
+  },
+): Promise<{ ok: true; id: string; token: string; expiresAt: string } | ShareCreateError> {
   await ensureCairnTables();
   const projectId = clampStr(input.projectId, 80);
   const owns = await db.execute({
@@ -1648,6 +1687,39 @@ export async function createShareLink(
     if (!inProject.rows.length) return { ok: false, error: 'milestone_not_found' };
   }
 
+  // Named files: each one live, on this project and, for a milestone link, on that milestone.
+  let documentIds: string[] | null = null;
+  if (input.documentIds != null) {
+    if (!Array.isArray(input.documentIds) || input.documentIds.some((d) => typeof d !== 'string' || !d.trim())) {
+      return { ok: false, error: 'invalid_documents', message: 'The files must be given as a list of file ids.' };
+    }
+    documentIds = [...new Set(input.documentIds.map((d) => clampStr(d, 80)))];
+    if (!documentIds.length) {
+      return { ok: false, error: 'invalid_documents', message: 'Choose at least one file for the link.' };
+    }
+    if (documentIds.length > CAIRN_SHARE_MAX_FILES) {
+      return {
+        ok: false, error: 'invalid_documents',
+        message: `A link can name at most ${CAIRN_SHARE_MAX_FILES} files.`,
+      };
+    }
+    const found = await db.execute({
+      sql: `SELECT id FROM cairn_documents
+             WHERE project_id = ? AND tenant_id = ? AND purged_at IS NULL${milestoneId ? ' AND milestone_id = ?' : ''}
+               AND id IN (${documentIds.map(() => '?').join(', ')})`,
+      args: [projectId, tenantId, ...(milestoneId ? [milestoneId] : []), ...documentIds],
+    });
+    const live = new Set(found.rows.map((x: any) => String(x.id)));
+    if (documentIds.some((d) => !live.has(d))) {
+      return {
+        ok: false, error: 'document_not_found',
+        message: milestoneId
+          ? 'One or more of the files is not on this milestone, or has been removed.'
+          : 'One or more of the files is not on this project, or has been removed.',
+      };
+    }
+  }
+
   const asked = Math.floor(Number(input.days ?? CAIRN_SHARE_DEFAULT_DAYS));
   const days = Number.isFinite(asked)
     ? Math.min(CAIRN_SHARE_MAX_DAYS, Math.max(1, asked))
@@ -1657,10 +1729,11 @@ export async function createShareLink(
   const expiresAt = new Date(Date.now() + days * 86400_000)
     .toISOString().replace('T', ' ').slice(0, 19);
   await db.execute({
-    sql: `INSERT INTO cairn_share_links (id, token_hash, from_tenant, project_id, milestone_id, label, expires_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO cairn_share_links (id, token_hash, from_tenant, project_id, milestone_id, document_ids, label, expires_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id, sha256hex(Buffer.from(token, 'utf8')), tenantId, projectId, milestoneId,
+      documentIds ? JSON.stringify(documentIds) : null,
       input.label ? clampStr(input.label, 160) : null,
       expiresAt,
     ],
@@ -1679,7 +1752,7 @@ export async function listShareLinks(tenantId: string, projectId: string): Promi
   });
   const titleOf = new Map<string, string>(titles.rows.map((x: any) => [String(x.id), String(x.title)]));
   const r = await db.execute({
-    sql: `SELECT id, label, milestone_id, created_at, expires_at, revoked_at, last_used_at
+    sql: `SELECT id, label, milestone_id, document_ids, created_at, expires_at, revoked_at, last_used_at
             FROM cairn_share_links WHERE project_id = ? AND from_tenant = ? ORDER BY created_at DESC`,
     args: [pid, tenantId],
   });
@@ -1690,6 +1763,7 @@ export async function listShareLinks(tenantId: string, projectId: string): Promi
       label: x.label != null ? String(x.label) : null,
       milestoneId,
       milestoneTitle: milestoneId ? (titleOf.get(milestoneId) ?? null) : null,
+      documentCount: shareDocIds(x.document_ids)?.length ?? null,
       createdAt: String(x.created_at),
       expiresAt: String(x.expires_at),
       lastUsedAt: x.last_used_at != null ? String(x.last_used_at) : null,
@@ -1710,18 +1784,20 @@ export async function revokeShareLink(tenantId: string, id: string): Promise<boo
 }
 
 /**
- * The project a download link opens, and the one milestone it is limited to (null for the whole
- * project), or null when the token is unknown, revoked or past its expiry. Records the time the
- * link was last used.
+ * The project a download link opens, the one milestone it is limited to (null for the whole
+ * project) and the files it names (null for every live file in that scope), or null when the token
+ * is unknown, revoked or past its expiry. Records the time the link was last used.
  */
 export async function readShareLink(
   token: string,
-): Promise<{ tenantId: string; projectId: string; label: string | null; milestoneId: string | null } | null> {
+): Promise<{
+  tenantId: string; projectId: string; label: string | null; milestoneId: string | null; documentIds: string[] | null;
+} | null> {
   await ensureCairnTables();
   const presented = String(token || '').trim();
   if (!presented) return null;
   const r = await db.execute({
-    sql: `SELECT id, from_tenant, project_id, milestone_id, label, expires_at, revoked_at
+    sql: `SELECT id, from_tenant, project_id, milestone_id, document_ids, label, expires_at, revoked_at
             FROM cairn_share_links WHERE token_hash = ? LIMIT 1`,
     args: [sha256hex(Buffer.from(presented, 'utf8'))],
   });
@@ -1737,42 +1813,52 @@ export async function readShareLink(
     projectId: String(row.project_id),
     label: row.label != null ? String(row.label) : null,
     milestoneId: row.milestone_id != null ? String(row.milestone_id) : null,
+    documentIds: shareDocIds(row.document_ids),
   };
 }
 
 /**
  * The live paperwork a download link can list: every file on the project, or only the files of
- * the milestone the link is limited to. Purged files are not listed.
+ * the milestone the link is limited to. A link that names its files lists only those (a file added
+ * later is not among them). Purged files are not listed.
  */
 export async function listShareDocuments(
   tenantId: string,
   projectId: string,
   milestoneId: string | null = null,
+  documentIds: string[] | null = null,
 ): Promise<CairnDocMeta[]> {
   await ensureCairnTables();
+  if (documentIds != null && !documentIds.length) return [];
   const scoped = milestoneId != null;
+  const named = documentIds != null;
   const r = await db.execute({
     sql: `SELECT id, milestone_id, uploaded_by, kind, filename, mime_type, file_size, sha256, uploaded_at, purged_at, location_json
-            FROM cairn_documents WHERE project_id = ? AND tenant_id = ? AND purged_at IS NULL${scoped ? ' AND milestone_id = ?' : ''}
+            FROM cairn_documents WHERE project_id = ? AND tenant_id = ? AND purged_at IS NULL${scoped ? ' AND milestone_id = ?' : ''}${
+              named ? ` AND id IN (${documentIds.map(() => '?').join(', ')})` : ''}
             ORDER BY uploaded_at ASC`,
-    args: scoped
-      ? [String(projectId || '').trim(), tenantId, String(milestoneId)]
-      : [String(projectId || '').trim(), tenantId],
+    args: [
+      String(projectId || '').trim(), tenantId,
+      ...(scoped ? [String(milestoneId)] : []),
+      ...(named ? documentIds : []),
+    ],
   });
   return r.rows.map(cairnDocRow);
 }
 
 /**
  * One file, read through a download link. Scoped to the link's project and, when the link is
- * limited, to its milestone, as well as its tenant.
+ * limited, to its milestone, as well as its tenant. A link that names its files reads only those.
  */
 export async function readShareDocument(
   tenantId: string,
   projectId: string,
   documentId: string,
   milestoneId: string | null = null,
+  documentIds: string[] | null = null,
 ): Promise<{ meta: CairnDocMeta; data: Buffer } | null> {
   await ensureCairnTables();
+  if (documentIds != null && !documentIds.includes(String(documentId || '').trim())) return null;
   const scoped = milestoneId != null;
   const r = await db.execute({
     sql: `SELECT id, milestone_id, uploaded_by, kind, filename, mime_type, file_size, sha256, uploaded_at, purged_at, location_json, data

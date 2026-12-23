@@ -164,6 +164,15 @@ describe('countContracts: what the account holds open on the loan paper', () => 
 		expect((await ent.countContracts(A)).claims).toBe(1);
 	});
 
+	it('answers zero claims, not an error, while the Receivables tables have never been created', async () => {
+		vi.resetModules();
+		fake = createReceivablesDbFake();
+		holder.db = fake;
+		ent = await import('../../src/lib/receivables/server/entitlements');
+		expect(await ent.countContracts(A)).toEqual({ claims: 0, projects: 0, total: 0 });
+		expect((await ent.getPlanSummary(A)).use).toEqual({ claims: 0, projects: 0, total: 0 });
+	});
+
 	it("answers zero projects while the work paper's tables have never been created", async () => {
 		seedClaim(A, R_REAL);
 		expect(await ent.countContracts(A)).toEqual({ claims: 1, projects: 0, total: 1 });

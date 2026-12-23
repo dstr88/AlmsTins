@@ -192,7 +192,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
 
       <div id="share-wrap" hidden style="margin-top:1.1rem">
         <h2 style="font-size:1rem">Download links</h2>
-        <p class="hint">One link per party: the funder, the contractor, or anyone else who needs the paperwork. Each link opens read-only copies, of the whole project or of one milestone (for an inspector), expires on its own date, and can be withdrawn.</p>
+        <p class="hint">One link per party: the funder, the contractor, or anyone else who needs the paperwork. Each link opens read-only copies of the files you tick, from the whole project or from one milestone (for an inspector). A file added later is not on an existing link. Each link expires on its own date and can be withdrawn.</p>
         <div class="row" style="flex-wrap:wrap;gap:.5rem;align-items:flex-end">
           <label class="fld">Who it is for <span class="req">required</span>
             <input id="share-label" placeholder="Contractor" autocomplete="off" />
@@ -212,6 +212,10 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
           </label>
           <button id="share-go" class="small" type="button">Make link</button>
         </div>
+        <fieldset class="share-files">
+          <legend>Files on the link</legend>
+          <div id="share-files-list" class="share-files__list"></div>
+        </fieldset>
         <div id="share-new" class="note" style="margin-top:.6rem"></div>
         <div id="share-list" style="display:flex;flex-direction:column;gap:.5rem;margin-top:.6rem"></div>
       </div>
@@ -260,6 +264,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     import { formatMoney } from '@/lib/format';
     import { copyText } from '@/lib/clipboard';
     import { cairnStampNote } from '@/lib/cairn/stampView';
+    import { shareFilesInScope, shareCoverage, shareCreateError } from '@/lib/cairn/shareView';
     const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
     const val = (id: string) => ($(id)?.value ?? '').trim();
     function esc(s: unknown) {
@@ -441,6 +446,9 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
         (document.getElementById('share-scope') as HTMLSelectElement).innerHTML =
           '<option value="">The whole project</option>' +
           (j.milestones || []).map((m: any) => `<option value="${esc(m.id)}">${esc(m.seq)}. ${esc(m.title)}</option>`).join('');
+        shareDocs = j.documents || [];
+        shareMilestones = j.milestones || [];
+        renderShareFiles();
         const hasPaperwork = (j.documents || []).some((d: any) => !d.purgedAt);
         (document.getElementById('share-wrap') as HTMLElement).hidden = !hasPaperwork;
         if (hasPaperwork) loadShares(id);
@@ -848,6 +856,21 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       } catch { wrap.hidden = true; }
     }
 
+    // The files a new link can name, for the scope chosen above; every one starts ticked.
+    let shareDocs: any[] = [];
+    let shareMilestones: any[] = [];
+    function renderShareFiles() {
+      const box = document.getElementById('share-files-list')!;
+      const scope = (document.getElementById('share-scope') as HTMLSelectElement).value || null;
+      const files = shareFilesInScope(shareDocs, scope);
+      const seqOf = (id: string) => shareMilestones.find((m) => m.id === id)?.seq ?? '?';
+      box.innerHTML = files.length ? files.map((d: any) => `
+        <label class="share-files__item">
+          <input type="checkbox" value="${esc(d.id)}" checked />
+          <span>${esc(d.filename)} <span class="muted">milestone ${esc(seqOf(d.milestoneId))}</span></span>
+        </label>`).join('') : '<div class="muted">No files on this milestone yet.</div>';
+    }
+
     async function loadShares(projectId: string) {
       const box = document.getElementById('share-list')!;
       try {
@@ -857,7 +880,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
           <div class="reqrow">
             <div>
               <b>${esc(l.label || 'Unlabeled link')}</b>
-              <div class="muted">${esc(l.milestoneTitle ? `One milestone: ${l.milestoneTitle}` : 'Whole project')} · ${esc(l.state)} · expires ${esc(String(l.expiresAt).slice(0, 10))}${
+              <div class="muted">${esc(shareCoverage(l))} · ${esc(l.state)} · expires ${esc(String(l.expiresAt).slice(0, 10))}${
                 l.lastUsedAt ? ` · last opened ${esc(String(l.lastUsedAt).slice(0, 10))}` : ' · not opened yet'}</div>
             </div>
             <div class="row">${l.state === 'active'
@@ -881,15 +904,19 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
       const days = Number((document.getElementById('share-days') as HTMLSelectElement).value);
       const milestoneId = (document.getElementById('share-scope') as HTMLSelectElement).value || null;
       if (!label) { show(out, 'Say who the link is for, such as Funder or Contractor.', 'note-loss'); return; }
+      const documentIds = Array.from(
+        document.querySelectorAll<HTMLInputElement>('#share-files-list input[type="checkbox"]:checked'), (el) => el.value);
+      if (!documentIds.length) { show(out, 'Tick at least one file for the link.', 'note-loss'); return; }
       const j = await (await fetch('/api/verify/cairn/share', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'create', projectId: currentProject, label, days, milestoneId }),
+        body: JSON.stringify({ action: 'create', projectId: currentProject, label, days, milestoneId, documentIds }),
       })).json();
-      if (!j.ok) { show(out, 'The link could not be made.', 'note-loss'); return; }
+      if (!j.ok) { show(out, esc(shareCreateError(j)), 'note-loss'); return; }
       const copied = await copyText(j.link);
       show(out, `Link for ${esc(label)}, valid until ${esc(String(j.expiresAt).slice(0, 10))}. ${
         copied ? 'Copied to the clipboard.' : 'Copy it now.'} It is shown once: <code style="word-break:break-all">${esc(j.link)}</code>`);
       ($('share-label') as HTMLInputElement).value = '';
+      renderShareFiles();
       loadShares(currentProject);
     }
 
@@ -961,6 +988,7 @@ const defaultCcy = visitorCountry === 'US' ? 'USDC' : 'NGN';
     document.getElementById('p-go')?.addEventListener('click', createProject);
     document.getElementById('m-go')?.addEventListener('click', addMilestone);
     document.getElementById('share-go')?.addEventListener('click', createShare);
+    document.getElementById('share-scope')?.addEventListener('change', renderShareFiles);
     document.getElementById('m-cancel')?.addEventListener('click', cancelEdit);
     document.getElementById('seal-go')?.addEventListener('click', sealSchedule);
     document.getElementById('close-go')?.addEventListener('click', closeProjectUi);

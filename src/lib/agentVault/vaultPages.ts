@@ -10,10 +10,11 @@
  */
 import { listAgentKeys, type AgentKeyMeta } from '@/lib/agentKeys';
 import { getSigningKey } from '@/lib/recordProof/signing';
+import { parseChain } from './addresses';
 import { FLAGGED_LOGGED_PAST_LIMIT, getLoggedChecksPerDay, getPlanSummary, type PlanSummary } from './entitlements';
 import { idOf } from './errors';
 import { countCheckedSince, latestEventTime, limitMarkerSince, readEventsInRange, sumTransactions, type TinTotals } from './events';
-import { parseLedgerRows, type LedgerRow } from './ledgerView';
+import { parseLedgerLines, parseLedgerRows, type LedgerLine, type LedgerRow } from './ledgerView';
 import { utcDay } from './report';
 import { createdDay } from './reports';
 import { getTin, listDestinations, listTins, listWallets, type AgentWallet, type Destination, type Tin } from './store';
@@ -112,7 +113,7 @@ export interface AgentPageData {
   availableKeys: KeyInfo[];
   wallets: AgentWallet[];
   destinations: Destination[];
-  ledger: { rows: LedgerRow[]; next: string | null };
+  ledger: { rows: LedgerLine[]; next: string | null };
   totals: TinTotals;
   /** Whether this server can sign an export: with no signing key it cannot, and says so. */
   signing: { available: boolean };
@@ -160,7 +161,7 @@ export async function loadAgentPage(tenantId: string, idRaw: string, now: Date =
     availableKeys: linkableKeys(keys, tins, tin.id).filter((k) => k.id !== tin.agentKeyId),
     wallets,
     destinations,
-    ledger: page.ok ? { rows: parseLedgerRows(page.events), next: page.next } : { rows: [], next: null },
+    ledger: page.ok ? { rows: parseLedgerLines(page.events), next: page.next } : { rows: [], next: null },
     totals,
     signing: { available: getSigningKey() !== null },
     logLimit,
@@ -317,12 +318,14 @@ export async function loadMoneySources(tenantId: string, yearRaw: unknown, agent
           truncated = true;
           return false;
         }
-        if (!e.tx || !e.chain) return true;
+        // A transfer is always on a watched chain (Tron is for the approved list only).
+        const chain = parseChain(e.chain);
+        if (!e.tx || !chain) return true;
         transfers.push({
           id: e.id,
           at: e.at,
           tinId: e.tinId,
-          chain: e.chain,
+          chain,
           from: e.address,
           wallet: e.tx.wallet,
           amount: e.tx.amount,

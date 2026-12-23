@@ -4,6 +4,9 @@ import '@/styles/dialog.css';
 import LoginLayout from '../layouts/LoginLayout.astro';
 import WalletChecker from './WalletChecker';
 import PoweredByGoPlus from './PoweredByGoPlus';
+import SiteFacts from './checker/SiteFacts.astro';
+import VisitorAccount from './account/VisitorAccount.astro';
+import { readVisitor } from '../lib/visitor';
 
 interface Props {
   t: WalletCheckerLocale;
@@ -11,6 +14,10 @@ interface Props {
 }
 
 const { t, prefilledAddress } = Astro.props;
+
+// Signed in (src/lib/visitor.ts): the Account menu in place of Log in and Sign up, and none of the
+// prompts to create an account. Everyone else sees the page as it always was.
+const visitor = await readVisitor(Astro);
 ---
 
 <LoginLayout title={t.meta.title} description={t.meta.description} noindex={false}>
@@ -56,8 +63,8 @@ const { t, prefilledAddress } = Astro.props;
         <a class="topnav__lang" href="/wallet-checker/es" aria-current={t.lang === 'es' ? 'true' : undefined}>ES</a>
         <a class="topnav__lang" href="/wallet-checker/fr" aria-current={t.lang === 'fr' ? 'true' : undefined}>FR</a>
       </div>
-      <a class="topnav__login" href="/login">{t.nav.login}</a>
-      <a class="topnav__signup" href="/login">{t.nav.signup}</a>
+      <VisitorAccount visitor={visitor} lang={t.lang} signInHref="/login" signInLabel={t.nav.login} signInClass="topnav__login" />
+      {!visitor.signedIn && <a class="topnav__signup" href="/login">{t.nav.signup}</a>}
     </div>
   </nav>
 
@@ -75,8 +82,8 @@ const { t, prefilledAddress } = Astro.props;
         <button type="button" id="qr-top-btn" class="qr-top-btn" aria-label={t.checker.scanAria}>
           {t.checker.scanQr}
         </button>
-        <a class="qr-top-login" href="/login">{t.hero.loginCta}</a>
-        <p class="qr-top-note">{t.hero.loginNote}</p>
+        {!visitor.signedIn && <a class="qr-top-login" href="/login">{t.hero.loginCta}</a>}
+        {!visitor.signedIn && <p class="qr-top-note">{t.hero.loginNote}</p>}
       </div>
 
       <p class="hero__or">{t.hero.orPaste}</p>
@@ -220,6 +227,7 @@ const { t, prefilledAddress } = Astro.props;
         </div>
         <!-- Shown by the script on a green result: no flags is not the same as safe. -->
         <p class="clean-note" id="dapp-clean-note" hidden></p>
+        <SiteFacts lang={t.lang} />
         <ul class="source-list" id="source-list"></ul>
         <div class="safety-tip" id="safety-tip"></div>
         <!-- Shown by the script only when GoPlus Security returned a verdict for this site. -->
@@ -235,15 +243,15 @@ const { t, prefilledAddress } = Astro.props;
       <div id="dapp-error" class="dapp-error" hidden></div>
     </div>
 
-    <!-- Almstins CTA -->
-    <section class="cta-banner" aria-label={t.cta.ariaLabel}>
+    <!-- Almstins CTA: an invitation to sign up, so not for someone already signed in. -->
+    {!visitor.signedIn && <section class="cta-banner" aria-label={t.cta.ariaLabel}>
       <div class="cta-banner__icon" aria-hidden="true">📊</div>
       <div class="cta-banner__body">
         <p class="cta-banner__headline">{t.cta.headline}</p>
         <p class="cta-banner__sub">{t.cta.sub}</p>
       </div>
       <a class="cta-banner__btn" href="/login">{t.cta.button}</a>
-    </section>
+    </section>}
 
     <!-- What we check -->
     <section class="signals" aria-labelledby="signals-heading">
@@ -703,6 +711,8 @@ const { t, prefilledAddress } = Astro.props;
   import { goplusRanForSite } from '@/lib/goplusCredit';
   import { escapeHtml } from '@/lib/escapeHtml';
   import { siteVerdictText } from '@/lib/siteVerdict';
+  import { sourceDetail } from '@/i18n/components/siteFacts';
+  import { showSiteFacts } from './checker/siteFacts.client';
   import { openDialog, wireDialogs } from '@/lib/nativeDialog';
 
   // Read i18n runtime strings embedded in the page
@@ -816,6 +826,8 @@ const { t, prefilledAddress } = Astro.props;
     return '';
   }
 
+  const pageLang = document.getElementById('dapp-site-facts')?.dataset.lang ?? 'en';
+
   async function runCheck() {
     const raw = input.value.trim();
     if (!raw) { input.focus(); return; }
@@ -865,6 +877,8 @@ const { t, prefilledAddress } = Astro.props;
       cleanNote.textContent = shown.cleanNote ?? '';
       cleanNote.hidden = shown.cleanNote === null;
 
+      showSiteFacts(data);
+
       const VERDICT_RANK: Record<string, number> = { flagged: 0, caution: 1, error: 1, unscanned: 1, clean: 2, whitelisted: 2, skipped: 3 };
       const sortedSources = ([...data.sources] as any[]).sort(
         (a, b) => (VERDICT_RANK[a.verdict] ?? 2) - (VERDICT_RANK[b.verdict] ?? 2),
@@ -875,7 +889,7 @@ const { t, prefilledAddress } = Astro.props;
           <span class="source-badge">${escapeHtml(s.icon)}</span>
           <div>
             <p class="source-name">${escapeHtml(s.name)}</p>
-            <p class="source-detail">${escapeHtml(s.detail)}</p>
+            <p class="source-detail">${escapeHtml(sourceDetail(s, pageLang))}</p>
           </div>
           <span class="source-verdict-dot ${verdictDot(s.verdict)}"></span>
         </li>`).join('');

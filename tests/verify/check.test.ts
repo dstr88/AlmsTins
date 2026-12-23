@@ -61,7 +61,7 @@ describe('status: unanchored (replaces the old proven+claimed / mismatch+claimed
 
   it('a stale anchor (level dropped to claimed by the lookup itself) also reads unanchored, not proven', async () => {
     // verifyEntities.ts already degrades level to 'claimed' once an anchor goes stale
-    // (merchantAddressAssurance); check.ts must not second-guess that by reading domain.
+    // (walletStanding); check.ts must not second-guess that by reading domain.
     entities.address.mockResolvedValue(hit({ level: 'claimed', domain: null, provingDomain: null }));
     expect((await call({ value: ADDR })).body.status).toBe('unanchored');
   });

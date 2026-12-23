@@ -31,6 +31,7 @@ vi.mock('../../src/lib/receivables/client/withdrawnRows', () => {
 	const mark = (name: string) => (_root: unknown, ids: ReadonlySet<string>) => { rec.log.push(`${name}:${[...ids].sort().join(',')}`); };
 	return {
 		markDeskBook: mark('desk-withdrawn'), markDeskBookDuplicates: mark('desk-dup'), markDeskBookSameShipment: mark('desk-ship'),
+		markDeskBookTransportDocAges: (_root: unknown, lines: ReadonlyMap<string, string>) => { rec.log.push(`desk-doc-age:${[...lines.keys()].sort().join(',')}`); },
 		markRegistryMine: mark('registry-withdrawn'), markRegistryMineDuplicates: mark('registry-dup'), markRegistryMineSameShipment: mark('registry-ship'),
 		markClientMineDuplicates: mark('client-dup'), markClientMineSameShipment: mark('client-ship'),
 	};
@@ -235,11 +236,12 @@ describe('desk: the opened record and "Your book"', () => {
 		bridge.emitBookLoaded([
 			{ id: 'w1', withdrawn: true }, { id: 'd1', possibleDuplicate: true }, { id: 'n1', possibleDuplicate: null }, { id: 'x1' },
 			{ id: 's1', possibleDuplicate: true, sameShipment: true },
+			{ id: 'p1', transportDocPending: true, createdAt: '2026-12-01 10:00:00' }, { id: 'p2', transportDocPending: true, settled: true, createdAt: '2026-12-01 10:00:00' },
 		] as never);
-		expect(rec.log).toEqual(['desk-withdrawn:w1', 'desk-dup:d1', 'desk-ship:s1']);
+		expect(rec.log).toEqual(['desk-withdrawn:w1', 'desk-dup:d1', 'desk-ship:s1', 'desk-doc-age:p1']);
 		rec.log = [];
 		changed(book); // the inline renderBook redrew the table (a search or a filter)
-		expect(rec.log).toEqual(['desk-withdrawn:w1', 'desk-dup:d1', 'desk-ship:s1']);
+		expect(rec.log).toEqual(['desk-withdrawn:w1', 'desk-dup:d1', 'desk-ship:s1', 'desk-doc-age:p1']);
 	});
 });
 

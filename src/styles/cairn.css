@@ -153,3 +153,12 @@ td .muted { margin-top: .15rem; font-size: .8rem; }
   cursor: pointer; margin-right: .6rem;
 }
 .row > input[type="file"]::file-selector-button:hover { background: var(--surface-hover); }
+
+/* Download links: the files a new link names, one tick each. */
+.share-files { margin: .7rem 0 0; padding: .55rem .75rem .65rem; border: 1px solid var(--border-subtle); border-radius: 9px; }
+.share-files legend { padding: 0 .3rem; font-size: .7rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--text-muted); }
+.share-files__list { display: flex; flex-direction: column; gap: .35rem; }
+.share-files__item { display: flex; align-items: center; gap: .55rem; font-size: .88rem; color: var(--text-primary); cursor: pointer; }
+.share-files__item input { accent-color: var(--accent); }
+.share-files__item .muted { font-size: .8rem; }

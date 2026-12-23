@@ -32,6 +32,8 @@ const STATUS: Record<VaultError, number> = {
   invalid_label: 400,
   invalid_chain: 400,
   invalid_address: 400,
+  tron_wallet_not_watched: 400,
+  invalid_tron_address: 400,
   invalid_id: 400,
   nothing_to_add: 400,
   too_many: 400,
@@ -52,6 +54,11 @@ const STATUS: Record<VaultError, number> = {
   invalid_settings: 400,
   rate_limited: 429,
   version_limit: 409,
+  same_address: 400,
+  already_registered: 409,
+  confirmation_required: 400,
+  reason_required: 400,
+  reason_too_long: 400,
   plan_limit: 409,
   export_too_large: 413,
   invalid_format: 400,
@@ -93,9 +100,13 @@ export function vaultRoute(handler: (ctx: VaultContext) => Promise<Response>): A
   };
 }
 
-/** The request's JSON body as an object, or the response to send instead. */
+/**
+ * The request's JSON body as an object, or the response to send instead. With `optional`, a request
+ * with no body at all reads as an empty object (a DELETE may come with or without one).
+ */
 export async function readJsonBody(
   request: Request,
+  opts: { optional?: boolean } = {},
 ): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; response: Response }> {
   const declared = Number(request.headers.get('content-length') ?? 0);
   if (declared > MAX_BODY_CHARS * 4) return { ok: false, response: json({ ok: false, error: 'too_large' }, 413) };
@@ -106,6 +117,7 @@ export async function readJsonBody(
     return { ok: false, response: json({ ok: false, error: 'expected_json' }, 400) };
   }
   if (raw.length > MAX_BODY_CHARS) return { ok: false, response: json({ ok: false, error: 'too_large' }, 413) };
+  if (opts.optional && raw.trim() === '') return { ok: true, body: {} };
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);

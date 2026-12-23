@@ -1,0 +1,505 @@
+/* The Addresses page (src/components/dashboard/AddressLabels.tsx and ./*.tsx). On a laptop the
+   user's wallets are on the left and exchanges on the right, and every other list has two cards a
+   row; below 900px the two columns stack, and below 640px every list is one column. A red border
+   marks an exchange's own address, a wallet with a red warning, and the Danger zone. */
+
+.ab-page {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 2rem 1.5rem 4rem;
+}
+
+.ab,
+.ab-section,
+.ab-header {
+	display: flex;
+	flex-direction: column;
+}
+
+.ab { gap: 2.25rem; }
+.ab-section { gap: 0.7rem; min-width: 0; }
+.ab-header { gap: 0.6rem; }
+
+.ab-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.25rem 1.5rem; align-items: start; }
+
+.ab-section__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	min-height: 2.6rem;
+}
+
+.ab-eyebrow {
+	margin: 0 0 0.15rem;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--text-muted);
+}
+
+.ab-title {
+	margin: 0;
+	font-size: 1.75rem;
+	font-weight: 800;
+	letter-spacing: -0.02em;
+	color: var(--text-primary);
+}
+
+.ab-section__title {
+	margin: 0;
+	font-size: 1.25rem;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+
+.ab-section__intro {
+	margin: 0;
+	max-width: 760px;
+	font-size: 0.92rem;
+	line-height: 1.5;
+	color: var(--text-secondary);
+}
+
+.ab-note {
+	margin: 0;
+	padding: 0.7rem 0.9rem;
+	border: 1px solid var(--warning-border);
+	border-left: 4px solid var(--warning);
+	border-radius: 8px;
+	background: var(--warning-bg);
+	font-size: 0.92rem;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+
+.ab-empty {
+	margin: 0;
+	padding: 1.75rem 1.5rem;
+	border: 1px dashed var(--border-bright);
+	border-radius: 12px;
+	text-align: center;
+	font-size: 0.95rem;
+	color: var(--text-secondary);
+}
+
+/* A link to a wallet, or to the page's list, lands below the page's fixed header. */
+.ab,
+[id^='wallet-'] { scroll-margin-top: 7rem; }
+
+/* ── Folded sections ── */
+
+.ab-folds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-items: start; }
+
+.ab-fold {
+	border: 1px solid var(--border-bright);
+	border-radius: 12px;
+	background: var(--surface-card);
+}
+
+.ab-fold > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	min-height: 44px;
+	padding: 0.7rem 1rem;
+	border-radius: 12px;
+	list-style: none;
+	cursor: pointer;
+}
+
+.ab-fold > summary::-webkit-details-marker { display: none; }
+.ab-fold > summary::after { content: '▸'; margin-left: auto; color: var(--text-secondary); }
+.ab-fold[open] > summary::after { content: '▾'; }
+.ab-fold > summary:hover { background: var(--surface-hover); }
+.ab-fold > summary .ab-section__title { font-size: 1.05rem; }
+
+.ab-fold__count {
+	padding: 0.05rem 0.55rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 999px;
+	font-size: 0.8rem;
+	font-weight: 700;
+	color: var(--text-secondary);
+}
+
+.ab-fold__body { display: flex; flex-direction: column; gap: 0.75rem; padding: 0.25rem 1rem 1rem; }
+.ab-fold .ab-card { background: var(--surface-card-2); }
+
+.ab-why { max-width: 760px; font-size: 0.92rem; line-height: 1.6; color: var(--text-secondary); }
+.ab-why p { margin: 0; }
+.ab-why ul { margin: 0.5rem 0; padding-left: 1.2rem; }
+.ab-why strong { color: var(--text-primary); }
+
+/* ── Fields and buttons ── */
+
+.ab-input {
+	flex: 1 1 180px;
+	min-width: 0;
+	box-sizing: border-box;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 8px;
+	background: var(--surface-card);
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 1rem;
+}
+
+.ab-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ab-input--category { flex: 0 1 180px; }
+.ab-input--network { flex: 0 1 150px; }
+.ab-search { width: 100%; flex: none; }
+
+.ab-btn {
+	padding: 0.4rem 0.85rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 8px;
+	background: transparent;
+	color: var(--text-secondary);
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.ab-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+.ab-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.ab-btn--accent { border-color: var(--accent-dim); background: var(--accent-soft); color: var(--accent); }
+.ab-btn--accent:hover { color: var(--accent); }
+.ab-btn--danger { border-color: var(--loss-border); color: var(--loss); }
+.ab-more { align-self: center; }
+
+.ab-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.ab-inline-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.ab-inline-link[hidden] { display: none; }
+
+.ab-status { margin: 0; font-size: 0.92rem; color: var(--text-secondary); }
+.ab-status--good { color: var(--gain); }
+.ab-status--bad { color: var(--loss); }
+
+/* ── Adding an address ── */
+
+.ab-form__fields { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.ab-form__scan {
+	margin: 0;
+	padding: 0.45rem 0.75rem;
+	border: 1px solid var(--gain-border);
+	border-radius: 7px;
+	background: var(--gain-bg);
+	font-size: 0.85rem;
+	color: var(--gain);
+	overflow-wrap: anywhere;
+}
+
+/* ── Cards and rows ── */
+
+.ab-grid,
+.ab-rows,
+.ab-danger__list,
+.ab-exchange__addresses {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 0.75rem;
+}
+
+.ab-grid,
+.ab-danger__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ab-rows,
+.ab-exchange__addresses { grid-template-columns: minmax(0, 1fr); }
+
+.ab-card,
+.ab-exchange {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	min-width: 0;
+	padding: 1rem 1.1rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 12px;
+	background: var(--surface-card);
+}
+
+.ab-card__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+}
+
+.ab-card__name {
+	max-width: 100%;
+	margin-right: auto;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 1.15rem;
+	font-weight: 700;
+	text-align: left;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.ab-card__unnamed { font-weight: 500; font-style: italic; color: var(--text-muted); }
+
+.ab-card__action { align-self: flex-start; margin-top: auto; }
+
+.ab-address {
+	align-self: flex-start;
+	padding: 0.15rem 0;
+	border: 0;
+	background: none;
+	color: var(--accent);
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.95rem;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+/* Copy, QR and Details. */
+.ab-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.35rem; }
+
+.ab-act {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 36px;
+	padding: 0.3rem 1rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--text-primary);
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.ab-act:hover { background: var(--surface-hover); border-color: var(--accent-dim); }
+.ab-act--copy,
+.ab-act--qr { border-color: var(--accent-dim); background: var(--accent-soft); color: var(--accent); }
+.ab-act--copy[data-copy-state='copied'] { border-color: var(--gain-border); color: var(--gain); }
+.ab-act--copy[data-copy-state='failed'] { border-color: var(--loss-border); color: var(--loss); }
+
+/* ── The user's own wallets ── */
+
+.ab-wallet { border-color: var(--accent-dim); }
+.ab-wallet--red { border: 2px solid var(--loss); }
+.ab-wallet__address { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.95rem; color: var(--text-secondary); }
+.ab-wallet__warning { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--loss); }
+
+.ab-card__name:focus-visible,
+.ab-address:focus-visible,
+.ab-act:focus-visible,
+.ab-inline-link:focus-visible,
+.ab-fold > summary:focus-visible,
+.ab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.ab-pill {
+	flex-shrink: 0;
+	padding: 0.1rem 0.5rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 999px;
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: var(--text-secondary);
+}
+
+.ab-pill--own { border-color: var(--accent-dim); background: var(--accent-soft); color: var(--accent); }
+.ab-pill--amber { border-color: var(--warning-border); background: var(--warning-bg); color: var(--warning); }
+.ab-pill--red { border-color: var(--loss); background: var(--loss-bg); color: var(--loss); }
+
+.ab-facts,
+.ab-links,
+.ab-phone {
+	margin: 0;
+	font-size: 0.9rem;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.ab-facts { color: var(--text-secondary); }
+.ab-links { color: var(--text-primary); }
+.ab-phone { color: var(--accent); }
+
+/* ── Exchanges ── */
+
+.ab-exchange__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.3rem 1rem;
+}
+
+.ab-exchange__name { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary); overflow-wrap: anywhere; }
+.ab-exchange__addresses { gap: 0.5rem; margin-top: 0.2rem; }
+
+.ab-exaddr {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+	padding: 0.65rem 0.8rem;
+	border: 2px solid var(--loss);
+	border-radius: 10px;
+	background: var(--loss-bg);
+}
+
+.ab-exaddr__name { font-size: 0.92rem; font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.ab-exaddr__owner { margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--loss); }
+.ab-exaddr__advice { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--text-primary); }
+
+.ab-guess {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	padding: 0.65rem 0.8rem;
+	border: 1px dashed var(--warning);
+	border-radius: 10px;
+}
+
+.ab-guess__title { margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+
+.ab-guess__address,
+.ab-danger__address {
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.95rem;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+
+/* ── Danger zone ── */
+
+.ab-danger {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+	padding: 1.1rem 1.25rem;
+	border: 2px solid var(--loss);
+	border-radius: 14px;
+	background: var(--loss-bg);
+}
+
+.ab-danger__title { margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--loss); }
+
+.ab-danger__row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	padding: 0.9rem 1rem;
+	border: 1px solid var(--loss-border);
+	border-radius: 10px;
+	background: var(--surface-card);
+}
+
+.ab-danger__name { font-weight: 700; font-size: 1.05rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.ab-danger__reason { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--loss); }
+
+/* ── The windows: a wallet's Details, adding a wallet or an address, one address (AddressDetailsModal.tsx) ── */
+
+.ab-window { display: flex; flex-direction: column; gap: 1rem; }
+.ab-window__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.ab-window__names { flex: 1; min-width: 0; }
+.ab-window__title { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+.ab-window__owner { margin: 0.2rem 0 0; font-size: 0.9rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.ab-window__owner strong { color: var(--text-primary); }
+.ab-window__address-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border-subtle); border-radius: 10px; background: var(--surface-card-2); }
+.ab-window__address-row .ab-acts { margin: 0; padding: 0; }
+.ab-window .q-button { padding: 0.4rem 0.85rem; border-radius: 8px; font-size: 0.9rem; letter-spacing: 0; }
+
+.ab-window__send {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.6rem;
+	text-align: center;
+}
+
+.ab-window__qr-wait {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 240px;
+	max-width: 100%;
+	aspect-ratio: 1;
+	border-radius: 8px;
+	background: var(--surface-card-2);
+}
+
+.ab-window__address {
+	max-width: 100%;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 0.95rem;
+	color: var(--text-primary);
+	overflow-wrap: anywhere;
+}
+
+.ab-window__notice {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--warning-border);
+	border-left: 4px solid var(--warning);
+	border-radius: 10px;
+	background: var(--warning-bg);
+	font-size: 0.85rem;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+
+.ab-window__notice p { margin: 0; }
+.ab-window__notice--red { border: 2px solid var(--loss); background: var(--loss-bg); }
+.ab-window__notice-title { font-weight: 800; color: var(--loss); }
+.ab-window__actions { display: flex; flex-direction: column; gap: 0.5rem; }
+
+.ab-edit { display: flex; flex-direction: column; gap: 0.6rem; }
+.ab-edit > .ab-input { flex: none; width: 100%; }
+.ab-edit textarea { resize: vertical; }
+.ab-edit__notes,
+.ab-edit__field { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
+.ab-edit__field { display: flex; flex-direction: column; gap: 0.3rem; }
+.ab-edit__field .ab-input { flex: none; width: 100%; font-weight: 400; }
+.ab-edit .dns-check { flex-wrap: wrap; margin-top: 0; }
+
+@media (min-width: 900px) {
+	.ab-top--two,
+	.ab-folds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	/* One column of wallets beside the exchanges; two when there is nothing beside them. */
+	.ab-top--two .ab-grid { grid-template-columns: minmax(0, 1fr); }
+	/* An opened section takes the whole width. */
+	.ab-fold[open] { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+	.ab-page { padding: 1.25rem 1rem 3rem; }
+	.ab-grid,
+	.ab-danger__list { grid-template-columns: minmax(0, 1fr); }
+	.ab-danger { padding: 0.9rem; }
+	.ab-input--category,
+	.ab-input--network { flex: 1 1 140px; }
+	/* Easy to press with a thumb. */
+	.ab-act { flex: 1 1 auto; min-height: 46px; }
+	.ab-btn { min-height: 42px; }
+}

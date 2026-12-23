@@ -30,7 +30,8 @@ describe('Privacy Policy v1.18 and v1.19: the public view of a receivables recor
 	it('Section 3.1 says what the public view holds, what it leaves out, and who sees the rest', () => {
 		expect(bodies.en).toContain("Anyone who has a receivable's ID can see a public view of that record without an account:");
 		expect(bodies.en).toContain('The public view leaves out the payment instructions, the description of goods or services, the invoice and delivery dates, the payment terms, any fields you added, the charge and repayment wording of a financing offer the client accepted, the attached files, and the name, role and initials of a person who answered a request link.');
-		expect(bodies.en).toContain('The account that recorded the receivable, and an account with a claim on it, also see those details and names.');
+		// v1.25: a claimant no longer sees the payment instructions; only the account that recorded the receivable does.
+		expect(bodies.en).toContain('The account that recorded the receivable also sees those details and names. An account with a claim on it sees them too, except the payment instructions, which only the account that recorded the receivable sees.');
 		expect(bodies.en).toContain('An account that sent a request link also sees the whole answer to it, including the name, role and initials.');
 		expect(bodies.es).toContain('Una cuenta que envió un enlace de solicitud también ve completa la respuesta a ese enlace, incluidos el nombre, el cargo y las iniciales.');
 		expect(bodies.es).toContain('el cargo cobrado y la forma de reembolso de una oferta de financiación que el cliente aceptó,');
@@ -60,11 +61,11 @@ describe('Privacy Policy v1.18 and v1.19: the public view of a receivables recor
 		expect(bodies.fr).toContain("montrer la vue publique d'une fiche de créance");
 	});
 
-	it('both documents are at the version in effect, 1.20 from December 10, 2026 (v1.20 changes nothing here)', () => {
+	it('both documents are at the version in effect, 1.33 from December 20, 2026 (v1.33 says a registry receives the name of a website being checked)', () => {
 		for (const doc of [policy, terms]) {
-			expect(doc.en.body).toMatch(/December 10, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.20/);
-			expect(doc.es.body).toMatch(/10 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.20/);
-			expect(doc.fr.body).toMatch(/10 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.20/);
+			expect(doc.en.body).toMatch(/December 20, 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version:<\/strong> 1\.33/);
+			expect(doc.es.body).toMatch(/20 de diciembre de 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Versión:<\/strong> 1\.33/);
+			expect(doc.fr.body).toMatch(/20 décembre 2026 &nbsp;(?:&middot;|·)&nbsp; <strong>Version :<\/strong> 1\.33/);
 		}
 	});
 
@@ -80,12 +81,12 @@ describe('Privacy Policy v1.18 and v1.19: the public view of a receivables recor
 		expect(t.en).not.toContain('nothing about who you or your client are');
 		expect(t.es).not.toContain('nada sobre quién es usted ni su cliente');
 		expect(t.fr).not.toContain('rien sur qui vous êtes ni sur votre client');
-		expect(t.en).toContain('Another financier who checks sees the public view of the record: the names on it as they were typed, what is claimed against the receivable and its remaining headroom. Almstins does not verify those names and never says who anyone is. The public view leaves out the payment instructions, other contract details, the charge of an accepted offer and the names of the people who answered; the Privacy Policy (Section 3.1) says what it holds and who sees the rest.');
-		expect(t.es).toContain('Otro financiador que consulta ve la vista pública del registro: los nombres que figuran en él tal como se escribieron, lo reclamado contra la cuenta por cobrar y su margen restante. Almstins no verifica esos nombres y nunca dice quién es nadie. La vista pública no incluye las instrucciones de pago, otros datos del contrato, el cargo de una oferta aceptada ni los nombres de las personas que respondieron; la Política de Privacidad (Sección 3.1) indica qué contiene y quién ve el resto.');
-		expect(t.fr).toContain("Un autre financeur qui consulte voit la vue publique du registre : les noms qui y figurent tels qu'ils ont été saisis, ce qui est revendiqué sur la créance et sa marge restante. Almstins ne vérifie pas ces noms et ne dit jamais qui est qui. La vue publique ne comprend pas les instructions de paiement, les autres détails du contrat, les frais d'une offre acceptée ni les noms des personnes qui ont répondu ; la Politique de Confidentialité (Section 3.1) indique ce qu'elle contient et qui voit le reste.");
+		expect(t.en).toContain('Another financier who checks sees the public view of the record: the names on it as they were typed, what is claimed against the receivable and its remaining headroom. Almstins does not verify those names and never says who anyone is. The public view leaves out the payment instructions, other contract details, the charge of an accepted offer and the names of the people who answered; a financier with a claim on the receivable also sees those details, except the payment instructions, which only the account that recorded it sees; the Privacy Policy (Section 3.1) says what the public view holds and who sees the rest.');
+		expect(t.es).toContain('Otro financiador que consulta ve la vista pública del registro: los nombres que figuran en él tal como se escribieron, lo reclamado contra la cuenta por cobrar y su margen restante. Almstins no verifica esos nombres y nunca dice quién es nadie. La vista pública no incluye las instrucciones de pago, otros datos del contrato, el cargo de una oferta aceptada ni los nombres de las personas que respondieron; un financiador con un reclamo sobre la cuenta por cobrar también ve esos datos, salvo las instrucciones de pago, que solo ve la cuenta que la registró; la Política de Privacidad (Sección 3.1) indica qué contiene la vista pública y quién ve el resto.');
+		expect(t.fr).toContain("Un autre financeur qui consulte voit la vue publique du registre : les noms qui y figurent tels qu'ils ont été saisis, ce qui est revendiqué sur la créance et sa marge restante. Almstins ne vérifie pas ces noms et ne dit jamais qui est qui. La vue publique ne comprend pas les instructions de paiement, les autres détails du contrat, les frais d'une offre acceptée ni les noms des personnes qui ont répondu ; un financeur qui détient une revendication sur la créance voit aussi ces détails, sauf les instructions de paiement, que seul le compte qui l'a enregistrée voit ; la Politique de Confidentialité (Section 3.1) indique ce que contient la vue publique et qui voit le reste.");
 		// The rest of B.10.11 is as it was.
-		expect(t.en).toContain('<strong>B.10.11 Who can see a Record.</strong> A Receivable ID cannot be guessed, and holding it is the permission to look: anyone you give it to can check the receivable, without an account and without asking you. Another financier who checks sees the public view');
-		expect(t.en).toContain('says what it holds and who sees the rest. Giving out a Receivable ID is your choice (P.4(c)). Any signed-in account that holds an ID can look the receivable up; there is no list of authorized financiers.');
+		expect(t.en).toContain('<strong>B.10.11 Who can see a Record.</strong> A Receivable ID made from December 15, 2026 has a random part, so it cannot be worked out from the invoice details (an older one can, by someone who knows those details exactly), and holding it is the permission to look: anyone you give it to can check the receivable, without an account and without asking you. Another financier who checks sees the public view');
+		expect(t.en).toContain('says what the public view holds and who sees the rest. Giving out a Receivable ID is your choice (P.4(c)). Any signed-in account that holds an ID can look the receivable up; there is no list of authorized financiers.');
 	});
 
 	it('the site changelog says what v1.19 changed in each document', () => {

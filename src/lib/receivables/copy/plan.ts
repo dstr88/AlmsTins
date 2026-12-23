@@ -25,6 +25,8 @@ export const LANDING_PRICE = 'Free: one contract at a time. $95 a month for ten,
 
 // 409 plan_limit
 export const PLAN_LIMIT_FREE = 'This account holds one open contract. Release it, close it, or move to Standard to record another.';
+// 409 contract_busy: another request on this account was opening a contract and did not finish in time.
+export const CONTRACT_BUSY = 'Another contract on this account is being recorded right now. Try again in a moment.';
 // {limit} is the account's own Standard limit: twelve for each block it holds.
 export const PLAN_LIMIT_STANDARD = 'This account holds {limit} open contracts, its Standard limit. Release or close one, or add a block, to record another.';
 
@@ -34,8 +36,11 @@ export const FREE_PLAN_LOCKED = 'Two claims on this account passed their promise
 // Online billing for Standard (plan file claudeReceivablesBilling-plan.html). The buttons on the
 // plan line, shown only where billing is open to the account.
 export const PLAN_BUY = 'Move to Standard, $95 a month';
-export const PLAN_MANAGE = 'Add or remove blocks';
+export const PLAN_MANAGE = 'Change blocks or cancel';
 export const PLAN_BILLING_BUSY = 'Opening Stripe…';
 export const PLAN_BILLING_FAILED = 'Stripe could not be reached. Try again in a minute.';
 /** After a paid checkout returns to the desk. Stripe confirms within a minute or so. */
 export const PLAN_BILLING_DONE = 'Payment received. Your new limit shows here once Stripe confirms it; reload in a minute if it has not.';
+/** The Billing & Plan page (src/pages/receivables/billing.astro): Stripe's return without a purchase, and the fine print. */
+export const PLAN_BILLING_CANCELED = 'Checkout was closed. Nothing was charged.';
+export const PLAN_PAGE_FINE = "At checkout you choose how many blocks. On Stripe's billing page you can add or remove blocks, update your card, see invoices or cancel. An added block is charged at once; a removed one stays until the end of the month already paid.";

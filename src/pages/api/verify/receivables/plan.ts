@@ -8,6 +8,7 @@
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
+import { ensureReceivablesTables } from '@/lib/receivablesRegistry';
 import { getPlanSummary } from '@/lib/receivables/server/entitlements';
 import { getBillingState } from '@/lib/receivables/server/billing';
 import { json } from '@/lib/http';
@@ -18,6 +19,8 @@ export const GET: APIRoute = async ({ request }) => {
   const session = await requireTenantSession(request);
   if (!session) return json({ ok: false, error: 'unauthenticated' }, 401);
 
+  // The claim count reads the Receivables tables, which may not exist yet on a new database.
+  await ensureReceivablesTables();
   const [summary, billing] = await Promise.all([
     getPlanSummary(session.tenantId),
     getBillingState(session.tenantId, !!session.isDemo).catch(() => ({ available: false, manage: false })),

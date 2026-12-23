@@ -64,6 +64,7 @@ vi.mock('@/lib/stripe', () => ({
   stripe: {
     webhooks: { constructEventAsync: stripeMock.constructEventAsync },
     subscriptions: { retrieve: stripeMock.retrieve, cancel: stripeMock.cancel },
+    customers: { retrieve: async (id: string) => ({ id }) },
     checkout: { sessions: { create: stripeMock.createSession } },
   },
   PRICE_TO_PLAN: wh.prices,
@@ -87,6 +88,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: wh.customer ? [{ status: 'active', stripe_customer_id: wh.customer, stripe_subscription_id: null }] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: [], rowsAffected: 0 };
       }

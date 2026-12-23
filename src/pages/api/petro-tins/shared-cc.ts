@@ -9,6 +9,7 @@ import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/requireTenantSession';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { removeSharedCard } from '@/lib/petro-tins/server/deleted';
 
 export const prerender = false;
 
@@ -68,11 +69,7 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   if (body.action === 'delete') {
-    await db.execute({
-      sql: `DELETE FROM petro_shared_cc WHERE id = ? AND tenant_id = ?`,
-      args: [body.id, tenantId],
-    });
-    return json({ ok: true });
+    return json({ ok: true, deleted: await removeSharedCard(tenantId, String(body.id ?? '')) });
   }
 
   if (body.action === 'update') {

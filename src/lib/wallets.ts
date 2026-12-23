@@ -124,7 +124,7 @@ function transformRow(row: Record<string, any>): Wallet {
 	};
 }
 
-function safeParseChains(value: unknown) {
+export function safeParseChains(value: unknown) {
 	if (typeof value !== 'string') return [...DEFAULT_ERC20_CHAINS];
 	try {
 		const parsed = JSON.parse(value);

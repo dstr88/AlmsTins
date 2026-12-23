@@ -6,12 +6,11 @@
 // status proven + level verified + expect passed), and why everything else is a hold.
 // Public and indexable — this page IS the distribution.
 //
-// C5/S7b: status now comes from level first — proven and mismatch only ever come back
-// with level verified, unanchored always comes with level claimed, unknown always with
-// level null — so status alone already tells an agent which of the four to expect; the
-// AND-level-is-verified half of the rule is now redundant with status but kept anyway, as
-// belt-and-suspenders against a future bug, not as a hedge against today's behavior. domain
-// is now always the domain that actually vouches for the destination (or null), never the
+// status comes from level: proven and mismatch come back with level verified or listed (a website
+// lists the destination now), unanchored with level claimed, unknown with level null. So the
+// AND-level-is-verified half of the rule does work of its own: it holds on an address a website
+// lists but whose wallet nobody has tested (level listed). domain
+// is always the domain that actually vouches for the destination (or null), never the
 // account's business name on its own, so the caveats this comment used to list are gone.
 // tests/verify/agentDocs.test.ts pins the rule and the field/status contract so they
 // cannot silently regress.
@@ -34,38 +33,47 @@
 import ApiDocsLayout from '@/layouts/ApiDocsLayout.astro';
 import AnswerCards from '@/components/docs/AnswerCards.astro';
 import DocsFaq from '@/components/docs/DocsFaq.astro';
+import { VerifyLabelKey } from '@/components/verify/labels/VerifyLabelKey';
 import { AGENTICS_VAULT_PUBLIC } from '@/lib/agenticsAccess';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 
 export const prerender = false;
+
+// Signed in (src/lib/visitor.ts): the Account menu above the header, and Get started opens the agent
+// keys instead of the sign-in.
+const visitor = await readVisitor(Astro);
+const AGENT_KEYS_HREF = '/verify/agent-keys';
 
 const ANSWERS = [
   {
     code: 'proven',
     cls: 'good',
     h: 'The only answer to proceed on',
-    p: "level is verified, and (you passed no expect, or the domain that anchors this destination matches it). Proceed under your own policy, and only when you passed expect: without it you only learn that some proof exists, not that it's your payee.",
+    p: "A website lists this destination now, and (you passed no expect, or its domain matches the one you passed). level says how much stands behind it: verified when the owner also passed the satoshi test, listed when nobody has tested the wallet. Proceed on verified, under your own policy, and only when you passed expect: without it you only learn that some proof exists, not that it's your payee.",
     sample: '{ "status": "proven", "level": "verified", "domain": "acme.com" }',
   },
   {
     code: 'mismatch',
     cls: 'bad',
     h: 'A domain stands behind this destination, and it is not the one you expected',
-    p: "level is verified — a domain currently vouches for this destination — but it is not the one you passed. The loudest signal this API can emit: your records say one business, the destination belongs to another. Hold the payment, flag it, and escalate to a human as a discrepancy to confirm with the payee through a channel you already trust, not as confirmed fraud: it can also come back when the payee genuinely operates more than one proven domain and you had the wrong one, or when you passed a subdomain that is not actually a subdomain of the one they proved.",
+    p: "level is verified or listed: a domain currently vouches for this destination, but it is not the one you passed. The loudest signal this API can emit: your records say one business, the destination belongs to another. Hold the payment, flag it, and escalate to a human as a discrepancy to confirm with the payee through a channel you already trust, not as confirmed fraud: it can also come back when the payee genuinely operates more than one proven domain and you had the wrong one, or when you passed a subdomain that is not actually a subdomain of the one they proved.",
     sample: '{ "status": "mismatch", "level": "verified", "domain": "not-the-domain-you-expected.com" }',
   },
   {
     code: 'unanchored',
     cls: 'warn',
     h: 'Something is on record, but no domain currently vouches for it',
-    p: "level is claimed: control was proven (a self-send for a crypto address) or a payment link was registered to an account, but no domain backs it right now — never listed, removed from a listing, not re-confirmed within the last 24 hours, or (a payment link) the account holds no verified business name. Not fraud: a payee who has not reached Level 2, or whose proof has gone stale. Hold and confirm the destination with the payee through a channel you already trust.",
+    p: "level is claimed: the owner passed the satoshi test (a self-send) for a crypto address, or a payment link was registered to an account, but no domain backs it right now. It was never listed, was removed from a listing, was not re-confirmed within the last 6 hours, or (a payment link) the account holds no verified business name. Not fraud: a payee who has not listed the address on a website, or whose listing has gone stale. Hold and confirm the destination with the payee through a channel you already trust.",
     sample: '{ "status": "unanchored", "level": "claimed", "domain": null }',
   },
   {
     code: 'unknown',
     cls: 'warn',
     h: 'No current proof on record',
-    p: 'level is null: no proof of this destination is on record at all — it was never proven, or the listing that was its only proof lapsed or was withdrawn. Not an accusation, just an absence: treat it the way a browser treats a site with no certificate. Fail closed: hold and escalate.',
+    p: 'level is null: no current proof of this destination is on record. It was never proven, or the listing that was its only proof was withdrawn or not re-confirmed within the last 6 hours. Not an accusation, just an absence: treat it the way a browser treats a site with no certificate. Fail closed: hold and escalate.',
     sample: '{ "status": "unknown", "level": null, "domain": null }',
   },
 ] as const;
@@ -84,23 +92,29 @@ const WARNINGS = [
   ['proven', "Proven by acme.com since 2026-10-04. This shows who published the address. It doesn't show that this payment is the right one."],
 ];
 const WARNING_NOTES = [
+  'A proven answer with level listed adds: Nobody has tested who controls the wallet.',
   'Without expect, a proven answer adds: Check that this is the business you mean to pay.',
   'For a payment link or a payment QR (UPI, EMV), address reads payment link, and "a crypto payment cannot be reversed" reads "this payment may not be recoverable", because card and UPI payments can sometimes be pulled back.',
+  'A Bitcoin or Litecoin address whose addressFormat is not ok leads with one more sentence, before the one above. typo: This address has a typo: its checksum doesn\'t match, so one or more characters are wrong. broken: This isn\'t a valid Bitcoin or Litecoin address, even though it starts like one. open: This address\'s format lets anyone take coins sent to it, without a key. Each of those three ends: Hold the payment and ask the payee for the address again, copied from their wallet. unused-version: Bitcoin doesn\'t use this kind of address yet. Hold the payment unless you know exactly why the payee gave it.',
+  'A mistyped Tron address leads with the same typo sentence. So does one whose capital letters were lost, because they are part of the address.',
   'A proven answer with no since date leaves the date out. Errors (400, 401, 429, 503) keep their own messages and carry no warning.',
 ];
 
 const FIELDS = [
-  ['status', "proven, mismatch, unanchored or unknown. proven and mismatch always come with level verified; unanchored always comes with level claimed; unknown always with level null — so status alone tells you which, but the rule below still checks level too, as belt-and-suspenders. Treat a status you do not recognize as a hold."],
-  ['level', 'verified when a proof is current: for a crypto address, a listing on a proven domain re-confirmed within the last 24 hours; for a platform\'s list, a list refreshed within the last 24 hours; for a payment link, an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored). claimed when control was proven by a self-send, or a payment link was registered, but no domain currently vouches for the destination. null when status is unknown.'],
+  ['status', "proven, mismatch, unanchored or unknown. proven and mismatch come with level verified or listed; unanchored always comes with level claimed; unknown always with level null. The rule below checks level too, so it holds on listed. Treat a status you do not recognize as a hold."],
+  ['level', 'For a crypto address: verified when both proofs stand, the satoshi test passed by its owner and a listing on their proven domain re-confirmed within the last 6 hours; listed when a website lists it but nobody has tested who controls the wallet, which includes an address on a platform\'s published list refreshed within the last 6 hours; claimed when the test was passed but no domain currently vouches for it. For a payment link: verified when it was registered by an account that holds a domain-verified business name (no ownership proof specific to the link, and no freshness check unless the link is monitored), claimed otherwise. null when status is unknown. Treat a level you do not recognize as a hold.'],
   ['domain', "The domain that actually vouches for this destination right now — what your expect was matched against — or null when status is unanchored or unknown. Never the payee's business name on its own if it isn't also what anchors this destination, and never a payment link's own host (stripe.com, buy.stripe.com — that names the processor, not the payee)."],
   ['label', "A business name, shown only alongside a proven or mismatch answer, and only when it derives from domain — never the payee's raw freeform text, which we never treat as an identity. null otherwise, including whenever status is unanchored or unknown. Display it if you like, but never decide on it."],
   ['chain', 'The rail the destination is on: usually ethereum, polygon, avalanche, bitcoin, solana, litecoin or tron, though a platform\'s published list may use its own chain names. url for any payment link or payment QR (EMV and UPI payloads included), or null.'],
-  ['since', 'The date of the proof behind level (YYYY-MM-DD). For a verified crypto address, the date its listing on a proven domain was first confirmed, never an older self-send date; for a claimed one, the date control was proven. For a payment link, the date it was registered; for a platform\'s list, the date the platform proved its domain. Or null. It follows level: when an address drops from verified to claimed, since moves to the date control was proven, which can be earlier.'],
-  ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and a lapsed listing reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
+  ['since', 'The date of the proof behind level (YYYY-MM-DD). For a verified or listed crypto address, the date its listing on a proven domain was first confirmed, never an older test date; for a claimed one, the date control was first proven. For a payment link, the date it was registered; for a platform\'s list, the date the platform proved its domain. Or null. It follows level: when an address drops from verified to claimed, since moves to the date control was first proven, which can be earlier.'],
+  ['claimedSince', 'For a crypto address, the date (YYYY-MM-DD) the account now holding it first passed the satoshi test on that wallet, on any network. A new test never moves it. null when nobody has tested the wallet, for a claim made under an older check, and for a payment link. Additive: it changes no rule, and a long history does not show that anyone is honest.'],
+  ['lastTestedAt', 'The date (YYYY-MM-DD) of the most recent satoshi test passed on that wallet, on any network. An owner can test again whenever they like, and no level drops because a test is old. null whenever claimedSince is null. Additive.'],
+  ['proofAgeDays', 'Whole days since since. This is not freshness: an old proof can still be verified, and an address whose listing lapsed reads claimed or unknown. Freshness lives in level. Because since follows level, proofAgeDays can jump when level changes.'],
   ['checkedAt', 'When this answer was computed (ISO 8601, UTC).'],
   ['reason', 'disputed when two accounts stand behind the destination (a platform\'s published list and another account\'s proof, or two platforms\' lists): status is then unknown and level null, and nothing vouches for it until one of them withdraws. null otherwise. Additive: an agent that does not read it already holds on unknown.'],
+  ['addressFormat', "For a Bitcoin or Litecoin segwit address (bc1…, ltc1… and their test-network forms), what the address's own format says, read from the address alone: ok; typo when its checksum fails; broken when it isn't a valid address though it starts like one; open when it is a version 1 address whose program is not 32 bytes, which anyone can spend without a key (BIP 341); unused-version for versions 2 to 16, valid but used by nothing on Bitcoin yet. For a Tron address (T…), typo when its checksum fails, which includes an address whose capital letters were lost, and null when it passes. null for every other address, payment link and QR payload. It never changes status. Hold on anything but ok or null: a typo, broken or open address is not one the payee can receive at."],
   ['warning', "One sentence for whoever reads the answer next, your agent's model or a person: what this answer leaves open, what it can cost, and what to do. It is built from the fields above and changes no rule: decide on status, level and domain, never on this text. The exact sentences are listed under The answers. On every 200 answer; errors carry their own message instead."],
-  ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x, and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
+  ['lookalike', "Present, and true, only when the address is not on this agent's list but looks like an address on one of your agents' lists: the same first 4 and last 4 characters after the 0x (after the T on Tron), and a different address. That is the usual shape of address poisoning, and the answer is flagged. Absent otherwise; it never carries the address or a label."],
 ];
 
 const VAULT_FIELDS = [
@@ -110,7 +124,7 @@ const VAULT_FIELDS = [
   ['history', 'consistent when the address is trusted and this agent has asked about it before; none otherwise. It proves the address has not changed, not who owns it. null when the vault could not be read.'],
   ['eventId', 'The id of the ledger row this check was written as, or null when nothing was written.'],
   ['logged', 'Whether the check was written to the ledger. false when it could not be, or when the agent had reached its daily limit (see reason).'],
-  ['screening', "The sanctions and security screening this check ran on the address, the same one the public wallet checker runs (the OFAC sanctions mirror and GoPlus): result pass, fail or limited; checkedAt, when that screening was made; and cached, true when a screening that passed a few minutes earlier was reused (see below). fail flags the answer, and flags the address in your registry if it is there. limited means part of it could not run (a source did not answer, it took longer than 12 seconds, or your account's checks per minute were used up): it changes no answer, it is never read as a pass, and it is not reused. null when the vault could not be read."],
+  ['screening', "The sanctions and security screening this check ran on the address, the same one the public wallet checker runs (the OFAC sanctions mirror and GoPlus): result pass, fail or limited; checkedAt, when that screening was made; and cached, true when a screening that passed a few minutes earlier was reused (see below). fail flags the answer, and flags the address in your registry if it is there. limited means part of it could not run (a source did not answer, it took longer than 12 seconds, or your account's checks per minute were used up): it changes no answer, it is never read as a pass, and it is not reused. A Tron address is different: no scam service we use screens Tron, so the screening there is the sanctions lists and Tether's own freeze list. The screening object then also carries notRun, a list that reads [\"scam_screening\"], whatever the result: a pass with notRun is a pass with fewer checks, not the same as a pass on another network. tetherFrozen is present, and true, only when Tether has frozen the address; the result is then fail. null when the vault could not be read."],
   ['reason', 'Present only when logged is false because the agent reached its daily limit of recorded checks: log_limit. The Free plan records 5,000 checks per agent per UTC day, and keeps recording the ones that come back flagged, up to 500 more. The check that finds the day full is recorded with a mark, so the ledger, the report and the export show where the day was cut. The check itself still answers in full.'],
 ];
 
@@ -140,12 +154,16 @@ const FAQ = [
   ['Do I need to normalize expect myself — strip https://, www., a trailing slash?', 'Not for the API: expect accepts a bare domain or a full URL (acme.com, https://acme.com/pay, WWW.Acme.com.) and normalizes it the same way before comparing. Your own check of the answer is different: the short sample under The rule compares against a bare lowercase domain, so keep the payee\'s domain in that form there. The snippets under Copy and paste convert a URL, a www. or a trailing dot for you.'],
   ['Why isn’t there a live "try it" widget on this page?', "Because a random address almost always comes back unknown — nobody has published proof for it yet — and that reads as broken rather than correct. The static example under \"The call\" shows the real shape of a proven answer instead. Once you or a payee you know has proven a real destination, check that one for real."],
   ['Does checking a destination notify the payee, or cost them anything?', "No. A check only reads proof state that's already public, silently and for free. It never contacts, involves, or bills the party being checked."],
-  ['Is there a sandbox or test destination I can safely check?', "No dedicated sandbox — the static example on this page is the fixed reference for what a proven answer looks like. To see a real one, prove a destination yourself for free (2 wallets, no card) and check that."],
+  ['Is there a sandbox or test destination I can safely check?', "No dedicated sandbox — the static example on this page is the fixed reference for what a proven answer looks like. To see a real one, prove a destination yourself on Verify's Free plan (two wallet addresses and one payment QR code or link, no card) and check that."],
   ['What is the warning field for?', "It is one sentence that says what the answer leaves open, what it can cost and what to do, written for the model or person reading the answer next. A code like unknown tells a model little about what is at stake; the sentence names it. It never calls a destination safe, and it changes no rule: your agent still decides on status, level and domain. The sentences are listed under The answers."],
   ['Can I call this directly from a browser?', 'Yes — the response includes Access-Control-Allow-Origin: *, so client-side agents and demos can call it cross-origin without a server in between.'],
   ['Does the vault record a payment to an address I never registered?', "Yes. The vault records every direct transfer of your agent's own wallets on Ethereum, Polygon and Avalanche, and every token transfer on Base, in and out, with the transaction hash and the address on the other side, whether or not that address is on your list. A transfer whose other side was not on the list is marked that way, and the agent's page can show only those."],
-  ['What does unmatched mean on a transfer?', "It is a payment out of your agent's wallet to an address that is not on your list, with no check about that address asked in the hour before: the agent paid someone it never asked about. It is a line for a person to look at, not a finding about the address. A payment to an address not on the list that the agent did ask about first is not unmatched, whatever the check answered. You get an email about an unmatched payment at once, at most one an hour for the same address; it says how many unmatched payments to that address it covers since the last such email, shows neither the address nor the amount, and links to the agent's page. A payment found more than 36 hours after it was made (a read catching up after an outage) is recorded and marked, and not emailed."],
+  ['What does unmatched mean on a transfer?', "It is a payment out of your agent's wallet to an address that is not on your list, with no check about that address asked in the hour before: the agent paid someone it never asked about. It is a line for a person to look at, not a finding about the address. A payment to an address not on the list that the agent did ask about first is not unmatched, whatever the check answered. A made-up token can write a transfer into your wallet's history that the wallet never made. Such a row is recorded and says it is not counted as a payment, so it is not unmatched either. You get an email about an unmatched payment at once, at most one an hour for the same address; it says how many unmatched payments to that address it covers since the last such email, shows neither the address nor the amount, and links to the agent's page. A payment found more than 36 hours after it was made (a read catching up after an outage) is recorded and marked, and not emailed."],
+  ['What happens when a look-alike address sends my agent money?', "That is usually how address poisoning starts: a tiny or fake transfer from an address that starts and ends like one your agent uses, so that a later payment copies the wrong one from the history. The vault compares the other side of each transfer with the addresses on your agents' lists and the ones your agents have paid. The first time a new look-alike turns up in an agent's wallet you get an email. It carries no address and no label, and links to the agent's page. Agent wallets are read about once a day, so it can take that long. What was already in the record when this email started is not emailed. The email is on unless you turn it off in the report email settings on the Reports page; every change of it is listed there and emailed to you. The emails about a look-alike your agent asks about, or pays, have no switch."],
+  ['Can my agent have a Tron address on its list?', "Yes. A Tron address can go on an agent's approved list, and the checks on it are the sanctions lists, Tether's own list of frozen addresses, and domain proofs on Almstins Verify. If any of the three can't run, the result is Limited. No scam service we use screens Tron, so a pass there reads Pass, fewer checks on the agent's page, and in the answer its screening carries notRun. It won't catch a brand-new scam address unless that address looks like one on your lists. We ask Tether again when an address is checked, with an answer no more than about a minute old, because an address can be frozen at any time. Tether's contract doesn't say why it froze one. A mistyped Tron address, or one whose capital letters were lost, is refused when you add it."],
+  ['Can I add my agent\'s own Tron wallet?', "No. Your agent's own wallets can be on Ethereum, Polygon, Avalanche and Base. The vault doesn't read Tron wallets, so a payment your agent makes on Tron leaves no transfer in its ledger. The checks it asks about Tron addresses are recorded like any others."],
   ['If I register an address later, does the vault change the transfers already recorded?', 'No. Each transfer keeps the status your list gave the other side when it was recorded, so the record shows what was known at the time. Transfers that come after the address is registered carry its new status.'],
+  ['What does the vault record when I change the list of addresses my agent may pay?', "Who changed it, when and what changed. Adding, removing or changing an address writes a line in the agent's ledger with the address, the time in UTC and the email of the sign-in that did it, plus the reason if you gave one. Change address puts a new address in the place of an old one in one step; it asks how you confirmed the new address and for a short reason, and its line also says what our checks found. Not confirmed is one of the answers. An address that our checks flag gets a line as well. Nobody can edit or remove a line while the account exists. A line names the sign-in, not the person behind it, and it does not show that the change was right. Addresses added or removed before this record began, in December 2026, show their dates only. These lines are on the agent's page; the signed export, the CSV and the daily report do not include them yet. An agent's key cannot change the list or read this record."],
   ['Does the vault read the history of the addresses my agent pays?', "No. It reads only the wallets you register as your agent's own. A payment routed through a swap or a router is recorded as a transfer to that contract, marked as a contract call where the chain's listing says so, and the vault does not follow the funds past it."],
 ];
 ---
@@ -155,6 +173,11 @@ const FAQ = [
     <meta name="description" content="One GET before your agent authorizes a payment: does the business you intend to pay vouch for this destination? Proceed only when status is proven, level is verified, and you passed expect. Hold everything else for a human." />
   </Fragment>
 
+  {visitor.signedIn && (
+    <div class="apidocs__account">
+      <VisitorAccount visitor={visitor} dashboardHref="/dashboard/agentics" planHref={PLAN_PAGES.agentics} />
+    </div>
+  )}
   <header>
     <div class="eyebrow">Almstins Verify · for agent builders</div>
     <h1>Call this before you authorize.</h1>
@@ -173,7 +196,9 @@ const FAQ = [
         Free and anonymous to try — 30 checks a minute, no login. Building a
         fleet? Mint your own key with one DNS record for 300 a minute.
       </p>
-      <a class="hero-tile__cta" href="/verify/login?next=/verify/agent-keys">Log in to get started <span aria-hidden="true">→</span></a>
+      {visitor.signedIn
+        ? <a class="hero-tile__cta" href={AGENT_KEYS_HREF}>Open your agent keys <span aria-hidden="true">→</span></a>
+        : <a class="hero-tile__cta" href={`/verify/login?next=${AGENT_KEYS_HREF}`}>Log in to get started <span aria-hidden="true">→</span></a>}
     </div>
     <div class="hero-tile">
       <h2 class="hero-tile__title">How this works</h2>
@@ -224,14 +249,17 @@ const FAQ = [
   // proceed only if status is "proven" AND level is "verified" AND you passed expect
   "v": 1,
   "status": "proven",          // or "mismatch" | "unanchored" | "unknown"
-  "level": "verified",         // "verified" | "claimed" | null — follows status; see below
+  "level": "verified",         // "verified" | "listed" | "claimed" | null; see below
   "domain": "x-capital.com",   // the domain that vouches for this destination, or null
   "label": null,               // a business name derived from domain, or null: display only, never decide on it
   "chain": "ethereum",
   "since": "2026-07-14",       // date of the proof behind level (verified address: when its listing was first confirmed)
   "proofAgeDays": 59,          // age of that proof, not freshness (freshness lives in level)
+  "claimedSince": "2026-05-02", // first satoshi test passed on this wallet, or null
+  "lastTestedAt": "2026-09-01", // most recent one, or null
   "checkedAt": "2026-09-11T14:30:00Z",
   "reason": null,              // "disputed" when two accounts stand behind the destination; null otherwise
+  "addressFormat": null,       // bc1…/ltc1…: "ok", "typo", "broken", "open" or "unused-version"; a mistyped Tron address: "typo"; null otherwise
   "warning": "Proven by x-capital.com since 2026-07-14. This shows who published the address. It doesn't show that this payment is the right one."
 }`}</pre>
     </div>
@@ -262,9 +290,10 @@ const mayProceed = res.ok
 if (!mayProceed) return holdForReview(body);               // flag it and escalate to a human`}</pre>
     <p class="body">
       Anything else is a hold: flag the payment and escalate to a human, or confirm the destination
-      with the payee through a channel you already trust. proven and mismatch already only ever
-      come back with level <b>verified</b> — checking level again costs nothing and protects your
-      agent against a future bug in this API, so the sample above still checks both. The last line
+      with the payee through a channel you already trust. A proven answer can come
+      back with level <b>listed</b>: the payee's website lists the address, and nobody has tested who
+      controls the wallet. The sample above checks level, so it holds on that answer. If your own policy
+      accepts a website's listing alone, accept <b>listed</b> there on purpose. The last line
       of mayProceed also checks that the answer's domain is the one you passed (or a subdomain of
       it), so an expect lost along the way cannot pass.
     </p>
@@ -292,17 +321,23 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
   </section>
 
   <section>
-    <h2>What verified covers today</h2>
+    <h2>What each level covers today</h2>
     <p class="body">
-      verified means something different for each kind of destination. The rule above holds for all
+      What stands behind an answer depends on the kind of destination. The rule above holds for all
       of them; this is what you rely on when you proceed.
     </p>
     <ul class="pr">
-      <li><b>A crypto address a payee listed.</b> The address is in the address file on a domain the payee's account proved, and that listing was re-confirmed within the last 24 hours. domain is that file's domain. An address the payee first proved by a self-send becomes verified the same way, once the file lists it. A listing not re-confirmed in 24 hours reads unanchored. An address removed from the file reads unanchored if a self-send also proved it, and unknown if the file was its only proof.</li>
-      <li><b>A platform's published list.</b> The address is on the list a platform serves from its own proven domain, refreshed within the last 24 hours. domain is that platform's domain. A list that goes stale reads unknown, not unanchored.</li>
+      <li><b>A crypto address a payee listed.</b> The address is in the address file on a domain the payee's account proved, and that listing was re-confirmed within the last 6 hours. domain is that file's domain. level is verified when the payee also passed the satoshi test (a self-send) on that wallet, in either order, and listed when they have not. When the listing is withdrawn, or not re-confirmed in 6 hours, a tested address reads unanchored and an untested one reads unknown.</li>
+      <li><b>A platform's published list.</b> The address is on the list a platform serves from its own proven domain, refreshed within the last 6 hours. domain is that platform's domain. level is listed, because a list shows whose address it is and not that anyone tested the wallet. It is verified only when the platform's own account has also passed the satoshi test on that address. A list that goes stale reads unknown, not unanchored.</li>
       <li><b>A payment link or payment QR.</b> Weaker today, and the one place domain is still not link-specific: verified means the account that registered the link separately holds a domain-verified business name (not re-checked unless the link is monitored, and never the account's business name on its own — see the next line), and domain is that name's domain. Read it as the account's registration plus its own separate identity proof, not a proof that this exact link belongs to them. If your policy needs a current link-ownership proof, hold payment-link answers for a human for now.</li>
       <li><b>domain itself.</b> Always the domain that actually anchors the destination when status is proven or mismatch — the file's domain for a listed address, the platform's own domain for its list, or (payment links only, see above) the registering account's business-name domain. Never a domain the destination merely happens to share an account with, and never a payment link's own host.</li>
+      <li><b>One account per website.</b> The first account to prove a domain keeps it, and that covers the names under it: pay.shop.com belongs to the account that proved shop.com. The platforms we approve by hand follow the same rule. Another account's addresses and payment links never answer proven for that domain. A website moves to another account only with its control wallet, after 14 days of notice to its owner, and since starts again from that day.</li>
     </ul>
+    <p class="body">
+      People see the same levels as labels, on the public scanner and beside your agent's address list.
+      A level of null reads No record, or Disputed when reason is disputed.
+    </p>
+    <VerifyLabelKey />
   </section>
 
   <section>
@@ -401,11 +436,12 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
         The check works without an account. If you run agents that move money, you can also keep a
         dated record of what each one asked and what it was answered. Sign in free at
         <a href="/agentics">almstins.com/agentics</a>, add an agent in your vault, register the addresses it
-        may pay (each is checked when you add it: sanctions lists, scam screening and domain proofs), and
+        may pay, on Ethereum, Polygon, Avalanche, Base or Tron (each is checked when you add it: sanctions lists, scam screening and domain proofs; on Tron, Tether's
+        freeze list in place of the scam screening, which doesn't exist there), and
         link one of your keys to the agent. From then on every address check made with that key is also
         written to the agent's ledger, and the answer gains one more field, <code>vault</code>. The Free plan
         covers 3 agents, 15 addresses and 5 wallets shared across them; 20 wallets cost $99 a month and 100
-        cost $299, sold by email.
+        cost $299, bought online.
       </p>
     ) : (
       <p class="body">
@@ -458,6 +494,15 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       payment, and the vault decides whether the screening can be reused.
     </p>
     <p class="body">
+      <b>Tron gets fewer checks.</b> No scam service we use screens Tron. A Tron address is checked against the
+      sanctions lists and Tether's own list of frozen addresses, and its answer says what wasn't run:
+      <code>{`"screening": { "result": "pass", "checkedAt": "2026-12-19T14:02:11.000Z", "cached": false, "notRun": ["scam_screening"] }`}</code>.
+      When a Tron screening is reused, Almstins still asks for Tether's list again (an answer at most a minute old).
+      If that can't be read, the result is limited and not the remembered pass. An address Tether has frozen is
+      flagged, and the screening carries <code>"tetherFrozen": true</code>: USDT there can't move, and that would
+      include any USDT you send. If your policy needs a scam screening, hold a Tron pass for a person.
+    </p>
+    <p class="body">
       <b>What is recorded.</b> For each address check made with a linked key: the address as you asked, the
       time, the answer and why it was answered so, the registry's word, the status, level, domain and proof
       age the public check returned, the screening's result and when it was made (a reused one is marked
@@ -473,6 +518,12 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       <a href="/verify-record">/verify-record</a>.
     </p>
     <p class="body">
+      <b>Changes to the list.</b> The agent's page also shows each change to the list of addresses it may pay:
+      added, removed, changed or flagged by a check, with the sign-in that did it and the reason given. A changed
+      address shows the old and the new one, and how the new one was confirmed. These lines are not in the
+      daily report, the signed file or the CSV yet.
+    </p>
+    <p class="body">
       <b>What the vault sees, and what it does not.</b> It records the checks your agent asks with its key and
       every direct transfer of your agent's own wallets, in and out, with the transaction hash and the address on
       the other side. Each transfer says what your list said about the other side when it was recorded: trusted,
@@ -485,7 +536,8 @@ if (!mayProceed) return holdForReview(body);               // flag it and escala
       page's reads are used up it says so, and the daily read and the Read the chain button still work. A payment
       routed through a swap or a router contract is recorded as a transfer to that contract, marked as a contract
       call where the chain's listing says so. A wallet you did not register, and any chain the vault does not read,
-      are not seen.
+      are not seen. Tron is one of those: an address on your agent's list can be on Tron, but the vault reads no
+      Tron wallet.
     </p>
   </section>
 
@@ -610,17 +662,17 @@ def may_proceed(value, payee_domain, key=None, tries=3):
   <section id="for-payees">
     <h2>If you are the one being paid</h2>
     <p class="body">
-      Agents that follow this page proceed only on a <b>verified</b> answer. A self-send (Level 1)
-      proves you control an address, and it answers <b>unanchored</b>, which careful agents hold
-      for a human. To be paid by agents without a hold, reach <b>Level 2, domain-verified</b>: publish the
-      small file on your site that proves your domain, and list your receiving addresses in it. The
-      file is what makes an address verified. A DNS record also proves your domain and attaches your
+      Agents that follow this page proceed only on a <b>verified</b> answer, and verified takes two
+      things. The satoshi test (a self-send) shows you control an address; on its own it answers
+      <b>unanchored</b>, which careful agents hold for a human. The small file on your site that proves
+      your domain and lists your receiving addresses shows whose they are; on its own it answers proven
+      with level <b>listed</b>, which those agents hold too. Do both, in either order, and the address is
+      verified. A DNS record also proves your domain and attaches your
       business name, but it lists no addresses, so on its own it leaves your addresses claimed. An
-      address you already proved by a self-send becomes verified once you list it in the file and
-      verify the domain, and goes back to claimed if the file stops listing it. If your dashboard asks
-      you to prove a wallet again first, do that, then verify the domain again. A listed address
-      stays verified only while your listing has been re-confirmed within the last 24 hours, and its
-      since date is when the listing was first confirmed, not your older self-send. Neither level touches a wallet
+      address you passed the test on goes back to claimed if the file stops listing it. If your dashboard asks
+      you to prove a wallet again first, do that, then verify the domain again. An address
+      stays verified only while your listing has been re-confirmed within the last 6 hours, and its
+      since date is when the listing was first confirmed, not your older self-send. Neither proof touches a wallet
       connection or a key:
       <a href="/verify">prove your domain and list your receiving addresses</a>.
       An unproven destination is not accused of anything. It is simply invisible to an agent that

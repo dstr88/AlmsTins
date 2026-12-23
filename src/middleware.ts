@@ -14,10 +14,14 @@
  *   isPublicPath?  → next()                    (route handler only)
  *   else           → dynamic import(app.ts)()  (session, tenant, headers)
  *
+ * On the test copy (SITE_MODE=staging) every response also leaves noindex, and every page the
+ * test-site banner (middleware/staging).
+ *
  * Every 404 leaves no-store and noindex; the owner's PetroTins and Agent Vault responses leave private.
  */
 
-import { defineMiddleware } from 'astro/middleware';
+import { defineMiddleware, sequence } from 'astro/middleware';
+import { stagingMarks } from './middleware/staging';
 import type { APIContext, MiddlewareNext } from 'astro';
 import { isPublicPath } from './middleware/auth';
 import { routeLegacy } from './middleware/legacyRedirects';
@@ -40,7 +44,7 @@ import {
 	type AgenticsGate,
 } from './lib/agenticsAccess';
 
-export const onRequest = defineMiddleware(async (context, next) => {
+const routeRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = new URL(context.request.url);
 
 	// ── Sanctions geo-block ───────────────────────────────────────────────────
@@ -102,6 +106,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	if (agentics.kind === 'owner') res = withAgenticsOwnerHeaders(res);
 	return res;
 });
+
+// The test copy (SITE_MODE=staging) marks every response on the way out: no indexing, and a banner.
+export const onRequest = sequence(stagingMarks, routeRequest);
 
 async function route(context: APIContext, next: MiddlewareNext, pathname: string): Promise<Response> {
 	// Financing pages moving to /receivables (pure; exact paths only; query kept verbatim).

@@ -61,9 +61,9 @@ describe('it says only what is true today', () => {
     for (const [where, text] of ALL) expect(text.split(PAID_SIZES).join(''), where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
   });
 
-  it('the larger plans are sold by email, with their sizes and prices', () => {
+  it('the larger plans are sold online, with their sizes and prices', () => {
     const paid = en.landing.plans.find((p) => p.name === 'Larger plans');
-    expect(paid).toEqual({ name: 'Larger plans', status: 'By email', body: `${PAID_SIZES}.` });
+    expect(paid).toEqual({ name: 'Larger plans', status: 'Online', body: `${PAID_SIZES}.` });
   });
 
   it('the free plan is described as what it will cover when the vault opens', () => {
@@ -184,9 +184,9 @@ describe('the open vault keeps the same wording rules', () => {
     }
   });
 
-  it('names a price only in the paid sizes phrase, and says the larger plans are sold by email', () => {
+  it('names a price only in the paid sizes phrase, and says the larger plans are sold online', () => {
     for (const [where, text] of ALL_OPEN) expect(text.split(PAID_SIZES).join(''), where).not.toMatch(/\$\s?\d|\d+\s?(USD|dollars)|per month|\/mo\b|per year/i);
-    expect(enOpen.landing.plans.find((x) => x.name === 'Larger plans')).toEqual({ name: 'Larger plans', status: 'By email', body: `${PAID_SIZES}.` });
+    expect(enOpen.landing.plans.find((x) => x.name === 'Larger plans')).toEqual({ name: 'Larger plans', status: 'Online', body: `${PAID_SIZES}.` });
   });
 
   it('still states the bright lines: read-only, no keys, never in the transaction, the agent that skips the check is outside', () => {
@@ -203,7 +203,7 @@ describe('the open vault keeps the same wording rules', () => {
     expect(enOpen.landing.plans[0]).toEqual({ name: 'Free', status: 'Open now', body: `${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets.` });
     expect(enOpen.landing.steps.map((x) => [x.live, x.tag])).toEqual([[true, 'Live'], [true, 'Live'], [true, 'Live']]);
     expect(enOpen.landing.status.liveText).toMatch(/your vault/);
-    expect(enOpen.landing.status.soonLabel).toBe('By email');
+    expect(enOpen.landing.status.soonLabel).toBe('Online');
   });
 
   it('names the chains the record is read from and says when: once a day, and about once a minute while the Live page is open, so nothing promises more than is built', () => {
@@ -243,8 +243,9 @@ describe('the open vault keeps the same wording rules', () => {
     }
   });
 
-  it('promises no email beyond the welcome and reports the account turns on', () => {
+  it('promises no email beyond the welcome, the reports the account turns on, and the alerts', () => {
     expect(enOpen.letter.why).toMatch(/We send a welcome like this once, and reports only if you turn them on/);
+    expect(enOpen.letter.why).toMatch(/Alerts are always on: we email when a check your agent asks with its key is answered anything but proven, or when its wallet pays an address not on its list, at most once an hour for each agent and address/);
     expect(opening.letter.why).toMatch(/the one email we said we would send when it did, and we will not email you about it again/);
   });
 });

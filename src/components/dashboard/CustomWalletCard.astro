@@ -45,7 +45,7 @@ const parseMeta = (raw: string | null) => {
 <div class="custom-wallet-card">
 	<div class="cwc-label-pill">{displayLabel}</div>
 
-	{hasRealAddress && <AddressText as="p" class="cwc-address" value={wallet.address} />}
+	{hasRealAddress && <AddressText as="p" class="cwc-address" book value={wallet.address} />}
 
 	<div class="cwc-meta">
 		<span class="cwc-meta__item">

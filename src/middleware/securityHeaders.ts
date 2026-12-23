@@ -71,6 +71,8 @@ export function needsPublicHeaders(pathname: string): boolean {
 		p === '/verify/login' ||
 		p === '/agentics/login' ||
 		p === '/verify/agent-keys' ||
+		// The answer to a website question (its URL carries the emailed link's token).
+		p === '/verify/website' ||
 		// The sign-up confirmation page (its URL carries the verification token).
 		p === '/verify-email'
 	);

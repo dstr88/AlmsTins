@@ -24,6 +24,10 @@ import { PETRO_TINS_PUBLIC, isPetroTinsOwnerSession, isPetroTinsPath } from '../
 import { ensureWalletIdentityTable } from '../../../lib/walletIdentity';
 import { walletKeysFromChains } from '../../../lib/walletOwnerLabel';
 import { cexWalletKey } from '../../../lib/walletKey';
+import { DEMO_ADDRESS_BOOK_TABLES, DEMO_WALLET_ADDRESSES, demoAddressBookStatements, demoBitcoinCounterpartyStatements, demoBitcoinRows } from '../../../lib/demoAddressBook';
+import { fillCounterparties } from '../../../lib/counterpartyColumn';
+import { ensureQuarantineDetails, ensureQuarantineTable } from '../../../lib/quarantineMarks';
+import { ensureDoNotSendColumn } from '../../../lib/addressLabels/server/doNotSendColumn';
 
 type Stmt = { sql: string; args?: (string | number | null)[] };
 
@@ -41,7 +45,7 @@ const batch = async (label: string, stmts: Stmt[]): Promise<boolean> => {
 /** Store groups of demo imported transactions through the shared writer. Logs errors but never throws. */
 const importBatches = async (
 	label: string,
-	groups: Array<Pick<ImportBatch, 'source' | 'batchId' | 'accountId' | 'rows'>>,
+	groups: Array<Pick<ImportBatch, 'source' | 'batchId' | 'accountId' | 'walletId' | 'rows'>>,
 ): Promise<boolean> => {
 	try {
 		for (const g of groups) await insertImportBatch({ tenantId: DEMO_TENANT_ID, ...g });
@@ -79,11 +83,11 @@ const DEMO_TABLES = [
 	'wallets',
 ];
 
-const ADDR_BTC  = 'bc1qbtcdemo0wallet000000000000000000000000';
+const ADDR_BTC  = DEMO_WALLET_ADDRESSES.btc;
 const ADDR_LTC  = 'ltc1qltcdemo0wallet00000000000000000000000';
-const ADDR_ETH  = '0xe1000000000000000000000000000000000000e1';
-const ADDR_POL  = '0xde000000000000000000000000000000000000de';
-const ADDR_AVAX = '0xab000000000000000000000000000000000000ab';
+const ADDR_ETH  = DEMO_WALLET_ADDRESSES.eth;
+const ADDR_POL  = DEMO_WALLET_ADDRESSES.pol;
+const ADDR_AVAX = DEMO_WALLET_ADDRESSES.avax;
 
 // Demo addresses for wallet checker community trust demo
 const ADDR_SCAM_DEMO = '0xba5eba110000000000000000000000000000dead'; // fraud flag demo — shows the safety system
@@ -357,6 +361,19 @@ ON CONFLICT DO NOTHING`,
 		setCache(`aave:health:${ADDR_POL.toLowerCase()}`, polAaveCachePayload, 24 * 60 * 60),
 	]);
 
+	// The address book (src/lib/demoAddressBook.ts): transfers with other addresses, saved names,
+	// a "Do not send" mark and a quarantined address. Its tables may be created lazily, so they are
+	// ensured first; a failure here costs only the address book, never the rest of the demo.
+	await Promise.all([ensureQuarantineTable(), ensureDoNotSendColumn()])
+		.then(() => ensureQuarantineDetails())
+		.then(() =>
+			batch('address-book', [
+				...DEMO_ADDRESS_BOOK_TABLES.map((t) => ({ sql: `DELETE FROM ${t} WHERE tenant_id = ?`, args: [DEMO_TENANT_ID] })),
+				...demoAddressBookStatements(DEMO_TENANT_ID, { eth: W_ETH, pol: W_POL }),
+			]),
+		)
+		.catch((e) => console.error('[demo-seed] address book failed:', String(e)));
+
 	console.log('[demo-seed] phase 1 done — wallets:', { W_BTC, W_ETH, W_POL, W_AVAX }, 'accounts:', { ACCT_CB, ACCT_CRY });
 
 	// ── Phase 2: Things that depend on wallets/groups/accounts — all concurrent ─
@@ -537,11 +554,15 @@ ON CONFLICT (wallet_id) DO UPDATE SET tenant_id = excluded.tenant_id, last_defi_
 				demoImport('demo-itx-cry-usdc-i2', '2024-05-01T00:00:00.000Z', 'Earn Interest', 'USDC', 37.84, 37.84, 'crypto_earn_interest_paid', 'demo-rh-cry-usdc-i2'),
 				demoImport('demo-itx-cry-usdc-i3', '2024-08-01T00:00:00.000Z', 'Earn Interest', 'USDC', 62.82, 62.82, 'crypto_earn_interest_paid', 'demo-rh-cry-usdc-i3'),
 			] },
-			// AVAX staking income
-			{ source: 'wallet', batchId: 'demo-batch-avax-staking-000000000000000', accountId: null, rows: [
+			// AVAX staking income, on the Avalanche DeFi wallet (stored with no wallet, it showed as an
+			// exchange row called "Wallet (unassigned)" on the Addresses page).
+			{ source: 'avalanche_cchain', batchId: 'demo-batch-avax-staking-000000000000000', accountId: null, walletId: W_AVAX, rows: [
 				demoImport('demo-itx-avax-stk-1', '2024-05-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.12, 2.16, 'Staking Income', 'demo-rh-avax-stk-1'),
 				demoImport('demo-itx-avax-stk-2', '2024-08-01T00:00:00.000Z', 'Staking Reward', 'AVAX', 0.10, 1.80, 'Staking Income', 'demo-rh-avax-stk-2'),
 			] },
+			// The Bitcoin cold storage wallet's two receives, under the wallet as a Bitcoin sync stores
+			// them (with none, the wallet read "Not in your history" on the Addresses page).
+			{ source: 'bitcoin', batchId: 'demo-batch-btc-receives-00000000000000', accountId: null, walletId: W_BTC, rows: demoBitcoinRows() },
 			// Crypto.com 2025 continuation
 			{ source: 'crypto_com', batchId: BATCH_CRY_2025, accountId: ACCT_CRY, rows: [
 				demoImport('demo-itx-cry-2025-1', '2025-02-01T00:00:00.000Z', 'Earn Interest', 'USDC', 41.56, 41.56, 'crypto_earn_interest_paid', 'demo-rh-cry-2025-1'),
@@ -568,6 +589,9 @@ ON CONFLICT (wallet_id) DO UPDATE SET tenant_id = excluded.tenant_id, last_defi_
 			}] },
 		]),
 	]);
+
+	// The Bitcoin rows' sender, now that they are stored. Never throws.
+	await fillCounterparties(demoBitcoinCounterpartyStatements(DEMO_TENANT_ID, W_BTC));
 
 	// ── Phase 4: Analytics (fire and forget) ──────────────────────────────────
 	// A salted hash of the browser string, and the referring page without its query or
@@ -697,10 +721,10 @@ ON CONFLICT (tenant_id, address) DO UPDATE SET verdict = excluded.verdict, revie
 
 	// ── Seed Verify (vendor) sample destinations for demo tenant ────────────
 	// Mirrors the wallet-watcher demo: a populated /dashboard/verify in demo mode.
-	// A proven BTC address + a proven Stripe payment link, plus one unproven ETH
+	// A claimed BTC address (it passed the satoshi test), a Stripe payment link, plus one unproven ETH
 	// address to show the "prove it" step. Self-contained (own DELETE), fire-and-forget.
-	const VD_DOMAIN = 'demo-coffee.shop';
 	const VD_PROVEN_AT = '2026-05-01 12:00:00';
+	const VD_TESTED_AT = '2026-09-14 09:30:00';
 	const VD_STRIPE = 'https://buy.stripe.com/demo_vendor_checkout';
 	const VD_ETH = '0x9a000000000000000000000000000000000000a9';
 	await db.batch([
@@ -712,12 +736,13 @@ ON CONFLICT (tenant_id, address) DO UPDATE SET verdict = excluded.verdict, revie
 			proven_at TEXT,
 			created_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')),
 			updated_at TEXT NOT NULL DEFAULT (to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS')))`, args: [] },
+		{ sql: `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS last_tested_at TEXT`, args: [] },
 		{ sql: `DELETE FROM verify_destinations WHERE tenant_id = ?`, args: [DEMO_TENANT_ID] },
 	]).catch(() => {});
 	await db.batch([
-		{ sql: `INSERT INTO verify_destinations (id, tenant_id, kind, rail, value, label, proof_method, proof_status, proof_domain, proven_at)
-			VALUES (?, ?, 'address', 'bitcoin', ?, 'Storefront BTC', 'well_known', 'proven', ?, ?)`,
-			args: [randomUUID(), DEMO_TENANT_ID, ADDR_BTC, VD_DOMAIN, VD_PROVEN_AT] },
+		{ sql: `INSERT INTO verify_destinations (id, tenant_id, kind, rail, value, label, proof_method, proof_status, proven_at, last_tested_at)
+			VALUES (?, ?, 'address', 'bitcoin', ?, 'Storefront BTC', 'micro_deposit', 'proven', ?, ?)`,
+			args: [randomUUID(), DEMO_TENANT_ID, ADDR_BTC, VD_PROVEN_AT, VD_TESTED_AT] },
 		// QR/payment-link destinations aren't domain-proven in the live product (proof is
 		// address-only); its value is confirmed by scanning it in "Verify a sign". Seed it
 		// unproven so the demo matches reality — no "Verified" badge it couldn't really earn.

@@ -150,6 +150,14 @@ export const BECH32_ADDRESS = bech32Pattern(...BECH32_HRPS.mainnet, ...BECH32_HR
  */
 export const BECH32_PREFIX = new RegExp(`^(?:${[...BECH32_HRPS.mainnet, ...BECH32_HRPS.test].join('|')})1`, 'i');
 
+// ── Litecoin (older, base58) ────────────────────────────────────────────────
+
+/**
+ * An older Litecoin address: L… or M… and 26 to 33 more base58 characters. Case-sensitive. It also
+ * fits SOLANA_ADDRESS from 32 characters up, so check it first. Shape only, no checksum.
+ */
+export const LITECOIN_LEGACY_ADDRESS = new RegExp(`^[LM]${BASE58_CHAR}{26,33}$`);
+
 // ── Finding an address in free text ──────────────────────────────────────────
 
 /** A legacy Bitcoin (1…, 3…) or Litecoin (L…, M…) base58 address. Case-sensitive. */

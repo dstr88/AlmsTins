@@ -18,11 +18,14 @@
 
 import { db } from './db';
 import { loadQuarantineMarks } from './quarantineMarks';
-import { loadHistoryRows, HistoryTooLargeError, type HistoryRow } from './historyRows';
+import { accountHistory, MAX_ACCOUNT_HISTORY_ROWS } from './accountHistory';
+import type { HistoryRow } from './historyRows';
 import { nativeSymbol } from './chains';
 import {
 	findLookalike,
+	findPaidLookalike,
 	isTrustedSource,
+	paidAddresses,
 	poisoningFindings,
 	sameAddressKey,
 	type AddressBookEntry,
@@ -37,12 +40,12 @@ export interface PoisonFlag {
 	 * verdict wins over the automatic signals and is drawn with ☠.
 	 */
 	signal: PoisonSignal | 'quarantined';
-	/** The label of the saved address it imitates (signals B and C). */
+	/** The label of the saved address it imitates (signals B and C). Null with either signal: it imitates an address the user sent money to. */
 	imitates: string | null;
 }
 
 /** More rows than this and no flags are computed (the same order as the history export). */
-export const MAX_POISON_HISTORY_ROWS = 20_000;
+export const MAX_POISON_HISTORY_ROWS = MAX_ACCOUNT_HISTORY_ROWS;
 const CACHE_MS = 5 * 60 * 1000;
 const transferCache = new Map<string, { transfers: PoisonTransfer[]; expiresAt: number }>();
 
@@ -66,22 +69,24 @@ export function transferFromHistoryRow(row: HistoryRow): PoisonTransfer | null {
 		valueUnknown: !!native && row.asset.toUpperCase() === native.toUpperCase(),
 		at: row.sortKey || null,
 		wallet: row.ref?.kind === 'wallet' ? row.ref.walletId : null,
+		...(row.doubt === 'fake' ? { spam: true } : row.doubt === 'undecided' ? { undecided: true } : {}),
 	};
+}
+
+/** The transfers in history rows the caller already read. Pure. */
+export function transfersFromHistory(rows: readonly HistoryRow[]): PoisonTransfer[] {
+	return rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
 }
 
 /** The account's transfers for the rules, cached a few minutes; null when the history is too large. */
 export async function accountTransfers(tenantId: string): Promise<PoisonTransfer[] | null> {
 	const cached = transferCache.get(tenantId);
 	if (cached && cached.expiresAt > Date.now()) return cached.transfers;
-	try {
-		const rows = await loadHistoryRows(tenantId, {}, MAX_POISON_HISTORY_ROWS);
-		const transfers = rows.map(transferFromHistoryRow).filter((t): t is PoisonTransfer => t !== null);
-		transferCache.set(tenantId, { transfers, expiresAt: Date.now() + CACHE_MS });
-		return transfers;
-	} catch (err) {
-		if (err instanceof HistoryTooLargeError) return null;
-		throw err;
-	}
+	const rows = await accountHistory(tenantId);
+	if (!rows) return null;
+	const transfers = transfersFromHistory(rows);
+	transferCache.set(tenantId, { transfers, expiresAt: Date.now() + CACHE_MS });
+	return transfers;
 }
 
 /**
@@ -108,7 +113,9 @@ export function flagsFor(
 		const key = sameAddressKey(t.counterparty);
 		return !!key && wanted.has(key);
 	});
-	const findings = poisoningFindings(relevant, book, { notDustSenders });
+	// Paid addresses come from every transfer: the one imitated is usually not on this screen.
+	const paid = paidAddresses(transfers);
+	const findings = poisoningFindings(relevant, book, { notDustSenders, paid });
 	const trusted = new Set(
 		book.filter((e) => isTrustedSource(e.source)).map((e) => sameAddressKey(e.address)).filter((k): k is string => !!k),
 	);
@@ -127,7 +134,7 @@ export function flagsFor(
 		// was read, or history too large to read) can still be a look-alike.
 		if (trusted.has(key)) continue;
 		const imitates = findLookalike(key, book);
-		if (imitates) out.set(key, { signal: 'lookalike', imitates: imitates.label });
+		if (imitates || findPaidLookalike(key, paid)) out.set(key, { signal: 'lookalike', imitates: imitates?.label ?? null });
 	}
 	return out;
 }
@@ -159,6 +166,19 @@ export async function loadPoisoningFlags(
 	} catch (err) {
 		console.error('[poisoningFlags]', err instanceof Error ? err.message : 'failed');
 		return new Map();
+	}
+}
+
+/**
+ * The address the account sent money to that `address` looks like, or null. Never throws: when the
+ * history cannot be read, the save it guards goes on as it would without this check.
+ */
+export async function paidLookalike(tenantId: string, address: string): Promise<string | null> {
+	try {
+		return findPaidLookalike(address, paidAddresses((await accountTransfers(tenantId)) ?? []));
+	} catch (err) {
+		console.error('[poisoningFlags] paid', err instanceof Error ? err.name : 'failed');
+		return null;
 	}
 }
 

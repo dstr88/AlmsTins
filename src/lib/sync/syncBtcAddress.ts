@@ -1,6 +1,6 @@
 /**
  * Core BTC sync logic — shared between the per-wallet sync endpoint, the
- * bulk /api/import/btc-sync route (Sync Tins), the weekly sync-btc cron and
+ * bulk /api/import/btc-sync route (Sync Tins), the hourly wallet update and
  * the wallet card's refresh.
  *
  * Uses Blockstream (no key required) to fetch transactions and balance,
@@ -37,6 +37,8 @@ const BLOCKSTREAM = 'https://blockstream.info/api';
 const SATS_PER_BTC = 100_000_000;
 
 import type { UtxoChain } from '@/lib/sync/utxoChain';
+import { keepRiskFact, saveFirstUsed, saveUtxoKey } from '@/lib/walletRisks/server/store';
+
 export type { UtxoChain };
 
 const ESPLORA: Record<UtxoChain, string> = {
@@ -47,14 +49,15 @@ const UTXO_SYMBOL = (chain: UtxoChain): string => CHAINS[chain].native.symbol;
 
 // ── Blockstream helpers ───────────────────────────────────────────────────────
 
-export async function fetchAddressInfo(addr: string, chain: UtxoChain = 'bitcoin'): Promise<{ confirmed_balance: number } | null> {
+export async function fetchAddressInfo(addr: string, chain: UtxoChain = 'bitcoin'): Promise<{ confirmed_balance: number; spent: boolean } | null> {
 	try {
 		const res = await fetch(`${ESPLORA[chain]}/address/${addr}`);
 		if (!res.ok) return null;
 		const data = await res.json();
 		const funded = Number(data?.chain_stats?.funded_txo_sum ?? 0);
 		const spent  = Number(data?.chain_stats?.spent_txo_sum  ?? 0);
-		return { confirmed_balance: funded - spent };
+		// Spending puts the address's public key on the chain (src/lib/walletRisks/rules.ts).
+		return { confirmed_balance: funded - spent, spent: spent > 0 };
 	} catch {
 		return null;
 	}
@@ -132,6 +135,7 @@ export async function snapshotUtxoBalance(
 	if (!info) return false;
 	const price = priceUsd !== undefined ? priceUsd : await fetchUtxoPriceUsd(chain);
 	await writeUtxoSnapshot(tenantId, walletId, chain, info.confirmed_balance / SATS_PER_BTC, price);
+	await keepRiskFact('public key', () => saveUtxoKey(tenantId, walletId, { spent: info.spent, balanceSats: info.confirmed_balance }));
 	return true;
 }
 
@@ -171,6 +175,12 @@ export function btcCounterparty(tx: any, ownKey: string, direction: 'in' | 'out'
 	return other ? canonicalAddress(other) : null;
 }
 
+/** When the address was first used, as far as this read of its history goes (ISO), or null. */
+export function oldestConfirmed(txs: readonly any[]): string | null {
+	const times = txs.map((tx) => (tx?.status?.confirmed ? Number(tx.status.block_time ?? 0) : 0)).filter((t) => t > 0);
+	return times.length ? new Date(times.reduce((a, b) => Math.min(a, b)) * 1000).toISOString() : null;
+}
+
 // ── Sync one address ─────────────────────────────────────────────────────────
 
 export type UtxoSyncResult = { inserted: number; skipped: number; txCount: number; snapshotWritten: boolean };
@@ -205,6 +215,9 @@ export async function syncUtxoAddress(
 		console.error(`[${chain === 'bitcoin' ? 'btc' : 'ltc'}-sync] snapshot failed`, err);
 		return false;
 	});
+
+	const oldest = oldestConfirmed(allTxs);
+	if (oldest) await keepRiskFact('first use', () => saveFirstUsed(tenantId, walletId, oldest));
 
 	const normRows: Array<{
 		txHash:    string;
@@ -399,18 +412,21 @@ export async function syncUtxoWallet(
 	walletId: string,
 	address: string,
 	chain: UtxoChain,
+	followUp = true,
 ): Promise<WalletSyncStats> {
 	const result = await syncUtxoAddress(tenantId, chain, address, walletId);
 
-	void runTransferMatching(tenantId);
-	void autoClassifyOwnWalletTransfers(tenantId);
-	logActivity(
-		tenantId,
-		'import',
-		`${result.inserted} imported, ${result.skipped} skipped`,
-		{ walletId, inserted: result.inserted, skipped: result.skipped },
-		{ source: 'btc_sync', chain },
-	);
+	if (followUp) {
+		void runTransferMatching(tenantId);
+		void autoClassifyOwnWalletTransfers(tenantId);
+		logActivity(
+			tenantId,
+			'import',
+			`${result.inserted} imported, ${result.skipped} skipped`,
+			{ walletId, inserted: result.inserted, skipped: result.skipped },
+			{ source: 'btc_sync', chain },
+		);
+	}
 
 	return {
 		walletId,
@@ -426,7 +442,8 @@ export async function syncUtxoWallet(
 			skipped:  result.skipped,
 			highestBlock: 0,
 			highestTimestamp: null,
-			ok: true,
+			// The balance comes from the same explorer as the history, so without it the read can't be trusted.
+			ok: result.snapshotWritten,
 		}],
 	};
 }

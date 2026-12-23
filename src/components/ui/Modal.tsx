@@ -96,6 +96,7 @@ export function Modal({
 				ref={dialogRef}
 				role="dialog"
 				aria-modal="true"
+				data-modal=""
 				aria-labelledby={labelledBy}
 				aria-label={label}
 				tabIndex={-1}

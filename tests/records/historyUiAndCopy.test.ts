@@ -98,10 +98,17 @@ describe('the buttons', () => {
 		expect(component).toMatch(/const tooMany = year \? t\.btnTooManyYear : t\.btnTooMany;/);
 	});
 
-	it('Wallets shows it, decided by the plan and the owner rule', () => {
+	it('Addresses shows it above the Danger zone, decided by the plan and the owner rule', () => {
 		const page = read('src/pages/dashboard/wallets.astro');
 		expect(page).toMatch(/const canDownloadHistory = canDownloadHistoryByWallet\(activePlan\.id, tenantId\);/);
-		expect(page).toMatch(/<HistoryDownload lang=\{lang\} canDownload=\{canDownloadHistory\} \/>/);
+		expect(page).toMatch(/<HistoryDownload slot="download" lang=\{lang\} canDownload=\{canDownloadHistory\} \/>/);
+		const list = read('src/components/dashboard/AddressLabels.tsx');
+		expect(list.indexOf('{download}')).toBeGreaterThan(-1);
+		expect(list.indexOf('{download}')).toBeLessThan(list.indexOf('<DangerZone '));
+	});
+
+	it('its buttons still work if the island around it is drawn again: the clicks are heard on the document', () => {
+		expect(component.match(/document\.addEventListener\('click'/g)).toHaveLength(2);
 	});
 
 	it('Bookkeeping shows it for the selected year, next to the Year Summary', () => {

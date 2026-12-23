@@ -2,7 +2,7 @@
  * Titanium Hut — Global Design Tokens
  *
  * Single source of truth for every color used in the product.
- * 19 intentional tokens replace 92 ad-hoc values.
+ * 20 intentional tokens replace 92 ad-hoc values.
  *
  * Rules:
  *  - Never hardcode a color in a component — reference a token here.
@@ -10,7 +10,12 @@
  *  - No purple, no gold, no indigo, no salmon/coral.
  *  - Semantic red (--loss) for destructive actions / negative P&L only.
  *  - Semantic green (--gain) for positive P&L / success states only.
+ *  - Blue (--listed) for one thing: on an Almstins Verify label, a website lists the address.
+ *    It is not a second accent: no links, buttons, focus rings or charts.
+ *  - Yellow (--warning) for warnings only, never for a Verify label.
  */
+
+@import './rootSize.css';
 
 :root {
 	/* ── Surfaces (4) ─────────────────────────────────────────────────────── */
@@ -50,4 +55,8 @@
 	--warning:        #f59e0b;
 	--warning-bg:     rgba(245, 158, 11, 0.10);
 	--warning-border: rgba(245, 158, 11, 0.22);
+
+	/* ── Verify labels: a website lists this address (1) ─────────────────── */
+	/* Read only through components/verify/labels/verifyLabels.css.            */
+	--listed: #7dd3fc;
 }

@@ -22,6 +22,9 @@
  * mailer made (the Agent Vault's, the campaign sender): the caller hands it the outcome, built
  * with outcomeFromSendResult, outcomeFromError or outcomeFromCampaignResult.
  *
+ * One email is kept in other words than it was sent: the Verify website question, whose copy points
+ * to the dashboard in place of its two answer links (src/lib/websiteGuard/server/notices.ts).
+ *
  * What never writes a row: sign-in links and verification codes (a stored sign-in link is a stored
  * credential); mail to a typed-in third party (receivables, milestone and share links have their
  * own logs or are the user's own click); owner-only monitoring mail; the owner's own reminders.
@@ -68,7 +71,7 @@ export type MessageStatus = 'sent' | 'failed' | 'mail_unconfigured';
 
 /**
  * Every kind a row can carry, with what its `ref` names. One row per email. Only the liquidation
- * notice is retried; the others fire again on their own schedule (the alerts), once (the welcomes,
+ * notice and the wallet warning are retried; the others fire again on their own schedule (the alerts), once (the welcomes,
  * the promo warnings), or on the next step (the drip).
  */
 export const MESSAGE_KINDS = {
@@ -76,12 +79,24 @@ export const MESSAGE_KINDS = {
 	aave_liquidation: 'aave_liquidation',
 	/** Aave health-factor warning; ref the alert preference id. */
 	aave_health: 'aave_health',
+	/** A security warning on one of the user's own wallets; ref "<wallet id>:<risk>". Retried. */
+	wallet_risk: 'wallet_risk',
 	/** Price alert; ref the alert id. */
 	price_alert: 'price_alert',
 	/** Promo access expiring in 30 or 7 days; ref the redemption id. */
 	promo_expiry: 'promo_expiry',
 	/** Verify watchman alert (a lapse, a swap, a conflict); ref "<alert kind>:<domain>". */
 	verify_alert: 'verify_alert',
+	/** Another account's code is on the account's website, or a website changed accounts; ref "<email>:<website>". Kept without its answer links. */
+	verify_website: 'verify_website',
+	/** A problem on a watched page in Verify, or that it is right again; ref "<destination id>:<kind>". Tried again by its own job. */
+	verify_watch_alert: 'verify_watch_alert',
+	/** Look-alike addresses that turned up in a wallet's history; ref 'book' or 'agents'. Tried again hourly (src/lib/lookalikeAlerts/). */
+	lookalike_alert: 'lookalike_alert',
+	/** A setting that can quiet an alert was changed; ref the change's batch id. Tried again hourly (src/lib/settingChanges/). */
+	setting_change: 'setting_change',
+	/** Verify plan-end notice (day 0, 7 or 13 of the 14 days); ref "<day the notice started>:day<n>". */
+	verify_plan_notice: 'verify_plan_notice',
 	/** One step of an email series (onboarding, business, verify-welcome); ref "<campaign>:<step>". */
 	campaign_drip: 'campaign_drip',
 	/** The Agent Vault's daily or weekly digest; ref the period key. */

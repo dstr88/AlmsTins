@@ -11,18 +11,21 @@ import type { SkippedLine } from './vault';
 
 export type VaultError =
   | 'invalid_label' | 'invalid_chain' | 'invalid_address' | 'invalid_id'
+  /** Tron: a wallet there cannot be watched, and a T address is refused with its own reason. */
+  | 'tron_wallet_not_watched' | 'invalid_tron_address'
   | 'tin_not_found' | 'wallet_not_found' | 'destination_not_found'
   | 'key_not_found' | 'key_not_active' | 'key_in_use'
   | 'nothing_to_add' | 'too_many' | 'text_too_long' | 'invalid_cursor' | 'refresh_in_progress'
   | 'invalid_period' | 'report_not_found' | 'not_signed' | 'report_altered' | 'signing_unavailable' | 'invalid_settings'
   | 'rate_limited' | 'version_limit'
+  | 'same_address' | 'already_registered' | 'confirmation_required' | 'reason_required' | 'reason_too_long'
   | 'plan_limit' | 'export_too_large' | 'invalid_format' | 'export_busy';
 
 /** Which of an account's caps a refused create ran into: its agents, its registered addresses, or one agent's own wallets. */
 export type PlanCap = 'bots' | 'addresses' | 'wallets';
 
 /**
- * A refusal. `max` is the most a request may carry (too_many, text_too_long) or the most versions
+ * A refusal. `max` is the most a request may carry (too_many, text_too_long, reason_too_long) or the most versions
  * a day may have (version_limit). `plan_limit` also says which cap (`cap`), what it is (`limit`) and
  * how much of it the account uses now (`used`), so a screen can say it in words.
  */

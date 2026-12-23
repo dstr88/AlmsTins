@@ -129,8 +129,8 @@ describe('the words', () => {
     expect(copy.account.planUnlimited).toBe('Unlimited: this account has no limit on bots, addresses or wallets.');
   });
 
-  it('name the free plan with the numbers the door promises, where to ask for more, and no price (prices are on /prices)', () => {
-    expect(copy.account.plan).toBe('Free: 3 bots, 15 addresses and 5 wallets. For more wallets, write to hello@almstins.com.');
+  it('name the free plan with the numbers the door promises, what a paid plan adds, and no price (prices are on /prices)', () => {
+    expect(copy.account.plan).toBe('Free: 3 bots, 15 addresses and 5 wallets. A paid plan adds wallets and has no limit on bots or addresses.');
     expect(copy.account.plan).not.toMatch(/\$\s?\d/);
   });
 
@@ -204,7 +204,7 @@ describe('who may see the page, and where everyone else goes', () => {
 
   it('a real sign-in with no account yet goes to the account set-up, never to the sign-in that would send it straight back', () => {
     expect(accountEntry({ signedIn: true, session: null })).toEqual({ kind: 'redirect', to: ACCOUNT_SET_UP });
-    expect(ACCOUNT_SET_UP).toBe('/onboarding/tenant-setup');
+    expect(ACCOUNT_SET_UP).toBe('/onboarding/tenant-setup?next=%2Fagentics%2Faccount');
   });
 
   it('a demo cookie does not turn a real sign-in into a demo: a real session with a demo flag set false is a page', () => {
@@ -275,9 +275,9 @@ describe('the shell and the sign-in redirect', () => {
     expect(shell).toContain('vault = true');
   });
 
-  it('a signed-out visitor of the account page is sent to the Agentics sign-in, ahead of the general /login, back to the page', () => {
+  it('a signed-out visitor of the account page (or Billing & Plan) is sent to the Agentics sign-in, ahead of the general /login, back to the page', () => {
     const app = read('src/middleware/app.ts');
-    const branch = app.indexOf("oneSlashes.replace(/\\/+$/, '') === '/agentics/account'");
+    const branch = app.indexOf("agenticsPage === '/agentics/account' || agenticsPage === '/agentics/billing'");
     const general = app.indexOf('const loginPath = ');
     expect(branch).toBeGreaterThan(0);
     expect(general).toBeGreaterThan(branch);

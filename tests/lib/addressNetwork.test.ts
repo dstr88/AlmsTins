@@ -1,3 +1,4 @@
+import { NETWORK_NAME } from '../../src/lib/walletNetwork';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -73,17 +74,17 @@ describe('addressNetwork', () => {
 	});
 });
 
-describe('AddressLabels uses the shared recognizer', () => {
-	const src = readFileSync(path.resolve(__dirname, '../../src/components/dashboard/AddressLabels.tsx'), 'utf8');
+describe('the address book uses the shared recognizer', () => {
+	const read = (rel: string) => readFileSync(path.resolve(__dirname, '../../src', rel), 'utf8');
 
-	it('imports addressNetwork and keeps no copy of its own', () => {
-		expect(src).toMatch(/import \{ addressNetwork \} from '@\/lib\/addressNetwork'/);
-		expect(src).not.toMatch(/function detectNetwork/);
+	it('its arrangement imports addressNetwork, and no part of the page keeps a copy', () => {
+		expect(read('lib/addressLabels/directory.ts')).toMatch(/import \{ addressNetwork, type AddressNetwork \} from '@\/lib\/addressNetwork'/);
+		for (const f of ['components/dashboard/AddressLabels.tsx', 'components/dashboard/addressBook/EntryCard.tsx']) expect(read(f), f).not.toMatch(/function detectNetwork/);
 	});
 
-	it('the badge keys stay the upper-case names the colors use, with ??? for anything else', () => {
-		expect(src).toMatch(/addressNetwork\(l\.address\)\?\.toUpperCase\(\) \?\? '\?\?\?'/);
-		for (const key of ['EVM', 'BTC', 'LTC', 'SOL', 'SUI', "'???'"]) expect(src).toContain(`${key}:`);
+	it('every recognized network has a name on its badge', () => {
+		for (const key of ['evm', 'btc', 'ltc', 'sol', 'sui', 'trx', 'xpr'] as const) expect(NETWORK_NAME[key], key).toBeTruthy();
+		for (const f of ['EntryCard', 'WalletCard', 'WalletDetails']) expect(read(`components/dashboard/addressBook/${f}.tsx`), f).toContain('NETWORK_NAME[');
 	});
 });
 

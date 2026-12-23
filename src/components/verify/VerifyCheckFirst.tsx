@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { publicVerifyCard, safetyFlagged, fillTemplate } from '../../lib/verifyPublicCard';
+import { safetyFlagged, fillTemplate } from '../../lib/verifyPublicCard';
 import { runScanCheck, scanValueKind, type ScanCheckResult } from '../../lib/verifyScanCheck';
 import { ownerNextStep, VERIFY_SIGNIN_HREF } from '../../lib/verifyCheckFirst';
 import { carryDestination, clearCarriedDestination } from '../../lib/carriedDestination';
 import { VERIFY_PLANS } from '../../lib/verifyPlans';
 import { verifyScanCopy, type ScanLang, type VerifyScanCopy } from '../../i18n/verifyScan';
 import type { VerifyCopy } from '../../i18n/verify';
-import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';
+import { verifyLabelsCopy } from '../../i18n/verifyLabels';
+import { ScanVerifyAnswer, SafetyCard, safetySentence } from './ScanResultCards';
+import { useEarlyText } from '../ui/useEarlyText';
 import './VerifyCheckFirst.css';
 
 /**
@@ -39,10 +41,11 @@ export interface CheckFirstAnswer {
 }
 
 /** What the visitor sees for a finished check: the scanner's cards, then the one action if any. */
-export function CheckFirstResult({ answer, t, scan, onProve }: {
+export function CheckFirstResult({ answer, t, scan, lang = 'en', onProve }: {
   answer: CheckFirstAnswer;
   t: CheckFirstCopy;
   scan: VerifyScanCopy;
+  lang?: ScanLang;
   /** The visitor pressed "Prove it's yours, free" (the link itself then navigates). */
   onProve: () => void;
 }) {
@@ -59,7 +62,12 @@ export function CheckFirstResult({ answer, t, scan, onProve }: {
 
   const { noun, isUrl } = scanValueKind(checked);
   const flagged = safetyFlagged(result.safety);
-  const verifyCard = <ScanVerifyCard card={publicVerifyCard(result.lookup, result.safety)} noun={noun} t={scan} />;
+  const verifyCard = <ScanVerifyAnswer result={result} noun={noun} t={scan} lang={lang} />;
+  // What a payer sees, in the words of the card above: a wallet's labels, or a link's titles.
+  const labels = verifyLabelsCopy[lang].names;
+  const seen = noun === 'address'
+    ? { claimed: labels.claimed, verified: labels.verified, notVerified: labels.none }
+    : { claimed: scan.claimedTitle[noun], verified: scan.verifiedTitle, notVerified: scan.notVerifiedTitle };
   const safetyCard = result.safety !== 'idle'
     ? <SafetyCard safety={result.safety} text={safetySentence(result.safety, noun, scan)} isUrl={isUrl} goplus={result.goplus} t={scan} />
     : null;
@@ -77,9 +85,7 @@ export function CheckFirstResult({ answer, t, scan, onProve }: {
           <p className="vcf__next-lead">{t.unproven[noun]}</p>
           <a className="vcf__prove" href={VERIFY_SIGNIN_HREF} onClick={onProve}>{t.proveCta}</a>
           <p className="vcf__next-how">
-            {fillTemplate(t.proveHow[noun], {
-              claimed: scan.claimedTitle[noun], verified: scan.verifiedTitle, notVerified: scan.notVerifiedTitle,
-            })}
+            {fillTemplate(t.proveHow[noun], seen)}
           </p>
           <p className="vcf__next-how">
             {fillTemplate(t.freePlan, { addresses: String(free.address), qr: String(free.qr) })}
@@ -100,6 +106,7 @@ export default function VerifyCheckFirst({ lang = 'en', t }: { lang?: ScanLang; 
   const field = useRef<HTMLInputElement | null>(null);
   // Counts checks, so an answer that arrives after the field changed is dropped.
   const run = useRef(0);
+  useEarlyText(field, setValue);
 
   // Coming back to this page drops anything carried from an earlier visit: the visitor did not
   // go on to sign in with it. A fresh load clears it here; the browser's back button can bring
@@ -149,7 +156,7 @@ export default function VerifyCheckFirst({ lang = 'en', t }: { lang?: ScanLang; 
       <div aria-live="polite">
         {answer && (
           <CheckFirstResult
-            answer={answer} t={t} scan={scan}
+            answer={answer} t={t} scan={scan} lang={lang}
             onProve={() => { carryDestination(answer.checked); }}
           />
         )}

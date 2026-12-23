@@ -25,6 +25,9 @@ export const RECEIVABLES_PRODUCT = 'receivables';
  */
 export const RECEIVABLES_BILLING_OPEN = true;
 
+/** Standard's price: whole US dollars a block a month (the Stripe price is the source; this is what screens show). */
+export const BLOCK_MONTHLY_USD = 95;
+
 /** The most blocks Stripe's quantity box at checkout allows. More can be set on the billing page. */
 export const CHECKOUT_MAX_BLOCKS = 99;
 

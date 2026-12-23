@@ -7,7 +7,6 @@
  * (routes, links, plan sizes, the file path, the re-check interval) lives in
  * src/lib/verifyBusiness.ts, which places it into the {placeholders} below:
  *   {address} {qr}   the Free plan's wallet addresses and payment QRs or links
- *   {hours}          how often Almstins re-checks a domain proof
  *   {path}           where the proof file is published on the owner's website
  *   {networks}       the networks the satoshi test works on
  *   {email}          the mailbox that arranges the paid plans
@@ -15,7 +14,7 @@
  *
  * Rules for this copy (tests/verify/businessPage.test.ts holds them):
  *   - only what is live is described, in the words the product already uses: the satoshi test
- *     (a self-send), Claimed, Verified, the four answers of the check;
+ *     (a self-send), the wallet labels (src/i18n/verifyLabels.ts), the four answers of the check;
  *   - Almstins warns and flags and the payer decides. It never says it stops, blocks, protects or
  *     prevents anything, and it calls nothing safe;
  *   - the limits are a section of the page, not small print;
@@ -79,7 +78,7 @@ export interface VerifyBusinessCopy {
     heading: string;
     lede: string;
     /** What each scanner result means. The titles are the scanner's own (src/i18n/verifyScan.ts). */
-    results: { verified: string; claimed: string; unproven: string };
+    results: { verified: string; claimed: string; listed: string; unproven: string };
     disputed: string;
     screen: TitledCopy;
     cta: string;
@@ -160,7 +159,7 @@ const en: VerifyBusinessCopy = {
   },
   prove: {
     heading: 'How a business proves its addresses',
-    lede: 'Two steps. The first shows that you control the address. The second ties it to your website.',
+    lede: 'Two steps. The first shows that you control the address. The second ties it to your website. Verified takes both.',
     costLabel: 'What it costs',
     earnsLabel: 'What it earns',
     steps: [
@@ -174,7 +173,7 @@ const en: VerifyBusinessCopy = {
         title: 'List it in a small file on your own website',
         body: 'Almstins gives you a small file that lists your addresses. You publish it on your website at {path}. The file carries a code issued to your account, so a copy of it on another website does not count.',
         cost: 'Nothing from Almstins. You need a website you control and a way to publish one file on it.',
-        earns: 'A claimed address listed in that file reads Verified, with your domain shown beside it. If the file later no longer lists the address, it goes back to Claimed.',
+        earns: 'A claimed address listed in that file reads Verified, with your domain shown beside it. If the file later no longer lists the address, it goes back to Claimed. An address the file lists but nobody has tested reads Listed.',
       },
     ],
     networks: 'The satoshi test works on: {networks}.',
@@ -185,11 +184,11 @@ const en: VerifyBusinessCopy = {
       },
       {
         title: 'No way to publish a file?',
-        body: 'A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so the file or the roster is what earns Verified.',
+        body: 'A DNS record proves that you control the domain and attaches your business name. It carries no list of addresses, so you still need the file or the roster for an address to read Verified.',
       },
       {
         title: 'After that, Almstins keeps checking',
-        body: 'Almstins re-checks your domain proof, and any page you ask it to watch, every {hours} hours, and emails you if something changes.',
+        body: 'Almstins re-checks your domain proof every hour, and emails you if something changes.',
       },
     ],
     cta: 'Prove your addresses',
@@ -198,8 +197,9 @@ const en: VerifyBusinessCopy = {
     heading: 'What a payer sees',
     lede: 'Anyone can paste an address or a payment link, or scan a QR, at the free scanner. No account is needed. For an address, the scanner shows one of these.',
     results: {
-      verified: 'A business claimed the address, and its own website lists it. The card names that website.',
+      verified: 'The owner passed the satoshi test, and their own website lists the address. The card names that website.',
       claimed: 'An account has shown that it controls the address, but no website vouches for it right now. No name is shown. Anyone can claim an address they control, so the card tells the payer to confirm the recipient another way.',
+      listed: 'A website lists the address, and nobody has tested who controls the wallet. The card names that website and says the wallet has not been tested.',
       unproven: 'Nobody has proven this address with Almstins. That says nothing against the address. It is only unproven.',
     },
     disputed: 'If two accounts stand behind the same address, the scanner names neither of them until one withdraws.',
@@ -215,7 +215,7 @@ const en: VerifyBusinessCopy = {
     answers: {
       proven: {
         h: 'The business you expected lists this address',
-        p: 'The address is Verified, and the domain that lists it is the one you passed. This is the only answer to proceed on.',
+        p: 'The domain you passed lists the address. The answer also gives a level: verified when the owner has passed the satoshi test too, listed when nobody has tested the wallet. The published rule asks for verified.',
       },
       mismatch: {
         h: 'A domain lists this address, but not the one you expected',
@@ -223,7 +223,7 @@ const en: VerifyBusinessCopy = {
       },
       unanchored: {
         h: 'Claimed, but no domain vouches for it right now',
-        p: 'Someone has shown control of the address, or a listing has lapsed. It does not mean anything is wrong. Hold, and confirm with the payee.',
+        p: 'Someone has shown control of the address, and no website is confirmed to list it. It does not mean anything is wrong. Hold, and confirm with the payee.',
       },
       unknown: {
         h: 'No proof on record',
@@ -232,7 +232,7 @@ const en: VerifyBusinessCopy = {
     },
     rule: {
       title: 'The published rule',
-      body: 'Proceed only when the answer is proven and you passed the domain you expected, taken from your own records and never from the invoice. Hold everything else for a person. If the check itself is unavailable, it says so. That is a reason to try again, never an answer.',
+      body: 'Proceed only when the answer is proven, its level is verified, and you passed the domain you expected, taken from your own records and never from the invoice. Hold everything else for a person. If the check itself is unavailable, it says so. That is a reason to try again, never an answer.',
     },
     cta: 'Read the agent docs',
     more: 'Almstins Agentics, for teams running agents',
@@ -243,7 +243,7 @@ const en: VerifyBusinessCopy = {
     items: [
       {
         title: 'It proves control, not identity.',
-        body: 'Verified means that someone controls a domain and an address, and that the domain lists the address. It does not show who legally owns the business, or whether the business is honest.',
+        body: 'Verified means that the same account passed the satoshi test for an address and controls a domain that lists it. It does not show who legally owns the business, or whether the business is honest.',
       },
       {
         title: 'A good result is not a guarantee.',
@@ -255,13 +255,13 @@ const en: VerifyBusinessCopy = {
       },
       {
         title: 'A change can go unnoticed for hours.',
-        body: 'Almstins re-checks a domain proof every {hours} hours. If a file changes between two checks, a result can be out of date until the next one.',
+        body: 'Almstins re-checks a domain proof every hour. If a file changes between two checks, a result can be out of date until the next one.',
       },
     ],
   },
   plans: {
     heading: 'Plans',
-    lede: 'The Free plan stays free. The paid plans hold more destinations and are arranged by email.',
+    lede: 'The Free plan stays free. The paid plans hold more destinations and are bought online.',
     free: {
       name: 'Free',
       price: '$0',
@@ -269,7 +269,7 @@ const en: VerifyBusinessCopy = {
       items: [
         '{address} wallet addresses and {qr} payment QR or link',
         'The satoshi test and the file on your website',
-        'Re-checks every {hours} hours, with an email if something changes',
+        'Re-checks every hour, with an email if something changes',
       ],
       cta: 'Start free',
     },
@@ -277,10 +277,10 @@ const en: VerifyBusinessCopy = {
       money: '${n}',
       unit: '/mo',
       yearly: 'or {price}/year',
-      items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', 'Not sold online: ask by email'],
-      cta: 'Ask by email',
+      items: ['{n} destinations, any mix of wallet addresses and payment QRs or links', "Buy online, then change plan or cancel on Stripe's billing page"],
+      cta: 'Buy online',
     },
-    note: 'A destination is one wallet address, or one payment QR or link. To move to Business or Pro, write to {email}.',
+    note: 'A destination is one wallet address, or one payment QR or link. You buy Business or Pro on your Verify dashboard, and change or cancel it on Stripe\'s billing page. When a paid plan ends, you get two weeks\' notice by email. Then the destinations over the smaller plan\'s limits are paused: they keep their proof but are not shown as verified, until a paid plan restores them.',
     pricesLink: 'All Almstins prices',
   },
   closing: {
@@ -345,7 +345,7 @@ const es: VerifyBusinessCopy = {
   },
   prove: {
     heading: 'Cómo demuestra una empresa sus direcciones',
-    lede: 'Dos pasos. El primero muestra que controlas la dirección. El segundo la vincula a tu sitio web.',
+    lede: 'Dos pasos. El primero muestra que controlas la dirección. El segundo la vincula a tu sitio web. Para «Verificada» hacen falta los dos.',
     costLabel: 'Lo que cuesta',
     earnsLabel: 'Lo que consigue',
     steps: [
@@ -353,13 +353,13 @@ const es: VerifyBusinessCopy = {
         title: 'Reclama la dirección con la prueba del satoshi (un autoenvío)',
         body: 'Agrega la dirección en tu panel de Verify. Almstins te da una cantidad pequeña y exacta. Desde tu propia app de billetera, envías esa cantidad desde la dirección a sí misma. Las monedas se quedan en tu billetera. No se conecta la billetera y no se firma nada. Tron no deja que una dirección se pague a sí misma, así que en Tron envías la cantidad a una segunda dirección de Tron que sea tuya, que indicas primero.',
         cost: 'La comisión normal de la red por una transacción pequeña. Almstins no cobra nada.',
-        earns: 'La dirección aparece como «Control confirmado» (Claimed): una cuenta de Almstins ha mostrado que controla esta dirección. Todavía no se muestra ningún nombre de empresa.',
+        earns: 'La dirección aparece como «Reclamada» (Claimed): una cuenta de Almstins ha mostrado que controla esta dirección. Todavía no se muestra ningún nombre de empresa.',
       },
       {
         title: 'Publícala en un archivo pequeño en tu propio sitio web',
         body: 'Almstins te da un archivo pequeño que incluye tus direcciones. Lo publicas en tu sitio web en {path}. El archivo lleva un código emitido para tu cuenta, así que una copia en otro sitio web no cuenta.',
         cost: 'Nada por parte de Almstins. Necesitas un sitio web que controles y una forma de publicar un archivo en él.',
-        earns: 'Una dirección reclamada que figura en ese archivo aparece como «Verificado» (Verified), con tu dominio al lado. Si el archivo deja de incluirla, vuelve a «Control confirmado».',
+        earns: 'Una dirección reclamada que figura en ese archivo aparece como «Verificada» (Verified), con tu dominio al lado. Si el archivo deja de incluirla, vuelve a «Reclamada». Una dirección que figura en el archivo sin que nadie la haya probado aparece como «Publicada» (Listed).',
       },
     ],
     networks: 'La prueba del satoshi funciona en: {networks}.',
@@ -370,11 +370,11 @@ const es: VerifyBusinessCopy = {
       },
       {
         title: '¿No puedes publicar un archivo?',
-        body: 'Un registro DNS demuestra que controlas el dominio y asocia el nombre de tu empresa. No lleva ninguna lista de direcciones, así que lo que da «Verificado» es el archivo o la lista cifrada.',
+        body: 'Un registro DNS demuestra que controlas el dominio y asocia el nombre de tu empresa. No lleva ninguna lista de direcciones, así que sigues necesitando el archivo o la lista cifrada para que una dirección aparezca como «Verificada».',
       },
       {
         title: 'Después, Almstins sigue comprobando',
-        body: 'Almstins vuelve a comprobar tu prueba de dominio, y cualquier página que le pidas vigilar, cada {hours} horas, y te avisa por correo si algo cambia.',
+        body: 'Almstins vuelve a comprobar tu prueba de dominio cada hora, y te avisa por correo si algo cambia.',
       },
     ],
     cta: 'Demuestra tus direcciones',
@@ -383,8 +383,9 @@ const es: VerifyBusinessCopy = {
     heading: 'Lo que ve quien paga',
     lede: 'Cualquiera puede pegar una dirección o un enlace de pago, o escanear un QR, en el escáner gratuito. No hace falta cuenta. Para una dirección, el escáner muestra uno de estos resultados. Por ahora, el escáner muestra el resultado en inglés.',
     results: {
-      verified: 'Una empresa reclamó la dirección, y su propio sitio web la publica. La tarjeta nombra ese sitio web.',
+      verified: 'El titular pasó la prueba del satoshi, y su propio sitio web publica la dirección. La tarjeta nombra ese sitio web.',
       claimed: 'Una cuenta ha mostrado que controla la dirección, pero ningún sitio web responde por ella en este momento. No se muestra ningún nombre. Cualquiera puede reclamar una dirección que controla, así que la tarjeta pide a quien paga que confirme el destinatario por otra vía.',
+      listed: 'Un sitio web publica la dirección, y nadie ha comprobado quién controla la billetera. La tarjeta nombra ese sitio web y dice que la billetera no se ha probado.',
       unproven: 'Nadie ha demostrado esta dirección con Almstins. Eso no dice nada en contra de la dirección. Solo está sin demostrar.',
     },
     disputed: 'Si dos cuentas respaldan la misma dirección, el escáner no nombra a ninguna hasta que una se retira.',
@@ -400,7 +401,7 @@ const es: VerifyBusinessCopy = {
     answers: {
       proven: {
         h: 'La empresa que esperabas publica esta dirección',
-        p: 'La dirección está verificada, y el dominio que la publica es el que indicaste. Es la única respuesta con la que se procede.',
+        p: 'El dominio que indicaste publica la dirección. La respuesta también da un nivel (level): verified cuando el titular además pasó la prueba del satoshi, listed cuando nadie ha probado la billetera. La regla publicada pide verified.',
       },
       mismatch: {
         h: 'Un dominio publica esta dirección, pero no es el que esperabas',
@@ -408,7 +409,7 @@ const es: VerifyBusinessCopy = {
       },
       unanchored: {
         h: 'Reclamada, pero ningún dominio responde por ella ahora',
-        p: 'Alguien ha mostrado que controla la dirección, o una publicación ha caducado. No significa que algo vaya mal. Déjalo en espera y confirma con el beneficiario.',
+        p: 'Alguien ha mostrado que controla la dirección, y no hay ningún sitio web confirmado que la publique. No significa que algo vaya mal. Déjalo en espera y confirma con el beneficiario.',
       },
       unknown: {
         h: 'No hay ninguna prueba registrada',
@@ -417,7 +418,7 @@ const es: VerifyBusinessCopy = {
     },
     rule: {
       title: 'La regla publicada',
-      body: 'Procede solo cuando la respuesta sea proven y hayas indicado el dominio que esperabas, tomado de tus propios registros y nunca de la factura. Deja todo lo demás en espera para una persona. Si la comprobación no está disponible, lo dice. Eso es un motivo para volver a intentarlo, nunca una respuesta.',
+      body: 'Procede solo cuando la respuesta sea proven, su nivel (level) sea verified y hayas indicado el dominio que esperabas, tomado de tus propios registros y nunca de la factura. Deja todo lo demás en espera para una persona. Si la comprobación no está disponible, lo dice. Eso es un motivo para volver a intentarlo, nunca una respuesta.',
     },
     cta: 'Lee la documentación para agentes',
     more: 'Almstins Agentics, para equipos que operan agentes',
@@ -428,11 +429,11 @@ const es: VerifyBusinessCopy = {
     items: [
       {
         title: 'Demuestra el control, no la identidad.',
-        body: 'Verificado significa que alguien controla un dominio y una dirección, y que el dominio publica la dirección. No muestra quién es el dueño legal de la empresa, ni si la empresa es honesta.',
+        body: 'Verificada significa que la misma cuenta pasó la prueba del satoshi con una dirección y controla un dominio que la publica. No muestra quién es el dueño legal de la empresa, ni si la empresa es honesta.',
       },
       {
         title: 'Un buen resultado no es una garantía.',
-        body: 'Proven, verificado o un resultado limpio describen la dirección en el momento de la comprobación. No es una promesa sobre ningún pago. La decisión de pagar sigue siendo de quien paga.',
+        body: 'Proven, verificada o un resultado limpio describen la dirección en el momento de la comprobación. No es una promesa sobre ningún pago. La decisión de pagar sigue siendo de quien paga.',
       },
       {
         title: 'Almstins advierte y señala. Nada más.',
@@ -440,13 +441,13 @@ const es: VerifyBusinessCopy = {
       },
       {
         title: 'Un cambio puede pasar inadvertido durante horas.',
-        body: 'Almstins vuelve a comprobar una prueba de dominio cada {hours} horas. Si un archivo cambia entre dos comprobaciones, un resultado puede estar desactualizado hasta la siguiente.',
+        body: 'Almstins vuelve a comprobar una prueba de dominio cada hora. Si un archivo cambia entre dos comprobaciones, un resultado puede estar desactualizado hasta la siguiente.',
       },
     ],
   },
   plans: {
     heading: 'Planes',
-    lede: 'El plan gratuito sigue siendo gratis. Los planes de pago admiten más destinos y se contratan por correo.',
+    lede: 'El plan gratuito sigue siendo gratis. Los planes de pago admiten más destinos y se compran en línea.',
     free: {
       name: 'Gratis',
       price: '$0',
@@ -454,7 +455,7 @@ const es: VerifyBusinessCopy = {
       items: [
         '{address} direcciones de billetera y {qr} QR o enlace de pago',
         'La prueba del satoshi y el archivo en tu sitio web',
-        'Comprobaciones cada {hours} horas, con un correo si algo cambia',
+        'Comprobaciones cada hora, con un correo si algo cambia',
       ],
       cta: 'Empieza gratis',
     },
@@ -462,10 +463,10 @@ const es: VerifyBusinessCopy = {
       money: '${n}',
       unit: '/mes',
       yearly: 'o {price}/año',
-      items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'No se vende en línea: pídelo por correo'],
-      cta: 'Pedir por correo',
+      items: ['{n} destinos, en cualquier combinación de direcciones de billetera y QR o enlaces de pago', 'Cómpralo en línea y cambia de plan o cancela en la página de facturación de Stripe'],
+      cta: 'Comprar en línea',
     },
-    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Para pasar a Business o Pro, escribe a {email}.',
+    note: 'Un destino es una dirección de billetera, o un QR o enlace de pago. Compras Business o Pro en tu panel de Verify, y lo cambias o cancelas en la página de facturación de Stripe. Cuando termina un plan de pago, recibes dos semanas de aviso por correo. Después, los destinos que superan los límites del plan menor se pausan: conservan su prueba pero no se muestran como verificados, hasta que un plan de pago los restablece.',
     pricesLink: 'Todos los precios de Almstins',
   },
   closing: {
@@ -530,7 +531,7 @@ const fr: VerifyBusinessCopy = {
   },
   prove: {
     heading: 'Comment une entreprise prouve ses adresses',
-    lede: 'Deux étapes. La première montre que vous contrôlez l’adresse. La seconde la relie à votre site web.',
+    lede: 'Deux étapes. La première montre que vous contrôlez l’adresse. La seconde la relie à votre site web. Pour « Vérifiée », il faut les deux.',
     costLabel: 'Ce que cela coûte',
     earnsLabel: 'Ce que cela donne',
     steps: [
@@ -538,13 +539,13 @@ const fr: VerifyBusinessCopy = {
         title: 'Revendiquez l’adresse avec le test du satoshi (un auto-envoi)',
         body: 'Ajoutez l’adresse dans votre tableau de bord Verify. Almstins vous donne un petit montant exact. Depuis votre propre application de portefeuille, vous envoyez ce montant de l’adresse vers elle-même. Les fonds restent dans votre portefeuille. Il n’y a ni connexion de portefeuille ni signature. Tron ne permet pas à une adresse de se payer elle-même : sur Tron, vous envoyez donc le montant vers une deuxième adresse Tron qui vous appartient, que vous indiquez d’abord.',
         cost: 'Les frais de réseau habituels pour une petite transaction. Almstins ne facture rien.',
-        earns: 'L’adresse apparaît comme « Contrôle confirmé » (Claimed) : un compte Almstins a montré qu’il contrôle cette adresse. Aucun nom d’entreprise n’est encore affiché.',
+        earns: 'L’adresse apparaît comme « Revendiquée » (Claimed) : un compte Almstins a montré qu’il contrôle cette adresse. Aucun nom d’entreprise n’est encore affiché.',
       },
       {
         title: 'Publiez-la dans un petit fichier sur votre propre site web',
         body: 'Almstins vous donne un petit fichier qui liste vos adresses. Vous le publiez sur votre site web à l’emplacement {path}. Le fichier porte un code émis pour votre compte : une copie sur un autre site web ne compte donc pas.',
         cost: 'Rien de la part d’Almstins. Il vous faut un site web que vous contrôlez et un moyen d’y publier un fichier.',
-        earns: 'Une adresse revendiquée qui figure dans ce fichier apparaît comme « Vérifié » (Verified), avec votre domaine à côté. Si le fichier cesse de la lister, elle revient à « Contrôle confirmé ».',
+        earns: 'Une adresse revendiquée qui figure dans ce fichier apparaît comme « Vérifiée » (Verified), avec votre domaine à côté. Si le fichier cesse de la lister, elle revient à « Revendiquée ». Une adresse que le fichier liste sans que personne ne l’ait testée apparaît comme « Publiée » (Listed).',
       },
     ],
     networks: 'Le test du satoshi fonctionne sur : {networks}.',
@@ -555,11 +556,11 @@ const fr: VerifyBusinessCopy = {
       },
       {
         title: 'Impossible de publier un fichier ?',
-        body: 'Un enregistrement DNS prouve que vous contrôlez le domaine et y associe le nom de votre entreprise. Il ne porte aucune liste d’adresses : c’est donc le fichier ou la liste chiffrée qui donne « Vérifié ».',
+        body: 'Un enregistrement DNS prouve que vous contrôlez le domaine et y associe le nom de votre entreprise. Il ne porte aucune liste d’adresses : il vous faut donc encore le fichier ou la liste chiffrée pour qu’une adresse apparaisse comme « Vérifiée ».',
       },
       {
         title: 'Ensuite, Almstins continue de vérifier',
-        body: 'Almstins revérifie votre preuve de domaine, et toute page que vous lui demandez de surveiller, toutes les {hours} heures, et vous écrit par e-mail si quelque chose change.',
+        body: 'Almstins revérifie votre preuve de domaine toutes les heures, et vous écrit par e-mail si quelque chose change.',
       },
     ],
     cta: 'Prouvez vos adresses',
@@ -568,8 +569,9 @@ const fr: VerifyBusinessCopy = {
     heading: 'Ce que voit un payeur',
     lede: 'N’importe qui peut coller une adresse ou un lien de paiement, ou scanner un QR, dans le scanner gratuit. Aucun compte n’est nécessaire. Pour une adresse, le scanner affiche l’un de ces résultats. Pour l’instant, le scanner affiche le résultat en anglais.',
     results: {
-      verified: 'Une entreprise a revendiqué l’adresse, et son propre site web la publie. La carte nomme ce site web.',
+      verified: 'Le titulaire a réussi le test du satoshi, et son propre site web publie l’adresse. La carte nomme ce site web.',
       claimed: 'Un compte a montré qu’il contrôle l’adresse, mais aucun site web ne s’en porte garant pour le moment. Aucun nom n’est affiché. N’importe qui peut revendiquer une adresse qu’il contrôle : la carte demande donc au payeur de confirmer le destinataire par un autre moyen.',
+      listed: 'Un site web publie l’adresse, et personne n’a testé qui contrôle le portefeuille. La carte nomme ce site web et indique que le portefeuille n’a pas été testé.',
       unproven: 'Personne n’a prouvé cette adresse auprès d’Almstins. Cela ne dit rien contre l’adresse. Elle est seulement non prouvée.',
     },
     disputed: 'Si deux comptes se tiennent derrière la même adresse, le scanner ne nomme aucun des deux tant que l’un ne s’est pas retiré.',
@@ -585,7 +587,7 @@ const fr: VerifyBusinessCopy = {
     answers: {
       proven: {
         h: 'L’entreprise que vous attendiez publie cette adresse',
-        p: 'L’adresse est vérifiée, et le domaine qui la publie est celui que vous avez indiqué. C’est la seule réponse sur laquelle poursuivre.',
+        p: 'Le domaine que vous avez indiqué publie l’adresse. La réponse donne aussi un niveau (level) : verified quand le titulaire a également réussi le test du satoshi, listed quand personne n’a testé le portefeuille. La règle publiée demande verified.',
       },
       mismatch: {
         h: 'Un domaine publie cette adresse, mais pas celui que vous attendiez',
@@ -593,7 +595,7 @@ const fr: VerifyBusinessCopy = {
       },
       unanchored: {
         h: 'Revendiquée, mais aucun domaine ne s’en porte garant pour le moment',
-        p: 'Quelqu’un a montré qu’il contrôle l’adresse, ou une publication a expiré. Cela ne signifie pas que quelque chose ne va pas. Mettez en attente et confirmez auprès du bénéficiaire.',
+        p: 'Quelqu’un a montré qu’il contrôle l’adresse, et aucun site web confirmé ne la publie. Cela ne signifie pas que quelque chose ne va pas. Mettez en attente et confirmez auprès du bénéficiaire.',
       },
       unknown: {
         h: 'Aucune preuve enregistrée',
@@ -602,7 +604,7 @@ const fr: VerifyBusinessCopy = {
     },
     rule: {
       title: 'La règle publiée',
-      body: 'Poursuivez uniquement lorsque la réponse est proven et que vous avez indiqué le domaine attendu, pris dans vos propres registres et jamais sur la facture. Mettez tout le reste en attente pour une personne. Si la vérification elle-même est indisponible, elle le dit. C’est une raison de réessayer, jamais une réponse.',
+      body: 'Poursuivez uniquement lorsque la réponse est proven, que son niveau (level) est verified et que vous avez indiqué le domaine attendu, pris dans vos propres registres et jamais sur la facture. Mettez tout le reste en attente pour une personne. Si la vérification elle-même est indisponible, elle le dit. C’est une raison de réessayer, jamais une réponse.',
     },
     cta: 'Lisez la documentation pour agents',
     more: 'Almstins Agentics, pour les équipes qui font tourner des agents',
@@ -613,11 +615,11 @@ const fr: VerifyBusinessCopy = {
     items: [
       {
         title: 'Cela prouve le contrôle, pas l’identité.',
-        body: 'Vérifié signifie que quelqu’un contrôle un domaine et une adresse, et que le domaine publie l’adresse. Cela ne montre pas qui possède légalement l’entreprise, ni si l’entreprise est honnête.',
+        body: 'Vérifiée signifie que le même compte a réussi le test du satoshi pour une adresse et contrôle un domaine qui la publie. Cela ne montre pas qui possède légalement l’entreprise, ni si l’entreprise est honnête.',
       },
       {
         title: 'Un bon résultat n’est pas une garantie.',
-        body: 'Proven, vérifié ou un résultat sans alerte décrivent l’adresse au moment de la vérification. Ce n’est pas une promesse sur un paiement. La décision de payer reste celle du payeur.',
+        body: 'Proven, vérifiée ou un résultat sans alerte décrivent l’adresse au moment de la vérification. Ce n’est pas une promesse sur un paiement. La décision de payer reste celle du payeur.',
       },
       {
         title: 'Almstins avertit et signale. Rien de plus.',
@@ -625,13 +627,13 @@ const fr: VerifyBusinessCopy = {
       },
       {
         title: 'Un changement peut passer inaperçu pendant des heures.',
-        body: 'Almstins revérifie une preuve de domaine toutes les {hours} heures. Si un fichier change entre deux vérifications, un résultat peut être dépassé jusqu’à la suivante.',
+        body: 'Almstins revérifie une preuve de domaine toutes les heures. Si un fichier change entre deux vérifications, un résultat peut être dépassé jusqu’à la suivante.',
       },
     ],
   },
   plans: {
     heading: 'Forfaits',
-    lede: 'Le forfait gratuit reste gratuit. Les forfaits payants contiennent plus de destinations et se demandent par e-mail.',
+    lede: 'Le forfait gratuit reste gratuit. Les forfaits payants contiennent plus de destinations et s’achètent en ligne.',
     free: {
       name: 'Gratuit',
       price: '0 $',
@@ -639,7 +641,7 @@ const fr: VerifyBusinessCopy = {
       items: [
         '{address} adresses de portefeuille et {qr} QR ou lien de paiement',
         'Le test du satoshi et le fichier sur votre site web',
-        'Revérifications toutes les {hours} heures, avec un e-mail si quelque chose change',
+        'Revérifications toutes les heures, avec un e-mail si quelque chose change',
       ],
       cta: 'Commencer gratuitement',
     },
@@ -647,10 +649,10 @@ const fr: VerifyBusinessCopy = {
       money: '{n} $',
       unit: '/mois',
       yearly: 'ou {price}/an',
-      items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Pas de vente en ligne : demandez par e-mail'],
-      cta: 'Demander par e-mail',
+      items: ['{n} destinations, en combinant librement adresses de portefeuille et QR ou liens de paiement', 'Achat en ligne, puis changement de forfait ou résiliation sur la page de facturation de Stripe'],
+      cta: 'Acheter en ligne',
     },
-    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Pour passer à Business ou Pro, écrivez à {email}.',
+    note: 'Une destination est une adresse de portefeuille, ou un QR ou lien de paiement. Vous achetez Business ou Pro depuis votre tableau de bord Verify, et le modifiez ou le résiliez sur la page de facturation de Stripe. Quand un forfait payant prend fin, vous recevez un préavis de deux semaines par e-mail. Ensuite, les destinations au-delà des limites du forfait inférieur sont mises en pause : elles gardent leur preuve mais ne sont plus affichées comme vérifiées, jusqu\'à ce qu\'un forfait payant les rétablisse.',
     pricesLink: 'Tous les tarifs Almstins',
   },
   closing: {

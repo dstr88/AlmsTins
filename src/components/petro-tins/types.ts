@@ -6,8 +6,12 @@ export interface PetroTinEntry {
   amount: number;
   description: string;
   checked: boolean;
+  paidOn?: string | null; // the day it was checked; empty on bills checked before this was kept
+  paidAt?: string | null; // the moment it was checked, UTC; empty on bills checked before this was kept
   isDefault: boolean;   // true = auto-copies next month; bills always true, income toggleable
   url: string | null;   // optional payment link
+  isPayback?: boolean;  // income posted by someone paying back a shared sheet
+  createdAt?: string;
 }
 
 // ── Splits Tin ────────────────────────────────────────────────────────────────

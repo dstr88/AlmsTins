@@ -117,7 +117,7 @@ describe('client portal', () => {
 
 	it('the create flag sits above the record button; the record flag under the facts', () => {
 		expect(client()).toMatch(/<DuplicateFlag variant="client" name="create" \/>\n\s*<div class="row" style="margin-top:\.85rem">\n\s*<button id="f-go">/);
-		expect(client()).toMatch(/<div id="t-facts" class="facts"><\/div>\n\s*<DuplicateFlag variant="client" name="record" \/>/);
+		expect(client()).toMatch(/<div id="t-facts" class="facts"><\/div>\n\s*<TransportDocLater variant="client" id="t-tdl" \/>\n\s*<DuplicateFlag variant="client" name="record" \/>/);
 	});
 
 	it('the create answer is announced after the 401 line; "Your receivables" is a root', () => {

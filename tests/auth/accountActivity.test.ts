@@ -170,7 +170,9 @@ describe('it never fails or holds up a request', () => {
 	it('the middleware starts it without waiting, for every signed-in request, outside the tenant context', () => {
 		const app = read('src/middleware/app.ts');
 		expect(app).toContain("import { noteRequestActivity } from '../lib/accountActivity';");
-		expect(app).toContain('void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) });');
+		expect(app).toContain('void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) }).then((firstToday) => {');
+		// The first of the day brings wallets that fell behind up to date (src/lib/sync/server/catchUp.ts).
+		expect(app).toContain('if (firstToday) startCatchUp(userId);');
 		expect(app).not.toContain('await noteRequestActivity(');
 		// After the session is resolved, before the demo branch and the tenant context.
 		const call = app.indexOf('void noteRequestActivity(');

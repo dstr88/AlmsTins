@@ -56,8 +56,7 @@ describe('only the logout component names a logout endpoint', () => {
 
 describe('every logout button is the component', () => {
 	const CALL_SITES = [
-		'src/layouts/Layout.astro',
-		'src/components/verify/AccountMenu.astro',
+		'src/components/account/AccountMenu.astro',
 		'src/components/LoginPageComponent.astro',
 		'src/pages/onboarding/tenant-setup.astro',
 	];
@@ -68,19 +67,23 @@ describe('every logout button is the component', () => {
 		expect(text).toMatch(/<LogoutButton\b/);
 	});
 
-	it('the Verify desks and the dashboard menu use the same classes they always did', () => {
-		expect(read('src/layouts/Layout.astro')).toMatch(/<LogoutButton class="account-logout"/);
-		expect(read('src/components/verify/AccountMenu.astro')).toMatch(/<LogoutButton class="account-logout"/);
+	it('the one Account menu keeps the class it always had, and every kind of page renders it', () => {
+		expect(read('src/components/account/AccountMenu.astro')).toMatch(/<LogoutButton class="account-logout" next=\{logoutNext\}>/);
+		for (const f of ['src/layouts/Layout.astro', 'src/components/verify/AccountMenu.astro', 'src/components/agentics/AgenticsShell.astro']) {
+			expect(read(f), f).toMatch(/import AccountMenu from '@\/components\/account\/AccountMenu\.astro'/);
+			expect(read(f), f).toMatch(/<AccountMenu\b/);
+			expect(read(f), f).not.toMatch(/<LogoutButton\b/);
+		}
 	});
 
 	it('the Verify desks sign out to their own sign-in page, and the landing back to itself', () => {
 		const text = read('src/components/verify/AccountMenu.astro');
-		expect(text).toMatch(/<LogoutButton [^>]*next=\{backTo\}/);
+		expect(text).toMatch(/<AccountMenu [^>]*logoutNext=\{backTo\}/);
 		expect(text).toMatch(/current === 'landing' \? '\/receivables' : `\/verify\/login\?next=\$\{currentHref\}`/);
 	});
 
 	it('the dashboard menu passes the page\'s logoutRedirect through', () => {
-		expect(read('src/layouts/Layout.astro')).toMatch(/<LogoutButton [^>]*next=\{logoutRedirect\}/);
+		expect(read('src/layouts/Layout.astro')).toMatch(/logoutNext=\{logoutRedirect\}/);
 	});
 });
 
@@ -120,12 +123,11 @@ describe('the component itself', () => {
  * Astro's three scoping modes: if a future Astro stops passing it, this fails instead of the
  * buttons quietly losing their styles.
  *
- * The dashboard menu is the exception: its .account-logout rule lives in the global
- * src/layouts/Layout.css, so it needs no marker.
+ * The Account menu is the exception: its .account-logout rule lives in the global
+ * src/components/account/AccountMenu.css, so it needs no marker.
  */
 describe('the page\'s styles reach the button', () => {
 	const PAGES_WITH_SCOPED_STYLES = [
-		'src/components/verify/AccountMenu.astro',
 		'src/components/LoginPageComponent.astro',
 		'src/pages/onboarding/tenant-setup.astro',
 	];
@@ -156,9 +158,12 @@ describe('the page\'s styles reach the button', () => {
 		});
 	});
 
-	it('the dashboard menu\'s .account-logout rule is global, so it needs no marker', () => {
-		expect(read('src/layouts/Layout.css')).toMatch(/^\.account-logout\s*\{/m);
-		const layoutStyleBlocks = read('src/layouts/Layout.astro').match(/<style[\s\S]*?<\/style>/g) ?? [];
-		expect(layoutStyleBlocks.filter(b => /\.account-logout/.test(b) && !/is:global/.test(b))).toEqual([]);
+	it('the Account menu\'s .account-logout rule is global, so it needs no marker', () => {
+		expect(read('src/components/account/AccountMenu.css')).toMatch(/^\.account-logout\s*\{/m);
+		expect(read('src/components/account/AccountMenu.astro')).toMatch(/import '\.\/AccountMenu\.css';/);
+		for (const f of ['src/components/account/AccountMenu.astro', 'src/layouts/Layout.astro']) {
+			const blocks = read(f).match(/<style[\s\S]*?<\/style>/g) ?? [];
+			expect(blocks.filter(b => /\.account-logout/.test(b) && !/is:global/.test(b)), f).toEqual([]);
+		}
 	});
 });

@@ -25,7 +25,7 @@ const CARDS = [
   {
     h: 'New client',
     p: 'Where a deal starts. Client, debtor, invoice number, face value and an answer to the transport document question are required; everything else is whatever the contract in front of you says. "+ Add a field" takes anything we did not anticipate.',
-    note: 'On save the record is signed, given an ID, timestamped to Bitcoin, and loaded below.',
+    note: 'On save the record is signed, given an ID, timestamped to Bitcoin, and loaded below. If the shipping papers are not in hand, answer “Not known yet” and add the number later.',
   },
   {
     h: 'Check a receivable',
@@ -39,8 +39,8 @@ const CARDS = [
   },
   {
     h: 'The record',
-    p: 'The facts, and beneath them the evidence rows. Those say what has been proved and, more usefully, what has not.',
-    note: null,
+    p: 'The facts, and beneath them the evidence rows. Those say what has been proved and, more usefully, what has not. If the transport document was “not known yet”, a line says for how many days, and a record you made has a form to add the number.',
+    note: 'You can add the number once. The duplicate check runs again when you do, and the record shows both dates.',
   },
   {
     h: 'Claims standing against it',
@@ -49,7 +49,7 @@ const CARDS = [
   },
   {
     h: 'Your signed records',
-    p: 'Every record your own account holds on this receivable, each with a Download link: the receivable if you recorded it, your claims, their release, and the answers you asked for. Each file carries its signature and Bitcoin timestamp, so anyone can check it at almstins.com/verify-record without you. Within about an hour of signing, the file also carries a second Bitcoin timestamp that covers the signature itself; a file downloaded sooner has only the first, so download it again later.',
+    p: 'Every record your own account holds on this receivable, each with a Download link: the receivable if you recorded it, your claims, their release, the answers you asked for, and a transport document number you added later. Each file carries its signature and Bitcoin timestamp, so anyone can check it at almstins.com/verify-record without you. Within about an hour of signing, the file also carries a second Bitcoin timestamp that covers the signature itself; a file downloaded sooner has only the first, so download it again later.',
     note: 'Another firm’s claim on the same receivable is never listed here.',
   },
   {
@@ -96,7 +96,7 @@ const LIMITS = [
   ['It does not prove the goods shipped.', 'It proves what the parties put their name to, and when.'],
   ['A confirmation proves someone holding the link answered.', 'Not that a particular officer of that company did. Signing uses the Almstins key, not each party’s own.'],
   ['An unconfirmed claim still consumes headroom.', 'So a lender could register an advance he never made and block others until somebody notices. The desk shows you which claims are unconfirmed.'],
-  ['The duplicate check compares records at Almstins only.', 'It warns you when another record has the same buyer and the buyer’s own reference, or the same buyer, client and invoice number, at the same amount and currency, or the same buyer, client and transport document, at any amount, while you enter the invoice and again before you register a claim. A different amount or currency does not match, except on the transport document. A buyer named differently does not match at all. A client named differently, or a different invoice number, matches only through the same buyer reference or transport document. A match on the transport document alone reads “Same shipment seen before”: one shipment can carry several genuine invoices, so ask the buyer who owes this invoice which invoices it has for this shipment, and whether it has been told to pay any of them to someone else. An opened record and the public check never say which details matched, so they show every match as “Possible duplicate”, with one general line. Records kept outside Almstins are not compared, so no match means only that no record here matched. The decision stays yours.'],
+  ['The duplicate check compares records at Almstins only.', 'It warns you when another record has the same buyer and the buyer’s own reference, or the same buyer, client and invoice number, at the same amount and currency, or the same buyer, client and transport document, at any amount, while you enter the invoice, when you add a transport document number later, and again before you register a claim. A record whose transport document is “not known yet” is not compared on the shipment until its number is added. A different amount or currency does not match, except on the transport document. A buyer named differently does not match at all. A client named differently, or a different invoice number, matches only through the same buyer reference or transport document. A match on the transport document alone reads “Same shipment seen before”: one shipment can carry several genuine invoices, so ask the buyer who owes this invoice which invoices it has for this shipment, and whether it has been told to pay any of them to someone else. An opened record and the public check never say which details matched, so they show every match as “Possible duplicate”, with one general line. Records kept outside Almstins are not compared, so no match means only that no record here matched. The decision stays yours.'],
   ['The registry only sees claims registered in it.', 'A prior undisclosed assignment, or a floating charge over all receivables, is invisible here.'],
   ['A Bitcoin anchor proves a record existed by a given block.', 'That is an upper bound on its age. Legal priority is set by law, filing and notice; the anchor is evidence in that contest, not the thing that decides it.'],
   ['That only the person you sent it to opened the link.', 'The link is the permission. It can be answered once and expires in seven days, but a forwarded message lets whoever receives it read the record and the paperwork, and answer first. Send it the way you would send anything else you would not want passed on.'],

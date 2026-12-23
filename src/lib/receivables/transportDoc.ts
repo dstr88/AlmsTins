@@ -10,6 +10,10 @@
  *   - "not_known": the shipping papers were not in hand when the receivable was recorded.
  * A record recorded before the question existed carries no answer at all.
  *
+ * Only "not_known" can change later, once, and only by the record's owner: the number is added as a
+ * dated, signed event of its own (receivable_transport_doc_events), and the signed answer stays
+ * "not_known". "none" is final.
+ *
  * The number never stays readable in a record. A form sends it (TransportDocInput); the create
  * replaces it with a keyed commitment before signing (StoredTransportDoc, see
  * server/transportDocCommit.ts) and keeps an encrypted copy that only the record's owner can read.
@@ -34,6 +38,19 @@ export type StoredTransportDoc =
 	| { answer: 'number'; type: TransportDocType; commitment: { kid: string; mac: string } }
 	| { answer: 'none' }
 	| { answer: 'not_known' };
+
+/** The number added after the record was made, as any reader of the record sees it: that it was
+ *  added, its type and when. Never the number, and never the commitment. */
+export interface TransportDocAdded {
+	id: string;
+	type: TransportDocType;
+	/** When the event was recorded ('YYYY-MM-DD HH:MM:SS', UTC). */
+	date: string;
+	signed: boolean;
+	anchored: boolean;
+	/** Bitcoin block time once the anchor confirms; null while pending or unanchored. */
+	anchoredAt: string | null;
+}
 
 /** The longest number kept, after trimming. */
 export const TRANSPORT_DOC_NUMBER_MAX = 60;
@@ -78,4 +95,20 @@ export function transportDocNumberOf(details: { transportDoc?: unknown } | null 
 /** The answer kind a record or a form carries, or null when it was recorded before the question existed. */
 export function transportDocAnswerOf(details: { transportDoc?: unknown } | null | undefined): TransportDocAnswerKind | null {
 	return (readStoredTransportDoc(details?.transportDoc) ?? normalizeTransportDoc(details?.transportDoc))?.answer ?? null;
+}
+
+/** A known type, or null. */
+export function transportDocTypeOf(raw: unknown): TransportDocType | null {
+	return (TRANSPORT_DOC_TYPES as readonly unknown[]).includes(raw) ? (raw as TransportDocType) : null;
+}
+
+/** Whether a record still waits for its number: it answered "not_known" and none was added since. */
+export function transportDocPending(details: { transportDoc?: unknown } | null | undefined, added: unknown): boolean {
+	return !added && transportDocAnswerOf(details) === 'not_known';
+}
+
+/** Whether a record has a number to compare: given when it was recorded, or added later. */
+export function transportDocHasNumber(details: { transportDoc?: unknown } | null | undefined, added: unknown): boolean {
+	const answer = transportDocAnswerOf(details);
+	return answer === 'number' || (answer === 'not_known' && !!added);
 }

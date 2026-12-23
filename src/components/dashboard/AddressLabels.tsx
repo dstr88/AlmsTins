@@ -1,673 +1,309 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { getClientLang } from '@/lib/i18n/clientLang';
-import { getAddressLabels } from '@/i18n/components/addressLabels';
-import { addressNetwork } from '@/lib/addressNetwork';
-import { AddressDetailsModal } from './AddressDetailsModal';
-import { shortenAddress } from '@/lib/addressDisplay';
-import { CopyButton } from '@/components/ui/CopyButton';
-import { LookalikePrompt, type LookalikeMatch } from '@/components/poisoning/LookalikePrompt';
-import { getQuarantine } from '@/i18n/components/quarantine';
-import { SOURCE_RELEASED } from '@/lib/addressPoisoning';
-import type { QuarantineEntry } from '@/lib/quarantineEntry';
-import { emitQuarantine, onQuarantine, onReleased } from '@/components/poisoning/quarantineEvents';
-import '@/components/poisoning/quarantine.css';
-import { getDoNotSend } from '@/i18n/components/doNotSend';
-import './doNotSend.css';
+/**
+ * The Addresses page: every address in the user's history, most used first, in sections
+ * (src/lib/addressLabels/directory.ts). This is the one place an address is named; every other
+ * screen links here (src/lib/addressLabels/addressLink.ts). From the top (owner decision, Dec 17, 2026):
+ *
+ *   1. Your wallets on the left and exchanges on the right; on a phone, your wallets first.
+ *   2. The people and wallets the user named.
+ *   3. Folded closed: addresses not named yet, why naming them helps, and apps.
+ *   4. The history download, then the Danger zone, always last.
+ *
+ * A wallet's Details window (WalletDetails.tsx) holds everything about it; the address window
+ * (AddressDetailsModal.tsx) holds the QR code and everything about an address. The pieces are in ./addressBook/.
+ */
 
-export type AddressLabel = {
-	id: string;
-	address: string;
-	label: string;
-	source: string;
-	category?: string | null;
-	chain?: string | null;
-	notes?: string | null;
-	phone_number?: string | null;
-	/** "Do not send": shown in red so the user remembers not to send money here (src/lib/addressLabels/doNotSend.ts). */
-	do_not_send?: boolean;
-};
+import React, { useEffect, useMemo, useState } from 'react';
+import { getClientLang } from '@/lib/i18n/clientLang';
+import { getAddressBook } from '@/i18n/components/addressBook';
+import { getAddressLabels } from '@/i18n/components/addressLabels';
+import { getWallets } from '@/i18n/dashboard/wallets';
+import { getWalletOverview } from '@/i18n/components/walletOverview';
+import { QuarantinePrompt } from '@/components/poisoning/QuarantinePrompt';
+import { addressFromHash, walletFromHash } from '@/lib/addressLabels/addressLink';
+import { allEntries, buildAddressBook, entryFor, searchSections, EMPTY_DIRECTORY, type AddressLabel, type DirectoryData, type DirectoryEntry } from '@/lib/addressLabels/directory';
+import type { QuarantineEntry } from '@/lib/quarantineEntry';
+import { AddressDetailsModal } from './AddressDetailsModal';
+import { AddAddressWindow, type FormSeed } from './addressBook/AddressForm';
+import { AddWalletWindow } from './addressBook/AddWalletWindow';
+import { DangerZone } from './addressBook/DangerZone';
+import { codeOf, dismiss, readDismissed } from './addressBook/dismissedGuesses';
+import { EntryCard } from './addressBook/EntryCard';
+import { ExchangeRow } from './addressBook/ExchangeRow';
+import { useAddressBook } from './addressBook/useAddressBook';
+import { useWallets, type OwnWallet } from './addressBook/useWallets';
+import { WalletCard } from './addressBook/WalletCard';
+import { WalletDetails } from './addressBook/WalletDetails';
+import { WhyName } from './addressBook/WhyName';
+import { useWalletRisks } from '@/components/walletRisks/riskEvents';
+import type { WalletRiskView } from '@/lib/walletRisks/rules';
+import '@/components/poisoning/quarantine.css';
+import '@/components/poisoning/poisonWarning.css';
+import './doNotSend.css';
+import './addressBook/addressBook.css';
+
+export type { AddressLabel };
 
 type Props = {
 	labels: AddressLabel[];
-	/** The quarantine (src/lib/quarantine.ts), loaded with the page: for the quiet link's count. */
+	/** The user's tracked wallets. */
+	wallets?: OwnWallet[];
+	/** The quarantine (src/lib/quarantine.ts): the Danger zone, and the link to the rest. */
 	quarantine?: QuarantineEntry[];
+	/** What the account's history says about every address (addressDirectory.ts). */
+	directory?: DirectoryData;
+	/** Security warnings on the user's own wallets (src/lib/walletRisks), or null when they couldn't be read. */
+	risks?: WalletRiskView[] | null;
+	/** The history download, drawn by the page (its `download` slot), so the Danger zone can still come last. */
+	download?: React.ReactNode;
 };
 
-const NETWORK_COLORS: Record<string, string> = {
-	// Distinct per-network series colors (chart-readability exception, see CLAUDE.md)
-	EVM: '#a78bfa',
-	BTC: '#f97316',
-	LTC: '#94a3b8',
-	SOL: '#22d3ee',
-	SUI: '#34d399',
-	'???': 'var(--text-muted)',
-};
+const NO_QUARANTINE: QuarantineEntry[] = [];
+/** Cards shown in a long section before "Show more". */
+const PAGE = { own: 12, named: 20, unnamed: 10, apps: 12 };
 
-const inputStyle: React.CSSProperties = {
-	flex: 1,
-	minWidth: '180px',
-	padding: '0.45rem 0.75rem',
-	borderRadius: '8px',
-	border: '1px solid var(--border-bright)',
-	background: 'var(--border-subtle)',
-	color: 'var(--text-secondary)',
-	fontSize: '0.875rem',
-	outline: 'none',
-	boxSizing: 'border-box' as const,
-};
+function Section({ id, title, intro, action, children }: { id: string; title: string; intro: string; action?: React.ReactNode; children: React.ReactNode }) {
+	return (
+		<section className="ab-section" aria-labelledby={id}>
+			<div className="ab-section__head">
+				<h2 id={id} className="ab-section__title">{title}</h2>
+				{action}
+			</div>
+			<p className="ab-section__intro">{intro}</p>
+			{children}
+		</section>
+	);
+}
 
-// ── Component ─────────────────────────────────────────────────────────────────
-export function AddressLabels({ labels: initial, quarantine: initialQuarantine = [] }: Props) {
-	const t = getAddressLabels(getClientLang());
-	const qT = getQuarantine(getClientLang());
-	const dT = getDoNotSend(getClientLang());
-	// The quarantine itself lives behind each wallet's Quarantine button and on its own page; here
-	// it is only a quiet link, shown when something is in it, and a "To quarantine" button per row.
-	const [quarantine, setQuarantine] = useState<QuarantineEntry[]>(initialQuarantine);
-	useEffect(() => onQuarantine(setQuarantine), []);
-	// An address released from quarantine elsewhere on the page joins the book here.
-	useEffect(() => onReleased((row) => {
-		const r = row as unknown as AddressLabel;
-		setLabels(prev => [r, ...prev.filter(l => l.address !== r.address)]);
-	}), []);
+/** A section folded closed until it is opened. A search opens it, since what was found may be inside. */
+function Fold({ id, title, count, forced = false, children }: { id: string; title: string; count?: number; forced?: boolean; children: React.ReactNode }) {
+	const [open, setOpen] = useState(false);
+	return (
+		<details className="ab-fold" open={open || forced} onToggle={(e) => { if (!forced) setOpen(e.currentTarget.open); }}>
+			<summary><h2 id={id} className="ab-section__title">{title}</h2>{count !== undefined && <span className="ab-fold__count">{count}</span>}</summary>
+			<div className="ab-fold__body">{children}</div>
+		</details>
+	);
+}
 
-	// Address book → quarantine: no prompt (moving toward safety needs none). The server answers
-	// with the quarantine as it now stands, which the wallet cards pick up too.
-	async function sendToQuarantine(labelId: string) {
+/** A list that shows its first entries, then more on request. */
+function Entries({ entries, first, className = 'ab-grid', card }: { entries: DirectoryEntry[]; first: number; className?: string; card: (e: DirectoryEntry) => React.ReactNode }) {
+	const t = getAddressBook(getClientLang());
+	const [shown, setShown] = useState(first);
+	const left = entries.length - shown;
+	const step = Math.max(first, 20);
+	return (
+		<>
+			<ul className={className}>{entries.slice(0, shown).map(card)}</ul>
+			{left > 0 && <button type="button" className="ab-btn ab-more" onClick={() => setShown(shown + step)}>{t.showMore(Math.min(left, step))}</button>}
+		</>
+	);
+}
+
+const NO_WALLETS: OwnWallet[] = [];
+
+export function AddressLabels({ labels: initial, wallets: initialWallets = NO_WALLETS, quarantine: initialQuarantine = NO_QUARANTINE, directory = EMPTY_DIRECTORY, risks: initialRisks = null, download }: Props) {
+	const lang = getClientLang();
+	const t = getAddressBook(lang);
+	const book = useAddressBook(initial, initialQuarantine);
+	const own = useWallets(initialWallets);
+	const risks = useWalletRisks(initialRisks);
+	const riskOf = (walletId: string | null) => (risks ?? []).find((v) => v.walletId === walletId);
+	const [query, setQuery] = useState('');
+	const [status, setStatus] = useState<string | null>(null);
+	const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+	useEffect(() => setDismissed(readDismissed()), []);
+
+	const sections = useMemo(() => {
+		// The wallets as they are now, so one added, renamed or deleted shows at once, with what the history says about each.
+		const use = new Map(directory.wallets.map((w) => [w.id, w]));
+		const wallets = own.wallets.map((w) => ({ id: w.id, address: w.address, label: w.label, count: use.get(w.id)?.count ?? 0, lastAt: use.get(w.id)?.lastAt ?? '' }));
+		return buildAddressBook({
+			labels: book.labels,
+			quarantine: book.quarantine,
+			data: { ...directory, wallets, guesses: directory.guesses.filter((g) => !dismissed.has(codeOf(g.address))) },
+		});
+	}, [book.labels, book.quarantine, own.wallets, directory, dismissed]);
+	const shown = useMemo(() => searchSections(sections, query), [sections, query]);
+	const yours = shown.wallets.filter((e) => e.kind === 'own');
+	const named = shown.wallets.filter((e) => e.kind !== 'own');
+
+	// The open windows follow their entry's id, so a rename or a mark shows in them at once.
+	const [open, setOpen] = useState<{ entry: DirectoryEntry; editing: boolean } | null>(null);
+	const [walletId, setWalletId] = useState<string | null>(null);
+	const [adding, setAdding] = useState<'wallet' | FormSeed | null>(null);
+	const [asking, setAsking] = useState<DirectoryEntry | null>(null);
+	const current = open ? entryNow(open.entry) : null;
+	const wallet = walletId ? own.wallets.find((w) => w.id === walletId) ?? null : null;
+	function entryNow(e: DirectoryEntry): DirectoryEntry {
+		return allEntries(sections).find((x) => x.id === e.id) ?? entryFor(sections, e.address) ?? e;
+	}
+	const walletEntry = (id: string) => allEntries(sections).find((e) => e.walletId === id) ?? null;
+	const openEntry = (entry: DirectoryEntry, editing = false) => setOpen({ entry, editing });
+	/** Details: a tracked wallet's own window, and the address's window for any other address of the user's. */
+	const openDetails = (entry: DirectoryEntry) => (entry.walletId ? setWalletId(entry.walletId) : openEntry(entry));
+	// Keeps the page where it is, and lets the same link be followed again.
+	function forgetLink() {
+		const { hash, pathname, search } = window.location;
+		if (addressFromHash(hash) || walletFromHash(hash)) window.history.replaceState(null, '', pathname + search);
+	}
+	function close() {
+		setOpen(null);
+		forgetLink();
+	}
+	function closeWallet() {
+		setWalletId(null);
+		forgetLink();
+	}
+	const add = (what: 'wallet' | FormSeed) => {
 		setStatus(null);
-		try {
-			const res = await fetch('/api/address-quarantine', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ labelId }),
-			});
-			const data = await res.json().catch(() => null);
-			if (!res.ok || !data) { setStatus(qT.quarantineFailed); return; }
-			setLabels(prev => prev.filter(l => l.id !== labelId));
-			if (Array.isArray(data.quarantine)) emitQuarantine(data.quarantine);
-		} catch {
-			setStatus(qT.quarantineFailed);
+		setAdding(what);
+	};
+	const added = (text: string) => {
+		setAdding(null);
+		setStatus(text);
+	};
+
+	// A link from another screen opens a window: #address=… that address's, #wallet-… that wallet's Details.
+	useEffect(() => {
+		function follow() {
+			const address = addressFromHash(window.location.hash);
+			const entry = address ? entryFor(sections, address) : null;
+			const id = walletFromHash(window.location.hash);
+			if (entry) setOpen({ entry, editing: false });
+			else if (id) setWalletId(id); // not one of this account's wallets: nothing opens
 		}
-	}
+		follow();
+		window.addEventListener('hashchange', follow);
+		return () => window.removeEventListener('hashchange', follow);
+		// Only the first arrangement matters here; later ones are found again by entryNow.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 
-	const [labels,       setLabels]       = useState<AddressLabel[]>(initial);
-	const [address,      setAddress]      = useState('');
-	const [labelText,    setLabelText]    = useState('');
-	const [status,       setStatus]       = useState<string | null>(null);
-	const [saving,       setSaving]       = useState(false);
-	const [category,     setCategory]     = useState('counterparty');
-	const [chain,        setChain]        = useState('');
-	const [notes,        setNotes]        = useState('');
-	const [phoneNumber,  setPhoneNumber]  = useState('');
-	const [doNotSend,    setDoNotSend]    = useState(false);
-	// The row whose "Do not send" mark is being changed, so its button can't be pressed twice.
-	const [marking,      setMarking]      = useState<string | null>(null);
-	const [scanning,     setScanning]     = useState(false);
-	const [scanResult,   setScanResult]   = useState<string | null>(null);
-	// Set when the server answers that the address looks like a saved one: "Did you mean …?".
-	const [lookalike,    setLookalike]    = useState<{ entered: string; match: LookalikeMatch } | null>(null);
-	const [selected,     setSelected]     = useState<AddressLabel | null>(null);
-	const fileInputRef = useRef<HTMLInputElement>(null);
-
-	async function handleScanUpload(e: React.ChangeEvent<HTMLInputElement>) {
-		const file = e.target.files?.[0];
-		if (!file) return;
-
-		// Reset so the same file can be picked again
-		e.target.value = '';
-
-		setScanning(true);
-		setScanResult(null);
-		setStatus(t.statusScanning);
-
-		try {
-			const form = new FormData();
-			form.append('image', file);
-
-			const res  = await fetch('/api/extract-address', { method: 'POST', body: form });
-			const data = await res.json() as { addresses?: string[]; error?: boolean; message?: string };
-
-			if (!res.ok || data.error) {
-				setStatus(t.statusScanFailed(data.message ?? 'Unknown error'));
-				setScanning(false);
-				return;
-			}
-
-			const found = data.addresses ?? [];
-			if (found.length === 0) {
-				setStatus(t.statusNoAddress);
-				setScanning(false);
-				return;
-			}
-
-			// Pre-fill with the first address; if multiple, show a picker
-			setAddress(found[0]);
-			if (found.length === 1) {
-				setScanResult(`✓ Found: ${found[0]}`);
-				setStatus(null);
-			} else {
-				setScanResult(t.statusFoundMultiple(found.length));
-				setStatus(null);
-			}
-		} catch (err: unknown) {
-			setStatus(t.statusScanError(err instanceof Error ? err.message : 'Unknown'));
-		}
-
-		setScanning(false);
-	}
-
-	async function handleAdd(confirmLookalike = false) {
-		const addr = address.replace(/\s+/g, '');
-		// A confirmation only covers the exact address the prompt showed; an edited one is asked about again.
-		if (confirmLookalike && lookalike?.entered !== addr) confirmLookalike = false;
-		const lbl  = labelText.trim();
-		if (!addr) { setStatus(t.statusAddressRequired); return; }
-		if (!lbl)  { setStatus(t.statusLabelRequired);  return; }
-
-		setSaving(true);
-		setStatus(t.statusSaving);
-		try {
-			const res  = await fetch('/api/address-labels', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ address: addr, label: lbl, category, chain: chain || null, notes: notes || null, phoneNumber: phoneNumber || null, doNotSend, confirmLookalike }),
-			});
-			const data = await res.json();
-			if (res.status === 409 && data?.lookalike) {
-				setLookalike({ entered: addr, match: data.lookalike });
-				setStatus(null);
-				setSaving(false);
-				return;
-			}
-			if (!res.ok) { setStatus(data.message ?? t.statusSaveFailed); setSaving(false); return; }
-			setLookalike(null);
-
-			setLabels(prev => {
-				const existing = prev.findIndex(l => l.address === data.address);
-				if (existing >= 0) {
-					const next = [...prev];
-					next[existing] = data;
-					return next;
-				}
-				return [data, ...prev];
-			});
-			setAddress('');
-			setLabelText('');
-			setCategory('counterparty');
-			setChain('');
-			setNotes('');
-			setPhoneNumber('');
-			setDoNotSend(false);
-			setStatus(t.statusSaved);
-		} catch (e: unknown) {
-			setStatus('Error: ' + (e instanceof Error ? e.message : 'Unknown'));
-		}
-		setSaving(false);
-	}
-
-	// Put the "Do not send" mark on a saved address, or take it off. The category is kept.
-	async function toggleDoNotSend(l: AddressLabel) {
-		setMarking(l.id);
-		setStatus(null);
-		try {
-			const res = await fetch('/api/address-labels', {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: l.id, doNotSend: !l.do_not_send }),
-			});
-			const data = await res.json().catch(() => null);
-			if (!res.ok || !data) { setStatus(dT.toggleFailed); return; }
-			setLabels(prev => prev.map(x => (x.id === l.id ? { ...x, do_not_send: data.do_not_send === true } : x)));
-		} catch {
-			setStatus(dT.toggleFailed);
-		} finally {
-			setMarking(null);
-		}
-	}
-
-	async function handleDelete(id: string) {
-		const res = await fetch(`/api/address-labels?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-		if (res.ok || res.status === 204) {
-			setLabels(prev => prev.filter(l => l.id !== id));
-		}
-	}
+	const nothing = shown.wallets.length + shown.unnamed.length + shown.exchanges.length + shown.apps.length + shown.danger.length === 0;
+	const searching = query.trim() !== '';
+	const card = (e: DirectoryEntry) => <EntryCard key={e.id} entry={e} onOpen={openEntry} />;
 
 	return (
-		<div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-
-			{/* ── Header ──────────────────────────────────────────────────── */}
-			<header>
-				<p style={{ margin: '0 0 0.15rem', fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', opacity: 0.45 }}>
-					{t.eyebrow}
-				</p>
-				<h2 style={{ margin: 0, fontSize: '1.55rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-					{t.heading}
-				</h2>
-				<p style={{ margin: '0.3rem 0 0', fontSize: '0.78rem', opacity: 0.4, lineHeight: 1.5, maxWidth: '560px' }}>
-					{t.description}
-				</p>
+		<div className="ab" id="address-book">
+			<header className="ab-header">
+				<h1 className="ab-title">{t.heading}</h1>
+				<p className="ab-section__intro">{t.description}</p>
+				<input className="ab-input ab-search" type="search" aria-label={t.searchLabel} placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
 			</header>
 
-			{/* ── Add form ─────────────────────────────────────────────────── */}
-			<div style={{
-				background: 'var(--border-subtle)',
-				border: '1px solid var(--border-bright)',
-				borderRadius: '14px',
-				padding: '1.25rem 1.35rem',
-			}}>
-				<div style={{
-					display: 'flex',
-					alignItems: 'center',
-					justifyContent: 'space-between',
-					marginBottom: '0.85rem',
-					flexWrap: 'wrap',
-					gap: '0.5rem',
-				}}>
-					<span style={{
-						fontSize: '0.72rem',
-						fontWeight: 700,
-						letterSpacing: '0.1em',
-						textTransform: 'uppercase',
-						opacity: 0.4,
-					}}>
-						{t.formEyebrow}
-					</span>
+			{status && <p className="ab-status ab-status--good" role="status">✓ {status}</p>}
+			{!directory.known && <p className="ab-note" role="status">{directory.tooLarge ? t.historyTooLarge : t.historyFailed}</p>}
+			{searching && nothing && <p className="ab-section__intro" role="status">{t.searchEmpty}</p>}
 
-					{/* Hidden file input */}
-					<input
-						ref={fileInputRef}
-						type="file"
-						accept="image/*"
-						style={{ display: 'none' }}
-						onChange={handleScanUpload}
-					/>
-
-					{/* Scan screenshot button */}
-					<button
-						type="button"
-						onClick={() => fileInputRef.current?.click()}
-						disabled={scanning}
-						title={t.scanBtnTitle}
-						style={{
-							display: 'flex',
-							alignItems: 'center',
-							gap: '0.4rem',
-							padding: '0.35rem 0.85rem',
-							borderRadius: '8px',
-							border: '1px solid var(--accent-dim)',
-							background: scanning ? 'var(--accent-soft)' : 'var(--accent-soft)',
-							color: scanning ? 'var(--accent-dim)' : 'var(--accent)',
-							fontWeight: 700,
-							fontSize: '0.78rem',
-							cursor: scanning ? 'not-allowed' : 'pointer',
-							whiteSpace: 'nowrap',
-							transition: 'background 0.15s',
-						}}
-					>
-						{scanning ? t.scanBtnScanning : t.scanBtnLabel}
-					</button>
-				</div>
-
-				{/* Scan result banner */}
-				{scanResult && (
-					<div style={{
-						fontSize: '0.78rem',
-						color: 'var(--gain)',
-						background: 'var(--gain-bg)',
-						border: '1px solid var(--gain-bg)',
-						borderRadius: '7px',
-						padding: '0.45rem 0.75rem',
-						marginBottom: '0.75rem',
-					}}>
-						{scanResult}
-					</div>
+			<div className={`ab-top${shown.exchanges.length > 0 && (yours.length > 0 || !searching) ? ' ab-top--two' : ''}`}>
+				{(yours.length > 0 || !searching) && (
+					<Section id="ab-yours" title={t.yoursHeading} intro={t.yoursIntro} action={<button type="button" className="ab-btn ab-btn--accent" onClick={() => add('wallet')}>+ {t.addWallet}</button>}>
+						{yours.length === 0 ? <p className="ab-empty">{t.yoursEmpty}</p> : (
+							<Entries
+								entries={yours}
+								first={PAGE.own}
+								card={(e) => (
+									<WalletCard
+										key={e.id}
+										entry={e}
+										chains={own.wallets.find((w) => w.id === e.walletId)?.chains}
+										risk={riskOf(e.walletId)}
+										onDetails={() => openDetails(e)}
+										onQr={() => openEntry(e)}
+									/>
+								)}
+							/>
+						)}
+					</Section>
 				)}
-
-				<div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-					<input
-						type="text"
-						placeholder={t.placeholderAddress}
-						value={address}
-						onChange={e => { setAddress(e.target.value); setScanResult(null); }}
-						onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
-						style={inputStyle}
-					/>
-					<input
-						type="text"
-						placeholder={t.placeholderLabel}
-						value={labelText}
-						onChange={e => setLabelText(e.target.value)}
-						onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
-						style={{ ...inputStyle, maxWidth: '260px' }}
-					/>
-					<select
-						value={category}
-						onChange={e => setCategory(e.target.value)}
-						style={{ ...inputStyle, maxWidth: '180px' }}
-					>
-						<option value="counterparty">{t.catCounterparty}</option>
-						<option value="defi">{t.catDefiProtocol}</option>
-						<option value="exchange">{t.catExchange}</option>
-						<option value="own_wallet">{t.catPersonalWallet}</option>
-						<option value="bridge">{t.catBridge}</option>
-						<option value="other">{t.catOther}</option>
-					</select>
-					<select
-						value={chain}
-						onChange={e => setChain(e.target.value)}
-						style={{ ...inputStyle, maxWidth: '150px' }}
-					>
-						<option value="">{t.allChains}</option>
-						<option value="bitcoin">Bitcoin</option>
-						<option value="ethereum">Ethereum</option>
-						<option value="polygon">Polygon</option>
-						<option value="avalanche">Avalanche</option>
-						<option value="bsc">BSC</option>
-						<option value="arbitrum">Arbitrum</option>
-						<option value="optimism">Optimism</option>
-						<option value="litecoin">Litecoin</option>
-					</select>
-					<input
-						type="tel"
-						placeholder={t.placeholderPhone}
-						value={phoneNumber}
-						onChange={e => setPhoneNumber(e.target.value)}
-						onKeyDown={e => { if (e.key === 'Enter') handleAdd(); }}
-						style={{ ...inputStyle, maxWidth: '220px' }}
-					/>
-					<button
-						type="button"
-						onClick={() => handleAdd()}
-						disabled={saving}
-						style={{
-							padding: '0.45rem 1.2rem',
-							borderRadius: '8px',
-							border: '1px solid var(--accent-dim)',
-							background: saving ? 'var(--accent-soft)' : 'var(--accent-soft)',
-							color: saving ? 'var(--accent-dim)' : 'var(--accent)',
-							fontWeight: 700,
-							fontSize: '0.875rem',
-							cursor: saving ? 'not-allowed' : 'pointer',
-							whiteSpace: 'nowrap',
-							transition: 'background 0.15s',
-						}}
-					>
-						{saving ? t.saveBtnSaving : t.saveBtnSave}
-					</button>
-				</div>
-				<label className="dns-check">
-					<input type="checkbox" checked={doNotSend} onChange={e => setDoNotSend(e.target.checked)} />
-					<span>{dT.checkboxLabel}</span>
-					<span className="dns-check__hint">{dT.checkboxHint}</span>
-				</label>
-				{status && (
-					<p style={{
-						margin: '0.6rem 0 0',
-						fontSize: '0.8rem',
-						color: status.startsWith('✓') ? 'var(--gain)' : status.startsWith('Error') ? 'var(--loss)' : 'var(--text-muted)',
-					}}>
-						{status}
-					</p>
-				)}
-				{lookalike && (
-					<LookalikePrompt
-						entered={lookalike.entered}
-						match={lookalike.match}
-						busy={saving}
-						onCancel={() => setLookalike(null)}
-						onSaveAnyway={() => handleAdd(true)}
-					/>
+				{shown.exchanges.length > 0 && (
+					<Section id="ab-exchanges" title={t.exchangesHeading} intro={t.exchangesIntro}>
+						<ul className="ab-rows">
+							{shown.exchanges.map((g) => (
+								<ExchangeRow
+									key={g.id}
+									group={g}
+									known={directory.known}
+									showAll={searching}
+									onOpen={openEntry}
+									onAdd={(group) => add({ label: group.name, category: 'exchange' })}
+									onNotMine={(address) => setDismissed(dismiss(address))}
+									save={book.save}
+								/>
+							))}
+						</ul>
+					</Section>
 				)}
 			</div>
 
-			{/* ── Labels list ──────────────────────────────────────────────── */}
-			<div>
-			{labels.length === 0 ? (
-				<div style={{
-					padding: '2rem 1.5rem',
-					borderRadius: '14px',
-					border: '1px dashed var(--border-bright)',
-					textAlign: 'center',
-					color: 'var(--text-muted)',
-					fontSize: '0.875rem',
-				}}>
-					{t.emptyState}
-				</div>
-			) : (
-				<div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-					{labels.map(l => {
-						const network = addressNetwork(l.address)?.toUpperCase() ?? '???';
-						const netColor = NETWORK_COLORS[network] ?? 'var(--text-muted)';
-						return (
-							<div
-								key={l.id}
-								className={l.do_not_send ? 'dns-row dns-row--marked' : 'dns-row'}
-								style={{
-									display: 'flex',
-									alignItems: 'center',
-									gap: '0.75rem',
-									padding: '0.75rem 1rem',
-									borderRadius: '10px',
-									background: 'var(--border-subtle)',
-									border: '1px solid var(--border-bright)',
-									transition: 'background 0.12s',
-									flexWrap: 'wrap',
-								}}
-							>
-								{l.do_not_send && <span className="dns-pill">⛔ {dT.pill}</span>}
-
-								{/* Network badge */}
-								<span style={{
-									fontSize: '0.65rem',
-									fontWeight: 700,
-									letterSpacing: '0.08em',
-									color: netColor,
-									background: `${netColor}18`,
-									border: `1px solid ${netColor}33`,
-									padding: '0.15rem 0.45rem',
-									borderRadius: '999px',
-									flexShrink: 0,
-									minWidth: '2.5rem',
-									textAlign: 'center',
-								}}>
-									{network}
-								</span>
-
-								{/* Category badge */}
-								{(() => {
-									// Distinct per-category series colors (chart-readability exception)
-									const catColors: Record<string, string> = {
-										defi:     '#a78bfa',
-										exchange: '#fbbf24',
-										personal: '#34d399',
-										own_wallet: '#34d399',
-										bridge:   '#60a5fa',
-									};
-									const catLabels: Record<string, string> = {
-										defi:     t.catBadgeDefi,
-										exchange: t.catBadgeExchange,
-										personal: t.catBadgePersonal,
-										own_wallet: t.catBadgePersonal,
-										bridge:   t.catBadgeBridge,
-										other:    t.catBadgeOther,
-									};
-									const cat = l.category ?? '';
-									if (!cat || cat === 'counterparty') return null;
-									const color = catColors[cat] ?? 'var(--text-muted)';
-									return (
-										<span style={{
-											fontSize: '0.65rem',
-											fontWeight: 700,
-											letterSpacing: '0.06em',
-											color,
-											background: `${color}18`,
-											border: `1px solid ${color}33`,
-											padding: '0.15rem 0.45rem',
-											borderRadius: '999px',
-											flexShrink: 0,
-											textAlign: 'center',
-										}}>
-											{catLabels[cat] ?? cat}
-										</span>
-									);
-								})()}
-
-								{/* Chain badge */}
-								{l.chain && (
-									<span style={{
-										fontSize: '0.65rem',
-										fontWeight: 600,
-										letterSpacing: '0.05em',
-										color: 'var(--text-secondary)',
-										background: 'var(--surface-card-2)',
-										border: '1px solid var(--surface-card-2)',
-										padding: '0.15rem 0.45rem',
-										borderRadius: '999px',
-										flexShrink: 0,
-										opacity: 0.6,
-										textAlign: 'center',
-									}}>
-										{l.chain}
-									</span>
-								)}
-
-								{/* Label + address: one button that opens the details modal. Copy and Remove keep their own behavior. */}
-								<div style={{
-									display: 'flex',
-									flexDirection: 'column',
-									gap: '0.15rem',
-									flex: 1,
-									minWidth: '120px',
-								}}>
-									<span style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', flexWrap: 'wrap' }}>
-										<button
-											type="button"
-											aria-label={t.details.openDetails(l.label)}
-											onClick={e => { e.currentTarget.focus(); setSelected(l); }}
-											style={{
-												display: 'flex',
-												alignItems: 'baseline',
-												gap: '0.75rem',
-												flexWrap: 'wrap',
-												background: 'none',
-												border: 'none',
-												padding: 0,
-												margin: 0,
-												font: 'inherit',
-												textAlign: 'left',
-												cursor: 'pointer',
-												color: 'inherit',
-											}}
-										>
-											{/* Label */}
-											<span style={{
-												fontWeight: 600,
-												fontSize: '0.9rem',
-												color: 'var(--text-secondary)',
-												minWidth: '100px',
-												textDecoration: 'underline',
-												textDecorationColor: 'var(--border-bright)',
-												textUnderlineOffset: '3px',
-											}}>
-												{l.label}
-											</span>
-											{/* Shortened address */}
-											<span style={{
-												fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-												fontSize: '0.75rem',
-												color: 'var(--text-muted)',
-											}}>
-												{shortenAddress(l.address)}
-											</span>
-										</button>
-										<CopyButton value={l.address} variant="icon" />
-									</span>
-									{l.phone_number && (
-										<span style={{
-											fontSize: '0.72rem',
-											color: 'var(--accent)',
-											fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-											letterSpacing: '0.02em',
-										}}>
-											{l.phone_number}
-										</span>
-									)}
-								</div>
-
-								{/* Source badge */}
-								{l.source === SOURCE_RELEASED && (
-									<span className="q-released-badge">{qT.releasedBadge}</span>
-								)}
-								{l.source === 'auto' && (
-									<span style={{
-										fontSize: '0.65rem',
-										color: 'var(--accent)',
-										background: 'var(--accent-soft)',
-										border: '1px solid var(--accent-soft)',
-										padding: '0.1rem 0.4rem',
-										borderRadius: '999px',
-										flexShrink: 0,
-									}}>
-										{t.sourceCommunity}
-									</span>
-								)}
-
-								{/* Do not send: mark or unmark, the category stays as it is */}
-								<button
-									type="button"
-									className="dns-toggle"
-									title={dT.markTitle}
-									aria-pressed={l.do_not_send === true}
-									disabled={marking === l.id}
-									onClick={() => void toggleDoNotSend(l)}
-								>
-									{l.do_not_send ? dT.unmarkBtn : dT.markBtn}
-								</button>
-
-								{/* To quarantine (no prompt: moving toward safety needs none) */}
-								<button
-									type="button"
-									className="q-to-quarantine"
-									title={qT.toQuarantineTitle}
-									onClick={() => void sendToQuarantine(l.id)}
-								>
-									{qT.toQuarantineBtn}
-								</button>
-
-								{/* Remove */}
-								{(l.source === 'user' || l.source === SOURCE_RELEASED) && (
-									<button
-										type="button"
-										onClick={() => handleDelete(l.id)}
-										style={{
-											padding: '0.25rem 0.6rem',
-											borderRadius: '7px',
-											border: '1px solid var(--loss-border)',
-											background: 'transparent',
-											color: 'var(--loss)',
-											fontSize: '0.75rem',
-											fontWeight: 600,
-											cursor: 'pointer',
-											flexShrink: 0,
-											transition: 'background 0.12s',
-										}}
-									>
-										{t.removeBtn}
-									</button>
-								)}
-							</div>
-						);
-					})}
-				</div>
+			{(named.length > 0 || !searching) && (
+				<Section id="ab-named" title={t.namedHeading} intro={t.namedIntro} action={<button type="button" className="ab-btn ab-btn--accent" onClick={() => add({})}>+ {t.addAnAddress}</button>}>
+					{named.length === 0 ? <p className="ab-empty">{t.namedEmpty}</p> : <Entries entries={named} first={PAGE.named} card={card} />}
+				</Section>
 			)}
+
+			<div className="ab-folds">
+				{shown.unnamed.length > 0 && (
+					<Fold id="ab-unnamed" title={t.unnamedHeading} count={shown.unnamed.length + (searching ? 0 : directory.unnamedLeftOut)} forced={searching}>
+						<p className="ab-section__intro">{t.unnamedIntro}</p>
+						<Entries entries={shown.unnamed} first={PAGE.unnamed} card={card} />
+						{directory.unnamedLeftOut > 0 && !searching && <p className="ab-facts">{t.unnamedLeftOut(directory.unnamedLeftOut)}</p>}
+					</Fold>
+				)}
+				{!searching && <Fold id="ab-why" title={getWallets(lang).whyLabelTitle}><WhyName /></Fold>}
+				{shown.apps.length > 0 && (
+					<Fold id="ab-apps" title={t.appsHeading} count={shown.apps.length} forced={searching}>
+						<p className="ab-section__intro">{t.appsIntro}</p>
+						<Entries entries={shown.apps} first={PAGE.apps} card={card} />
+					</Fold>
+				)}
 			</div>
 
-			{/* ── Quarantine: a quiet link, only when something is in it ────── */}
-			{quarantine.length > 0 && (
-				<a className="q-link" href="/dashboard/quarantine">{qT.link(quarantine.length)} →</a>
-			)}
+			{download}
 
-			{selected && <AddressDetailsModal label={selected} onClose={() => setSelected(null)} />}
+			{/* Always the last thing on the page. */}
+			<DangerZone entries={shown.danger} dustCount={sections.dust.length} quarantined={book.quarantine.length} onOpen={openEntry} />
+
+			{adding === 'wallet' && <AddWalletWindow add={own.add} onAdded={() => added(getWalletOverview(lang).addStatusAdded)} onClose={() => setAdding(null)} />}
+			{adding && adding !== 'wallet' && <AddAddressWindow save={book.save} seed={adding} onSaved={() => added(getAddressLabels(lang).statusSaved)} onClose={() => setAdding(null)} />}
+			{wallet && (
+				<WalletDetails
+					key={wallet.id}
+					wallet={wallet}
+					entry={walletEntry(wallet.id)}
+					risk={risks === null ? 'failed' : riskOf(wallet.id) ?? null}
+					quarantine={book.quarantine}
+					rename={own.rename}
+					remove={own.remove}
+					onQr={() => { const e = walletEntry(wallet.id); if (e) openEntry(e); }}
+					onDeleted={() => { closeWallet(); setStatus(getWalletOverview(lang).statusDeleted); }}
+					onClose={closeWallet}
+				/>
+			)}
+			{open && current && (
+				<AddressDetailsModal
+					key={open.entry.id}
+					entry={current}
+					risk={risks === null ? 'failed' : riskOf(current.walletId) ?? null}
+					startEditing={open.editing}
+					onClose={close}
+					handlers={{
+						save: book.save, setDoNotSend: book.setDoNotSend, remove: book.remove, askQuarantine: setAsking,
+						openWallet: (id) => { close(); setWalletId(id); },
+					}}
+				/>
+			)}
+			{asking && (
+				<QuarantinePrompt
+					target={{ address: asking.address, labelId: asking.label?.id, label: asking.label?.label }}
+					onClose={() => setAsking(null)}
+					onMoved={(address, list) => {
+						setAsking(null);
+						close();
+						book.movedToQuarantine(address, list);
+					}}
+				/>
+			)}
 		</div>
 	);
 }

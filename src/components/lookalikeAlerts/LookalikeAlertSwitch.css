@@ -1,0 +1,9 @@
+/* The look-alike email's switch on the Alerts page (LookalikeAlertSwitch.tsx), beside the wallet warnings' own. */
+.lka {
+  display: grid; gap: 0.6rem; margin-top: 1rem; padding: 1.1rem 1.25rem; scroll-margin-top: 6rem;
+  border: 1px solid var(--border-subtle); border-radius: 14px; background: var(--surface-card);
+}
+.lka__text { margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--text-secondary); }
+.lka__switch { display: flex; align-items: flex-start; gap: 0.6rem; font-size: 0.95rem; color: var(--text-primary); cursor: pointer; }
+.lka__switch input { margin-top: 0.25rem; accent-color: var(--accent); }
+.lka__failed { margin: 0; font-size: 0.95rem; color: var(--loss); }

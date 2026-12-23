@@ -62,6 +62,10 @@ export const ANCHOR_SPEC = {
   // made when its lender or the receivable's client downloads it, under that viewer's account.
   // Stamped in-request by the download (anchorNow); the cron retries a stamp that failed then.
   email_statement: { table: 'receivable_email_statements', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: true },
+  // Transport document added later (approved 2026-12-15): the record owner's dated event. Stamped
+  // in-request by the transport-doc-add route (anchorNow), like an extension; the cron retries a
+  // stamp that failed or was rate limited then.
+  transport_doc_event: { table: 'receivable_transport_doc_events', digestColumn: 'digest', anchorColumn: 'anchor_json', manifestColumn: 'manifest_json', signatureColumn: 'signature_json', writtenAtColumn: 'created_at', addedColumns: false, cronStamps: true },
 } as const satisfies Record<string, AnchorSpecEntry>;
 
 export type AnchorRecordKind = keyof typeof ANCHOR_SPEC;

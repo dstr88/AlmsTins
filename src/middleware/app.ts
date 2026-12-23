@@ -24,8 +24,10 @@ import { applySecurityHeaders } from './securityHeaders';
 import { cutSignInQuery, loginPathForLang } from '../lib/authErrorRedirect';
 import { getUserLang } from '../lib/i18n/userLang';
 import { PETRO_TINS_PUBLIC } from '../lib/petroTinsAccess';
-import { isDemoMutationAllowed } from './demoMutations';
+import { DEMO_READ_ONLY_MESSAGE, isDemoMutationAllowed } from './demoMutations';
 import { noteRequestActivity } from '../lib/accountActivity';
+import { startCatchUp } from '../lib/sync/server/catchUp';
+import { afterSetupPath, setupPathFor } from '../lib/setupDestination';
 
 function isEnvProbe(pathname: string) {
 	const p = pathname.toLowerCase();
@@ -176,7 +178,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		// API request, at most one write per account per day, never for a demo session. Not
 		// awaited, so the request never waits for it, and it never rejects. Started here, outside
 		// the tenant context below, so it takes the owner pool like the session lookup above.
-		void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) });
+		// The first one of the day also brings wallets that fell behind up to date, in the background.
+		void noteRequestActivity({ userId, pathname, demoSession: !userId && isDemoRequest(request) }).then((firstToday) => {
+			if (firstToday) startCatchUp(userId);
+		});
 
 			// Per-request RLS context: the Postgres web role is constrained to this
 			// tenant's rows via app.tenant_id (set transaction-locally by the db shim).
@@ -210,6 +215,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 							new Response(
 								JSON.stringify({
 									error: 'Sign up free to unlock all features.',
+									// What a form shows: every visitor shares the demo, so nothing is saved.
+									message: DEMO_READ_ONLY_MESSAGE,
 									demo: true,
 								}),
 								{ status: 403, headers: { 'Content-Type': 'application/json' } },
@@ -238,9 +245,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			if (PETRO_TINS_PUBLIC && pathname.startsWith('/dashboard/petro-tins')) {
 				return finish(Response.redirect(`https://${canonicalHost}/petro-tins${cutQuery ? `?${cutQuery}` : ''}`, 303));
 			}
-			// Agentics dashboard and account page → the Agentics sign-in (titled for Agentics), not the general /login.
+			// Agentics dashboard, account page and Billing & Plan → the Agentics sign-in (titled for Agentics), not the general /login.
 			const oneSlashes = pathname.replace(/\/{2,}/g, '/'); // `//agentics/account` is the same page
-			if (pathname === '/dashboard/agentics' || pathname.startsWith('/dashboard/agentics/') || oneSlashes.replace(/\/+$/, '') === '/agentics/account') {
+			const agenticsPage = oneSlashes.replace(/\/+$/, '');
+			if (pathname === '/dashboard/agentics' || pathname.startsWith('/dashboard/agentics/') || agenticsPage === '/agentics/account' || agenticsPage === '/agentics/billing') {
 				const next = encodeURIComponent(oneSlashes.replace(/(.)\/+$/, '$1'));
 				return finish(Response.redirect(`https://${canonicalHost}/agentics/login?next=${next}${cutQuery ? `&${cutQuery}` : ''}`, 303));
 			}
@@ -275,7 +283,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 					pathname,
 					redirectDecision,
 				});
-				return finish(Response.redirect(`https://${canonicalHost}/dashboard/vault`, 303));
+				// Set-up already finished: go on to where the account was headed (the Vault by default).
+				return finish(Response.redirect(`https://${canonicalHost}${afterSetupPath(url.searchParams.get('next'))}`, 303));
 			}
 			redirectDecision = 'allow_onboarding';
 			console.log('[tenant-route]', {
@@ -300,7 +309,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
 					pathname,
 					redirectDecision,
 				});
-				return finish(Response.redirect(`https://${canonicalHost}/onboarding/tenant-setup`, 303));
+				// Keep the page the account asked for, so finishing set-up returns there
+				// (a new Verify or Agentics account would otherwise land in the Vault).
+				return finish(Response.redirect(`https://${canonicalHost}${setupPathFor(pathname + url.search)}`, 303));
 			}
 			redirectDecision = 'allow_dashboard';
 		}

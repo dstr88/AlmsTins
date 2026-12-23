@@ -27,7 +27,7 @@ describe('summarizeChecks: a clean answer', () => {
     const r = summarize(walletResult());
     expect(r).toEqual({
       v: 1, checkedAt: AT, result: 'pass', hits: [], limits: [],
-      sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, communityReports: null,
+      sanctions: 'clear', screening: 'clear', verify: 'unknown', provenBy: null, tested: null, communityReports: null,
     });
   });
 

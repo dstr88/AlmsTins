@@ -4,12 +4,14 @@
  * GET   ?t=<token>                  — the project's paperwork as a page of links (public)
  * GET   ?t=<token>&id=<documentId>  — one file, read-only (public)
  * GET   ?projectId=…                — the owner's links with their state (authenticated)
- * POST  { action: 'create', projectId, label, days?, milestoneId? } — mint one link; the link comes back once
- *                                                                  (milestoneId limits it to one milestone)
+ * POST  { action: 'create', projectId, label, days?, milestoneId?, documentIds? } — mint one link; the link
+ *        comes back once. milestoneId limits it to one milestone; documentIds (up to 50 file ids, each
+ *        live and inside that scope) limits it to those files, and a file added later is not on it.
+ *        Left out, the link opens every live file in its scope, as links made before it did.
  * POST  { action: 'revoke', id }    — withdraw one link (authenticated)
  *
- * The token is the authority for the two public reads. It opens that project's live files and
- * nothing else, until it expires or is revoked. Every other branch needs the owner's session.
+ * The token is the authority for the two public reads. It opens that project's live files (or the
+ * files it names) and nothing else, until it expires or is revoked. Every other branch needs the owner's session.
  */
 import type { APIRoute } from 'astro';
 import { requireTenantSession } from '@/lib/requireTenantSession';
@@ -63,15 +65,20 @@ const page = (status: number, title: string, body: string) =>
     { status, headers: pageHeaders },
   );
 
-function linksPage(token: string, label: string | null, docs: CairnDocMeta[], limited: boolean): string {
+function linksPage(
+  token: string, label: string | null, docs: CairnDocMeta[], limited: boolean, named: boolean,
+): string {
   const items = docs.length
     ? docs.map((d) =>
         `<li><a href="?t=${encodeURIComponent(token)}&amp;id=${encodeURIComponent(d.id)}">${esc(d.filename)}</a>` +
         ` <small>${esc(KIND_LABEL[d.kind] ?? d.kind)} · ${Math.round((d.fileSize || 0) / 1024)} KB · ` +
         `${esc(String(d.uploadedAt).slice(0, 10))}</small></li>`).join('')
-    : '<li>No paperwork on this project yet.</li>';
+    : named ? '<li>The files on this link are no longer available.</li>' : '<li>No paperwork on this project yet.</li>';
+  const scope = named
+    ? (limited ? ' chosen from one milestone' : ' chosen from this project')
+    : (limited ? ' for one milestone' : ' on this project');
   return `<h1>Paperwork${label ? ` for ${esc(label)}` : ''}</h1>` +
-    `<p>Read-only copies of the paperwork${limited ? ' for one milestone' : ' on this project'}. This link ` +
+    `<p>Read-only copies of the paperwork${scope}. This link ` +
     `expires on its own date, and the person who sent it can withdraw it.</p><ul>${items}</ul>`;
 }
 
@@ -88,12 +95,13 @@ export const GET: APIRoute = async ({ request }) => {
     }
     const docId = url.searchParams.get('id');
     if (docId) {
-      const found = await readShareDocument(link.tenantId, link.projectId, docId, link.milestoneId);
+      const found = await readShareDocument(link.tenantId, link.projectId, docId, link.milestoneId, link.documentIds);
       if (!found) return page(404, 'Not found', '<h1>That file is not available</h1>');
       return fileResponse(found);
     }
-    const docs = await listShareDocuments(link.tenantId, link.projectId, link.milestoneId);
-    return page(200, 'Paperwork', linksPage(token, link.label, docs, link.milestoneId != null));
+    const docs = await listShareDocuments(link.tenantId, link.projectId, link.milestoneId, link.documentIds);
+    return page(200, 'Paperwork',
+      linksPage(token, link.label, docs, link.milestoneId != null, link.documentIds != null));
   }
 
   // The owner's list of links. A demo session sees nothing here.
@@ -125,8 +133,12 @@ export const POST: APIRoute = async ({ request }) => {
       label: body.label ?? null,
       days: body.days,
       milestoneId: body.milestoneId ?? null,
+      documentIds: body.documentIds ?? null,
     });
-    if (!made.ok) return json(made, 404);
+    if (!made.ok) {
+      const badFiles = made.error === 'invalid_documents' || made.error === 'document_not_found';
+      return json(made, badFiles ? 400 : 404);
+    }
     const origin = new URL(request.url).origin;
     return json({
       ok: true,

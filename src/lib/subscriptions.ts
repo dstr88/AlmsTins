@@ -10,6 +10,7 @@ export interface PlanConfig {
   label: string;
   walletLimit: number; // max wallets (tins). 0 = unlimited
   monthlyPrice: number; // USD, 0 = free
+  yearlyPrice: number; // USD a year, 0 = free
 }
 
 export const PLANS: Record<PlanId, PlanConfig> = {
@@ -18,24 +19,28 @@ export const PLANS: Record<PlanId, PlanConfig> = {
     label: 'Free',
     walletLimit: 3,
     monthlyPrice: 0,
+    yearlyPrice: 0,
   },
   starter: {
     id: 'starter',
     label: 'Starter',
     walletLimit: 8,
     monthlyPrice: 7,
+    yearlyPrice: 70,
   },
   pro: {
     id: 'pro',
     label: 'Pro',
     walletLimit: 20,
     monthlyPrice: 20,
+    yearlyPrice: 200,
   },
   unlimited: {
     id: 'unlimited',
     label: 'Unlimited',
     walletLimit: 0,
     monthlyPrice: 39,
+    yearlyPrice: 400,
   },
 };
 

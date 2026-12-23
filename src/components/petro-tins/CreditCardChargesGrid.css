@@ -1,5 +1,6 @@
 .cc-charges-grid {
   margin-bottom: 1.25rem;
+  overflow-x: auto; /* the table scrolls on a phone, not the page */
 }
 
 .cc-charges-grid__title {

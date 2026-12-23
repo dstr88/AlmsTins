@@ -19,10 +19,12 @@ import { listAgentKeys } from '@/lib/agentKeys';
 import {
   dedupeEntries,
   normalizeAddress,
+  looksLikeTron,
   parseChain,
+  parseListChain,
   parseDestinationText,
   type RejectedLine,
-  type VaultChain,
+  type VaultListChain,
 } from './addresses';
 import {
   countLiveDestinations,
@@ -31,6 +33,7 @@ import {
   findLiveDestination,
   findLiveTinByKey,
   getDestinations,
+  getLiveDestination,
   getTin,
   insertDestinationWithinCap,
   insertTin,
@@ -42,6 +45,7 @@ import {
   listWallets,
   nowUtc,
   recordTrust,
+  replaceDestination,
   softDeleteDestination,
   softDeleteTin,
   softDeleteWallet,
@@ -52,7 +56,10 @@ import {
 } from './store';
 import { getEntitlements } from './entitlements';
 import { fail, failLimit, idOf, type Failure, type VaultError } from './errors';
-import { listEvents, listWalletTransfers, parseCursor, sumTransactions, type LedgerEvent, type LedgerFilter, type TinTotals, type TransferDirection } from './events';
+import { cursorOf, listEvents, listWalletTransfers, parseCursor, sumTransactions, type LedgerEvent, type LedgerFilter, type TinTotals, type TransferDirection } from './events';
+import { cleanReason, confirmationOf, MAX_REASON_LENGTH } from './listRules';
+import { listRecorded, listUnrecorded, NOBODY, type ListChangeView } from './listStore';
+import type { Actor } from '@/lib/settingChanges/server/store';
 import { defaultTrustDeps, forgetAnswersOf, runTrustChecks, type TrustDeps } from './trustChecks';
 import { nextTrustStatus, type TrustStatus } from './trustPolicy';
 import { defaultWatchDeps, runTinPass, type TinPassReport, type WatchDeps } from './watcher';
@@ -162,10 +169,11 @@ export async function renameOrRelinkTin(
   return { ok: true, tin: { ...tin, label, agentKeyId } };
 }
 
-export async function removeTin(tenantId: string, id: unknown): Promise<{ ok: true } | Failure> {
+/** Removes an agent with its wallets and addresses. `by` is the sign-in behind the request: each address it takes off the list gets a line naming it. */
+export async function removeTin(tenantId: string, id: unknown, by: Actor = NOBODY): Promise<{ ok: true } | Failure> {
   const tinId = idOf(id);
   if (!tinId) return fail('invalid_id');
-  if (!(await softDeleteTin(tenantId, tinId, nowUtc()))) return fail('tin_not_found');
+  if (!(await softDeleteTin(tenantId, tinId, nowUtc(), { by }))) return fail('tin_not_found');
   // Whatever was screened for this account in the last few minutes is forgotten: adding an address back is a new screening.
   forgetAnswersOf(tenantId);
   return { ok: true };
@@ -187,13 +195,18 @@ export async function getTinDetail(
 
 // ── The agent's own wallets ──────────────────────────────────────────────────
 
-/** Registers one of the agent's own wallets. Adding one that is already there is not an error (added: false). */
+/**
+ * Registers one of the agent's own wallets. Adding one that is already there is not an error (added: false).
+ * A Tron wallet is refused with its own reason: an approved list takes Tron addresses, but nothing here
+ * watches a Tron wallet, and one that looked watched would be worse than none.
+ */
 export async function addWallet(
   tenantId: string,
   input: { tinId?: unknown; chain?: unknown; address?: unknown },
 ): Promise<{ ok: true; added: boolean; wallet: AgentWallet } | Failure> {
   const tinId = idOf(input.tinId);
   if (!tinId) return fail('invalid_id');
+  if (parseListChain(input.chain) === 'tron' || looksLikeTron(input.address)) return fail('tron_wallet_not_watched');
   const chain = parseChain(input.chain);
   if (!chain) return fail('invalid_chain');
   const address = normalizeAddress(chain, input.address);
@@ -221,7 +234,7 @@ export async function removeWallet(tenantId: string, id: unknown): Promise<{ ok:
 
 export interface SkippedLine {
   line: number;
-  chain: VaultChain;
+  chain: VaultListChain;
   address: string;
   /** `over_limit`: the account's plan has no slot left for it (nothing was stored). */
   reason: 'already_registered' | 'repeated_in_paste' | 'over_limit';
@@ -274,18 +287,25 @@ async function forgetWarm(tenantId: string, address: string): Promise<void> {
  *     (a check could not run, so nothing is claimed).
  *
  * Nothing is dropped without a word, and nothing is trusted without a stored passing readout.
+ *
+ * Each address added has its line in the record of list changes (./listStore.ts), with the sign-in
+ * behind the request (`by`) and, when one was given, the reason for the whole paste. The checks run
+ * after the add, so one that flags an address is a line of its own.
  */
 export async function addDestinations(
   tenantId: string,
-  input: { tinId?: unknown; text?: unknown; chain?: unknown; trust?: unknown },
+  input: { tinId?: unknown; text?: unknown; chain?: unknown; trust?: unknown; reason?: unknown },
   deps: TrustDeps = defaultTrustDeps,
+  by: Actor = NOBODY,
 ): Promise<AddDestinationsResult | Failure> {
   const tinId = idOf(input.tinId);
   if (!tinId) return fail('invalid_id');
-  const defaultChain: VaultChain | null = input.chain === undefined ? 'ethereum' : parseChain(input.chain);
+  const defaultChain: VaultListChain | null = input.chain === undefined ? 'ethereum' : parseListChain(input.chain);
   if (!defaultChain) return fail('invalid_chain');
   if (typeof input.text !== 'string' || !input.text.trim()) return fail('nothing_to_add');
   if (input.text.length > MAX_TEXT_CHARS) return fail('text_too_long', MAX_TEXT_CHARS);
+  const why = cleanReason(input.reason);
+  if (!why.ok) return fail('reason_too_long', MAX_REASON_LENGTH);
   if (!(await getTin(tenantId, tinId))) return fail('tin_not_found');
 
   const { entries, rejected } = parseDestinationText(input.text, defaultChain);
@@ -311,7 +331,7 @@ export async function addDestinations(
   // it is reported over the limit, and an address that is already registered is still reported as that.
   let full = false;
   for (const entry of unique) {
-    const row = { tinId, chain: entry.chain, address: entry.address, label: entry.label, at };
+    const row = { tinId, chain: entry.chain, address: entry.address, label: entry.label, at, note: { by, reason: why.reason } };
     let r: Awaited<ReturnType<typeof insertDestinationWithinCap>>;
     if (full) {
       const held = await findLiveDestination(tenantId, tinId, entry.chain, entry.address);
@@ -364,7 +384,7 @@ export async function addDestinations(
       }
       const status = nextTrustStatus(d.trustStatus, readout);
       const checkedAt = storedTime(readout.checkedAt);
-      const written = await recordTrust(tenantId, d.id, { status, readout, checkedAt });
+      const written = await recordTrust(tenantId, d.id, { status, readout, checkedAt }, { by });
       if (status === 'flagged') await forgetWarm(tenantId, d.address);
       settled.push(written ? { ...d, trustStatus: status, trustCheckedAt: checkedAt, trust: readout } : d);
     }
@@ -415,6 +435,7 @@ export async function trustDestinations(
   tenantId: string,
   input: { tinId?: unknown; ids?: unknown },
   deps: TrustDeps = defaultTrustDeps,
+  by: Actor = NOBODY,
 ): Promise<TrustDestinationsResult | Failure> {
   const tinId = idOf(input.tinId);
   if (!tinId) return fail('invalid_id');
@@ -463,7 +484,7 @@ export async function trustDestinations(
     }
     const status = nextTrustStatus(d.trustStatus, readout);
     const checkedAt = storedTime(readout.checkedAt);
-    const written = await recordTrust(tenantId, d.id, { status, readout, checkedAt });
+    const written = await recordTrust(tenantId, d.id, { status, readout, checkedAt }, { by });
     if (status === 'flagged') await forgetWarm(tenantId, d.address);
     destinations.push(written ? { ...d, trustStatus: status, trustCheckedAt: checkedAt, trust: readout } : d);
   }
@@ -485,12 +506,73 @@ export async function listTinDestinations(
  * later, and then it is screened again: removing it forgets what was remembered of the account's screenings,
  * because "remove it and add it back" is how a flagged address is checked again (a flag is never cleared by a check).
  */
-export async function removeDestination(tenantId: string, id: unknown): Promise<{ ok: true } | Failure> {
+export async function removeDestination(
+  tenantId: string,
+  id: unknown,
+  input: { reason?: unknown } = {},
+  by: Actor = NOBODY,
+): Promise<{ ok: true } | Failure> {
   const destinationId = idOf(id);
   if (!destinationId) return fail('invalid_id');
-  if (!(await softDeleteDestination(tenantId, destinationId, nowUtc()))) return fail('destination_not_found');
+  const why = cleanReason(input.reason);
+  if (!why.ok) return fail('reason_too_long', MAX_REASON_LENGTH);
+  if (!(await softDeleteDestination(tenantId, destinationId, nowUtc(), { by, reason: why.reason }))) return fail('destination_not_found');
   forgetAnswersOf(tenantId);
   return { ok: true };
+}
+
+/**
+ * Puts a new address in the place of a registered one, in one step. It asks for two things an add does
+ * not: how the person confirmed the new address (`not_confirmed` is an answer), and a short reason. Both
+ * go in the line that records the change, with the sign-in and what the checks said.
+ *
+ * The chain and the label stay; only the address changes. It takes no new place, so it works on a plan
+ * that is full. The new address gets the checks an added one gets, paid for from the same budget, and
+ * they run before anything is written:
+ *
+ *   - every check came back without a flag: the new address is trusted;
+ *   - a check could not run: it goes on the list as pending, exactly as an added one would;
+ *   - a check flags it: it goes on the list flagged, as an added one would. The old address still comes
+ *     off. The person has said it is no longer the right one, and leaving it trusted would have the
+ *     agent go on paying it, while a flagged one is answered as flagged until a person deals with it.
+ */
+export async function changeDestination(
+  tenantId: string,
+  input: { id?: unknown; address?: unknown; confirmedBy?: unknown; reason?: unknown },
+  deps: TrustDeps = defaultTrustDeps,
+  by: Actor = NOBODY,
+): Promise<{ ok: true; replaced: string; destination: Destination } | Failure> {
+  const destinationId = idOf(input.id);
+  if (!destinationId) return fail('invalid_id');
+  const confirmedBy = confirmationOf(input.confirmedBy);
+  if (!confirmedBy) return fail('confirmation_required');
+  const why = cleanReason(input.reason);
+  if (!why.ok) return fail('reason_too_long', MAX_REASON_LENGTH);
+  if (!why.reason) return fail('reason_required');
+
+  const old = await getLiveDestination(tenantId, destinationId);
+  if (!old) return fail('destination_not_found');
+  const address = normalizeAddress(old.chain, input.address);
+  if (!address) return fail(old.chain === 'tron' ? 'invalid_tron_address' : 'invalid_address');
+  if (address === old.address) return fail('same_address');
+  if (await findLiveDestination(tenantId, old.tinId, old.chain, address)) return fail('already_registered');
+
+  const { limits } = await getEntitlements(tenantId);
+  if (limits.addresses !== null && deps.budget && !deps.budget.spend(tenantId, 1)) return fail('rate_limited');
+  const readout = (await runTrustChecks(tenantId, [address], deps)).get(address) ?? null;
+  const status: TrustStatus = readout ? nextTrustStatus(null, readout) : 'pending';
+  const r = await replaceDestination(
+    tenantId,
+    old,
+    { address, status, readout, checkedAt: readout ? storedTime(readout.checkedAt) : null, at: nowUtc() },
+    { by, reason: why.reason, confirmedBy },
+  );
+  // Another request got there first: nothing was written, and the list is as that request left it.
+  if (r.kind === 'duplicate') return fail('already_registered');
+  if (r.kind === 'gone') return fail('destination_not_found');
+  if (status === 'flagged') await forgetWarm(tenantId, address);
+  forgetAnswersOf(tenantId);
+  return { ok: true, replaced: old.id, destination: r.destination };
 }
 
 // ── The ledger ───────────────────────────────────────────────────────────────
@@ -508,8 +590,30 @@ export interface EventView extends Omit<LedgerEvent, 'sourceIp'> {
 
 export type EventPage = { ok: true; events: EventView[]; next: string | null };
 
+/** A page of an agent's ledger: its checks and transfers, and the changes to its list between them. */
+export type LedgerPage = { ok: true; events: Array<EventView | ListChangeView>; next: string | null };
+
+/** Newest first, by time and then id: the order the ledger's own query and its cursor use. */
+const newestFirst = (a: { at: string; id: string }, b: { at: string; id: string }): number =>
+  a.at === b.at ? (a.id < b.id ? 1 : a.id > b.id ? -1 : 0) : a.at < b.at ? 1 : -1;
+
 /**
- * A tin's ledger, newest first. `limit` and `before` come straight from a query string, so both
+ * The list changes that belong on one page of the ledger: at most `limit` + 1 of them, so the caller can
+ * tell whether more wait. A narrowed page (transfers not on the list) has none.
+ */
+async function listChangesFor(tenantId: string, tinId: string, limit: number, before: { at: string; id: string } | null): Promise<ListChangeView[]> {
+  const [recorded, earlier] = await Promise.all([listRecorded(tenantId, tinId, { limit: limit + 1, before }), listUnrecorded(tenantId, tinId)]);
+  const older = before ? earlier.filter((c) => newestFirst(before, c) < 0) : earlier;
+  return [...recorded, ...older].sort(newestFirst).slice(0, limit + 1);
+}
+
+/**
+ * A tin's ledger, newest first. Changes to the approved list (./listStore.ts) stand among the checks
+ * and transfers in time order, and one cursor pages over all of them. They are read here, for the
+ * agent's page, and nowhere else yet: the signed export, the reports and the live feed read
+ * agent_events on their own and hold checks and transfers only.
+ *
+ * `limit` and `before` come straight from a query string, so both
  * are checked here: a limit that is not a positive integer falls back to the default and is
  * capped, and a cursor that is not one this code made is refused.
  */
@@ -517,7 +621,7 @@ export async function listTinEvents(
   tenantId: string,
   tinId: unknown,
   opts: { limit?: unknown; before?: unknown; filter?: unknown } = {},
-): Promise<EventPage | Failure> {
+): Promise<LedgerPage | Failure> {
   const id = idOf(tinId);
   if (!id) return fail('invalid_id');
   const tin = await getTin(tenantId, id);
@@ -531,14 +635,17 @@ export async function listTinEvents(
   }
   // The one narrowing a page can ask for; any other word is no narrowing at all, never a guess.
   const filter: LedgerFilter | null = opts.filter === 'unregistered' ? 'unregistered' : null;
-  const page = await listEvents(tenantId, tin.id, { limit, before, filter });
+  const [page, changes] = await Promise.all([
+    listEvents(tenantId, tin.id, { limit, before, filter }),
+    filter ? [] : listChangesFor(tenantId, tin.id, limit, before),
+  ]);
   // A rotated key stays on the events it made, marked: the ledger never forgets who asked.
   const statuses = new Map((await listAgentKeys(tenantId)).map((k) => [k.id, k.status]));
-  return {
-    ok: true,
-    events: page.events.map(({ sourceIp: _hash, ...e }) => ({ ...e, keyStatus: e.keyId ? (statuses.get(e.keyId) ?? 'unknown') : null })),
-    next: page.next,
-  };
+  const events = page.events.map(({ sourceIp: _hash, ...e }): EventView => ({ ...e, keyStatus: e.keyId ? (statuses.get(e.keyId) ?? 'unknown') : null }));
+  const all: LedgerPage['events'] = [...events, ...changes].sort(newestFirst);
+  const shown = all.slice(0, limit);
+  const more = page.next !== null || all.length > limit;
+  return { ok: true, events: shown, next: more && shown.length ? cursorOf(shown[shown.length - 1]) : null };
 }
 
 // ── One wallet's windows ─────────────────────────────────────────────────────

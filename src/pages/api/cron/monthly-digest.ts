@@ -17,7 +17,7 @@
  *   counterparty: string | null,  // address or exchange name
  * }
  *
- * Protected by CRON_SECRET header (same pattern as sync-wallets).
+ * Protected by CRON_SECRET header (same pattern as sync-aave).
  */
 
 import type { APIRoute } from 'astro';

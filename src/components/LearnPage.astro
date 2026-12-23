@@ -18,11 +18,18 @@
  */
 import LoginLayout from '@/layouts/LoginLayout.astro';
 import { LEARN_LANGS, type LearnCopy } from '@/i18n/learn';
+import VisitorAccount from '@/components/account/VisitorAccount.astro';
+import { readVisitor } from '@/lib/visitor';
 
 interface Props {
 	t: LearnCopy;
 }
 const { t } = Astro.props;
+
+// Signed in (src/lib/visitor.ts): the Account menu in place of the Sign in link.
+const SIGN_IN_HREF = '/login';
+const visitor = await readVisitor(Astro);
+const navLinks = visitor.signedIn ? t.nav.links.filter((l) => l.href !== SIGN_IN_HREF) : t.nav.links;
 ---
 
 <LoginLayout title={t.meta.title} description={t.meta.description} lang={t.lang} noindex={false} canonical={t.canonical}>
@@ -38,7 +45,8 @@ const { t } = Astro.props;
 					<a href={l.href} lang={l.code} hreflang={l.code} aria-current={l.code === t.lang ? 'true' : undefined}>{l.label}</a>
 				))}
 			</span>
-			{t.nav.links.map((l) => <a href={l.href}>{l.label}</a>)}
+			{navLinks.map((l) => <a href={l.href}>{l.label}</a>)}
+			{visitor.signedIn && <VisitorAccount visitor={visitor} lang={t.lang} />}
 		</nav>
 	</header>
 

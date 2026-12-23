@@ -1,0 +1,66 @@
+---
+// The page the links in the website emails open (src/i18n/emails/verifyWebsite.ts). What it shows
+// and does: src/lib/websiteGuard/server/linkPage.ts. No analytics: the URL carries the link's token.
+import '@/styles/tokens.css';
+import '@/components/verify/website/websiteGuard.css';
+import { fillCopy, getVerifyWebsite } from '@/i18n/verifyWebsite';
+import { linkPage, type LinkView } from '@/lib/websiteGuard/server/linkPage';
+import { LINK_PAGE } from '@/lib/websiteGuard/links';
+
+export const prerender = false;
+
+const { view, website, kind, param, token, lang } = await linkPage(Astro.request);
+const t = getVerifyWebsite(lang).page;
+const fill = (s: string) => fillCopy(s, { site: website });
+const leaving = kind === 'release' ? 'release' : 'move';
+const COPY: Record<LinkView, { title: string; body: string }> = {
+  invite: { title: t.inviteTitle, body: t.inviteBody },
+  accepted: { title: t.acceptedTitle, body: t.acceptedBody },
+  declined: { title: t.declinedTitle, body: t.declinedBody },
+  confirm: { title: t.confirmTitle[leaving], body: t.confirmBody[leaving] },
+  confirmed: { title: t.confirmedTitle, body: t.confirmedBody },
+  stop: { title: t.stopTitle, body: t.stopBody },
+  stopped: { title: t.stoppedTitle, body: t.stoppedBody },
+  over: { title: t.overTitle, body: t.overBody },
+  failed: { title: t.title, body: t.failed },
+};
+/** The buttons of a view that waits for an answer: what each one posts. */
+const BUTTONS: Partial<Record<LinkView, { label: string; answer: string }[]>> = {
+  invite: [{ label: t.yes, answer: 'yes' }, { label: t.no, answer: 'no' }],
+  confirm: [{ label: t.confirm, answer: 'yes' }],
+  stop: [{ label: t.stop, answer: 'yes' }],
+};
+const buttons = BUTTONS[view];
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+<!doctype html>
+<html lang={lang}>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="same-origin" />
+  <title>{t.title}</title>
+  <link rel="icon" href="/favicon-verify.png" />
+</head>
+<body class="vwg-page">
+  <main class="vwg-page__main">
+    <p class="vwg-page__brand">Almstins Verify</p>
+    <section class="vwg">
+      <h1 class="vwg__title">{fill(COPY[view].title)}</h1>
+      <p class="vwg__body">{fill(COPY[view].body)}</p>
+      {buttons ? (
+        <form method="POST" action={LINK_PAGE}>
+          <input type="hidden" name={param} value={token} />
+          <input type="hidden" name="lang" value={lang} />
+          <div class="vwg__actions">
+            {buttons.map((b, i) => <button class:list={['vwg__btn', { 'vwg__btn--main': i === 0 }]} type="submit" name="answer" value={b.answer}>{b.label}</button>)}
+          </div>
+        </form>
+      ) : (
+        <div class="vwg__actions"><a class="vwg__btn" href="/verify">{t.toDashboard}</a></div>
+      )}
+    </section>
+  </main>
+</body>
+</html>

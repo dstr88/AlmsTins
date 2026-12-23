@@ -19,12 +19,14 @@
  */
 
 import type { Lang } from '@/lib/i18n/locale';
+import { PLAN_PAGES } from '@/lib/billing/planPages';
 import { CHAINS, VERIFY_ADDRESS_RAILS } from '@/lib/chains';
 import { canonicalUrl } from '@/lib/seo/canonical.mjs';
 import { VERIFY_PLANS, type VerifyPaidPlanId, type VerifyPlanId } from '@/lib/verifyPlans';
 import { WELL_KNOWN_PATH } from '@/lib/verifyProof';
 import { testAmountSpec } from '@/lib/verifyTestAmount';
-import { verifyScanCopy, type ScanLang } from '@/i18n/verifyScan';
+import type { ScanLang } from '@/i18n/verifyScan';
+import type { VerifyLabel } from '@/lib/verifyLabels';
 import { VERIFY_BUSINESS_HREF } from '@/lib/verifyBusinessHref';
 import { verifyBusinessCopy, type CheckAnswer, type ProofStepCopy, type ReaderCopy, type VerifyBusinessCopy } from '@/i18n/verifyBusiness';
 
@@ -50,12 +52,10 @@ export const READER_HREFS = [VERIFY_SIGNIN_HREF, SCANNER_HREF, AGENT_DOCS_HREF] 
 const SHOP_HREF: Record<Lang, string> = { en: '/verify', es: '/verify/es', fr: '/verify/fr' };
 const PRICES_HREF: Record<Lang, string> = { en: '/prices', es: '/prices/es', fr: '/prices/fr' };
 
-/** The mailbox that arranges the Business and Pro plans (the same one the dashboard's plan notice names). */
+/** Support's mailbox, which the copy may place as {email}. */
 export const PLANS_EMAIL = 'support@almstins.com';
-const PLANS_MAILTO = `mailto:${PLANS_EMAIL}?subject=${encodeURIComponent('Almstins Verify: Business or Pro plan')}`;
-
-/** How often Almstins re-checks a domain proof, in hours. */
-export const MONITOR_EVERY_HOURS = 6;
+/** Business and Pro are bought on Verify's Billing & Plan page (signed out, it asks the visitor to sign in first). */
+const PLANS_HREF = PLAN_PAGES.verify;
 
 /** The language the scanner page renders in today, whatever the visitor's language. */
 export const SCANNER_RENDERS_IN: ScanLang = 'en';
@@ -79,7 +79,6 @@ export function verifyBusinessFacts(): Record<string, string> {
   return {
     address: String(free.address),
     qr: String(free.qr),
-    hours: String(MONITOR_EVERY_HOURS),
     path: WELL_KNOWN_PATH,
     networks: selfSendNetworks().join(', '),
     email: PLANS_EMAIL,
@@ -102,7 +101,8 @@ function fillDeep<T>(value: T, vars: Record<string, string>): T {
 
 export interface ReaderCard extends ReaderCopy { href: string }
 export interface ProofStep extends ProofStepCopy { note?: string }
-export interface ScanResult { id: 'verified' | 'claimed' | 'unproven'; tone: 'good' | 'warn' | 'plain'; title: string; body: string }
+/** What the scanner shows for an address: its label, and this page's sentence on it. */
+export interface ScanResult { id: 'verified' | 'claimed' | 'listed' | 'unproven'; label: VerifyLabel; body: string }
 export interface AnswerCard { code: CheckAnswer; cls: 'good' | 'bad' | 'warn'; h: string; p: string }
 export interface PlanCard {
   id: VerifyPlanId;
@@ -129,7 +129,7 @@ export function planCards(t: VerifyBusinessCopy): PlanCard[] {
       yearly: t.plans.paid.yearly.replace('{price}', money(plan.yearlyUsd)),
       items: t.plans.paid.items.map((item) => item.replace('{n}', String(plan.limits.total))),
       cta: t.plans.paid.cta,
-      href: PLANS_MAILTO,
+      href: PLANS_HREF,
     };
   });
   const free: PlanCard = {
@@ -151,7 +151,7 @@ export interface VerifyBusinessPageModel {
   canonical: string;
   readers: ReaderCard[];
   steps: ProofStep[];
-  /** The scanner's own titles, in the language the scanner renders in, with this page's explanation. */
+  /** The labels, in the language the scanner renders in, with this page's explanation. */
   scan: { titleLang: ScanLang; results: ScanResult[] };
   answers: AnswerCard[];
   plans: PlanCard[];
@@ -162,7 +162,6 @@ export interface VerifyBusinessPageModel {
 export function verifyBusinessPage(lang: Lang): VerifyBusinessPageModel {
   const t = fillDeep(verifyBusinessCopy[lang], verifyBusinessFacts());
   const here = VERIFY_BUSINESS_LANGS.find((l) => l.code === lang) ?? VERIFY_BUSINESS_LANGS[0];
-  const scanner = verifyScanCopy[SCANNER_RENDERS_IN];
   return {
     t,
     canonical: canonicalUrl(here.href),
@@ -171,9 +170,10 @@ export function verifyBusinessPage(lang: Lang): VerifyBusinessPageModel {
     scan: {
       titleLang: SCANNER_RENDERS_IN,
       results: [
-        { id: 'verified', tone: 'good', title: scanner.verifiedTitle, body: t.payer.results.verified },
-        { id: 'claimed', tone: 'warn', title: scanner.claimedTitle.address, body: t.payer.results.claimed },
-        { id: 'unproven', tone: 'plain', title: scanner.notVerifiedTitle, body: t.payer.results.unproven },
+        { id: 'verified', label: 'verified', body: t.payer.results.verified },
+        { id: 'claimed', label: 'claimed', body: t.payer.results.claimed },
+        { id: 'listed', label: 'listed', body: t.payer.results.listed },
+        { id: 'unproven', label: 'none', body: t.payer.results.unproven },
       ],
     },
     answers: CHECK_ANSWERS.map(({ code, cls }) => ({ code, cls, ...t.agent.answers[code] })),

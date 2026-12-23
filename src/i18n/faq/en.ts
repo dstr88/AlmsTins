@@ -34,6 +34,10 @@ export const items: FaqItem[] = [
 
         <p>
           The welcome also offers a four-step tour of the page: the Add Asset field, the area where you drop a CSV, the exchange cards and the Portfolio tile. The tour ends with the cursor in the address field. Whichever you choose, the welcome stays closed in that browser, and only your browser keeps that choice. It stops showing for good once you've added your first wallet or CSV.
+        </p>
+
+        <p>
+          When you add a wallet, the page reloads, says which wallet was added and scrolls to it. Until you rename it, a wallet goes by the last five characters of its address.
         </p>`,
   },
   {
@@ -90,7 +94,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Near the top, a bar shows how far Almstins has read your wallets. It reaches 100% only when every wallet has been read up to today; a wallet last synced six months ago shows as six months behind, with a Sync now button beside it. Items only you can decide, the ones in Needs Attention, are counted next to the bar and never lower it. Each card on the Wallets page shows the date its wallet was read through. Once a Bitcoin, Litecoin, Tron or XPR wallet is read to today, its card also checks that the history adds up to the balance on chain, or says how much is unaccounted for. On Tron, the network fee each send burned is read as its own record, so a Tron wallet's TRX adds up too, unless it received TRX from a smart contract or claimed staking rewards, which aren't read yet. TRX transfers worth less than a cent are treated as dust and stay out of Needs Attention. Under the bar, one small block per month shows where you have records: filled months have them, an amber month is an empty month inside your history, and months before your first record or still to come stay plain. Hover a month to see how many records it holds. A year that ends before your first record isn't counted as a gap. The page opens on last year if you have records in it, and on this year if you don't.
+          Near the top, a bar shows how far Almstins has read your wallets. It reaches 100% only when every wallet has been read up to today; a wallet last synced six months ago shows as six months behind, with a Sync now button beside it. Items only you can decide, the ones in Needs Attention, are counted next to the bar and never lower it. Each wallet's <strong>Details</strong> on the Addresses page shows the date it was read through. Once a Bitcoin, Litecoin, Tron or XPR wallet is read to today, its Details also check that the history adds up to the balance on chain, or say how much is unaccounted for. On Tron, the network fee each send burned is read as its own record, so a Tron wallet's TRX adds up too, unless it received TRX from a smart contract or claimed staking rewards, which aren't read yet. TRX transfers worth less than a cent are treated as dust and stay out of Needs Attention. Under the bar, one small block per month shows where you have records: filled months have them, an amber month is an empty month inside your history, and months before your first record or still to come stay plain. Hover a month to see how many records it holds. A year that ends before your first record isn't counted as a gap. The page opens on last year if you have records in it, and on this year if you don't.
         </p>`,
   },
   {
@@ -528,6 +532,11 @@ export const items: FaqItem[] = [
         <p>
           <strong>Sync now on the Bookkeeping page:</strong><br />
           It pulls each wallet's transaction history with that chain's own sync: Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network. Then it rebuilds your cost basis. If you have many wallets, it may run out of time before the last ones; it says how many are left, and pressing Sync now again picks them up.
+        </p>
+
+        <p>
+          <strong>What Almstins updates on its own:</strong><br />
+          If you've used Almstins in the last 30 days, it reads the new transactions of each of those wallets about once a day, then brings your cost basis up to date. If you've been away longer, it reads them about once a week, and catches up when you come back: a line at the top of the Vault, Addresses and Bookkeeping pages shows how far it has got. Each wallet's <strong>Details</strong> on the Addresses page shows the date it was read through. If a wallet couldn't be read, that date stays where it was and Almstins tries again a few hours later. Sui and Rootstock wallets, and transactions on Arbitrum, are not part of this. Exchange records still come from the files you upload.
         </p>`,
   },
   {
@@ -822,16 +831,48 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          The Address Book lives on the <strong>Addresses</strong> page. These are <em>not</em> wallets you own — they are counterparties: exchanges, DeFi protocols, bridges, or other people's wallets that show up in your transaction history.
+          The Address Book is the <strong>Addresses</strong> page. It holds your own wallets and everyone you deal with: people, exchanges, apps and bridges. Naming an address there does not add it to your Vault.
         </p>
 
-        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How the book gets populated</h2>
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How the page is arranged</h2>
 
-        <p>There are three ways an address ends up labeled:</p>
+        <p>
+          Every address in your history is listed, the ones you use most first in each section. From the top:
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Your wallets:</strong> your own wallets, each with its name, its short address, when it was last used and three buttons: <strong>Copy</strong>, <strong>QR</strong> and <strong>Details</strong>. On a phone they come first, so you can copy an address or show its QR code right away. <strong>Add a wallet</strong> is at the top.</li>
+          <li><strong>Exchanges and imported accounts:</strong> beside your wallets on a computer, below them on a phone. Any address that belongs to an exchange sits under its name in a red border, because coins sent there are in the exchange's hands. An address that only ever paid you says <em>Never send here</em>. Exchanges change deposit addresses, so get the current one from the exchange before you send. Each exchange shows the address used most recently; <em>Show more</em> opens the rest, with any address Almstins asks you to confirm.</li>
+          <li><strong>People and wallets you've named:</strong> everyone else you gave a name to, with Copy and QR. Each card shows how many transfers you have with the address, and which of your own wallets and named addresses it deals with.</li>
+          <li><strong>Not named yet</strong> (closed until you open it): addresses you sent to or were paid from and never saved. Press <strong>Add a name</strong> on the ones you know, and they move up to the named ones.</li>
+          <li><strong>Apps and contracts</strong> (closed until you open it): not for sending coins to directly. Use the app itself.</li>
+          <li><strong>Danger zone:</strong> always last on the page, in a red border. Addresses made to look like ones you saved or sent money to, addresses you quarantined, and addresses you marked Do not send. A look-alike is shown in full, with the characters it copied from the real address in red. Nothing here has Copy or a QR code.</li>
+        </ul>
+
+        <p>
+          <strong>Details</strong>, or a click on a wallet's name, opens everything about that wallet: whose account it is, any security warning, how far its history has been read, its approvals or its other addresses, its quarantine, and the buttons to rename or delete it. A wallet with a red security warning has only the Details button, so you read the warning before you copy the address.
+        </p>
+
+        <p>
+          For any other address, click its name, the address or <strong>QR</strong> to open its window. The QR code, the full address and <strong>Copy</strong> are at the top; below them you can change its name and notes, mark it Do not send, move it to quarantine or remove it. Addresses that belong to an exchange, apps and contracts, and everything in the Danger zone have no QR code.
+        </p>
+
+        <p>
+          Addresses on other pages lead here too. Click one in your Transactions, in the details of a transaction on the Bookkeeping page or in a Research address lookup, and its window opens, where you can give it a name. In Bookkeeping, the small arrow beside an address still goes to the block explorer. An address in the Danger zone opens there, with the warning and no QR code.
+        </p>
+
+        <p>
+          Almstins finds an exchange's address when your wallet and the exchange's file both list the same transaction. When only the coin, the amount and the time agree, it asks <em>Is this your Coinbase address?</em> and saves nothing until you say yes. All of it comes from your own records. Almstins never works out who is behind an address; the names are the ones you give. If your history has more than 20,000 rows, saved addresses are listed without dates, counts and connections, and the page says so.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How an address gets a name</h2>
+
+        <p>There are four ways an address ends up labeled:</p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
           <li><strong>Pre-seeded contracts</strong> — well-known DeFi protocol addresses (Aave V3 on Ethereum, Polygon, and Avalanche) come pre-labeled. You do not need to add these yourself.</li>
-          <li><strong>Manual entry</strong> — type or paste an address, give it a name, pick a category (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) and optionally a chain. Hit Save.</li>
+          <li><strong>From your history</strong> — press <strong>Add a name</strong> on an address under <em>Not named yet</em>.</li>
+          <li><strong>Manual entry</strong> — press <strong>Add an address</strong>, type or paste an address, give it a name, pick a category (Exchange, DeFi Protocol, Personal Wallet, Bridge, etc.) and optionally a chain. Hit Save.</li>
           <li><strong>📷 Scan Screenshot</strong> — some exchanges (like Crypto.com) don't let you copy wallet addresses. Take a screenshot of the address on your phone or desktop, upload it with the Scan Screenshot button, and Claude Vision reads the address out of the image and pre-fills the form for you automatically.</li>
         </ul>
 
@@ -858,8 +899,8 @@ export const items: FaqItem[] = [
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
-          <li><strong>Amber:</strong> an address that has only ever sent you tiny amounts (under $1, a zero-value transfer, a spam token, or a token with no price) and that you have never paid. Well-known token contracts and the protocols Almstins labels (such as the Aave pool) are not counted, since scam airdrops fake them as the sender.</li>
-          <li><strong>Red:</strong> an address whose first 4 and last 4 characters match an address you saved in your Address Book, but which is a different address. If it has also only ever sent you tiny amounts, the drawer does not offer to add it to your book.</li>
+          <li><strong>Amber:</strong> an address that has only ever sent you tiny amounts (under $1, a zero-value transfer, a spam token, or a token with no price) and that you have never paid. A payment counts only when the coin is the real one or your own wallet sent the transaction: anyone can make a token called "USDC" and have it write a payment from you into your history, and that line does not clear the warning. Well-known token contracts and the protocols Almstins labels (such as the Aave pool) are not counted, since scam airdrops fake them as the sender.</li>
+          <li><strong>Red:</strong> an address whose first 4 and last 4 characters match an address you saved in your Address Book, or one you have sent money to, but which is a different address. If it has also only ever sent you tiny amounts, the drawer does not offer to add it to your book.</li>
         </ul>
 
         <p>
@@ -875,17 +916,21 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved. It opens that wallet's list, with the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine any Address Book entry yourself with <strong>To quarantine</strong>, with no question asked; those addresses are marked with ☠ wherever they appear in your history. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
+          Flagged addresses are also kept apart from your Address Book, in <strong>Quarantine</strong>. Each wallet's <strong>Details</strong> window on the Addresses page has a quiet <strong>Quarantine</strong> button: it stays grey when nothing is there, and shows a red number only when an address looks like one you saved or sent money to. It opens that wallet's list, look-alikes first, with the characters they copied in red, the reason and the date each address first appeared, and a link to the list for all your wallets. To release one into your Address Book, use <strong>Release to address book</strong>: you will be asked if you are sure, shown the differences, and asked to give it a name, and the entry is marked as released from quarantine. You can also quarantine an address yourself with <strong>To quarantine</strong>, in its window in the Address Book, on the Transactions page or in a transaction's details on the Bookkeeping page. A small window asks why: pick a reason, add a note, or skip both. Your answer stays in your account. Those addresses are marked with ☠ wherever they appear in your history, and Quarantine shows your reason, your note, the date and the name the address had in your Address Book. If you release one, that name is filled in for you, and its notes and any <em>Do not send</em> mark come back with it. Your own wallets can't be quarantined. On the Bookkeeping page, Needs Attention sets aside anything that sent nothing, or less than $1, to a quarantined address, behind a <em>Show</em> line where each one is still marked; a real payment to a quarantined address is always listed.
         </p>
 
         <p>
-          These are warnings, not verdicts: an ordinary airdrop can look the same, and nothing is hidden, blocked or deleted. Only addresses you saved yourself are used for the look-alike check, and an address you saved is never flagged. The safest habit is to copy an address from your Address Book, not from your history.
+          When a new look-alike turns up in a wallet's history, you get an email. It says which of your contacts the address imitates, in which wallet and when it arrived, and it says first if you have sent money to it. The address itself is never in the email, so nobody can copy it from there; you see it in the Danger zone. Wallets are read about once a day, so it can take that long. Each look-alike gets one email, and the ones already in your history when a wallet is added get none. You can turn these emails off on the <a href="/dashboard/alerts">Alerts page</a>. Every change of that switch is listed there with the sign-in that made it, and emailed to you. In Almstins Agentics the email has its own switch, with the report emails.
+        </p>
+
+        <p>
+          These are warnings, not verdicts: an ordinary airdrop can look the same, and nothing is hidden, blocked or deleted. Addresses are compared with the ones you saved yourself and the ones you really sent money to, and an address you saved is never flagged. The safest habit is to copy an address from your Address Book, not from your history.
         </p>
 
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Marking an address Do not send</h2>
 
         <p>
-          If an address should never get your money, such as an exchange's payout wallet that sent you coins but is not your account, tick <strong>Do not send here</strong> when you save it, or press <strong>Mark do not send</strong> on its row. The row gets a red border and a Do not send pill, its details window opens with a red banner and shows no QR code, and when you are signed in the Wallet &amp; Site Checker shows a red reminder if you check that exact address. The category stays as you set it, so an exchange stays an exchange. <strong>Remove mark</strong> takes it off.
+          If an address should never get your money, such as an exchange's payout wallet that sent you coins but is not your account, tick <strong>Do not send here</strong> when you save it, or open it and press <strong>Mark do not send</strong>. It moves to the Danger zone with a Do not send pill, its window opens with a red banner and shows no QR code, and when you are signed in the Wallet &amp; Site Checker shows a red reminder if you check that exact address. The category stays as you set it, so an exchange stays an exchange. <strong>Remove mark</strong> takes it off.
         </p>
 
         <p>
@@ -907,7 +952,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Finding them:</strong> on the Wallets page, each Bitcoin or Litecoin wallet has an <strong>Other addresses</strong> section. Press <strong>Find my other addresses</strong>. Almstins reads the transactions that wallet signed from the public explorer, by address, with no wallet connection, and applies two rules:
+          <strong>Finding them:</strong> on the Addresses page, open a wallet's <strong>Details</strong>. Each Bitcoin or Litecoin wallet has an <strong>Other addresses</strong> section. Press <strong>Find my other addresses</strong>. Almstins reads the transactions that wallet signed from the public explorer, by address, with no wallet connection, and applies two rules:
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -968,6 +1013,21 @@ export const items: FaqItem[] = [
 
         <p style="background: rgba(167,139,250,0.08); border: 1px solid rgba(167,139,250,0.2); border-radius: 10px; padding: 0.9rem 1rem; margin-top: 0.5rem;">
           <strong>Don't see your token?</strong> Any token not on this list will show as unpriced in your Vault. This is intentional — unverified contracts are a common vector for spam airdrops. If you hold a legitimate token that's missing, use the <em>Flag for Support</em> option and it will be reviewed for addition.
+        </p>`,
+  },
+  {
+    id: "faq-wallet-total-aave",
+    q: "Why does my wallet app show a different total than the Vault?",
+    a: `<p>
+          Often it's money in Aave. When you deposit a coin in Aave, your wallet holds a receipt token for it, and many wallet apps count that token as if it were the coin. If you also borrowed against the deposit, the app may not subtract the loan, so its total looks higher than what you'd keep after paying the loan back.
+        </p>
+
+        <p>
+          The Vault keeps the two apart. The wallet tin counts the coins the address holds directly. The tin next to it shows your Aave deposits, your loan and your health factor. For a wallet with money in Aave, a line above both adds them up: the coins in the wallet, plus the Aave deposits, minus the Aave loan.
+        </p>
+
+        <p>
+          If an Aave amount has no price, the line says the total is incomplete. The total covers one wallet; the Portfolio tile adds up all of them.
         </p>`,
   },
   {
@@ -1076,7 +1136,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          <strong>Checking:</strong> on the Wallets page, each Ethereum, Polygon, Avalanche or Arbitrum wallet has an <strong>Approvals</strong> section. Press <strong>Check approvals</strong>. Almstins reads the approvals written to the chain for that address, then asks each token contract whether the approval still stands. There is no wallet connection and nothing to sign. A busy wallet can take a while; the list fills in as each network finishes.
+          <strong>Checking:</strong> on the Addresses page, open a wallet's <strong>Details</strong>. Each Ethereum, Polygon, Avalanche or Arbitrum wallet has an <strong>Approvals</strong> section. Press <strong>Check approvals</strong>. Almstins reads the approvals written to the chain for that address, then asks each token contract whether the approval still stands. There is no wallet connection and nothing to sign. A busy wallet can take a while; the list fills in as each network finishes.
         </p>
 
         <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
@@ -1116,6 +1176,131 @@ export const items: FaqItem[] = [
 
         <p>
           <strong>What no tool can see:</strong> an authorization you signed that nobody has submitted yet. It isn't on the chain until it's used. A delegation is set per network, and Almstins reads Ethereum, Polygon, Arbitrum and Avalanche. When a network can't be read, the page says so and never shows it as "none".
+        </p>`,
+  },
+  {
+    id: "faq-wallet-warnings",
+    q: "Why does one of my wallets say not to send coins to it yet?",
+    a: `<p>
+          Because Almstins found a security risk on that wallet, and coins you send there could be lost. The warning says what the risk is and what to do. On the Addresses page the wallet has a red border, and its <strong>Details</strong> window opens with the warning, above the address. Signed in, you also see it in the Wallet &amp; Site Checker when you check one of your own wallets. If the wallet holds coins now, the warning is at the top of your Vault too, with the amount, until the risk is gone.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Red: fix this first</h2>
+
+        <p>
+          <strong>The wallet runs a flagged contract's code.</strong> Coins you send there could be taken as they arrive. Clear the delegation in your own wallet app first, or use another wallet. <strong>A flagged contract has an approval.</strong> It can still take the tokens you approved. Cancel it on revoke.cash. <strong>You told us an old Bitcoin or Litecoin wallet was made on a website or in a browser.</strong> Some of that software made keys that can be guessed. Make a new wallet and move the coins there.
+        </p>
+
+        <p>
+          While a wallet has a red warning, its card has only a <strong>Details</strong> button. The QR code and Copy stay hidden until you open the address from there and press <strong>Show it anyway</strong>.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Amber: fix this when it suits you</h2>
+
+        <p>
+          Approvals listed under <strong>Revoke first</strong> whose contract nobody has flagged, and Bitcoin or Litecoin addresses whose public key is already on the chain while coins are still there. A public key shows once you have spent from an address, and from the start on addresses beginning with bc1p or ltc1p. No computer can use that today; a future quantum computer might. Amber never hides the QR code. The amber pill on the wallet's card says which it is, such as <strong>3 approvals to cancel</strong> or <strong>Public key visible</strong>. Hold the pointer over it to see who holds each approval, or open <strong>Details</strong> for the full list: the contract's public name (or its address when it has none), what it can take and on which network, why it should be canceled first, and when it was given. The name is the contract's, never a person's.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The question about old wallets</h2>
+
+        <p>
+          If a Bitcoin or Litecoin wallet was first used before 2016, Almstins asks whether it was made on a website or in a browser. The address doesn't show how it was made, so only you can say. Until you answer, the wallet says nobody has checked this. You can change your answer later.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How often it checks</h2>
+
+        <p>
+          On Ethereum, Polygon, Arbitrum and Avalanche, Almstins looks for a delegation about once a day and reads your approvals about once a week. If you haven't used Almstins for 30 days, both are weekly. <strong>Check approvals</strong> still checks right away. Bitcoin and Litecoin warnings come from the balance and history Almstins already reads. Solana, Sui, Tron and XPR Network have no check like this, and the wallet says so. If a network doesn't answer, the wallet says which one, and an earlier warning stays until a full check clears it.
+        </p>
+
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">The email</h2>
+
+        <p>
+          You get one email for each flagged contract on a wallet that holds coins. Your own answer about an old wallet sends none. Turn the emails off on the <strong>Alerts</strong> page, under <em>Wallet security warnings</em>. The warnings on the pages stay.
+        </p>
+
+        <p>
+          No warning is not an all-clear: these checks look for a few known risks. Almstins only reads public data and what you tell it. It can't stop a transfer, and it never asks for your keys, your recovery words or a signature.
+        </p>`,
+  },
+  {
+    id: "faq-bitcoin-address-format",
+    q: "Does Almstins catch a mistyped Bitcoin address?",
+    a: `<p>
+          Bitcoin and Litecoin addresses that start with bc1 or ltc1 carry a checksum, so almost any typo makes the address fail it. Wherever you enter one of these addresses, Almstins reads its checksum, its version and its length.
+        </p>
+
+        <p>
+          <strong>In the Wallet &amp; Site Checker and on Scan before you pay:</strong> a red warning appears above the result when the address has a typo, when it isn't a valid address even though it starts like one, or when its format lets anyone take coins sent to it without a key. That last case is a bc1p address whose data is not the 32 bytes Taproot needs; Bitcoin's rules leave such an output open to anyone. A version Bitcoin doesn't use yet gets an amber notice instead. The warning comes from the address alone and doesn't change the scam score.
+        </p>
+
+        <p>
+          <strong>In Verify:</strong> a business can't register an address with any of those three problems, and the form shows the warning while you paste. The dashboard's "Verify a sign" check shows the same warning when you scan or paste an address from one of your own signs. A payment agent that calls the check API gets the result in an <code>addressFormat</code> field.
+        </p>
+
+        <p>
+          <strong>Adding a wallet:</strong> the same three are refused, and so is a version Bitcoin doesn't use yet, since no wallet makes those addresses today.
+        </p>
+
+        <p>
+          A valid address that belongs to someone else still passes: the checksum shows the address is well formed, not that it's the right one. Compare it with the source before you send. Addresses that start with 1 or 3 have their own checksum, which Almstins already checked.
+        </p>`,
+  },
+  {
+    id: "faq-agent-list-changes",
+    q: "How do I change an address my AI agent is allowed to pay, and what is recorded?",
+    a: `<p>
+          In Almstins Agentics, open the agent's page, find the address in its list and press <strong>Change address</strong>. Paste the new address, say how you confirmed it and write a short reason. The old address comes off the list and the new one goes on in one step. The network and the label stay, and the change doesn't use another place on your plan. We check the new address the same way as one you add. If a check flags it, the change still goes through and the new address is marked flagged, so a person can look at it before anything is sent there.
+        </p>
+
+        <p>
+          <strong>Confirm it first.</strong> A message saying "we have a new wallet" is a common way to steal a payment. Call a number you already had, or ask in person. Don't use the contact details in the message. If you haven't confirmed it, choose <strong>Not confirmed</strong> and the record will say so.
+        </p>
+
+        <p>
+          <strong>What is recorded.</strong> The agent's ledger gets a line with both addresses, the time in UTC, the email of the sign-in that made the change, how the new address was confirmed, the reason and what our checks said. Adding and removing an address get a line too, and so does an address our checks flag. Nobody can edit or remove a line while the account exists, so leave private details out of the reason. If you make a mistake, correct it with another change.
+        </p>
+
+        <p>
+          <strong>What it doesn't show.</strong> A line names the sign-in, not the person who used it, and it isn't proof that the change was right. Addresses added or removed before this record began, in December 2026, show their dates only. These lines are on the agent's page and are not in the signed file, the CSV or the reports yet.
+        </p>`,
+  },
+  {
+    id: "faq-tron-checks",
+    q: "What do your checks look at on a Tron address, and can my AI agent pay one?",
+    a: `<p>
+          <strong>In the Wallet &amp; Site Checker</strong>, a Tron address is checked against the sanctions list and against Tether's own list of frozen addresses. Tether is the company behind USDT. If it has frozen an address, USDT there can't move, and that would include any USDT you send. Tether's contract doesn't say why it froze one.
+        </p>
+
+        <p>
+          <strong>In Almstins Agentics</strong>, a Tron address can go on an agent's approved list. It gets those two checks and a look in Almstins Verify for a website that vouches for it. If one of the three can't run, the result is <strong>Limited</strong>. If all three ran and found nothing, it reads <strong>Pass, fewer checks</strong>, because no scam service we use screens Tron. Your agent's lookup says the same.
+        </p>
+
+        <p>
+          <strong>What this misses.</strong> Tether's list only has addresses it has already acted on. A brand-new scam address won't be there, and we won't catch it unless it looks like an address on your agents' lists. Confirm the address with the person you are paying, through a contact you already had.
+        </p>
+
+        <p>
+          <strong>Copy it exactly.</strong> A Tron address starts with T and its capital letters are part of it. One that was mistyped or changed to small letters is refused. An agent's own Tron wallet can't be added, because Agentics doesn't watch Tron wallets yet.
+        </p>`,
+  },
+  {
+    id: "faq-website-check-colors",
+    q: "What do red, yellow and green mean when I check a website?",
+    a: `<p>
+          <strong>Red</strong> means at least one source we ask has flagged the site. <strong>Green</strong> means none of them has, yet. It doesn't mean the site is safe: the lists mostly cover phishing, the fake copies of real sites, and an investment scam with its own name and website is often missing from them.
+        </p>
+
+        <p>
+          <strong>Yellow</strong> means we can't clear the site, and the headline says why. A source raised a warning, the site is less than six months old, a source could not be reached, or nobody has scanned it before. If only one or two security companies flagged it, that could be a mistake, but treat it as a warning. Don't connect a wallet or send money until you've checked the site another way.
+        </p>
+
+        <p>
+          <strong>The age.</strong> Every answer shows when the site's name was registered, if its registry publishes the date. An older name clears nothing, because names get sold and reused.
+        </p>
+
+        <p>
+          <strong>Regulators.</strong> Each answer has a link to I-SCAN, the public list where financial regulators share their warnings, with the site's name filled in. We don't read that list ourselves, so open it before you invest. A warning there can mean a scam, or only that a company has no license in that country.
         </p>`,
   },
 ];

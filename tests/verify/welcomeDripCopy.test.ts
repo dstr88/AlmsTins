@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { verifyWelcomeLocales } from '../../src/i18n/emails/verifyWelcome';
 import { renderDrip, type DripLocale } from '../../src/i18n/emails/dripTemplate';
-import { verifyScanCopy } from '../../src/i18n/verifyScan';
+import { verifyLabelsCopy } from '../../src/i18n/verifyLabels';
 import { getVerifyDashboard } from '../../src/i18n/dashboard/verify';
 import { VERIFY_PLANS } from '../../src/lib/verifyPlans';
 import { brightLineViolations } from '../helpers/brightLineWording';
@@ -163,39 +163,39 @@ describe('the first email has one job, and the founder\'s question', () => {
 });
 
 describe('the second email explains the two proofs and what a payer sees', () => {
-  it('says what each proof costs and what each earns: Claimed, then Verified', () => {
+  it('says what each proof costs and what each earns: Claimed, Listed, and Verified with both', () => {
     const text = body('en', 2);
     expect(text).toContain('The first is the satoshi test (a self-send).');
     expect(text).toContain('It costs only the normal network fee, with no wallet connection and no signature.');
     expect(text).toContain('The address then shows as Claimed.');
     expect(text).toContain('The second is a small file on your own website that lists the address.');
     expect(text).toContain('Almstins charges nothing for it, but you need a website you control.');
-    expect(text).toContain('A claimed address then shows as Verified, with your domain beside it.');
-    expect(text.indexOf('Claimed.')).toBeLessThan(text.indexOf('Verified,'));
+    expect(text).toContain('On its own, the address shows as Listed, with your domain beside it. With both, it shows as Verified.');
+    expect(text.indexOf('Claimed.')).toBeLessThan(text.indexOf('Verified.'));
   });
 
-  it.each(LANGS)('%s: the two marks are the ones the dashboard shows in that language', (lang) => {
-    const dash = getVerifyDashboard(lang);
-    expect(body(lang, 2)).toContain(dash.statusClaimed);
-    expect(body(lang, 2)).toContain(dash.statusProven);
+  it.each(LANGS)('%s: the three labels are the ones the dashboard shows in that language', (lang) => {
+    const { names } = verifyLabelsCopy[lang];
+    for (const name of [names.claimed, names.listed, names.verified]) expect(body(lang, 2), name).toContain(name);
   });
 
   it('the Spanish and French emails name the English marks too, which is what the scanner shows today', () => {
     for (const lang of ['es', 'fr'] as const) {
       expect(body(lang, 2)).toContain('(Claimed)');
+      expect(body(lang, 2)).toContain('(Listed)');
       expect(body(lang, 2)).toContain('(Verified)');
     }
     expect(body('es', 2)).toContain('Por ahora, el escáner muestra el resultado en inglés.');
     expect(body('fr', 2)).toContain('Pour l’instant, le scanner affiche le résultat en anglais.');
   });
 
-  it('what a payer sees is quoted from the scanner\'s own result card', () => {
-    const scan = verifyScanCopy.en;
+  it('what a payer sees is quoted from the label card the scanner shows', () => {
+    const { names } = verifyLabelsCopy.en;
     const text = body('en', 2);
-    expect(text).toContain(`An address nobody has proven reads "${scan.notVerifiedTitle}".`);
-    expect(text).toContain(`A claimed address reads "${scan.claimedTitle.address}", with no name.`);
-    expect(text).toContain(`A verified address reads "${scan.verifiedTitle}" and names the website that lists it.`);
-    expect(scan.listedOn.address).toBe('Listed on {domain}.');
+    expect(text).toContain(`An address nobody has proven reads "${names.none}".`);
+    expect(text).toContain(`A claimed address reads "${names.claimed}", with no name.`);
+    expect(text).toContain('A listed or verified address names the website that lists it.');
+    expect(text).toContain('The card also shows the dates:');
   });
 
   it.each(LANGS)('%s: anyone can check at the free scanner, with no account', (lang) => {

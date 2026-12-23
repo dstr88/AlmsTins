@@ -1,5 +1,6 @@
 .scc-grid {
   margin-bottom: 1.25rem;
+  overflow-x: auto; /* the table scrolls on a phone, not the page */
 }
 
 .scc-grid__header {

@@ -5,7 +5,8 @@
  * Joins wallet_transactions to include from/to addresses and chain,
  * and joins wallets to resolve the user's wallet label.
  * Each event also carries from_poison / to_poison: the address-poisoning flag for that address,
- * or null (src/lib/poisoningFlags.ts).
+ * or null (src/lib/poisoningFlags.ts), and from_own / to_own: whether it is one of the account's own
+ * wallets, which get no "To quarantine" button.
  */
 
 import type { APIRoute } from 'astro';
@@ -13,6 +14,8 @@ import { requireTenantSession } from '../../../lib/requireTenantSession';
 import { db } from '../../../lib/db';
 import { getCache, setCache } from '../../../lib/tursoCache';
 import { flagOf, loadPoisoningFlags } from '../../../lib/poisoningFlags';
+import { ownWalletKeys } from '../../../lib/quarantine';
+import { sameAddressKey } from '../../../lib/addressPoisoning';
 
 const CACHE_TTL = 5 * 60;
 const memCache = new Map<string, { data: unknown; expiresAt: number }>();
@@ -34,16 +37,24 @@ function toStrOrNull(v: unknown): string | null {
 type HistoryEvent = Record<string, unknown> & { from_address?: unknown; to_address?: unknown };
 
 /**
- * Adds from_poison / to_poison (src/lib/poisoningFlags.ts) to each event. Done after the cache,
+ * Adds from_poison / to_poison (src/lib/poisoningFlags.ts) and from_own / to_own to each event. Done after the cache,
  * not stored in it, so a label the user just saved changes the warnings at once.
  */
 async function withPoisonFlags(tenantId: string, events: HistoryEvent[]): Promise<HistoryEvent[]> {
   const addresses = events.flatMap((e) => [e.from_address, e.to_address]).map((a) => (typeof a === 'string' ? a : null));
-  const flags = await loadPoisoningFlags(tenantId, addresses);
+  const [flags, own] = await Promise.all([loadPoisoningFlags(tenantId, addresses), ownWalletKeys(tenantId).catch(() => null)]);
+  // Undefined when the wallets could not be read: the button is then left out, not guessed.
+  const isOwn = (address: unknown): boolean | undefined => {
+    if (!own) return undefined;
+    const key = typeof address === 'string' ? sameAddressKey(address) : null;
+    return !!key && own.has(key);
+  };
   return events.map((e) => ({
     ...e,
     from_poison: flagOf(flags, typeof e.from_address === 'string' ? e.from_address : null),
     to_poison: flagOf(flags, typeof e.to_address === 'string' ? e.to_address : null),
+    from_own: isOwn(e.from_address),
+    to_own: isOwn(e.to_address),
   }));
 }
 

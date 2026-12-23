@@ -1,0 +1,42 @@
+name: Job Clock Backup
+
+# The second starter for the scheduled jobs. Render's clock calls /api/cron/tick every minute; this
+# makes the same call about once an hour, so the jobs go on if Render's clock stops. It starts only
+# what is due and not already started (src/lib/cron/server/clock.ts). The tick also emails the
+# owner when a job is overdue. If the site does not answer, this run fails.
+#
+# The schedule never stands down: it is the backup for the clock, not one of its jobs.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  job-clock-backup:
+    runs-on: ubuntu-latest
+    steps:
+      # Only the curl wrapper. It retries a request that never reached the server, nothing else.
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/cron-curl.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Start the jobs that are due
+        env:
+          SYNC_URL: ${{ secrets.SYNC_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$SYNC_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "SYNC_URL or CRON_SECRET secret missing."
+            exit 1
+          fi
+          bash scripts/cron-curl.sh -sS --fail --max-time 60 \
+            -o "$RUNNER_TEMP/cron-response.json" -w 'HTTP %{http_code}\n' \
+            "$SYNC_URL/api/cron/tick?starter=backup" \
+            -H "x-cron-secret: $CRON_SECRET"
+          # Print only numbers and true/false fields (counts, ok): this repo's Actions logs are public.
+          jq -c 'with_entries(select(.value | type == "number" or type == "boolean"))' "$RUNNER_TEMP/cron-response.json" 2>/dev/null || echo "(response was not JSON)"

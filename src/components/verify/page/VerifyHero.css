@@ -1,0 +1,51 @@
+/* The top of /verify (VerifyHero.astro). Colors from src/styles/tokens.css; sizes from
+   src/styles/typeScale.css. */
+.vhero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  align-items: center;
+  padding: 1.5rem 0 3.5rem;
+  margin: 0 0 4rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+@media (min-width: 64rem) {
+  .vhero { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 3.5rem; }
+}
+.vhero__lead { display: flex; flex-direction: column; align-items: flex-start; gap: 1.25rem; }
+.vhero__badge-row { display: flex; align-items: center; gap: 0.9rem; }
+.vhero__mark {
+  display: block;
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  filter: drop-shadow(0 0.4rem 1.4rem var(--accent-glow));
+}
+.vhero__eyebrow {
+  display: inline-block;
+  font-size: var(--type-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-glow);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+}
+.vhero__title {
+  font-size: var(--type-hero);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin: 0;
+  max-width: 18ch;
+  color: var(--text-primary);
+}
+.vhero__sub {
+  font-size: var(--type-body);
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin: 0;
+}
+.vhero__check { min-width: 0; }

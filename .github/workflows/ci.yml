@@ -71,6 +71,16 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           RUN_PG_AGENTICS_LIMITS: '1'
 
+      # The record of changes to an agent's approved list: a change and its line land together or not at
+      # all, racing changes of one address leave one line, and the web role can never edit a line. It
+      # refuses any DATABASE_URL whose host is not localhost or 127.0.0.1 (it writes rows).
+      - name: Agent Vault list changes (Postgres)
+        run: npx vitest run tests/pgAgentListChanges.test.ts
+        env:
+          DB_ENGINE: pg
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          RUN_PG_AGENT_LIST_CHANGES: '1'
+
       # The Verify plan caps under concurrency, the same way: the account's advisory lock and the
       # capped insert in createDestination, for Free (by kind) and for Business and Pro (in total).
       # The in-memory tests (tests/verify/freeCap.test.ts, tests/verify/paidPlans.test.ts) pin the
@@ -80,6 +90,77 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           RUN_PG_VERIFY_LIMITS: '1'
+
+      # The hourly wallet update and the catch-up when someone returns: which wallets are due is one
+      # query over five tables, so a real database runs it. In a database of its own, because the test
+      # makes small stand-ins for the app's tables. The chain readers are stubs: no network.
+      - name: Wallet updates (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres wallet_updates_test
+          npx vitest run tests/pgWalletUpdates.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_updates_test
+          RUN_PG_WALLET_UPDATES: '1'
+
+      # The wallet security warnings: the hourly checks, what is stored, and one email per risk. A
+      # database of its own for the same reason. Chain reads and the mail are stubs: nothing is sent.
+      - name: Wallet warnings (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres wallet_risks_test
+          npx vitest run tests/pgWalletRisks.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/wallet_risks_test
+          RUN_PG_WALLET_RISKS: '1'
+
+      # Who sent a transaction (src/lib/transferDoubt.ts) is asked inside the history's own query, so
+      # a real database runs it. A database of its own for the same reason.
+      - name: Fake payments in the history (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres transfer_doubt_test
+          npx vitest run tests/pgTransferDoubt.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/transfer_doubt_test
+          RUN_PG_TRANSFER_DOUBT: '1'
+
+      # Deleting in PetroTins and bringing back: every kind of thing, compared row by row. The copy is
+      # made and the rows removed in one statement of Postgres' own SQL, so only a real database runs it.
+      - name: PetroTins Deleted list (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres petro_deleted_test
+          npx vitest run tests/pgPetroDeleted.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/petro_deleted_test
+          RUN_PG_PETRO_DELETED: '1'
+
+      # Page watching in Verify: the dashboard's routes, the every-minute job, what is stored and what is
+      # emailed. A database of its own for the same reason. Pages, DNS and the mail are stubs.
+      - name: Page watching (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres page_watch_test
+          npx vitest run tests/pgPageWatch.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/page_watch_test
+          RUN_PG_PAGE_WATCH: '1'
+
+      # One account per website in Verify: who keeps it, how it moves, the routes, the page the emailed links open, what is stored and
+      # what is emailed. A database of its own for the same reason. Websites, DNS and the mail are stubs.
+      - name: One account per website (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres website_guard_test
+          npx vitest run tests/pgWebsiteGuard.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/website_guard_test
+          RUN_PG_WEBSITE_GUARD: '1'
+
+      # The look-alike address emails: the hourly job over a real history and a real agents' ledger, the
+      # two switches, and one email per look-alike. A database of its own for the same reason.
+      - name: Look-alike emails (Postgres)
+        run: |
+          PGPASSWORD=postgres createdb -h localhost -U postgres lookalike_alerts_test
+          npx vitest run tests/pgLookalikeAlerts.test.ts
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/lookalike_alerts_test
+          RUN_PG_LOOKALIKE_ALERTS: '1'
 
       - name: Build
         run: npm run build

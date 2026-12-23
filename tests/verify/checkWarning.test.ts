@@ -33,6 +33,7 @@ for (const isQrValue of [false, true]) {
     ALL.push(
       { ...base, isQrValue, expect, status: 'proven', domain: 'acme.com', since: '2026-10-04' },
       { ...base, isQrValue, expect, status: 'proven', domain: 'acme.com', since: null },
+      { ...base, isQrValue, expect, status: 'proven', domain: 'acme.com', since: '2026-10-04', listedOnly: true },
       { ...base, isQrValue, expect, status: 'mismatch', domain: 'billing-co.com' },
       { ...base, isQrValue, expect, status: 'unanchored' },
       { ...base, isQrValue, expect, status: 'unknown' },
@@ -75,6 +76,12 @@ describe('checkWarning: the sentences', () => {
   it('proven without expect also asks the agent to check the business', () => {
     expect(w({ status: 'proven', domain: 'acme.com', since: '2026-10-04' })).toBe(
       "Proven by acme.com since 2026-10-04. This shows who published the address. It doesn't show that this payment is the right one. Check that this is the business you mean to pay.",
+    );
+  });
+
+  it('proven by a website alone says nobody tested the wallet', () => {
+    expect(w({ status: 'proven', domain: 'acme.com', since: '2026-10-04', expect: 'acme.com', listedOnly: true })).toBe(
+      "Proven by acme.com since 2026-10-04. This shows who published the address. It doesn't show that this payment is the right one. Nobody has tested who controls the wallet.",
     );
   });
 
@@ -140,7 +147,7 @@ const hit = (over: Record<string, any> = {}) => ({
   source: 'merchant', level: 'verified', since: '2026-10-04', domain: 'acme.com',
   provingDomain: 'acme.com', label: null, chain: 'ethereum', ...over,
 });
-const KEYS = ['v', 'status', 'level', 'domain', 'label', 'chain', 'since', 'proofAgeDays', 'checkedAt', 'reason', 'warning'];
+const KEYS = ['v', 'status', 'level', 'domain', 'label', 'chain', 'since', 'proofAgeDays', 'claimedSince', 'lastTestedAt', 'checkedAt', 'reason', 'addressFormat', 'warning'];
 
 beforeEach(() => {
   entities.address.mockReset().mockResolvedValue(null);
@@ -160,6 +167,20 @@ describe('/api/verify/check: warning on every 200 answer', () => {
     expect(body.warning).toBe(
       "Proven by acme.com since 2026-10-04. This shows who published the address. It doesn't show that this payment is the right one.",
     );
+  });
+
+  it('level listed: the same statuses as before, the two dates null, and the sentence says so', async () => {
+    entities.address.mockResolvedValue(hit({ level: 'listed' }));
+    const { body } = await call({ value: ADDR, expect: 'acme.com' });
+    expect(Object.keys(body)).toEqual(KEYS);
+    expect(body).toMatchObject({ v: 1, status: 'proven', level: 'listed', domain: 'acme.com', since: '2026-10-04', claimedSince: null, lastTestedAt: null });
+    expect(body.warning).toContain('Nobody has tested who controls the wallet.');
+    expect((await call({ value: ADDR, expect: 'other.com' })).body).toMatchObject({ status: 'mismatch', level: 'listed' });
+  });
+
+  it('carries the first and the newest test as dates', async () => {
+    entities.address.mockResolvedValue(hit({ claimedSince: '2026-05-02 09:10:11', lastTestedAt: '2026-11-30 23:59:59' }));
+    expect((await call({ value: ADDR, expect: 'acme.com' })).body).toMatchObject({ claimedSince: '2026-05-02', lastTestedAt: '2026-11-30' });
   });
 
   it('fills the real proving domain and expect into a mismatch', async () => {

@@ -49,6 +49,7 @@ vi.mock('@/lib/stripe', () => ({
   stripe: {
     webhooks: { constructEventAsync: stripeMock.constructEventAsync },
     subscriptions: { retrieve: stripeMock.retrieve, cancel: stripeMock.cancel },
+    customers: { retrieve: async (id: string) => ({ id }) },
     checkout: { sessions: { create: stripeMock.createSession } },
     billingPortal: { sessions: { create: stripeMock.portalSession }, configurations: { create: stripeMock.portalConfig } },
     prices: { retrieve: stripeMock.priceRetrieve },
@@ -70,6 +71,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: st.row ? [st.row] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM subscriptions WHERE tenant_id = ? LIMIT 1') {
         return { rows: st.trackerCustomer ? [{ stripe_customer_id: st.trackerCustomer }] : [], rowsAffected: 0 };
       }
@@ -122,6 +124,7 @@ beforeEach(() => {
   vi.stubEnv('STRIPE_PRICE_RECEIVABLES_STANDARD', PRICE);
   vi.stubEnv('RECEIVABLES_BILLING_TESTERS', `other-tenant, ${A}`);
   vi.stubEnv('EMAIL_SERVER', '');
+  vi.stubEnv('AUTH_URL', 'https://app.test'); // Stripe's return addresses use the site's own address
   st.sql = [];
   st.liveTenants = new Set([A]);
   st.row = null;
@@ -259,7 +262,7 @@ describe('checkout and the billing page', () => {
     expect(p.subscription_data).toEqual({ metadata: { tenant_id: A, product: 'receivables' } });
     expect(p.managed_payments).toEqual({ enabled: true });
     expect(p.customer_email).toBe('buyer@example.test');
-    expect(p.success_url).toBe('https://app.test/receivables/desk?billing=done');
+    expect(p.success_url).toBe('https://app.test/receivables/billing?billing=done');
   });
 
   it('reuses the Stripe customer the account already pays the tracker with', async () => {
@@ -307,7 +310,7 @@ describe('checkout and the billing page', () => {
     });
     expect(st.cache).toHaveProperty(`stripe:portal:receivables:v2:${PRICE}`);
     expect(cfg.features.subscription_cancel).toEqual({ enabled: true, mode: 'at_period_end' });
-    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_r', configuration: 'bpc_test', return_url: 'https://app.test/receivables/desk' });
+    expect(stripeMock.portalSession.mock.calls[0][0]).toEqual({ customer: 'cus_r', configuration: 'bpc_test', return_url: 'https://app.test/receivables/billing' });
 
     await post(portal, '/api/verify/receivables/billing/portal');
     expect(stripeMock.portalConfig).toHaveBeenCalledTimes(1);

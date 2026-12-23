@@ -2,7 +2,7 @@
  * GET    /api/petro-tins/receipts        — list receipt metadata (no photo bytes); ?year=YYYY filter
  * POST   /api/petro-tins/receipts        — create a receipt (multipart: amount, description, category, receiptDate, file?)
  * PATCH  /api/petro-tins/receipts        — edit a receipt's fields (JSON: id, amount?, description?, category?, receiptDate?)
- * DELETE /api/petro-tins/receipts?id=    — delete a receipt
+ * DELETE /api/petro-tins/receipts?id=    — move a receipt and its photo to the Deleted list
  *
  * Tenant-scoped registry the user keeps for their tax preparer. Demo sessions
  * are read-only (GET only). Photos are stored base64 in Postgres; the durable
@@ -19,6 +19,7 @@ import {
   ALLOWED_TYPES,
   MAX_SIZE_BYTES,
 } from '@/lib/petroReceipts';
+import { removeReceipt } from '@/lib/petro-tins/server/deleted';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
 
@@ -163,10 +164,6 @@ export const DELETE: APIRoute = async ({ request }) => {
   }
   if (!id) return json({ ok: false, error: 'id required' }, 400);
 
-  await db.execute({
-    sql: `DELETE FROM petro_receipts WHERE id = ? AND tenant_id = ?`,
-    args: [id, tenantId],
-  });
-
-  return json({ ok: true });
+  await ensureReceiptsTable();
+  return json({ ok: true, deleted: await removeReceipt(tenantId, id) });
 };

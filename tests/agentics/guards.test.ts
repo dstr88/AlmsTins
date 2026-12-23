@@ -44,6 +44,7 @@ const VAULT_FILES = [
   path.join(ROOT, 'migrations-pg/0068_agent_daily_prices.sql'),
   path.join(ROOT, 'migrations-pg/0069_agent_events_wallet_index.sql'),
   path.join(ROOT, 'migrations-pg/0071_agent_wallet_reads.sql'),
+  path.join(ROOT, 'migrations-pg/0098_agent_list_changes.sql'),
   path.join(ROOT, 'src/pages/api/cron/sync-agent-wallets.ts'),
   path.join(ROOT, 'src/pages/api/cron/agent-reports.ts'),
   path.join(ROOT, 'src/i18n/emails/agentReport.ts'),
@@ -118,8 +119,14 @@ describe('the schema file and the code create the same tables', () => {
     // 0086 is transaction_costs, what an exchange or a network charged for a movement, kept as its own record (not the Vault).
     // 0087 is the signature checkpoints, the hourly Bitcoin timestamp over every new signature (not the Vault).
     // 0088 is Verify's Tron receiver: the second address a Tron satoshi test goes to (not the Vault).
+    // 0089 is Verify's plan end: the paused and kept marks, and the notice's dates (not the Vault).
+    // 0090 is Verify's last_tested_at, the newest satoshi test a wallet passed (not the Vault).
+    // 0092 is the last security check of each of the user's own wallets (not the Vault).
+    // 0096 is PetroTins' Deleted list (not the Vault).
+    // 0097 is Verify's one account per website (not the Vault).
+    // 0098 is the Vault's record of changes to the approved lists.
     // Nothing else sits above 0055.
-    expect(files.filter((f) => /^\d{4}_/.test(f) && Number(f.slice(0, 4)) > 55)).toEqual(['0060_agentics_signups.sql', '0061_agentics_signups_opening.sql', '0062_counterparty_address.sql', '0063_tax_wallet_allocation_override.sql', '0064_receivable_notices.sql', '0065_agent_wallet_cursors.sql', '0066_agent_established_alerts.sql', '0067_agent_warm_addresses.sql', '0068_agent_daily_prices.sql', '0069_agent_events_wallet_index.sql', '0070_agentics_signups_activity.sql', '0071_agent_wallet_reads.sql', '0072_verify_mirror_conflicts.sql', '0073_verify_destination_platform_listed.sql', '0074_auth_last_login_service.sql', '0075_cairn_share_links.sql', '0076_cairn_share_milestone.sql', '0077_auth_signup_service_last_active.sql', '0078_verify_check_counts.sql', '0079_transaction_legs.sql', '0080_drop_transactions_hash_chain_key.sql', '0081_sync_run_at_format.sql', '0082_account_messages.sql', '0083_own_address_suggestions.sql', '0084_address_label_do_not_send.sql', '0085_sync_read_through.sql', '0086_transaction_costs.sql', '0087_signature_checkpoints.sql', '0088_verify_tron_receiver.sql']);
+    expect(files.filter((f) => /^\d{4}_/.test(f) && Number(f.slice(0, 4)) > 55)).toEqual(['0060_agentics_signups.sql', '0061_agentics_signups_opening.sql', '0062_counterparty_address.sql', '0063_tax_wallet_allocation_override.sql', '0064_receivable_notices.sql', '0065_agent_wallet_cursors.sql', '0066_agent_established_alerts.sql', '0067_agent_warm_addresses.sql', '0068_agent_daily_prices.sql', '0069_agent_events_wallet_index.sql', '0070_agentics_signups_activity.sql', '0071_agent_wallet_reads.sql', '0072_verify_mirror_conflicts.sql', '0073_verify_destination_platform_listed.sql', '0074_auth_last_login_service.sql', '0075_cairn_share_links.sql', '0076_cairn_share_milestone.sql', '0077_auth_signup_service_last_active.sql', '0078_verify_check_counts.sql', '0079_transaction_legs.sql', '0080_drop_transactions_hash_chain_key.sql', '0081_sync_run_at_format.sql', '0082_account_messages.sql', '0083_own_address_suggestions.sql', '0084_address_label_do_not_send.sql', '0085_sync_read_through.sql', '0086_transaction_costs.sql', '0087_signature_checkpoints.sql', '0088_verify_tron_receiver.sql', '0089_verify_plan_end.sql', '0090_verify_last_tested.sql', '0091_address_quarantine_reason.sql', '0092_wallet_risk_checks.sql', '0093_setting_changes.sql', '0094_verify_page_watch.sql', '0095_lookalike_alerts.sql', '0096_petro_deleted.sql', '0097_verify_website_guard.sql', '0098_agent_list_changes.sql']);
   });
 
   it('every table is keyed by tenant_id, and soft-deletes with deleted_at', async () => {
@@ -529,6 +536,91 @@ describe('the ledger is append-only', () => {
   });
 });
 
+describe('the record of changes to the approved lists', () => {
+  const TABLE = 'agent_list_changes';
+
+  it('migrations-pg/0098_agent_list_changes.sql holds exactly the statements ensureListChanges runs, in order', async () => {
+    const { AGENT_LIST_CHANGES_DDL } = await import('../../src/lib/agentVault/listStore');
+    const statements = squash(read('migrations-pg/0098_agent_list_changes.sql').replace(/--[^\n]*/g, ''))
+      .split(';')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    expect(statements).toEqual(AGENT_LIST_CHANGES_DDL.map(squash));
+  });
+
+  it('is keyed by tenant_id, has no way to be soft-deleted or edited, and limits its words in the table itself', async () => {
+    const { AGENT_LIST_CHANGES_DDL } = await import('../../src/lib/agentVault/listStore');
+    const { CONFIRMATIONS, LIST_CHANGES, LIST_SOURCES } = await import('../../src/lib/agentVault/listRules');
+    const table = AGENT_LIST_CHANGES_DDL.find((s) => /^CREATE TABLE/.test(s)) ?? '';
+    expect(table).toMatch(/\btenant_id\s+TEXT NOT NULL\b/);
+    expect(table).not.toMatch(/\b(deleted_at|updated_at)\b/);
+    const listed = (col: string) =>
+      [...(table.match(new RegExp(`CHECK \\(${col} IN \\(([^)]*)\\)\\)`))?.[1] ?? '').matchAll(/'([\w-]+)'/g)].map((m) => m[1]);
+    expect(listed('change').sort()).toEqual([...LIST_CHANGES].sort());
+    expect(listed('source').sort()).toEqual([...LIST_SOURCES].sort());
+    expect(listed('confirmed_by').sort()).toEqual([...CONFIRMATIONS].sort());
+  });
+
+  it('only gains lines: nothing in src or scripts edits, removes or empties it, and one file writes it', () => {
+    const files = [...walk(path.join(ROOT, 'src')), ...walk(path.join(ROOT, 'scripts'))].map(rel).filter((f) => /\.(ts|tsx|astro|mjs|js|sql)$/.test(f));
+    const naming = files.filter((f) => read(f).includes(TABLE));
+    expect(naming).toContain('src/lib/agentVault/listStore.ts');
+    for (const file of naming) {
+      expect(read(file), file).not.toMatch(new RegExp(`\\b(UPDATE|DELETE\\s+FROM|TRUNCATE(\\s+TABLE)?|DROP\\s+TABLE(\\s+IF\\s+EXISTS)?)\\s+(public\\.)?${TABLE}\\b`, 'i'));
+    }
+    expect(files.filter((f) => new RegExp(`INSERT INTO ${TABLE}\\b`).test(read(f)))).toEqual(['src/lib/agentVault/listStore.ts']);
+    // Besides the store, only the account's own deletion and the row-level policies name it.
+    expect(naming.sort()).toEqual([
+      'src/lib/accountDeleteTables.ts',
+      'src/lib/agentVault/listStore.ts',
+      'src/scripts/genRlsPolicies.mjs',
+      'src/scripts/sql/20261219_agent_list_changes.sql',
+    ]);
+  });
+
+  it('every write to the list goes through the store, which writes the line with it', () => {
+    const writers = [...walk(path.join(ROOT, 'src'))].map(rel).filter((f) => /\.(ts|tsx|astro|mjs)$/.test(f))
+      .filter((f) => /(INSERT INTO|UPDATE|DELETE FROM)\s+agent_destinations\b/.test(read(f)));
+    expect(writers).toEqual(['src/lib/agentVault/store.ts']);
+  });
+
+  it('the web role may read and add to it, and the policy keeps each account to its own rows', () => {
+    const sql = squash(read('src/scripts/sql/20261219_agent_list_changes.sql'));
+    expect(sql).toMatch(/ENABLE ROW LEVEL SECURITY/);
+    expect(sql).toMatch(/REVOKE UPDATE/);
+    expect(sql).not.toMatch(/GRANT[^;]*UPDATE/);
+  });
+
+  it('is removed with the account, before the addresses and the agents', async () => {
+    const { TENANT_TABLES } = await import('../../src/lib/accountDeleteTables');
+    const at = (t: string) => (TENANT_TABLES as readonly string[]).indexOf(t);
+    expect(at(TABLE)).toBeGreaterThanOrEqual(0);
+    expect(at(TABLE)).toBeLessThan(at('agent_destinations'));
+    expect(at(TABLE)).toBeLessThan(at('agent_tins'));
+  });
+
+  it('runs its real-Postgres test in CI, in a step that cannot pass by skipping', () => {
+    const step = /run: npx vitest run tests\/pgAgentListChanges\.test\.ts\n\s+env:\n([\s\S]*?)\n\n/.exec(read('.github/workflows/ci.yml'));
+    expect(step, 'the CI step is gone').not.toBeNull();
+    expect(step![1]).toMatch(/DATABASE_URL: postgres:\/\/postgres:postgres@localhost:5432\/postgres/);
+    expect(step![1]).toMatch(/RUN_PG_AGENT_LIST_CHANGES: '1'/);
+  });
+
+  it('is not in the signed file, the CSV, the reports, the feed or the emails yet: none of them reads it', () => {
+    const readers = VAULT_FILES.filter((f) => /from '[^']*listStore'|listRecorded|listUnrecorded/.test(read(f)));
+    expect(readers).toEqual([
+      'src/lib/agentVault/checkLog.ts',
+      'src/lib/agentVault/ledgerView.ts',
+      'src/lib/agentVault/listStore.ts',
+      'src/lib/agentVault/store.ts',
+      'src/lib/agentVault/vault.ts',
+    ]);
+    // The check log takes only the word for "no sign-in" from it; the ledger view, only types.
+    expect(read('src/lib/agentVault/checkLog.ts')).toMatch(/import \{ NOBODY \} from '\.\/listStore'/);
+    expect(read('src/lib/agentVault/ledgerView.ts')).toMatch(/import type \{[^}]*\} from '\.\/listStore'/);
+  });
+});
+
 describe('the Vault keeps to the bright lines', () => {
   it('finds the Vault files', () => {
     expect(VAULT_FILES).toEqual([
@@ -544,15 +636,18 @@ describe('the Vault keeps to the bright lines', () => {
       'migrations-pg/0068_agent_daily_prices.sql',
       'migrations-pg/0069_agent_events_wallet_index.sql',
       'migrations-pg/0071_agent_wallet_reads.sql',
+      'migrations-pg/0098_agent_list_changes.sql',
       'src/components/agentics/AccountPanel.tsx',
       'src/components/agentics/AgentKeyCard.tsx',
       'src/components/agentics/AgentPage.tsx',
       'src/components/agentics/AgenticsShell.astro',
       'src/components/agentics/AgentsHome.tsx',
+      'src/components/agentics/ChangeAddress.tsx',
       'src/components/agentics/DeliverySettings.tsx',
       'src/components/agentics/ExportCard.tsx',
       'src/components/agentics/FeedPage.tsx',
       'src/components/agentics/LedgerPanel.tsx',
+      'src/components/agentics/ListChangeItem.tsx',
       'src/components/agentics/MoneySources.tsx',
       'src/components/agentics/PlanBilling.tsx',
       'src/components/agentics/PlanMeter.tsx',
@@ -601,6 +696,8 @@ describe('the Vault keeps to the bright lines', () => {
       'src/lib/agentVault/ledgerExport.ts',
       'src/lib/agentVault/ledgerView.ts',
       'src/lib/agentVault/link.ts',
+      'src/lib/agentVault/listRules.ts',
+      'src/lib/agentVault/listStore.ts',
       'src/lib/agentVault/liveRead.ts',
       'src/lib/agentVault/lookalike.ts',
       'src/lib/agentVault/mailer.ts',

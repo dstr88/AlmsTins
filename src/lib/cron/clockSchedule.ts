@@ -7,11 +7,15 @@
  * Render cron service now calls /api/cron/tick every minute, and the tick starts each job below when
  * its time has come. Plan: Planning/claudeCronReliability-plan.html in the owner's vault.
  *
- * Only the jobs where lateness breaks a promise are here. The weekly wallet syncs, the monthly
+ * Only the jobs where lateness breaks a promise are here. The wallet updates joined them on
+ * Dec 17, 2026 (hourly, instead of five weekly GitHub jobs). The weekly Aave sync, the monthly
  * digest, the PetroTins reminder and the agent-wallet pass (a loop of calls, then the day's reports)
  * stay on GitHub, where a few hours late does no harm. Each job here keeps its GitHub workflow for a
  * run by hand; the workflow's schedule stands down once the repository variable CRON_CLOCK is
  * "render" (tests/cron/clockSchedule.test.ts checks both sides).
+ *
+ * A second starter, .github/workflows/job-clock-backup.yml, makes the same call about once an hour
+ * (Dec 18, 2026), so the jobs go on if Render's clock stops. Its schedule never stands down.
  *
  * Pure: no imports, no clock of its own. Times are UTC.
  */
@@ -47,8 +51,17 @@ export const CLOCK_JOBS: readonly ClockJob[] = [
   { id: 'signature-checkpoint', path: '/api/cron/signature-checkpoint', schedule: every(60, 45), timeoutSeconds: 300 },
   { id: 'onboarding-drip', path: '/api/cron/onboarding-drip', schedule: every(60, 0), timeoutSeconds: 300 },
   { id: 'purge-documents', path: '/api/cron/purge-documents', schedule: every(60, 35), timeoutSeconds: 600 },
+  // A few wallets an hour, longest wait first (src/lib/sync/dueWallets.ts).
+  { id: 'sync-due-wallets', path: '/api/cron/sync-due-wallets', schedule: every(60, 25), timeoutSeconds: 3000 },
+  // Security warnings on the user's own wallets (src/lib/walletRisks/due.ts).
+  { id: 'check-wallet-risks', path: '/api/cron/check-wallet-risks', schedule: every(60, 50), timeoutSeconds: 1800 },
+  // Emails about look-alike addresses that turned up since the last look (src/lib/lookalikeAlerts/).
+  { id: 'lookalike-alerts', path: '/api/cron/lookalike-alerts', schedule: every(60, 10), timeoutSeconds: 900 },
+  // Pages watched in Verify: each has its own next check time, and a change is read again after a
+  // minute before its owner is told (src/lib/pageWatching/rules.ts).
+  { id: 'watch-pages', path: '/api/cron/watch-pages', schedule: every(1, 0), timeoutSeconds: 240 },
   { id: 'refresh-threat-lists', path: '/api/cron/refresh-threat-lists', schedule: every(180, 17), timeoutSeconds: 600 },
-  { id: 'verify-monitor', path: '/api/cron/verify-monitor', schedule: every(360, 30), timeoutSeconds: 600 },
+  { id: 'verify-monitor', path: '/api/cron/verify-monitor', schedule: every(60, 30), timeoutSeconds: 1800 },
   { id: 'aave-liquidations', path: '/api/cron/aave-liquidations', schedule: daily(6, 23), timeoutSeconds: 900 },
   { id: 'chase-requests', path: '/api/cron/chase-requests', schedule: daily(9, 20), timeoutSeconds: 600 },
   { id: 'receivables-notices', path: '/api/cron/receivables-notices', schedule: daily(9, 40), timeoutSeconds: 600 },

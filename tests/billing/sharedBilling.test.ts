@@ -42,6 +42,7 @@ const stripeMock = vi.hoisted(() => ({
 
 vi.mock('@/lib/stripe', () => ({
   stripe: {
+    customers: { retrieve: async (id: string) => ({ id }) },
     checkout: { sessions: { create: stripeMock.createSession } },
     billingPortal: { sessions: { create: stripeMock.portalSession }, configurations: { create: stripeMock.portalConfig } },
     prices: { retrieve: stripeMock.priceRetrieve },
@@ -63,6 +64,7 @@ vi.mock('@/lib/db', () => ({
         return { rows: st.row ? [st.row] : [], rowsAffected: 0 };
       }
       if (sql === 'SELECT stripe_customer_id FROM agentics_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
+      if (sql === 'SELECT stripe_customer_id FROM verify_subscriptions WHERE tenant_id = ? LIMIT 1') return { rows: [], rowsAffected: 0 };
       if (sql === 'SELECT stripe_customer_id FROM receivables_subscriptions WHERE tenant_id = ? LIMIT 1') {
         if (st.rcvTableMissing) throw Object.assign(new Error('relation "receivables_subscriptions" does not exist'), { code: '42P01' });
         return { rows: st.rcvCustomer ? [{ stripe_customer_id: st.rcvCustomer }] : [], rowsAffected: 0 };
@@ -107,12 +109,13 @@ beforeEach(() => {
   st.signedIn = { tenantId: A, isDemo: false };
   st.verified = true;
   for (const fn of Object.values(stripeMock)) fn.mockClear();
+  vi.stubEnv('AUTH_URL', 'https://app.test'); // Stripe's return addresses use the site's own address
 });
 afterAll(() => error.mockRestore());
 
 describe('the shared rules', () => {
   it('lists every product table, the tracker\'s first', () => {
-    expect(BILLING_TABLES.map((t) => t.table)).toEqual(['subscriptions', 'receivables_subscriptions', 'agentics_subscriptions']);
+    expect(BILLING_TABLES.map((t) => t.table)).toEqual(['subscriptions', 'receivables_subscriptions', 'agentics_subscriptions', 'verify_subscriptions']);
   });
 
   it('an open subscription is a named one Stripe may still bill; a free row or a canceled one is not', () => {
@@ -220,12 +223,13 @@ describe('the billing pages in the browser', () => {
 
   it('sends a subscribed account\'s plan buttons to Stripe\'s billing page, not a second checkout', () => {
     expect(page).toContain("const planAction = hasOpenSubscription(sub) ? 'portal' : 'checkout';");
-    expect(page.match(/data-action=\{planAction\}/g)).toHaveLength(3);
-    expect(page).toContain("if (btn.dataset.action === 'portal')");
+    expect(page).toMatch(/trackerPlanCards\(\{ currentId: currentPlan\.id, action: planAction,/);
+    // The cards and the shared page's script do the rest (tests/billing/planPage.test.ts).
+    expect(readFileSync('src/components/billing/PlanPage/planPage.client.ts', 'utf8')).toContain("if (btn.dataset.planAction === 'portal')");
   });
 
   it('every billing button uses the shared helper and none raises an alert', () => {
-    for (const f of ['src/pages/dashboard/billing.astro', 'src/components/receivables/PlanLine/planLine.client.ts']) {
+    for (const f of ['src/components/billing/PlanPage/planPage.client.ts', 'src/components/receivables/PlanLine/planLine.client.ts']) {
       const src = readFileSync(f, 'utf8');
       expect(src, f).toContain("from '@/lib/billing/goToStripe'");
       expect(src, f).not.toMatch(/\balert\(/);

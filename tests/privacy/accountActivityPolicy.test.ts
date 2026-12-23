@@ -88,7 +88,7 @@ describe('the sentence about the admin tools names what they show', () => {
 			'the Almstins product it signed up for',
 			'the last day it was active',
 			'its subscription tier',
-			'how many wallets, exchange accounts, imports, and Verify Destinations it has, and how many of those Destinations are Claimed or Verified',
+			'how many wallets, exchange accounts, imports, and Verify Destinations it has, and how many of those Destinations are Claimed, Listed or Verified',
 		],
 		es: [
 			'el correo electrónico de cada cuenta y si está confirmado',
@@ -97,7 +97,7 @@ describe('the sentence about the admin tools names what they show', () => {
 			'el producto de Almstins con el que se dio de alta',
 			'el último día en que estuvo activa',
 			'su nivel de suscripción',
-			'cuántas wallets, cuentas de exchange, importaciones y Destinos de Verify tiene, y cuántos de esos Destinos están Reclamados o Verificados',
+			'cuántas wallets, cuentas de exchange, importaciones y Destinos de Verify tiene, y cuántos de esos Destinos están Reclamados, Publicados (Listed) o Verificados',
 		],
 		fr: [
 			"l'adresse e-mail de chaque compte et si elle est confirmée",
@@ -106,7 +106,7 @@ describe('the sentence about the admin tools names what they show', () => {
 			"le produit Almstins pour lequel il s'est inscrit",
 			'le dernier jour où il a été actif',
 			"son niveau d'abonnement",
-			"le nombre de wallets, de comptes d'exchange, d'importations et de Destinations Verify qu'il comporte, y compris le nombre de ces Destinations qui sont Revendiquées ou Vérifiées",
+			"le nombre de wallets, de comptes d'exchange, d'importations et de Destinations Verify qu'il comporte, y compris le nombre de ces Destinations qui sont Revendiquées, Publiées (Listed) ou Vérifiées",
 		],
 	};
 
@@ -133,15 +133,15 @@ describe('the sentence about the admin tools names what they show', () => {
 			expect(list, shownOnPage).toContain(shownOnPage);
 		}
 		const steps = read('src/components/admin/VerifySteps.astro');
-		expect(steps).toContain('row.counts.registered, row.counts.claimed, row.counts.verified, row.counts.qrs');
+		expect(steps).toContain('row.counts.registered, row.counts.claimed, row.counts.listed, row.counts.verified, row.counts.qrs');
 	});
 });
 
 describe('the three languages agree', () => {
-	it('each is version 1.20, the version in effect', () => {
-		expect(bodies.en).toContain('<strong>Version:</strong> 1.20');
-		expect(bodies.es).toContain('<strong>Versión:</strong> 1.20');
-		expect(bodies.fr).toContain('<strong>Version :</strong> 1.20');
+	it('each is version 1.33, the version in effect', () => {
+		expect(bodies.en).toContain('<strong>Version:</strong> 1.33');
+		expect(bodies.es).toContain('<strong>Versión:</strong> 1.33');
+		expect(bodies.fr).toContain('<strong>Version :</strong> 1.33');
 	});
 
 	it('none says a sign-in or an active day is "not recorded", and none describes a referring site', () => {

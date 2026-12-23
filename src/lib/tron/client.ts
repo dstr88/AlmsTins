@@ -56,13 +56,30 @@ function retryable(status: number): boolean {
  * Throws TronUnavailableError when no usable answer comes back, or when the answer says it failed.
  */
 export async function tronGet(pathOrUrl: string, opts: TronRequestOptions = {}): Promise<Record<string, unknown>> {
+	return tronRequest(pathOrUrl, {}, opts);
+}
+
+/**
+ * POST a JSON body to a TronGrid path and return its JSON: the same host, key, timeout, single retry
+ * and errors as tronGet. Only for TronGrid's read calls that take a body (a contract's read-only
+ * function); Almstins never signs or sends a transaction.
+ */
+export async function tronPost(path: string, body: Record<string, unknown>, opts: TronRequestOptions = {}): Promise<Record<string, unknown>> {
+	return tronRequest(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }, opts);
+}
+
+async function tronRequest(
+	pathOrUrl: string,
+	init: { method?: string; headers?: Record<string, string>; body?: string },
+	opts: TronRequestOptions,
+): Promise<Record<string, unknown>> {
 	const base = (opts.baseUrl ?? TRONGRID_BASE_URL).replace(/\/+$/, '');
 	const url = /^https:\/\//.test(pathOrUrl) ? pathOrUrl : `${base}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 	// Only TronGrid's own host is ever called (a `next` link is followed only on it).
 	if (!url.startsWith(`${base}/`)) throw new TronUnavailableError('refused a URL outside TronGrid');
 	const doFetch: FetchLike = opts.fetchImpl ?? ((u, init) => fetch(u, init));
 	const key = apiKeyOf(opts);
-	const headers: Record<string, string> = { accept: 'application/json' };
+	const headers: Record<string, string> = { accept: 'application/json', ...init.headers };
 	if (key) headers['TRON-PRO-API-KEY'] = key;
 
 	let lastStatus: number | null = null;
@@ -72,7 +89,7 @@ export async function tronGet(pathOrUrl: string, opts: TronRequestOptions = {}):
 		const ctrl = new AbortController();
 		const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? TRON_CALL_TIMEOUT_MS);
 		try {
-			const res = await doFetch(url, { headers, signal: ctrl.signal });
+			const res = await doFetch(url, { ...init, headers, signal: ctrl.signal });
 			lastStatus = res.status;
 			if (!res.ok) {
 				lastError = `HTTP ${res.status}`;

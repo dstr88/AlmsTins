@@ -8,8 +8,10 @@
  * cannot be used to try numbers one after another. The number travels in the body, never in a URL,
  * and nothing about it is logged or stored.
  *
- * 400 invalid (no ID or no number), 404 not_found, 409 no_number (the record answered "none" or
- * "not known yet", or predates the question), 503 unavailable (the commitment's key is neither
+ * A number the owner added after recording "not known yet" is checked the same way.
+ *
+ * 400 invalid (no ID or no number), 404 not_found, 409 no_number (the record answered "none", or
+ * "not known yet" with no number added since, or predates the question), 503 unavailable (the commitment's key is neither
  * current nor retired), 429 rate_limited.
  */
 import type { APIRoute } from 'astro';

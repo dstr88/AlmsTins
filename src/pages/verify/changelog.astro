@@ -20,6 +20,46 @@ interface Entry { kind: Kind; what: string; why?: string }
 
 const DAYS: Array<{ date: string; label: string; entries: Entry[] }> = [
   {
+    date: '2026-12-16',
+    label: 'Wednesday',
+    entries: [
+      { kind: 'new', what: 'You can add the transport document number after the receivable is recorded.',
+        why: 'A record made before the shipping papers arrived said “Not known yet” for good, so the duplicate check never compared its shipment. Now whoever recorded it adds the number and its type, once: a lender on the financing desk, a client on the Client Portal for a receivable they recorded themselves. The duplicate check runs again at once and warns on a match. The first answer stays in the signed record, and the number is its own signed, dated entry with a Bitcoin timestamp.' },
+      { kind: 'new', what: 'A record shows how long its transport document number has been missing.',
+        why: 'For example, “Transport document not known yet, 21 days.” The line is on the record, and in your book on the desk. Once the number is in, the record shows the day it was recorded and the day the number was added.' },
+      { kind: 'fix', what: 'An address pasted before a checker page finishes loading now works.',
+        why: 'If you pasted an address the moment the page opened, the Check button on the wallet checker and on the public scanner stayed gray until you refreshed or changed the text. On the Verify page the check ran, but the address disappeared from the box. All three pages now pick up what is already in the box once they have loaded. Nothing is checked until you press the button, and an address that came with the link is still the one checked.' },
+    ],
+  },
+  {
+    date: '2026-12-15',
+    label: 'Tuesday',
+    entries: [
+      { kind: 'change', what: 'A new receivable ID can no longer be worked out from the invoice details.',
+        why: 'An ID used to be a fingerprint of the invoice details alone, so anyone who knew them exactly could compute it and look the record up. A new ID adds a random part to what is signed, so its proof file still checks. An ID made before today works as it did.' },
+      { kind: 'change', what: 'Recording an invoice another account already recorded now gives you a record of your own.',
+        why: 'It used to be refused as already on record under another account. Now each account keeps its own record, and the duplicate check flags the match. Recording the same details again on your own account still brings back the record you have.' },
+      { kind: 'change', what: 'A lender with a claim on a receivable no longer sees its payment instructions.',
+        why: 'A claim of any amount opened the whole record, payment instructions included. Only the account that recorded the receivable sees them now. A lender with a claim still sees the rest of the record.' },
+      { kind: 'fix', what: 'A match on the shipment alone no longer says whether the other record is financed.',
+        why: 'The screens already left it out, as section B.10.5 of the User Agreement says, but the answer behind them still carried it.' },
+      { kind: 'fix', what: 'Two contracts sent at the same moment can no longer both pass the plan limit.',
+        why: 'Sealing several projects at once, or sealing one while registering a claim, could leave a Free account holding two open contracts. Each account now opens one contract at a time, and the second request is counted against the first.' },
+      { kind: 'new', what: 'A milestone download link can name the files it opens.',
+        why: 'The desk ticks every file in the link’s scope and you untick the ones to leave out. The link opens only the ticked files, so a file added later needs a new link. A link made before today opens every file in its scope, as it did.' },
+    ],
+  },
+  {
+    date: '2026-12-13',
+    label: 'Sunday',
+    entries: [
+      { kind: 'change', what: 'On the Billing & Plan page, “Change blocks or cancel” is now the button on your Standard card.',
+        why: 'The Standard card showed a “Current plan” box that looked like a button and did nothing, while the real button sat in the summary at the top of the page. A small Current plan tag now tops the card instead.' },
+      { kind: 'change', what: 'The button for Stripe’s billing page now says “Change blocks or cancel”.',
+        why: 'It used to say “Add or remove blocks”, though the same page also cancels Standard, so someone who wanted to stop had no button that said so. A cancelled Standard still runs to the end of the month already paid; then the account is back on the free plan and keeps every record.' },
+    ],
+  },
+  {
     date: '2026-12-09',
     label: 'Wednesday',
     entries: [

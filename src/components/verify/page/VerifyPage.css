@@ -1,0 +1,101 @@
+/* The /verify page's shell (src/components/VerifyPage.astro): the background, the page width,
+   the top bar, the shared button and section heading, and the two-column pairs. Each section's
+   own look is in its component's CSS file beside this one. Colors come from src/styles/tokens.css;
+   text sizes from src/styles/typeScale.css.
+
+   Widths: up to 75rem on a desktop, one column on a phone or tablet. Side by side starts at
+   64rem (a laptop): narrower, a column of 20px text holds too few words a line. Media queries
+   count rem at the browser's 16px, so 64rem is 1024px. */
+
+/* Same gradient as almstins.com's own landing page, over the whole scroll area. */
+body:has(.vpage) {
+  background: linear-gradient(160deg, #0d1525 0%, #0a0f1a 60%, #060b14 100%);
+}
+
+.vpage {
+  width: 100%;
+  box-sizing: border-box;
+  max-width: 75rem;
+  margin: 0 auto;
+  padding: 2.5rem clamp(1rem, 4vw, 3rem) 6rem;
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: var(--type-body);
+}
+.vpage p, .vpage li { max-width: var(--measure); }
+
+/* ── Top bar ── */
+.vnav {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem clamp(1rem, 4vw, 3rem);
+  background: color-mix(in srgb, var(--surface-bg) 88%, transparent);
+  backdrop-filter: blur(0.8rem);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.vnav__brand { display: flex; flex-direction: column; gap: 0.1rem; text-decoration: none; }
+.vnav__wordmark { font-size: var(--type-body); font-weight: 800; letter-spacing: -0.01em; color: var(--text-primary); }
+.vnav__tagline { font-size: var(--type-small); color: var(--text-muted); display: none; }
+@media (min-width: 35rem) { .vnav__tagline { display: inline; } }
+.vnav__right { display: flex; align-items: center; gap: 0.75rem; }
+.vnav__langs { display: inline-flex; align-items: center; gap: 0.1rem; }
+.vnav__lang {
+  font-size: var(--type-small); font-weight: 600; color: var(--text-muted);
+  text-decoration: none; padding: 0.35rem 0.6rem; border-radius: 999px;
+  transition: color 0.15s ease;
+}
+.vnav__lang:hover { color: var(--text-primary); }
+.vnav__lang[aria-current='true'] { color: var(--accent); }
+.vnav__logo { display: inline-flex; align-items: center; line-height: 0; flex-shrink: 0; }
+.vnav__logo img {
+  height: 2.25rem;
+  width: auto;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  display: block;
+}
+
+/* ── The page's button (rounded rectangle; pills are for badges) ── */
+.vbtn {
+  display: inline-block;
+  padding: 0.8rem 1.6rem;
+  border-radius: 0.75rem;
+  background: var(--accent);
+  color: var(--surface-bg);
+  font-size: var(--type-body);
+  font-weight: 700;
+  text-decoration: none;
+  transition: filter 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 0.35rem 1.25rem var(--accent-glow);
+}
+.vbtn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+/* ── Sections ── */
+.vsection { margin: 0 0 4.5rem; }
+.vsection__heading {
+  font-size: var(--type-h2);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 0 0 1.25rem;
+  color: var(--text-primary);
+}
+
+/* Two sections side by side from a laptop up; each keeps its own heading. */
+.vpair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 3rem; }
+.vpair > .vsection { min-width: 0; }
+@media (min-width: 64rem) {
+  .vpair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vpair--wide-right { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+
+@media (max-width: 30rem) {
+  .vbtn { width: 100%; box-sizing: border-box; text-align: center; }
+}

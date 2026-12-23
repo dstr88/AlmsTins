@@ -7,6 +7,7 @@
  * the raw value that moved.
  */
 import { FREE_ADDRESSES, FREE_BOTS, FREE_WALLETS } from '@/i18n/agentics';
+import type { Confirmation, ListChange } from '@/lib/agentVault/listRules';
 import { formatUsd } from '@/lib/format';
 
 /** Where a larger plan is asked for while online billing is not open to the account. Only the account page's Plan card names prices. */
@@ -24,7 +25,7 @@ export const copy = {
     emailLabel: 'Signed in as',
     noEmail: 'This sign-in has no email address on it.',
     planLabel: 'Plan',
-    plan: `Free: ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. For more wallets, write to ${ASK}.`,
+    plan: `Free: ${FREE_BOTS} bots, ${FREE_ADDRESSES} addresses and ${FREE_WALLETS} wallets. A paid plan adds wallets and has no limit on bots or addresses.`,
     planUnlimited: 'Unlimited: this account has no limit on bots, addresses or wallets.',
     planPaid: (wallets: number) => `${wallets} wallets: up to ${wallets} wallets across your agents, with no limit on bots or addresses.`,
     products: 'The same sign-in also opens the Almstins wallet tracker, which has a Vault dashboard of its own. The Agent Vault here is a separate record.',
@@ -33,6 +34,9 @@ export const copy = {
       'This permanently deletes your whole Almstins account and everything in it, not only what you keep in Agentics. That is your agents, their wallets and registered addresses, the ledger, your reports and your delivery settings here, and whatever you keep in the rest of Almstins: tracked wallets, imported transactions, tax records, PetroTins data and your sign-in. It cannot be undone.',
       'A paid Almstins plan is canceled at once, not at the end of the period. Your agent keys are removed too, so an agent still using one gets an error, not an answer. A signed file you already downloaded stays yours and still verifies against our published signing keys. Records other parties rely on in Almstins Verify (financing claims, confirmations and their documents) are not deleted.',
     ],
+    /** Shown when the account still has websites in Verify. */
+    deleteWebsites: (sites: string) =>
+      `You have proven these websites in Almstins Verify: ${sites}. If you delete your account now, each one stays locked until its control wallet releases it, and no other account can prove it until then. To release them first, open your Verify dashboard and let each one go. It takes 14 days.`,
     deleteButton: 'Delete my account',
     deleteQuestion: 'Delete your whole Almstins account and everything in it, for good?',
     deleteYes: 'Yes, delete everything',
@@ -126,7 +130,7 @@ export const copy = {
 
   delivery: {
     title: 'Email',
-    lede: 'Reports are always made and kept here. Email goes to the email address on your account. A check that does not come back proven or established, and an unmatched payment (an agent paying an address not on its list without asking about it first), are always emailed at once, at most one an hour for each address. The report email and the Established email are off until you turn them on.',
+    lede: 'Reports are always made and kept here. Email goes to the email address on your account. A check that does not come back proven or established, and an unmatched payment (an agent paying an address not on its list without asking about it first), are always emailed at once, at most one an hour for each address. The report email and the Established email are off until you turn them on. The look-alike email is on until you turn it off.',
     cadenceLabel: 'Report email',
     cadence: {
       off: 'Off',
@@ -135,6 +139,8 @@ export const copy = {
       issues: 'Only when something needs a look',
     },
     establishedLabel: 'Also email me at once when a check comes back Established: an address on the list the agent asked about before (at most one an hour for each address)',
+    lookalikeLabel: 'Email me when an address that looks like one my agents know turns up in an agent\'s wallet, so a payment can\'t copy it from the history. This compares with the addresses on your agents\' lists and the ones they have paid',
+    changesTitle: 'Changes to the look-alike email',
     countsOnly: 'Emails carry counts, or the name of the answer, and nothing more. Wallet addresses, labels and amounts stay behind your sign-in. Something needs a look when an address had issues or was not confirmed.',
     save: 'Save',
     saving: 'Saving',
@@ -151,7 +157,7 @@ export const copy = {
     intervalLabel: 'Billing',
     buy: (wallets: number, usd: number, interval: 'monthly' | 'yearly') =>
       `${wallets} wallets: ${formatUsd(usd, { cents: false })} a ${interval === 'monthly' ? 'month' : 'year'}`,
-    manage: 'Change plan or billing',
+    manage: 'Change plan or cancel',
     manageLede: "Move between 20 and 100 wallets, switch between monthly and yearly, update your card, see invoices or cancel, on Stripe's billing page. A move down takes effect at the end of the period already paid.",
     busy: 'Opening Stripe…',
     failed: 'Stripe could not be opened. Try again in a moment.',
@@ -168,16 +174,18 @@ export const copy = {
       `${label} plan: ${wallets} of ${walletLimit} wallets, ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}`,
     unlimited: (bots: number, addresses: number, wallets: number) =>
       `No limits on this account: ${bots} ${bots === 1 ? 'agent' : 'agents'}, ${addresses} ${addresses === 1 ? 'address' : 'addresses'}, ${wallets} ${wallets === 1 ? 'wallet' : 'wallets'}`,
-    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and where a larger one is asked for. */
+    /** What a create that is over a limit says, by the cap it ran into. Calm: what the plan covers, and where a larger one is bought. */
     limit: {
-      bots: (limit: number) => `Your free plan covers ${limit} agents. For more, write to ${ASK}.`,
-      addresses: (limit: number) => `Your free plan covers ${limit} addresses. For more, write to ${ASK}.`,
+      bots: (limit: number) => `Your free plan covers ${limit} agents. A paid plan has no limit on agents: upgrade on Billing & Plan, in the Account menu.`,
+      addresses: (limit: number) => `Your free plan covers ${limit} addresses. A paid plan has no limit on addresses: upgrade on Billing & Plan, in the Account menu.`,
       wallets: (limit: number) => `Your plan covers ${limit} wallets across your agents. For more, see Plan on your Account page.`,
     },
+    /** The link a free plan's at-limit notice ends with: the Agentics Billing & Plan page (paths.ts BILLING_PATH). */
+    upgrade: 'Upgrade your plan',
     /** What a screen says before the limit is reached, beside the control it would block. */
     full: {
-      bots: 'You are at the most agents the free plan covers. Remove one to add another.',
-      addresses: 'You are at the most addresses the free plan covers. Remove one to add another.',
+      bots: 'You are at the most agents the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on agents.',
+      addresses: 'You are at the most addresses the free plan covers. Remove one to add another, or upgrade: a paid plan has no limit on addresses.',
       wallets: 'Your agents are at the most wallets your plan covers. Remove one to add another, or see Plan on your Account page for more.',
     },
     left: (n: number, what: string) => `${n} ${what} left on the free plan.`,
@@ -269,15 +277,15 @@ export const copy = {
 
   registry: {
     title: 'Registered addresses',
-    lede: 'The addresses this agent may pay. Each one is checked when you add it: sanctions lists, security screening and the Verify registry. Trusted is your own designation. Almstins verifies and flags; you decide.',
+    lede: 'The addresses this agent may pay. Each one is checked when you add it: sanctions lists, security screening and the Verify registry. A Tron address gets the sanctions lists, Tether\'s freeze list and the Verify registry, because no scam service we use screens Tron. Trusted is your own designation. Almstins verifies and flags; you decide.',
     count: (n: number) => `${n} ${n === 1 ? 'address' : 'addresses'}`,
     countOf: (n: number, limit: number) => `${n} of ${limit} addresses used on this account`,
     empty: 'No addresses registered yet. Paste the addresses this agent may pay.',
     pasteLabel: 'Paste addresses',
     pasteHelp:
-      'One per line: an address, or an address and a label separated by a comma. A pasted CSV works. Name a chain on a line (ethereum, polygon, avalanche or base) to set it for that line.',
+      'One per line: an address, or an address and a label separated by a comma. A pasted CSV works. Name a chain on a line (ethereum, polygon, avalanche or base) to set it for that line. An address that starts with T is read as Tron whatever chain you pick. Keep its capital letters: they are part of the address.',
     chainLabel: 'Chain for lines that name none',
-    chains: { ethereum: 'Ethereum', polygon: 'Polygon', avalanche: 'Avalanche', base: 'Base' } as Record<string, string>,
+    chains: { ethereum: 'Ethereum', polygon: 'Polygon', avalanche: 'Avalanche', base: 'Base', tron: 'Tron' } as Record<string, string>,
     add: 'Add and check',
     adding: 'Adding and checking',
     tooLong: (max: number) => `That is more than ${max} lines. Paste up to ${max} lines at a time.`,
@@ -290,6 +298,7 @@ export const copy = {
         `${n} added: ${trusted} trusted (Pass), ${flagged} flagged (Fail), ${pending} pending (Limited or not checked)`,
       skipped: (n: number, parts: string) => (n === 0 ? '0 skipped' : `${n} skipped: ${parts}`),
       already: (n: number) => `${n} already registered`,
+      fewer: (n: number) => `${n} of the trusted ${n === 1 ? 'is' : 'are'} on Tron: Pass, fewer checks. No scam service we use screens Tron, so that check wasn't run`,
       repeated: (n: number) => `${n} repeated in the paste`,
       overLimit: (n: number) => `${n} over the free plan's limit, not added`,
       unreadable: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'} not read as an address`,
@@ -302,6 +311,8 @@ export const copy = {
       over_limit: 'Over the free plan\'s limit, so it was not added.',
       no_address: 'No address on this line.',
       bad_address: 'This does not read as an address (a typo is not repaired).',
+      bad_tron_address: 'Not a valid Tron address: a character is wrong or missing, or its capital letters were changed. Copy it again from the wallet it belongs to.',
+      wrong_chain: 'The address and the chain do not match. A 0x address is never on Tron, and an address that starts with T is only on Tron.',
       several_addresses: 'More than one address on this line.',
       unsupported_chain: 'An address on a chain this Vault does not read.',
       line_too_long: 'This line is too long to be an address and a label.',
@@ -310,8 +321,13 @@ export const copy = {
     flaggedNote: 'A flagged address stays flagged. To check it again, remove it and add it back.',
     checkPending: 'Check pending addresses',
     checkingPending: 'Checking pending addresses',
-    pillLegend: 'Pass: every check we ran came back without a flag. Fail: a check we ran came back with a flag. Limited: a check could not run, so nothing is claimed either way.',
+    pillLegend: 'Pass: every check we ran came back without a flag. Fail: a check we ran came back with a flag. Limited: a check could not run, so nothing is claimed either way. Pass, fewer checks: a Tron address that came back without a flag from the checks we have for Tron.',
     pills: { pass: 'Pass', fail: 'Fail', limited: 'Limited', unchecked: 'Not checked' },
+    /** A pass on a Tron address: the word, and the one line that says what was not run. Used wherever such a pass shows. */
+    fewer: {
+      pill: 'Pass, fewer checks',
+      note: "No scam service we use screens Tron, so that check wasn't run.",
+    },
     listLabel: 'Registered addresses of this agent',
     copy: 'Copy',
     copied: 'Copied',
@@ -329,6 +345,43 @@ export const copy = {
     removeKeep: 'Keep it',
     removing: 'Removing',
     removed: 'Address removed.',
+    addReasonLabel: 'Reason (optional)',
+    addReasonHelp: 'Kept on the record with each address you add here. Leave out private details: a reason can\'t be edited or removed later.',
+    removeReasonLabel: 'Reason (optional)',
+    removeReasonHelp: 'Leave out private details: it can\'t be edited or removed later.',
+    recordNote: 'Every change to this list gets a line in the ledger below, with the sign-in that made it. Nobody can edit or remove a line while the account exists.',
+    change: {
+      button: 'Change address',
+      title: 'Change this address',
+      lede: 'Use this when someone you pay moves to a new address. The old one comes off the list and the new one goes on in the same step. The chain and the label stay, and it doesn\'t use another place on your plan.',
+      current: 'Address now',
+      address: 'New address',
+      confirmed: 'How did you confirm the new address?',
+      confirmedHelp: 'Use contact details you already had, not the ones in the message that asked for the change.',
+      choose: 'Choose one',
+      confirmedBy: {
+        call: 'Call to a number already on file',
+        in_person: 'In person',
+        payment_or_signature: 'Test payment or signed message',
+        document: 'Document',
+        not_confirmed: 'Not confirmed',
+      } as Record<Confirmation, string>,
+      notConfirmed: 'The record will say the new address was not confirmed.',
+      reason: 'Reason',
+      reasonPlaceholder: 'Supplier moved to a new wallet',
+      reasonHelp: (max: number) =>
+        `One short line, up to ${max} characters. Leave out private details: it can't be edited or removed later, and files you download may include it one day.`,
+      flagNote: 'We check the new address first. If a check flags it, the change still goes through: the old address comes off and the new one is marked flagged.',
+      submit: 'Change address',
+      working: 'Checking the new address',
+      cancel: 'Keep the old one',
+      needAddress: 'Paste the new address.',
+      needConfirmed: 'Choose how you confirmed it. "Not confirmed" is an answer.',
+      needReason: 'Write a short reason.',
+      done: 'Address changed.',
+      doneFlagged: 'The address was changed, and a check flagged the new one. If your agent asks about it, the answer is flagged. A person should look at it before anything is sent there.',
+      doneLimited: 'The address was changed. The checks on the new one could not all run, so it is pending. Press Trust to run them again.',
+    },
     checkedNow: 'Checks updated.',
     stillFlagged: 'It is still flagged. To check it again, remove it and add it back.',
     couldNotRun: 'The checks could not run just now. Try again in a moment.',
@@ -346,17 +399,21 @@ export const copy = {
     hide: 'Hide checks',
     never: 'The checks have not run for this address yet.',
     checkedAt: (when: string) => `Checked ${when}`,
-    rows: { sanctions: 'Sanctions lists', screening: 'Security screening', verify: 'Verify registry' },
-    state: { clear: 'Clear', hit: 'Flagged', unavailable: 'Could not run' } as Record<string, string>,
+    rows: { sanctions: 'Sanctions lists', tetherFreeze: "Tether's freeze list", screening: 'Security screening', verify: 'Verify registry' },
+    state: { clear: 'Clear', hit: 'Flagged', unavailable: 'Could not run', not_covered: 'Not run: no scam service we use screens Tron' } as Record<string, string>,
+    freeze: { clear: 'Not frozen', hit: 'Frozen by Tether', unavailable: 'Could not run' } as Record<string, string>,
     verify: {
-      proven: (domain: string | null) => (domain ? `Proven by a domain proof on ${domain}` : 'Proven by a domain proof'),
-      claimed: 'Control proven, with no domain behind it',
-      unknown: 'No record',
-      disputed: 'Disputed: two accounts stand behind it, so the registry answers for neither. Pending until one withdraws.',
+      /** A label and what it means, in the shared words (src/i18n/verifyLabels.ts). */
+      label: (name: string, meaning: string) => `${name}: ${meaning}`,
+      website: (domain: string) => `Listed on ${domain}.`,
+      /** Checked before Verified and Listed were told apart: what that check established. */
+      provenBefore: (domain: string | null) => `${domain ? `${domain} listed` : 'A website listed'} this address when it was last checked.`,
+      disputedPending: 'Pending until then.',
       unavailable: 'Could not run',
     },
     hits: {
       sanctioned: 'On a sanctions list',
+      tetherFrozen: "Frozen by Tether: USDT at this address can't move, and that would include any USDT you send. Tether's contract doesn't say why",
       blacklisted: 'On a security blacklist',
       phishing: 'Tied to phishing',
       honeypotRelated: 'Tied to a honeypot token',
@@ -367,7 +424,7 @@ export const copy = {
       financialCrime: 'Tied to financial crime',
       blackmail: 'Tied to blackmail',
       mixer: 'Mixer activity',
-      claimedElsewhere: 'Another account proved control of it, with no domain behind it',
+      claimedElsewhere: 'Claimed by another account: someone else has shown they control this wallet, and no website says who they are.',
     } as Record<string, string>,
     community: (n: number) => `${n} community scam ${n === 1 ? 'report' : 'reports'} on file. Shown for context; it is not part of the result.`,
   },
@@ -405,7 +462,7 @@ export const copy = {
 
   ledger: {
     title: 'Ledger',
-    lede: 'Newest first. A check the agent asks with its key is a row the moment it asks, up to the plan\'s daily limit. A transfer is a row once the chain confirms it. Times are UTC. Rows are never edited or removed.',
+    lede: 'Newest first. A check the agent asks with its key is a row the moment it asks, up to the plan\'s daily limit. A transfer is a row once the chain confirms it. A change to the approved list is a row with the sign-in that made it: a sign-in, not proof of which person used it. Times are UTC. Rows are never edited or removed.',
     empty: 'Nothing recorded yet. A check appears when the agent asks about an address, and a transfer appears after the chain confirms it.',
     listLabel: 'Ledger of this agent, newest first',
     kind: { checked: 'Checked', in: 'Received', out: 'Sent' },
@@ -414,6 +471,10 @@ export const copy = {
     registryIs: (what: string) => `Registry: ${what}`,
     counterparty: { trusted: 'Other side: trusted', pending: 'Other side: pending', flagged: 'Other side: flagged', unregistered: 'Other side: not on the list' } as Record<string, string>,
     unmatched: 'Unmatched: this payment went to an address not on the list, and no check was asked about it in the hour before.',
+    doubt: {
+      fake: 'Not counted as a payment: this token uses the name of a known coin, but it is not that coin. Anyone can write a line like this into a wallet\'s history.',
+      undecided: 'Not counted as a payment: Almstins does not know this token, and this wallet did not send the transaction.',
+    } as Record<string, string>,
     contractCall: 'Paid through a contract: the other side is the contract, not whoever is behind it.',
     hash: (short: string) => `Transaction ${short}`,
     filterUnregistered: 'Not on the list only',
@@ -439,9 +500,39 @@ export const copy = {
       fail: 'Sanctions and security screening: found something. A person should review it.',
       limited: 'Sanctions and security screening: could not run in full. That is not read as a pass.',
     } as Record<'pass' | 'fail' | 'limited', string>,
+    // The same for a Tron address, which gets the sanctions lists and Tether's freeze list.
+    screeningTron: {
+      pass: "Pass, fewer checks. Sanctions lists and Tether's freeze list: nothing found. No scam service we use screens Tron, so that check wasn't run.",
+      fail: "Sanctions lists and Tether's freeze list: found something. A person should review it.",
+      limited: "Sanctions lists and Tether's freeze list: could not run in full. That is not read as a pass.",
+    } as Record<'pass' | 'fail' | 'limited', string>,
     cached: (screenedAt: string) => `Cached: this answer reused the screening made at ${screenedAt}. It was served at the time above.`,
     keyRevoked: 'Asked with a key that has since been revoked.',
     keyUnknown: 'Asked with a key that is no longer on this account.',
+    // A change to the approved list (src/lib/agentVault/listStore.ts).
+    list: {
+      kind: 'Approved list',
+      change: { added: 'Address added', removed: 'Address removed', changed: 'Address changed', flagged: 'Flagged by our checks' } as Record<ListChange, string>,
+      old: 'Old:',
+      new: 'New:',
+      label: (label: string) => `Label: ${label}`,
+      by: (email: string) => `By: ${email}`,
+      byUnknown: 'By: no sign-in on record',
+      foundBy: (email: string) => `Check started by: ${email}`,
+      foundByAgent: 'Found when the agent asked about this address.',
+      withAgent: 'Removed along with its agent.',
+      confirmed: (how: string) => `Confirmed by: ${how}`,
+      notConfirmed: 'The new address was not confirmed.',
+      reason: (why: string) => `Reason: ${why}`,
+      checks: {
+        pass: 'Checks on the new address: passed.',
+        passFewer: "Checks on the new address: Pass, fewer checks. No scam service we use screens Tron, so that check wasn't run.",
+        limited: 'Checks on the new address: not all of them could run, so it went on the list as pending.',
+        fail: (what: string) => `Checks on the new address: flagged (${what}).`,
+      },
+      flaggedFor: (what: string) => `What the check found: ${what}.`,
+      before: 'Before this record began. Who did it and why were not recorded.',
+    },
     loadMore: 'Load more',
     loadingMore: 'Loading more rows',
     allLoaded: 'That is every row.',
@@ -538,6 +629,7 @@ export const copy = {
     covers:
       'The signature covers the ledger as Almstins stored it when you exported it: every check and every transfer recorded for this agent in the range, and the moment the file was made.',
     doesNotCover: 'It does not show that the agent asked before every payment. Each transfer in it says whether the other side was on your list when it was recorded, and an outflow to an address not on the list with no check before it is marked as unmatched.',
+    listChanges: 'Changes to the approved list are in the ledger above. They are not in the signed file, the CSV or the reports yet.',
     csvNote: 'The CSV is a convenience copy. It is not signed. Its file name ends in unsigned-copy, and the last column of every line is the ID of the signed file it copies, so the two can be matched.',
     limits: 'One file covers at most 366 days and 50,000 events. If a range is too large, narrow it, down to a time of day if a single day is.',
     verify: 'Check a signed file',
@@ -638,8 +730,15 @@ export const copy = {
     server_error: 'Something went wrong. Try again in a moment.',
     plan_limit: 'You are at a limit of your plan.',
     invalid_label: 'Give the agent a name of up to 80 characters.',
-    invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base.',
+    invalid_chain: 'That chain is not one this Vault reads. Pick Ethereum, Polygon, Avalanche or Base. The approved list also takes Tron.',
     invalid_address: 'That does not read as an address on that chain. Check it for a typo.',
+    invalid_tron_address: 'That does not read as a Tron address. One starts with T and has 34 characters, and its capital letters matter. Copy it again from the wallet it belongs to.',
+    tron_wallet_not_watched: "Tron wallets aren't watched yet, so one can't be added here. A Tron address can go on this agent's approved list.",
+    same_address: 'That is the address already on the list.',
+    already_registered: 'This agent already has that address on its list.',
+    confirmation_required: 'Choose how you confirmed the new address.',
+    reason_required: 'Write a short reason for the change.',
+    reason_too_long: 'That reason is too long. Keep it to one short line.',
     nothing_to_add: 'There is nothing to add in that paste.',
     too_many: 'That is more addresses than one request takes. Paste fewer lines.',
     text_too_long: 'That paste is too long. Paste fewer lines.',

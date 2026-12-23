@@ -8,7 +8,7 @@
 // anything else, an error, too many rows (413) or a download already being prepared (429),
 // shows a message here, so no error is ever saved as a file.
 //
-// layout 'panel' (Wallets page): button with the copy line under it, all years.
+// layout 'panel' (Addresses page): button with the copy line under it, all years.
 // layout 'bar'   (Bookkeeping, next to the Year Summary): the selected year's file.
 import { getHistoryExport } from '@/i18n/historyExport';
 import type { Lang } from '@/lib/i18n/locale';
@@ -91,83 +91,85 @@ const emailT = getDownloadLinkEmail(lang);
 	const filenameFrom = (res: Response, fallback: string) =>
 		/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallback;
 
-	document.querySelectorAll<HTMLAnchorElement>('a[data-hbw-download]').forEach((a) => {
-		a.addEventListener('click', async (ev) => {
-			ev.preventDefault();
-			if (a.getAttribute('aria-busy') === 'true') return;
-			const status = a.closest('.hbw')?.querySelector<HTMLElement>('.hbw-status') ?? null;
-			const label = a.textContent;
-			const expected = a.dataset.hbwType ?? 'application/zip';
-			a.setAttribute('aria-busy', 'true');
-			a.textContent = a.dataset.busy ?? label;
+	// Listened for on the document: on the Addresses page this box sits inside a React island, which
+	// may draw it again after this script has run.
+	document.addEventListener('click', async (ev) => {
+		const a = (ev.target as Element | null)?.closest<HTMLAnchorElement>('a[data-hbw-download]');
+		if (!a) return;
+		ev.preventDefault();
+		if (a.getAttribute('aria-busy') === 'true') return;
+		const status = a.closest('.hbw')?.querySelector<HTMLElement>('.hbw-status') ?? null;
+		const label = a.textContent;
+		const expected = a.dataset.hbwType ?? 'application/zip';
+		a.setAttribute('aria-busy', 'true');
+		a.textContent = a.dataset.busy ?? label;
+		if (status) {
+			status.hidden = true;
+			status.textContent = '';
+		}
+		let message = a.dataset.error ?? '';
+		try {
+			const res = await fetch(a.href, { credentials: 'same-origin' });
+			if (res.status === 413) message = a.dataset.tooMany ?? message;
+			else if (res.status === 429) message = a.dataset.inProgress ?? message;
+			// Only the file type this button asked for is saved; an error is never saved as a file.
+			if (!res.ok || !(res.headers.get('Content-Type') ?? '').includes(expected)) throw new Error('not the file');
+			const url = URL.createObjectURL(await res.blob());
+			const save = document.createElement('a');
+			save.href = url;
+			save.download = filenameFrom(res, a.dataset.hbwFile ?? 'almstins-download');
+			document.body.appendChild(save);
+			save.click();
+			save.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 10_000);
+		} catch {
 			if (status) {
-				status.hidden = true;
-				status.textContent = '';
+				status.textContent = message;
+				status.hidden = false;
 			}
-			let message = a.dataset.error ?? '';
-			try {
-				const res = await fetch(a.href, { credentials: 'same-origin' });
-				if (res.status === 413) message = a.dataset.tooMany ?? message;
-				else if (res.status === 429) message = a.dataset.inProgress ?? message;
-				// Only the file type this button asked for is saved; an error is never saved as a file.
-				if (!res.ok || !(res.headers.get('Content-Type') ?? '').includes(expected)) throw new Error('not the file');
-				const url = URL.createObjectURL(await res.blob());
-				const save = document.createElement('a');
-				save.href = url;
-				save.download = filenameFrom(res, a.dataset.hbwFile ?? 'almstins-download');
-				document.body.appendChild(save);
-				save.click();
-				save.remove();
-				setTimeout(() => URL.revokeObjectURL(url), 10_000);
-			} catch {
-				if (status) {
-					status.textContent = message;
-					status.hidden = false;
-				}
-			} finally {
-				a.removeAttribute('aria-busy');
-				a.textContent = label;
-			}
-		});
+		} finally {
+			a.removeAttribute('aria-busy');
+			a.textContent = label;
+		}
 	});
 </script>
 
 <script>
 	// "Email me a download link": the server sends the account's own address a link to this page,
 	// never the file. The button says what happened in the status line beside the download.
-	document.querySelectorAll<HTMLButtonElement>('button[data-hbw-email]').forEach((btn) => {
-		btn.addEventListener('click', async () => {
-			if (btn.getAttribute('aria-busy') === 'true') return;
-			const status = btn.closest('.hbw')?.querySelector<HTMLElement>('.hbw-status') ?? null;
-			const label = btn.textContent;
-			btn.setAttribute('aria-busy', 'true');
-			btn.textContent = btn.dataset.busy ?? label;
-			let message = btn.dataset.error ?? '';
-			try {
-				const res = await fetch('/api/records/email-download-link', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					credentials: 'same-origin',
-					body: JSON.stringify({ path: `${location.pathname}${location.search}` }),
-				});
-				if (res.ok) message = btn.dataset.sent ?? message;
-				else if (res.status === 429) {
-					const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
-					const cooldowns = JSON.parse(btn.dataset.cooldowns ?? '[]') as string[];
-					const minutes = Math.min(cooldowns.length, Math.max(1, Math.ceil((body.retryAfterSeconds ?? 60) / 60)));
-					message = cooldowns[minutes - 1] ?? message;
-				}
-			} catch {
-				// Keep the error message set above.
-			} finally {
-				if (status) {
-					status.textContent = message;
-					status.hidden = false;
-				}
-				btn.removeAttribute('aria-busy');
-				btn.textContent = label;
+	document.addEventListener('click', async (ev) => {
+		const btn = (ev.target as Element | null)?.closest<HTMLButtonElement>('button[data-hbw-email]');
+		if (!btn) return;
+		if (btn.getAttribute('aria-busy') === 'true') return;
+		const status = btn.closest('.hbw')?.querySelector<HTMLElement>('.hbw-status') ?? null;
+		const label = btn.textContent;
+		btn.setAttribute('aria-busy', 'true');
+		btn.textContent = btn.dataset.busy ?? label;
+		let message = btn.dataset.error ?? '';
+		try {
+			const res = await fetch('/api/records/email-download-link', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				credentials: 'same-origin',
+				body: JSON.stringify({ path: `${location.pathname}${location.search}` }),
+			});
+			if (res.ok) message = btn.dataset.sent ?? message;
+			else if (res.status === 429) {
+				const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
+				const cooldowns = JSON.parse(btn.dataset.cooldowns ?? '[]') as string[];
+				const minutes = Math.min(cooldowns.length, Math.max(1, Math.ceil((body.retryAfterSeconds ?? 60) / 60)));
+				message = cooldowns[minutes - 1] ?? message;
 			}
-		});
+		} catch {
+			// Keep the error message set above.
+		} finally {
+			if (status) {
+				status.textContent = message;
+				status.hidden = false;
+			}
+			btn.removeAttribute('aria-busy');
+			btn.textContent = label;
+		}
 	});
 </script>
 

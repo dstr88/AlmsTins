@@ -51,6 +51,13 @@ export function walletResult(over: { flags?: Partial<Flags>; coverage?: Partial<
   };
 }
 
+/** A complete, clean answer on a Tron address: the sanctions lists and Tether's freeze list ran, and no scam service covers the network. */
+export const tronResult = (over: Parameters<typeof walletResult>[0] = {}): WalletCheckResult => ({
+  ...walletResult({ ...over, flags: { tetherFrozen: false, ...over.flags }, coverage: { goplus: 'skipped', honeypot: 'skipped', chainabuse: 'skipped', tetherFreeze: 'ran', ...over.coverage } }),
+  chain: 'tron',
+  partialCoverage: true,
+});
+
 export const NO_VERIFY_RECORD: VerifyLookup = { level: null, domain: null, claimedElsewhere: false };
 
 export interface FakeDeps extends TrustDeps {

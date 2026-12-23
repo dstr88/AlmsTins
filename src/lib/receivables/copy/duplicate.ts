@@ -1,6 +1,5 @@
 /**
- * Copy for the duplicate check (S3): the Verify now row, the claim-time warning and the answer to
- * a create whose exact details are already on record under another account. S4 adds the pages'
+ * Copy for the duplicate check (S3): the Verify now row and the claim-time warning. S4 adds the pages'
  * words: the debtor reference field, the warning while the invoice is entered and after it is
  * saved, the record view, the claim prompt and the book tag. Pure and import-free,
  * like every module under src/lib/receivables/copy/. Held to the bright-line rules by
@@ -48,8 +47,6 @@ export const POSSIBLE_MATCH_MESSAGE = 'Another record at Almstins shares details
 /** The 400 answer to an acknowledgment code this server does not know. */
 export const UNKNOWN_ACKNOWLEDGMENT_MESSAGE = 'One or more acknowledgment codes are not recognized.';
 
-/** The 409 id_collision answer: these exact details are already on record under another account. */
-export const ID_COLLISION_MESSAGE = 'A receivable with these exact details is already on record at Almstins under another account.';
 
 // ── S4: the create forms, the live warning, the record view, the claim prompt and the book ──
 
@@ -123,8 +120,9 @@ export const CLIENT_SAME_SHIPMENT = 'Another record at Almstins cites the same t
 /** Verify now, pass, when a transport document number is recorded too. */
 export const DUPLICATE_DETAIL_PASS_WITH_SHIPMENT = 'No other record at Almstins matches this invoice, on the buyer’s own reference, the invoice number or the transport document.';
 
-/** Verify now, warn: the transport document was "not known yet" when the receivable was recorded. */
-export const DUPLICATE_DETAIL_SHIPMENT_NOT_KNOWN = 'The transport document was not known when this receivable was recorded, so the check could not compare the shipment.';
+/** Verify now, warn: the transport document was "not known yet" when the receivable was recorded,
+ *  and its owner has not added the number since. */
+export const DUPLICATE_DETAIL_SHIPMENT_NOT_KNOWN = 'The transport document was not known when this receivable was recorded, and no number has been added since, so the check could not compare the shipment.';
 
 /** The book tag beside a row whose only matches are on the shipment key (a verified account). */
 export const TAG_SAME_SHIPMENT = 'same shipment';

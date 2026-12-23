@@ -73,6 +73,6 @@ export function verifyLimitMessage(id: string, kind: 'address' | 'qr'): string {
     : `The ${plan.name} plan holds ${plan.limits.total} destinations.`;
   const next = nextVerifyPlan(plan.id);
   return next
-    ? `${held} The ${next.name} plan holds ${next.limits.total} destinations. Get in touch to move up.`
+    ? `${held} The ${next.name} plan holds ${next.limits.total} destinations. Upgrade on Billing & Plan, in the Account menu.`
     : `${held} Need more? Get in touch.`;
 }

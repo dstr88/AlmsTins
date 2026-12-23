@@ -5,6 +5,8 @@
  * POST   {tinId, chain, address}  -> register a wallet on a tin (adding one that is already there is a 200, added: false).
  *          409 `plan_limit` (cap `wallets`, with `limit` and `used`) when the agent already lists as many
  *          own wallets as its plan allows; removing a wallet frees its place.
+ *          400 `tron_wallet_not_watched` for a wallet on Tron: the Vault does not read Tron wallets yet,
+ *          although an agent's approved list can hold Tron addresses.
  * DELETE ?id=                     -> remove a wallet from the tin (the row stays as history)
  *
  * Wallets are listed with their tin: GET /api/agentics/tins?id=.

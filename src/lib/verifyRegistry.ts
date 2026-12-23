@@ -26,13 +26,23 @@ import {
 } from './verifyTestAmount';
 import { isEmvPayload, parseEmv, parseUpi, paymentFormat } from './paymentQr';
 import { normalizeName, registrableLabel, nameMatchesDomain } from './verifyNameMatch';
-import { decideAnchor, decideAnchorLoss, staleCutoffUtc } from './verifyAnchor';
+import {
+  decideAnchor, decideAnchorLoss, hasPassedTest, LISTING_METHODS_SQL, restsOnListing, staleCutoffUtc, walletStanding, type WalletStanding,
+} from './verifyAnchor';
 import { publishingTenantIds } from './verifyEntityAccess';
 import { detectChain } from './walletChecker';
 import { encryptRosterPayload, decryptRosterDocument, getDecryptablePublicJwk } from './verifyEncryption';
 import { BECH32_ADDRESS, EVM_ADDRESS_LOWER, findEvmAddress } from './addressFormats';
 import { VERIFY_ADDRESS_RAILS, VERIFY_RECEIVER_RAILS } from './chains';
 import { normalizeTronAddress } from './tron/address';
+import { cleanDestinationLabel } from './verifyDestinationLabel';
+import { registerRefusalText, wrongNetworkText } from '../i18n/components/addressFormat';
+import { railNames, verifyAddressFit } from './verifyAddressFit';
+import { PAGE_WATCH_COLUMNS } from './pageWatching/ddl';
+import { WEBSITE_GUARD_DDL } from './websiteGuard/ddl';
+import { claimWebsite, pendingControlAmounts } from './websiteGuard/server/store';
+import { tellTried } from './websiteGuard/server/notices';
+import type { WebsiteClaim } from './websiteGuard/rules';
 
 /** SHA-256 hex — used to store a non-URL payment-QR identifier (PIX key / UPI VPA) as a
  *  hash, never the raw key (it can be a CPF/phone/email — PII we never hold). */
@@ -102,10 +112,15 @@ export interface Destination {
   /** When proof_domain was attached (see verifyAnchor.ts anchoredSince / hasAnchor). */
   domainAnchoredAt: string | null;
   /** When the anchor was last positively re-confirmed (an owner's domain proof, or the
-   *  watchman's Pass B) — the input to verifyAnchor.ts merchantAddressAssurance, so the
-   *  owner's own dashboard badge follows the same 24h freshness rule the public answer does. */
+   *  watchman's Pass B) — the input to verifyAnchor.ts walletStanding, so the owner's own
+   *  dashboard badge follows the same 24h freshness rule the public answer does. */
   lastConfirmedAt: string | null;
+  /** The newest satoshi test this row passed, or null. Only a pass of the bound test writes it
+   *  (verifyMicroDeposit), so null on a proven self-send row means a claim under the old rule. */
+  lastTestedAt: string | null;
   registeredAt: string;
+  /** When the row was first proven: the first passed test, or for a row only a website's list
+   *  stands behind, when the list claimed it. A later test never moves it. */
   provenAt: string | null;
   /** Phase 5 — the public page (if any) we watch for a swap of this destination. */
   monitorUrl: string | null;
@@ -116,16 +131,24 @@ export interface Destination {
    *  flip (claimStateElsewhere) or by the platform's pull (verifyMirrorGuard.ts), cleared by the
    *  watchman's sweep once no platform lists it. Never on a public answer. */
   platformListedAt: string | null;
+  /** When it was paused because the account's plan ended (src/lib/verifyPlanEnd.ts), or null. A
+   *  paused destination keeps its claim and proof but no public read shows it. Never on a public answer. */
+  pausedAt: string | null;
+  /** When the merchant picked it to stay through a plan's end, or null. Never on a public answer. */
+  keepAt: string | null;
   /** Owner's dashboard only (listDestinationsForOwner): the claim was made under the old,
    *  unbound self-send rule and needs the satoshi test again before a domain can anchor it.
    *  Never on a public answer. */
   needsReproof?: boolean;
+  /** Owner's dashboard only (listDestinationsForOwner): the label and dates of the whole wallet,
+   *  over every row this account holds for it, by the same rule a payer's check reads. */
+  wallet?: WalletStanding;
 }
 
 /** The columns mapRow reads. */
 const DEST_COLS = `id, kind, rail, value, label, display_hint, proof_method, proof_status, proof_domain,
   domain_anchored_at, last_confirmed_at, registered_at, proven_at, monitor_url, monitor_status, monitor_checked_at,
-  platform_listed_at`;
+  platform_listed_at, paused_at, keep_at, last_tested_at`;
 
 const ENSURE_SQL = `
   CREATE TABLE IF NOT EXISTS verify_destinations (
@@ -285,10 +308,12 @@ const BACKFILL_LEGACY_UNBOUND = `UPDATE verify_destinations d SET legacy_unbound
  * backfill has not reached (it failed, or has not run yet on this instance) still counts,
  * and nothing that reads this fails open. 'proven' rather than any bound_v1 row: a legacy
  * row taking the test again in place has a PENDING bound_v1 test, and must still count until
- * it proves. Pair it with proof_status = 'proven'.
+ * it proves. A row with a last_tested_at has passed the bound test, whatever its one challenge
+ * row says now: testing again turns that row back to 'pending', and an unfinished test must
+ * change nothing. Pair it with proof_status = 'proven'.
  */
 function legacyClaimSql(t: string): string {
-  return `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND NOT EXISTS (
+  return `(${t}.legacy_unbound = true OR (${t}.proof_method = 'micro_deposit' AND ${t}.last_tested_at IS NULL AND NOT EXISTS (
       SELECT 1 FROM verify_deposit_challenges c
       WHERE c.destination_id = ${t}.id AND c.tenant_id = ${t}.tenant_id
         AND c.rule = 'bound_v1' AND c.status = 'proven')))`;
@@ -308,6 +333,31 @@ const BACKFILL_ANCHOR_DATE = `UPDATE verify_destinations SET domain_anchored_at 
 const CLEAR_LEFTOVER_DOMAIN = `UPDATE verify_destinations SET proof_domain = NULL, last_confirmed_at = NULL
   WHERE kind = 'address' AND proof_method <> 'well_known'
     AND proof_domain IS NOT NULL AND domain_anchored_at IS NULL`;
+
+// The newest satoshi test a row passed ("Last tested"). proven_at stays the first pass, so testing
+// again never moves "Claimed since". Lazy here, with its two data steps; durable in
+// migrations-pg/0090_verify_last_tested.sql, the two kept identical by
+// tests/verify/walletLabels.test.ts. Every step is idempotent.
+export const LAST_TESTED_DDL: readonly string[] = [
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS last_tested_at TEXT`,
+];
+export const LAST_TESTED_DATA: readonly string[] = [
+  // 1. Rows that passed the bound test before the column existed: the day they passed. A claim
+  //    made under the old rule has no passed bound test, so it gets no date (and stays Claimed).
+  `UPDATE verify_destinations SET last_tested_at = COALESCE(c.proven_at, verify_destinations.proven_at)
+  FROM verify_deposit_challenges c
+  WHERE c.destination_id = verify_destinations.id AND c.tenant_id = verify_destinations.tenant_id
+    AND c.rule = 'bound_v1' AND c.status = 'proven'
+    AND verify_destinations.kind = 'address' AND verify_destinations.proof_status = 'proven'
+    AND verify_destinations.proof_method = 'micro_deposit' AND verify_destinations.legacy_unbound = false
+    AND verify_destinations.last_tested_at IS NULL`,
+  // 2. Addresses claimed by an encrypted list that has since dropped them. Releasing them used to
+  //    clear only the domain, which left a proven row with nothing behind it; they lapse now, as
+  //    an address dropped from a plain file always has (decideAnchorLoss).
+  `UPDATE verify_destinations SET proof_status = 'lapsed'
+  WHERE kind = 'address' AND proof_method = 'roster_encrypted' AND proof_status = 'proven'
+    AND proof_domain IS NULL`,
+];
 
 // Global business-name registry. A business name is claimed like an email handle:
 // the normalized name is the PRIMARY KEY, so it belongs to exactly one tenant —
@@ -330,6 +380,7 @@ const ENSURE_MONITOR_COLS = [
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_url TEXT`,
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_status TEXT`,
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS monitor_checked_at TEXT`,
+  ...PAGE_WATCH_COLUMNS,
   // Fail-closed TTL: the last time the watchman POSITIVELY re-confirmed this destination
   // (an address: its domain proof still vouches it; a payment link: its published page still
   // shows it). The public lookup treats a domain-anchored destination as 'verified' only
@@ -345,6 +396,31 @@ const ENSURE_MONITOR_COLS = [
 export const PLATFORM_LISTED_DDL: readonly string[] = [
   `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS platform_listed_at TEXT`,
 ];
+
+// When a plan ends (src/lib/verifyPlanEnd.ts): paused_at is set on a destination over the smaller
+// plan's limits once the 14-day notice has run, and keep_at when the merchant picks it to stay.
+// On verify_subscriptions, ended_at is the day the notice started, pause_on the day it ends and
+// notice_sent the notice emails already sent. Lazy here; durable in
+// migrations-pg/0089_verify_plan_end.sql, the two kept identical by tests/verify/planEnd.test.ts.
+export const PLAN_END_DDL: readonly string[] = [
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS paused_at TEXT`,
+  `ALTER TABLE verify_destinations ADD COLUMN IF NOT EXISTS keep_at TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS ended_at TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS pause_on TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS notice_sent TEXT`,
+  `ALTER TABLE verify_subscriptions ADD COLUMN IF NOT EXISTS notice_plan TEXT`,
+];
+
+/**
+ * The one condition every public read of verify_destinations carries: a paused destination is
+ * not shown. It reads like one nobody registered (no badge, `unknown` from the agent check), never
+ * as a warning. The claim reads (claimStateElsewhere, provenByAnotherAccount, the mirror guard)
+ * leave it out on purpose: a paused value stays claimed, so nobody else can take it. An answer read by
+ * a payer or an agent leaves the paused proof out there too (claimStateElsewhere's shownOnly, and
+ * provenByAnotherAccount in the public lookup), so it never turns into a warning or a dispute.
+ * tests/verify/planEnd.test.ts fails if a public lookup drops it.
+ */
+export const NOT_PAUSED = 'paused_at IS NULL';
 
 let ensured = false;
 export async function ensureVerifyTables(): Promise<void> {
@@ -370,6 +446,14 @@ export async function ensureVerifyTables(): Promise<void> {
     try { await db.execute({ sql, args: [] }); }
     catch (e) { console.error('[verify] platform_listed_at column not applied:', e); }
   }
+  for (const sql of PLAN_END_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] plan-end column not applied:', e); }
+  }
+  for (const sql of LAST_TESTED_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] last_tested_at column not applied:', e); }
+  }
   // Caches the last successfully decrypted + challenge-matched roster (addresses + labels),
   // encrypted to the roster key exactly like the published file (sealRosterCache), never as
   // plain JSON. The durable record of what the domain currently publishes, independent of
@@ -387,6 +471,10 @@ export async function ensureVerifyTables(): Promise<void> {
     await db.execute({ sql: BACKFILL_ANCHOR_DATE, args: [] });
     await db.execute({ sql: CLEAR_LEFTOVER_DOMAIN, args: [] });
   } catch (e) { console.error('[verify] domain anchor backfill not applied:', e); }
+  for (const sql of WEBSITE_GUARD_DDL) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] website guard table not applied:', e); }
+  }
   // Backstop only — never let a pre-existing duplicate-proven row break Verify.
   try { await db.execute({ sql: ENSURE_CLAIM_IDX, args: [] }); }
   catch (e) { console.error('[verify] claim-once index not applied (resolve duplicate proven claims):', e); }
@@ -408,6 +496,11 @@ export async function ensureVerifyTables(): Promise<void> {
     await db.execute({ sql: ENSURE_LEGACY_UNBOUND_COL, args: [] });
     await db.execute({ sql: BACKFILL_LEGACY_UNBOUND, args: [] });
   } catch (e) { console.error('[verify] legacy_unbound tag not applied:', e); }
+  // After the legacy tag: a claim made under the old rule must never be given a test date.
+  for (const sql of LAST_TESTED_DATA) {
+    try { await db.execute({ sql, args: [] }); }
+    catch (e) { console.error('[verify] last_tested_at backfill not applied:', e); }
+  }
   ensured = true;
 }
 
@@ -430,6 +523,9 @@ function mapRow(r: any): Destination {
     monitorStatus: r.monitor_status ? String(r.monitor_status) : null,
     monitorCheckedAt: r.monitor_checked_at ? String(r.monitor_checked_at) : null,
     platformListedAt: r.platform_listed_at ? String(r.platform_listed_at) : null,
+    pausedAt: r.paused_at ? String(r.paused_at) : null,
+    keepAt: r.keep_at ? String(r.keep_at) : null,
+    lastTestedAt: r.last_tested_at ? String(r.last_tested_at) : null,
   };
 }
 
@@ -474,14 +570,36 @@ async function isLegacyClaim(tenantId: string, id: string): Promise<boolean> {
 }
 
 /**
- * The account's own destinations for its dashboard, each with needsReproof: a claim made under
- * the old, unbound self-send rule, so the dashboard offers the satoshi test again (in place;
- * the row stays Claimed meanwhile) instead of "Verify domain". Owner-only, never on a public
- * answer. If the flags can't be read the list still loads without them: the domain proof reads
- * them again itself and fails closed.
+ * The label and dates of each wallet these rows cover, keyed by addressKey, the key the public
+ * lookup matches on. One account's rows only. Only proven addresses count, and not paused ones:
+ * no public read shows those. Pure, apart from the clock.
+ */
+export function walletStandings(dests: readonly Destination[]): Map<string, WalletStanding> {
+  const rows = new Map<string, Destination[]>();
+  for (const d of dests) {
+    if (d.kind !== 'address' || d.proofStatus !== 'proven' || d.pausedAt) continue;
+    const key = addressKey(d.value);
+    rows.set(key, [...(rows.get(key) ?? []), d]);
+  }
+  const cutoff = staleCutoffUtc();
+  return new Map([...rows].map(([key, list]) => [key, walletStanding(list, cutoff)]));
+}
+
+/**
+ * The account's own destinations for its dashboard, each with needsReproof (a claim made under
+ * the old, unbound self-send rule, so the dashboard offers the satoshi test again, in place,
+ * instead of "Verify domain") and, on a proven address, `wallet`: the label and dates a payer's
+ * check shows for it. Owner-only, never on a public answer. If the flags can't be read the list
+ * still loads without them: the domain proof reads them again itself and fails closed.
  */
 export async function listDestinationsForOwner(tenantId: string): Promise<Destination[]> {
-  const dests = await listDestinations(tenantId);
+  const listed = await listDestinations(tenantId);
+  const wallets = walletStandings(listed);
+  const dests = listed.map((d) => {
+    const wallet = d.kind === 'address' && d.proofStatus === 'proven' && !d.pausedAt
+      ? wallets.get(addressKey(d.value)) : undefined;
+    return wallet ? { ...d, wallet } : d;
+  });
   try {
     const legacy = new Set((await legacyClaims(tenantId)).map((c) => c.id));
     return dests.map((d) => ({ ...d, needsReproof: legacy.has(d.id) }));
@@ -636,8 +754,9 @@ export async function isClaimedElsewhere(
   tenantId: string,
   kind: DestinationKind,
   value: string,
+  opts: { shownOnly?: boolean } = {},
 ): Promise<boolean> {
-  return (await claimStateElsewhere(tenantId, kind, value)).claimedElsewhere;
+  return (await claimStateElsewhere(tenantId, kind, value, opts)).claimedElsewhere;
 }
 
 export interface ClaimState {
@@ -662,13 +781,16 @@ export async function claimStateElsewhere(
   tenantId: string,
   kind: DestinationKind,
   value: string,
+  /** shownOnly: count only proofs the public reads show, leaving paused ones out. For an answer a
+   *  payer or an agent reads (agentVault trustChecks), never for a guard on registering a value. */
+  opts: { shownOnly?: boolean } = {},
 ): Promise<ClaimState> {
   const mine = claimIdentity(kind, value);
   if (!mine.canonical) return NOT_CLAIMED;
   await ensureVerifyTables();
   const res = await db.execute({
     sql: `SELECT value FROM verify_destinations
-          WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?
+          WHERE kind = ? AND proof_status = 'proven' AND tenant_id <> ?${opts.shownOnly ? ` AND ${NOT_PAUSED}` : ''}
             AND strpos(lower(value), ?) > 0`,
     args: [kind, tenantId, mine.canonical.toLowerCase()],
   });
@@ -796,6 +918,18 @@ export async function tryClaimVerifiedName(tenantId: string, label: string | nul
   return 'taken';
 }
 
+type NameTakenRefusal = { ok: false; error: 'name_taken'; message: string };
+
+/**
+ * The business-name rule for a label about to be saved, when adding a destination and when
+ * changing its label: refused when another business verified that name; otherwise null, and a
+ * label that matches this account's own proven domain is reserved as its public business name.
+ */
+async function labelNameRefusal(tenantId: string, label: string | null): Promise<NameTakenRefusal | null> {
+  if (await tryClaimVerifiedName(tenantId, label) !== 'taken') return null;
+  return { ok: false, error: 'name_taken', message: 'That business name is verified by another business. Choose a different name.' };
+}
+
 export interface CompareResult {
   matched: boolean;
   normalizedQuery: string;
@@ -821,7 +955,11 @@ export async function compareToDestinations(tenantId: string, rawValue: string):
 
 export type CreateResult =
   | { ok: true; destination: Destination }
-  | { ok: false; error: 'limit_reached' | 'duplicate' | 'invalid' | 'claimed_elsewhere' | 'name_taken'; message: string };
+  | { ok: false; error: 'limit_reached' | 'duplicate' | 'invalid' | 'claimed_elsewhere' | 'name_taken'; message: string }
+  /** Not a whole address, or one whose own format makes it unsafe to pay (src/lib/verifyAddressFit.ts). */
+  | { ok: false; error: 'address_format'; verdict: 'typo' | 'broken' | 'open'; message: string }
+  /** A good address, filed under a network it isn't on. `networks` are the names of the ones it is on. */
+  | { ok: false; error: 'wrong_network'; networks: string[]; message: string };
 
 export async function createDestination(
   tenantId: string,
@@ -853,10 +991,16 @@ export async function createDestination(
     if (!(ADDRESS_RAILS as readonly string[]).includes(rail)) {
       return { ok: false, error: 'invalid', message: 'Choose a supported network for this address.' };
     }
-    // A Tron address must be the T… form with a correct checksum: a typo would otherwise be
-    // registered, and the hex form (41…) would never match what a payer pastes.
-    if (rail === 'tron' && !normalizeTronAddress(rawValue)) {
-      return { ok: false, error: 'invalid', message: 'Enter the Tron address that starts with T, exactly as your wallet shows it.' };
+    // The address must be a whole one for that network (src/lib/verifyAddressFit.ts): a Tron address
+    // filed as Ethereum, a typo its checksum catches, a version 1 output that is not 32 bytes
+    // (anyone can spend it, BIP 341) or plain words would otherwise be published for payers to
+    // trust. A segwit version not in use yet (2 to 16) is valid, so it is registered; the card and
+    // the payer's check warn about it instead. The API route words the message in the account's language.
+    const fit = verifyAddressFit(rail, rawValue);
+    if (!fit.ok) {
+      return fit.why === 'network'
+        ? { ok: false, error: 'wrong_network', networks: railNames(fit.rails), message: wrongNetworkText(railNames(fit.rails), 'en') }
+        : { ok: false, error: 'address_format', verdict: fit.fault, message: registerRefusalText(fit.fault, 'en') };
     }
   }
   // QR/payment-link destinations are stored canonicalized so the claim-once index and
@@ -866,7 +1010,7 @@ export async function createDestination(
   if (!value) {
     return { ok: false, error: 'invalid', message: 'A destination value is required.' };
   }
-  const label = input.label ? String(input.label).trim().slice(0, 80) || null : null;
+  const label = cleanDestinationLabel(input.label);
 
   // Per-tenant duplicate guard (also backed by the unique index). Before the cap on purpose: a value
   // the account already holds is told so, never that the plan is full.
@@ -904,12 +1048,8 @@ export async function createDestination(
   // VERIFIED a name, no one else may use it as a label. If the tenant already has a
   // matching proven domain, registering claims the verified name now; otherwise it's
   // claimed later when they prove the domain (see recordProofResult).
-  if (label) {
-    const claim = await tryClaimVerifiedName(tenantId, label);
-    if (claim === 'taken') {
-      return { ok: false, error: 'name_taken', message: 'That business name is verified by another business. Choose a different name.' };
-    }
-  }
+  const nameRefusal = await labelNameRefusal(tenantId, label);
+  if (nameRefusal) return nameRefusal;
 
   // QR/payment links (D6): registering a link is only ever an account's OWN say-so about
   // its own link — never proof anyone else can check. It becomes 'proven' (and so
@@ -993,6 +1133,34 @@ export async function createDestination(
   return { ok: true, destination: mapRow(row.rows[0]) };
 }
 
+export type SetLabelResult =
+  | { ok: true; destination: Destination }
+  | { ok: false; error: 'not_found'; message: string }
+  | NameTakenRefusal;
+
+/**
+ * Set (or remove, with null or blank text) the owner's own label on one destination, by the same
+ * rules as adding one. Tenant-scoped. It writes the label and nothing else: the claim, the proof,
+ * the dates, the website listing, a pending satoshi test, the monitor and a pause all stay.
+ *
+ * A public business name already reserved (verify_claimed_names) stays reserved and public when
+ * the label it came from is changed or removed: it belongs to the account, not to a row.
+ */
+export async function setDestinationLabel(tenantId: string, id: string, raw: string | null): Promise<SetLabelResult> {
+  const notFound: SetLabelResult = { ok: false, error: 'not_found', message: 'Destination not found.' };
+  // Before the name rule, which can reserve a name: a row this account doesn't hold reserves nothing.
+  if (!await getDestination(tenantId, id)) return notFound;
+  const label = cleanDestinationLabel(raw);
+  const nameRefusal = await labelNameRefusal(tenantId, label);
+  if (nameRefusal) return nameRefusal;
+  await db.execute({
+    sql: `UPDATE verify_destinations SET label = ?, updated_at = ? WHERE id = ? AND tenant_id = ?`,
+    args: [label, nowUtc(), id, tenantId],
+  });
+  const updated = await getDestination(tenantId, id);
+  return updated ? { ok: true, destination: updated } : notFound;
+}
+
 export async function deleteDestination(tenantId: string, id: string): Promise<void> {
   await ensureVerifyTables();
   await db.execute({
@@ -1007,110 +1175,6 @@ export async function deleteDestination(tenantId: string, id: string): Promise<v
     sql: `DELETE FROM verify_deposit_challenges WHERE destination_id = ? AND tenant_id = ?`,
     args: [id, tenantId],
   });
-}
-
-// ── Phase 5: published-source swap monitor ───────────────────────────────────
-
-export type SetMonitorResult =
-  | { ok: true; destination: Destination }
-  | { ok: false; error: 'not_found' | 'invalid_url'; message: string };
-
-/**
- * Set (or clear, with null) the public page URL we watch for a swap of this
- * destination. Tenant-scoped. The URL is validated as a fetchable public https URL by
- * the monitor's SSRF guard at check time; here we only enforce the basic shape so the
- * owner gets immediate feedback. Clearing the URL also clears the last status.
- */
-export async function setMonitorUrl(tenantId: string, id: string, url: string | null): Promise<SetMonitorResult> {
-  await ensureVerifyTables();
-  const dest = await getDestination(tenantId, id);
-  if (!dest) return { ok: false, error: 'not_found', message: 'Destination not found.' };
-
-  let monitorUrl: string | null = null;
-  if (url != null && url.trim() !== '') {
-    const s = url.trim();
-    if (!/^https:\/\//i.test(s) || s.length > 512) {
-      return { ok: false, error: 'invalid_url', message: 'Enter the full https:// address of the page where you publish this.' };
-    }
-    try { new URL(s); } catch { return { ok: false, error: 'invalid_url', message: 'That doesn’t look like a valid URL.' }; }
-    monitorUrl = s;
-  }
-
-  const now = nowUtc();
-  await db.execute({
-    sql: `UPDATE verify_destinations
-          SET monitor_url = ?, monitor_status = NULL, monitor_checked_at = NULL, updated_at = ?
-          WHERE id = ? AND tenant_id = ?`,
-    args: [monitorUrl, now, id, tenantId],
-  });
-  const updated = await getDestination(tenantId, id);
-  return updated ? { ok: true, destination: updated } : { ok: false, error: 'not_found', message: 'Destination not found.' };
-}
-
-export interface MonitorTarget {
-  tenantId: string;
-  id: string;
-  kind: DestinationKind;
-  rail: string;
-  value: string;
-  label: string | null;
-  monitorUrl: string;
-}
-
-/**
- * Cross-tenant enumeration for the watchman cron — every destination that has a
- * monitor URL set. NOT tenant-scoped: a privileged maintenance job. Only proven
- * destinations are returned (an unproven value isn't a confirmed source of truth yet).
- */
-export async function listMonitoredDestinations(): Promise<MonitorTarget[]> {
-  await ensureVerifyTables();
-  const res = await db.execute({
-    sql: `SELECT tenant_id, id, kind, rail, value, label, monitor_url
-          FROM verify_destinations
-          WHERE monitor_url IS NOT NULL AND proof_status = 'proven'`,
-    args: [],
-  });
-  return (res.rows as any[]).map((r) => ({
-    tenantId: String(r.tenant_id),
-    id: String(r.id),
-    kind: String(r.kind) === 'qr' ? 'qr' : 'address',
-    rail: String(r.rail),
-    value: String(r.value),
-    label: r.label ? String(r.label) : null,
-    monitorUrl: String(r.monitor_url),
-  }));
-}
-
-/**
- * Stamp the latest monitor outcome (tenant-scoped). For a payment link, a 'present' outcome
- * is a positive re-confirmation, so it also advances last_confirmed_at (keeps the public
- * badge fresh). For an ADDRESS it never does: an address is 'verified' only through its
- * domain anchor, and a published page proves nothing about the domain (any https page, on
- * any site, can show the address). Only a domain proof re-confirms an anchor (Pass B, or the
- * owner's own proof), so a domain whose file is gone lets the address lapse to 'claimed' via
- * the max-stale TTL even while its page check keeps passing. Every other outcome
- * ('unreachable' / 'missing' / 'swapped' / 'invalid_url') records the attempt but NEVER
- * advances last_confirmed_at, so a persistently blind monitor lets the badge lapse too.
- * Fail-closed by construction.
- */
-export async function recordMonitorResult(tenantId: string, id: string, status: string): Promise<void> {
-  await ensureVerifyTables();
-  const now = nowUtc();
-  if (status === 'present') {
-    await db.execute({
-      sql: `UPDATE verify_destinations
-            SET monitor_status = ?, monitor_checked_at = ?,
-                last_confirmed_at = CASE WHEN kind = 'qr' THEN ? ELSE last_confirmed_at END, updated_at = ?
-            WHERE id = ? AND tenant_id = ?`,
-      args: [status, now, now, now, id, tenantId],
-    });
-  } else {
-    await db.execute({
-      sql: `UPDATE verify_destinations SET monitor_status = ?, monitor_checked_at = ?, updated_at = ?
-            WHERE id = ? AND tenant_id = ?`,
-      args: [status, now, now, id, tenantId],
-    });
-  }
 }
 
 // ── Phase 3: proof of control (domain attestation) ───────────────────────────
@@ -1156,7 +1220,23 @@ export async function getChallenge(tenantId: string, domain: string): Promise<st
   return res.rows.length ? String((res.rows[0] as any).challenge_token) : null;
 }
 
+/**
+ * One account per website (src/lib/websiteGuard/): asked before any proof is recorded, whichever
+ * method saw the code. Anything but 'proven' records nothing: no listing, no registered address, no
+ * business name, no unlocked payment link. A website somebody else has tells its owner about it.
+ */
+export async function claimForProof(tenantId: string, domain: string, now: string): Promise<WebsiteClaim> {
+  const { claim, lock } = await claimWebsite(tenantId, domain, now);
+  if (claim === 'taken' && lock) await tellTried(lock);
+  return claim;
+}
+
+const notRecorded = (website: WebsiteClaim): ProofRecordResult =>
+  ({ website, flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] });
+
 export interface ProofRecordResult {
+  /** Whether the website is this account's. Anything but 'proven' recorded nothing. */
+  website: WebsiteClaim;
   /** Destinations the published file now anchors to this domain (newly proven, newly
    *  anchored, or re-confirmed). Only ids whose UPDATE actually landed. */
   flipped: string[];
@@ -1169,6 +1249,10 @@ export interface ProofRecordResult {
    *  unbound self-send rule (the row itself, or a canonical twin with no bound proof of its
    *  own): left as they were until a bound re-proof (see decideAnchor). */
   legacyUnbound: string[];
+  /** Encrypted list only: addresses on it this account doesn't have, waiting for the owner's yes. */
+  newAddresses?: RosterCacheEntry[];
+  /** Encrypted list only: addresses the owner said yes to that could not be added (the plan's limit). */
+  notAdded?: string[];
 }
 
 /**
@@ -1223,18 +1307,21 @@ export async function recordProofResult(
   // Read before writing anything: if the legacy claims can't be read, nothing is recorded.
   const dests = await listDestinations(tenantId);
   const legacy = await legacyClaims(tenantId);
-  await db.execute({
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return notRecorded(website);
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', proven_at = ?, last_checked_at = ?, updated_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return notRecorded('retry'); // The website moved in between.
   const heldByLegacy = legacyHoldTest(legacy);
   // Matched on addressKey, like the guard and the public lookup (a listed 'BC1Q…' vouches for a
   // registered 'bc1q…'); the watchman's Pass B matches the same way, so it never releases what
   // this anchored.
   const vouched = new Set(fileAddresses.map(addressKey).filter(Boolean));
-  const out: ProofRecordResult = { flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
+  const out: ProofRecordResult = { website: 'proven', flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
   for (const d of dests) {
     const action = decideAnchor(
       { ...d, legacyUnbound: heldByLegacy(d) }, domain, vouched.has(addressKey(d.value)),
@@ -1401,11 +1488,10 @@ export async function getCachedRoster(
  * The encrypted roster-document method (see verifyProof.ts's verifyRosterDocument). The
  * roster IS the merchant's authoritative list, so this does two things recordProofResult
  * alone doesn't:
- *  - Auto-registers an address that has no matching destination yet (through
- *    createDestination, so the existing free-tier limit still applies), then defers the
- *    actual anchor decision to recordProofResult itself — a freshly-created row is always
- *    unproven, so decideAnchor naturally returns 'flip' for it, same as any other newly
- *    proven address, no special-casing needed.
+ *  - Reports an address that has no matching destination yet, and adds it only when the owner
+ *    said yes to it (`accept`), through createDestination, so the plan's limit still applies. The
+ *    anchor decision stays recordProofResult's own: a freshly-created row is always unproven, so
+ *    decideAnchor returns 'flip' for it, same as any other newly proven address.
  *  - Immediately releases (recheckDomainListing) any destination this same roster/domain
  *    previously anchored that the current list no longer includes — not at the watchman's
  *    next scheduled pass. A destination proven some other way, or anchored to a different
@@ -1418,44 +1504,53 @@ export async function recordRosterProofResult(
   tenantId: string,
   domain: string,
   entries: Array<{ address: string; label: string | null }>,
+  /** Addresses the owner said yes to adding. Only ones the list really carries are added. */
+  accept: readonly string[] = [],
 ): Promise<ProofRecordResult> {
   await ensureVerifyTables();
   const now = nowUtc();
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return notRecorded(website);
   // Sealed or nothing: this write also replaces any older plain-JSON cache.
   const sealed = await sealRosterCache(entries);
-  await db.execute({
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', proven_at = ?, last_checked_at = ?, updated_at = ?,
               roster_cache_json = ?, roster_cached_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, sealed, sealed ? now : null, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return notRecorded('retry'); // The website moved in between.
 
   // Read before writing anything: if the legacy claims can't be read, nothing is recorded
   // (mirrors recordProofResult).
   let dests = await listDestinations(tenantId);
   const legacy = await legacyClaims(tenantId);
 
-  // A roster address with no matching destination yet: register it now (through the
-  // existing free-tier limit — createDestination enforces it exactly as it does for a
-  // manually-added one), then let the decideAnchor loop below flip it like any other newly
-  // proven address — a freshly-created row is always unproven, so decideAnchor always
-  // returns 'flip' for it, no special-casing needed.
+  // A roster address this account doesn't have yet is added only when the owner said so: whoever
+  // can change the website could otherwise put a wallet of their own on this account. It goes
+  // through createDestination, so the plan's limit applies, and the loop below then lists it like
+  // any other. The rest is reported, and the screen asks.
   const existingKeys = new Set(dests.filter((d) => d.kind === 'address').map((d) => addressKey(d.value)));
+  const accepted = new Set(accept.map(addressKey).filter(Boolean));
+  const newAddresses: RosterCacheEntry[] = [];
+  const notAdded: string[] = [];
   for (const e of entries) {
     const key = addressKey(e.address);
     if (!key || existingKeys.has(key)) continue;
+    existingKeys.add(key);
     const chain = detectChain(e.address);
     if (chain === 'unknown') {
       console.warn('[verify] roster entry skipped — unrecognized address format:', domain);
       continue;
     }
+    if (!accepted.has(key)) { newAddresses.push(e); continue; }
     // detectChain tells EVM apart from Bitcoin/Litecoin/Solana/etc. by shape, but an EVM
     // address alone can't say WHICH EVM chain (Ethereum/Polygon/Avalanche share the same
     // format) — defaults to ethereum, same default createDestination already uses.
     const rail = chain === 'evm' ? 'ethereum' : chain;
     const created = await createDestination(tenantId, { kind: 'address', rail, value: e.address, label: e.label });
-    if (!created.ok) console.warn('[verify] roster entry not auto-registered:', domain, created.error);
+    if (!created.ok) { notAdded.push(e.address); console.warn('[verify] roster entry not registered:', domain, created.error); }
   }
   dests = await listDestinations(tenantId); // re-read: newly-created rows must enter the loop below
 
@@ -1464,7 +1559,7 @@ export async function recordRosterProofResult(
   // completely untouched. The only real difference is the 'flip' literal below.
   const heldByLegacy = legacyHoldTest(legacy);
   const vouched = new Set(entries.map((e) => e.address).map(addressKey).filter(Boolean));
-  const out: ProofRecordResult = { flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [] };
+  const out: ProofRecordResult = { website: 'proven', flipped: [], otherDomain: [], claimedElsewhere: [], legacyUnbound: [], newAddresses, notAdded };
   for (const d of dests) {
     const action = decideAnchor(
       { ...d, legacyUnbound: heldByLegacy(d) }, domain, vouched.has(addressKey(d.value)),
@@ -1562,15 +1657,18 @@ async function unlockPendingQrLinks(tenantId: string, dests: Destination[]): Pro
  * for any address. Its job is to attach the BUSINESS NAME: mark the domain proven and
  * reserve the domain-anchored name for the tenant's matching labels.
  */
-export async function recordDomainControlProof(tenantId: string, domain: string): Promise<void> {
+export async function recordDomainControlProof(tenantId: string, domain: string): Promise<WebsiteClaim> {
   await ensureVerifyTables();
   const now = nowUtc();
-  await db.execute({
+  const website = await claimForProof(tenantId, domain, now);
+  if (website !== 'proven') return website;
+  const marked = await db.execute({
     sql: `UPDATE verify_domain_proofs
           SET status = 'proven', method = 'dns_txt', proven_at = ?, last_checked_at = ?, updated_at = ?
-          WHERE tenant_id = ? AND domain = ?`,
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
     args: [now, now, now, tenantId, domain],
   });
+  if (marked.rowsAffected === 0) return 'retry'; // The website moved in between.
   const dests = await listDestinations(tenantId);
   for (const d of dests) {
     if (d.label && nameMatchesDomain(d.label, domain)) {
@@ -1578,6 +1676,7 @@ export async function recordDomainControlProof(tenantId: string, domain: string)
     }
   }
   await unlockPendingQrLinks(tenantId, dests);
+  return 'proven';
 }
 
 /**
@@ -1605,6 +1704,8 @@ export interface ProvenDomainTarget {
   domain: string;
   /** The challenge we issued — re-checked against the still-published file. */
   challenge: string;
+  /** When the code was last seen on the website. */
+  lastSeenAt: string | null;
 }
 
 /**
@@ -1616,13 +1717,14 @@ export interface ProvenDomainTarget {
 export async function listProvenDomainsForMonitor(): Promise<ProvenDomainTarget[]> {
   await ensureVerifyTables();
   const res = await db.execute({
-    sql: `SELECT tenant_id, domain, challenge_token FROM verify_domain_proofs WHERE status = 'proven'`,
+    sql: `SELECT tenant_id, domain, challenge_token, last_seen_at FROM verify_domain_proofs WHERE status = 'proven'`,
     args: [],
   });
   return (res.rows as any[]).map(r => ({
     tenantId: String(r.tenant_id),
     domain: String(r.domain),
     challenge: String(r.challenge_token),
+    lastSeenAt: r.last_seen_at ? String(r.last_seen_at) : null,
   }));
 }
 
@@ -1642,8 +1744,9 @@ export async function getProvenAddressDestinations(tenantId: string, domain: str
  * A proven domain no longer vouches for these destinations (its file stopped validating, or
  * stopped listing them). What that costs each one depends on how CONTROL was proven
  * (decideAnchorLoss):
- *  - well_known → 'lapsed': the file WAS the control proof. The dashboard prompts a re-prove,
- *    and flipping it OUT of 'proven' also dedups the alert (next run excludes it).
+ *  - the list was all there was (the plain file, or the encrypted one: LISTING_METHODS) →
+ *    'lapsed': a Listed address stops showing. The dashboard prompts a re-prove, and flipping
+ *    it OUT of 'proven' also dedups the alert (next run excludes it).
  *  - otherwise (self-send) → the domain anchor (and its confirmation) is cleared and control
  *    stays proven, so the public level drops verified → claimed and the claim-once index
  *    keeps holding the address.
@@ -1662,14 +1765,14 @@ export async function releaseDomainAnchor(
     if (decideAnchorLoss(d.proofMethod) === 'lapse') {
       await db.execute({
         sql: `UPDATE verify_destinations SET proof_status = 'lapsed', updated_at = ?
-              WHERE id = ? AND tenant_id = ? AND proof_method = 'well_known' AND proof_domain = ?`,
+              WHERE id = ? AND tenant_id = ? AND proof_method IN (${LISTING_METHODS_SQL}) AND proof_domain = ?`,
         args: [now, d.id, tenantId, domain],
       });
     } else {
       await db.execute({
         sql: `UPDATE verify_destinations
               SET proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL, updated_at = ?
-              WHERE id = ? AND tenant_id = ? AND proof_method <> 'well_known' AND proof_domain = ?`,
+              WHERE id = ? AND tenant_id = ? AND proof_method NOT IN (${LISTING_METHODS_SQL}) AND proof_domain = ?`,
         args: [now, d.id, tenantId, domain],
       });
     }
@@ -1681,7 +1784,7 @@ export async function releaseDomainAnchor(
  * proof still vouches them (Pass B). Together with the owner's own proof (recordProofResult)
  * and, for payment links only, the 'present' path in recordMonitorResult (Pass C), this is the
  * ONLY writer of last_confirmed_at. A destination the watchman could not confirm keeps its old
- * timestamp and lapses 'verified'→'claimed' via the public max-stale TTL.
+ * timestamp and lapses via the public max-stale TTL: Verified → Claimed, Listed → no record.
  */
 export async function markDestinationsConfirmed(tenantId: string, ids: string[]): Promise<void> {
   if (!ids.length) return;
@@ -1719,7 +1822,7 @@ export interface ListingRecheck {
  *  - Listed and standing on a proof of its own → re-confirmed (markDestinationsConfirmed).
  * Matched on addressKey, as recordProofResult matched them. The legacy claims are read before
  * anything is written: if they can't be read this throws, nothing is released or re-confirmed,
- * and the anchors lapse to Claimed at the max-stale TTL (fail closed). Tenant-scoped.
+ * and the listings lapse at the max-stale TTL (fail closed). Tenant-scoped.
  */
 export async function recheckDomainListing(
   tenantId: string,
@@ -1755,14 +1858,22 @@ export async function markDomainProofFailed(tenantId: string, domain: string): P
   });
 }
 
-/** Stamp a clean (or transiently-unreachable) re-check without changing status. */
-export async function markDomainProofRechecked(tenantId: string, domain: string): Promise<void> {
+/**
+ * Stamp a re-check without changing status. `seen`: the account's code was on the website; only
+ * that moves last_seen_at, which the website's name rests on (verifyEntities.ts).
+ */
+export async function markDomainProofRechecked(tenantId: string, domain: string, seen: boolean): Promise<void> {
   await ensureVerifyTables();
   const now = nowUtc();
-  await db.execute({
-    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, updated_at = ?
+  await db.execute(seen ? {
+    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, last_seen_at = ?, missing_told_at = NULL, updated_at = ?
+          WHERE tenant_id = ? AND domain = ? AND proven_at IS NOT NULL`,
+    args: [now, now, now, tenantId, domain],
+  } : {
+    // A proof from before the date was kept counts from its first check.
+    sql: `UPDATE verify_domain_proofs SET last_checked_at = ?, last_seen_at = COALESCE(last_seen_at, ?), updated_at = ?
           WHERE tenant_id = ? AND domain = ?`,
-    args: [now, now, tenantId, domain],
+    args: [now, now, now, tenantId, domain],
   });
 }
 
@@ -1811,7 +1922,7 @@ export interface DepositChallengeView {
 
 export type DepositChallengeResult =
   | { ok: true; challenge: DepositChallengeView }
-  | { ok: false; error: 'not_found' | 'not_address' | 'already_proven' | 'unsupported_rail' | 'unavailable' | 'busy' }
+  | { ok: false; error: 'not_found' | 'not_address' | 'unsupported_rail' | 'unavailable' | 'busy' }
   /** Tron: no receiver given, or not a valid Tron address, or the registered address itself. */
   | { ok: false; error: 'receiver_required' | 'invalid_receiver' | 'receiver_is_self' }
   | { ok: false; error: 'rate_limited'; retryAt: string };
@@ -1888,7 +1999,7 @@ export function checkReceiver(
 }
 
 /** The merchant's view of a test (a bound row, or one just written). */
-function challengeView(
+export function challengeView(
   rail: string,
   w: { status: string; expectedAmount: string; unit: string | null; issuedAt: string; expiresAt: string; receiver?: string | null },
   nowMs: number,
@@ -1919,19 +2030,35 @@ function isUniqueViolation(e: unknown): boolean {
   return err?.code === '23505' || /unique|duplicate key/i.test(String(err?.message ?? ''));
 }
 
+/** Has this address passed the satoshi test? Then a new one is "Test again": whatever becomes of
+ *  it, only a pass changes anything, and only "Last tested". */
+const isTested = (dest: Destination): boolean =>
+  dest.proofStatus === 'proven' && hasPassedTest(dest);
+
 /**
- * Does this destination still need a satoshi test? An unproven one does, and so does a
- * proven legacy unbound claim (legacyClaimSql): its owner takes the test again IN PLACE, so
- * the row keeps its claim-once hold (and shows Claimed) the whole time. Removing it and
- * adding it back would release the hold, and a re-added row could be claimed by a domain
- * file before the test lands. Throws on a DB error (the caller fails closed).
+ * Before a new test replaces a destination's one challenge row: make sure the row itself says it
+ * passed. A proven self-send row with no last_tested_at has only that challenge to show for its
+ * bound pass (the backfill has not reached it), and reissuing turns it back to 'pending', which
+ * legacyClaimSql would read as a claim made under the old rule. Writes the date of that pass, or
+ * returns false, and then no test may be issued. A claim that IS legacy takes its first bound
+ * test in place, with nothing to keep. Throws on a DB error (the caller fails closed).
  */
-async function needsSelfSend(tenantId: string, dest: Destination): Promise<boolean> {
-  return dest.proofStatus !== 'proven' || await isLegacyClaim(tenantId, dest.id);
+async function keepEarlierPass(tenantId: string, dest: Destination): Promise<boolean> {
+  if (dest.proofStatus !== 'proven' || dest.proofMethod !== 'micro_deposit' || dest.lastTestedAt) return true;
+  if (await isLegacyClaim(tenantId, dest.id)) return true;
+  const res = await db.execute({
+    sql: `UPDATE verify_destinations SET last_tested_at = proven_at
+          WHERE id = ? AND tenant_id = ? AND proof_status = 'proven' AND proof_method = 'micro_deposit'
+            AND last_tested_at IS NULL AND proven_at IS NOT NULL AND NOT ${legacyClaimSql('verify_destinations')}`,
+    args: [dest.id, tenantId],
+  });
+  return (res.rowsAffected ?? 0) > 0;
 }
 
 /**
- * The destination's current satoshi test, if it has a bound one that hasn't proven.
+ * The destination's current satoshi test, if it has a bound one that hasn't proven. On an address
+ * that has passed before, a finished one (proven or expired) is history: null, so "Test again"
+ * starts clean.
  * Read-only: opening the panel never issues an amount. Tenant-scoped.
  */
 export async function getDepositChallenge(tenantId: string, destinationId: string): Promise<DepositChallengeLookup> {
@@ -1939,10 +2066,10 @@ export async function getDepositChallenge(tenantId: string, destinationId: strin
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { ok: false, error: 'not_found' };
   if (dest.kind !== 'address') return { ok: false, error: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { ok: true, challenge: null };
   const row = await readDepositChallenge(tenantId, destinationId);
   if (!isBound(row, dest.rail) || row.status === 'proven') return { ok: true, challenge: null };
-  return { ok: true, challenge: challengeView(dest.rail, row, Date.now()) };
+  const view = challengeView(dest.rail, row, Date.now());
+  return { ok: true, challenge: view?.expired && isTested(dest) ? null : view };
 }
 
 type WriteResult = 'written' | 'lost_race' | 'taken';
@@ -2011,9 +2138,12 @@ async function writeChallenge(
 }
 
 /**
- * Issue the satoshi test for an address destination that still needs one (needsSelfSend:
- * unproven, or a legacy unbound claim taking it again in place). Called only on the
- * merchant's explicit "I'm ready to send", never when the panel opens. An unexpired pending test
+ * Issue the satoshi test for an address destination: one not proven yet, one only a website's
+ * list stands behind, a legacy unbound claim taking it again in place, or one that has passed
+ * before ("Test again", any time). The destination itself is not touched, so the row keeps its
+ * claim-once hold, its label and its dates throughout: removing it and adding it back would
+ * release the hold. Called only on the merchant's explicit "I'm ready to send", never when the
+ * panel opens. An unexpired pending test
  * is returned unchanged, so a second tap shows the same amount; an expired one is
  * replaced by a NEW amount. Tenant-scoped, and the result never contains an address to
  * send to.
@@ -2042,7 +2172,6 @@ export async function issueDepositChallenge(
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { ok: false, error: 'not_found' };
   if (dest.kind !== 'address') return { ok: false, error: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { ok: false, error: 'already_proven' };
   const spec = testAmountSpec(dest.rail);
   if (!spec) return { ok: false, error: 'unsupported_rail' };
 
@@ -2052,6 +2181,8 @@ export async function issueDepositChallenge(
     const view = challengeView(dest.rail, current, nowMs);
     if (view) return { ok: true, challenge: view };
   }
+
+  if (!(await keepEarlierPass(tenantId, dest))) return { ok: false, error: 'unavailable' };
 
   const canonical = canonicalAddress(dest.rail, dest.value);
   const needsBaseline = railNeedsBaseline(dest.rail);
@@ -2098,7 +2229,11 @@ export async function issueDepositChallenge(
     receivers.set(draw, receiver);
     return draw;
   });
-  const held = new Set((heldRes.rows as any[]).map((r) => String(r.expected_amount)));
+  // With the amounts of control-wallet tests on this address (src/lib/websiteGuard/): one send passes one test.
+  const held = new Set([...(heldRes.rows as any[]).map((r) => String(r.expected_amount)), ...await pendingControlAmounts(canonical)]);
+  // The amount that passed last time is spent: handed out again inside its window, the send that
+  // passed it would pass it a second time, and "Last tested" would move with nothing sent.
+  if (current?.status === 'proven' && current.expectedAmount) held.add(current.expectedAmount);
   const plan = planIssue({
     own,
     tenantDraws: (dayRes.rows as any[]).map((r) => stampMs(r.issued_at)),
@@ -2222,10 +2357,53 @@ async function provenByAnotherTenant(tenantId: string, rail: string, value: stri
 }
 
 /**
+ * What a pass writes on the destination, by what the row stood on before. Each WHERE re-checks
+ * that, so a row that changed meanwhile is left for the next statement:
+ *  - 'again' — it has passed before. Only "Last tested" moves: the label, the domain, the claim
+ *              and its date are not touched.
+ *  - 'listed' — only a website's list stood behind it. Control is shown now, so the claim and its
+ *              date start here; the domain keeps its own date and confirmation (Listed → Verified).
+ *  - 'flip'  — not proven yet, or a claim made under the old rule. A self-send proves control
+ *              only, so any domain left over from an earlier, lapsed file proof is cleared: only
+ *              a fresh domain proof re-anchors it.
+ */
+const PASS_AGAIN = `UPDATE verify_destinations SET last_tested_at = ?, updated_at = ?
+            WHERE id = ? AND tenant_id = ? AND proof_status = 'proven'
+              AND proof_method NOT IN (${LISTING_METHODS_SQL}) AND last_tested_at IS NOT NULL AND legacy_unbound = false`;
+const PASS_LISTED = `UPDATE verify_destinations
+            SET domain_anchored_at = CASE WHEN proof_domain IS NULL THEN NULL ELSE COALESCE(domain_anchored_at, proven_at) END,
+                proof_method = 'micro_deposit', proven_at = ?, last_tested_at = ?, legacy_unbound = false, updated_at = ?
+            WHERE id = ? AND tenant_id = ? AND proof_status = 'proven'
+              AND proof_method IN (${LISTING_METHODS_SQL})`;
+const PASS_FLIP = `UPDATE verify_destinations
+            SET proof_status = 'proven', proof_method = 'micro_deposit', proven_at = ?, last_tested_at = ?,
+                proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL,
+                legacy_unbound = false, updated_at = ?
+            WHERE id = ? AND tenant_id = ?
+              AND (proof_status <> 'proven' OR ${legacyClaimSql('verify_destinations')})`;
+
+/** Record a passed test (PASS_AGAIN, PASS_LISTED or PASS_FLIP). False when the row is gone. A
+ *  unique violation (another account holds the claim) throws to the caller. */
+async function recordPass(tenantId: string, dest: Destination, stamp: string): Promise<boolean> {
+  const again = { sql: PASS_AGAIN, args: [stamp, stamp, dest.id, tenantId] };
+  const listed = { sql: PASS_LISTED, args: [stamp, stamp, stamp, dest.id, tenantId] };
+  const flip = { sql: PASS_FLIP, args: [stamp, stamp, stamp, dest.id, tenantId] };
+  // The row as it was read decides which comes first; the others only run if it changed since.
+  const order = isTested(dest) ? [again, flip]
+    : dest.proofStatus === 'proven' && restsOnListing(dest.proofMethod) ? [listed, flip, again]
+    : [flip, listed, again];
+  for (const step of order) {
+    const res = await db.execute(step);
+    if ((res.rowsAffected ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
  * Check the chain for the satoshi test (rule bound_v1): a self-send of exactly the
- * challenge's amount inside its window (see verifyDeposit.ts). When found, flip the
- * destination to proven (a legacy unbound claim taking the test again in place is re-proven
- * the same way; see needsSelfSend). The flip passes through the claim-once guard (the partial
+ * challenge's amount inside its window (see verifyDeposit.ts). When found, record the pass on
+ * the destination (recordPass): a first pass, a Listed address, a legacy unbound claim taking the
+ * test in place, or an address tested again. Anything but a pass leaves the destination alone. The flip passes through the claim-once guard (the partial
  * unique index) and the S5a claim guard (canonical value, whatever the rail): if another
  * account already proved this address, we report 'claimed_elsewhere' rather than taking
  * it (in any letter case, too: see provenByAnotherTenant). A pre-binding challenge reports
@@ -2246,9 +2424,10 @@ export async function verifyMicroDeposit(
   const dest = await getDestination(tenantId, destinationId);
   if (!dest) return { outcome: 'not_found' };
   if (dest.kind !== 'address') return { outcome: 'not_address' };
-  if (!(await needsSelfSend(tenantId, dest))) return { outcome: 'already_proven' };
 
   const ch = await readDepositChallenge(tenantId, destinationId);
+  // Another tab, or a second tap, already recorded this pass.
+  if (ch?.status === 'proven' && isTested(dest)) return { outcome: 'already_proven' };
   if (!isBound(ch, dest.rail) || ch.status === 'proven') return { outcome: 'no_challenge' };
   if (ch.status === 'expired') return { outcome: 'expired' };
 
@@ -2308,22 +2487,10 @@ export async function verifyMicroDeposit(
   }
 
   // Claim-once: the partial unique index rejects the flip if another account already
-  // proved this (rail, value). Catch and report rather than failing hard. A self-send
-  // proves control only, so any domain anchor (and its confirmation) left over from an
-  // earlier, now lapsed, file proof is cleared: only a fresh domain proof re-anchors it.
-  // This is a bound proof, so the row is no longer a legacy unbound claim (decideAnchor);
-  // on a legacy row taken again in place it replaces the old claim, and proven_at becomes
-  // the date control was actually shown. The WHERE re-checks that the row still needs it.
+  // proved this (rail, value). Catch and report rather than failing hard. This is a bound
+  // proof, so the row is no longer a legacy unbound claim (decideAnchor).
   try {
-    await db.execute({
-      sql: `UPDATE verify_destinations
-            SET proof_status = 'proven', proof_method = 'micro_deposit', proven_at = ?,
-                proof_domain = NULL, domain_anchored_at = NULL, last_confirmed_at = NULL,
-                legacy_unbound = false, updated_at = ?
-            WHERE id = ? AND tenant_id = ?
-              AND (proof_status <> 'proven' OR ${legacyClaimSql('verify_destinations')})`,
-      args: [stamp, stamp, destinationId, tenantId],
-    });
+    if (!(await recordPass(tenantId, dest, stamp))) return { outcome: 'not_found' };
   } catch (e) {
     if (!isUniqueViolation(e)) {
       console.error('[verify] self-send flip failed:', destinationId, e);
@@ -2333,13 +2500,20 @@ export async function verifyMicroDeposit(
     await record('claimed_elsewhere');
     return { outcome: 'claimed_elsewhere' };
   }
-  await db.execute({
+  // The amount is spent with the pass: its log entry ends now, so planIssue can't hand it back for
+  // a new test (the same send would pass again) even if the destination is removed and re-added.
+  // The entry stays, so the caps still count it and no new draw repeats it.
+  await db.batch([{
     sql: `UPDATE verify_deposit_challenges
           SET status = 'proven', proven_at = ?, proof_ref = ?, attempts = attempts + 1,
               last_outcome = 'proven', last_checked_at = ?, updated_at = ?
           WHERE destination_id = ? AND tenant_id = ?`,
     args: [stamp, detected.ref, stamp, stamp, destinationId, tenantId],
-  });
+  }, {
+    sql: `UPDATE verify_deposit_amount_log SET expires_at = ?
+          WHERE tenant_id = ? AND canonical_address = ? AND expected_amount = ?`,
+    args: [toStamp(nowMs - 1000), tenantId, canonicalAddress(dest.rail, dest.value), ch.expectedAmount],
+  }], 'write');
   // Spec 3e: a platform list already carries this address. The proof stands; the row says so.
   if (claim.listedByPlatform) await markPlatformListed(tenantId, destinationId, stamp);
   return { outcome: 'proven', ref: detected.ref };

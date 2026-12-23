@@ -879,6 +879,7 @@
   transition: all 0.15s;
 }
 .addr-copy-btn:hover { border-color: rgba(255,255,255,0.25); color: rgba(255,255,255,0.85); }
+.addr-book-btn { text-decoration: none; color: var(--accent); }
 .addr-copy-text { font-family: monospace; }
 .addr-community-badge {
   font-size: 0.72rem;

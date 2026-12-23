@@ -16,10 +16,13 @@
  * The UNMATCHED line is the one the Record exists to show: funds that LEFT the wallet for an address
  * that was not on the list, with no check asked about that address in the hour before (./link.ts).
  * The agent paid someone it never asked about. A transfer in, a transfer to a registered address, or
- * an outflow the agent did ask about first (even one answered "unknown") is not unmatched.
+ * an outflow the agent did ask about first (even one answered "unknown") is not unmatched. Neither is a
+ * transfer nothing shows the wallet made: a made-up "USDC" somebody else wrote into its history
+ * (../transferDoubt.ts). That row stays in the ledger and says so.
  *
  * Pure and isomorphic (no database, no clock, no network), so the pages and the browser use it too.
  */
+import type { TransferDoubt } from '../transferDoubt';
 import type { RegistryVerdict } from './events';
 
 export const COUNTERPARTY_STATUSES = ['trusted', 'pending', 'flagged', 'unregistered'] as const;
@@ -48,8 +51,15 @@ export const isLinkReason = (reason: unknown): reason is LinkReason => typeof re
 
 /**
  * Whether a transfer is the unmatched line: it left the wallet, the other side was not on the list,
- * and no check stands behind it. `linked` is whether a check does.
+ * and no check stands behind it. `linked` is whether a check does; `doubt` is what the row says about
+ * whether the wallet made the transfer at all.
  */
-export function isUnmatched(t: { direction: 'in' | 'out'; counterparty: CounterpartyStatus | null; linked: boolean }): boolean {
-  return t.direction === 'out' && t.counterparty === 'unregistered' && !t.linked;
+export function isUnmatched(t: { direction: 'in' | 'out'; counterparty: CounterpartyStatus | null; linked: boolean; doubt: TransferDoubt | null }): boolean {
+  return t.direction === 'out' && t.counterparty === 'unregistered' && !t.linked && t.doubt === null;
+}
+
+/** The doubt a transfer's detail records; null when it has none, or was written before doubts were. */
+export function doubtOf(detail: Record<string, unknown> | null | undefined): TransferDoubt | null {
+  const doubt = detail?.doubt;
+  return doubt === 'fake' || doubt === 'undecided' ? doubt : null;
 }

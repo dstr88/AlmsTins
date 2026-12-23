@@ -17,7 +17,6 @@ import {
 	EXPLORER_EVM_CHAINS,
 	NETWORTH_CHAINS,
 	ON_CHAIN_IMPORT_SOURCES,
-	SYNC_CRON_FALLBACK_CHAINS,
 	TIN_BADGE_EVM_CHAINS,
 	VAULT_CHAINS,
 	VERIFY_ADDRESS_RAILS,
@@ -45,7 +44,6 @@ describe('chains: each feature list keeps the members it had', () => {
 	it.each([
 		['DEFAULT_WALLET_CHAINS (constants.DEFAULT_ERC20_CHAINS, api/wallets, snowtrace importers, demo)', DEFAULT_WALLET_CHAINS, ['ethereum', 'polygon', 'avalanche']],
 		['CREATE_WALLET_FALLBACK_CHAINS (wallets.createWallet)', CREATE_WALLET_FALLBACK_CHAINS, ['ethereum', 'avalanche']],
-		['SYNC_CRON_FALLBACK_CHAINS (cron/sync-wallets)', SYNC_CRON_FALLBACK_CHAINS, ['ethereum', 'polygon']],
 		['WALLET_SYNC_EVM_CHAINS (sync/syncTransactions)', WALLET_SYNC_EVM_CHAINS, ['ethereum', 'polygon', 'avalanche']],
 		['EVM_DISCOVERY_CHAINS (wallets/[id]/tokens)', EVM_DISCOVERY_CHAINS, ['ethereum', 'polygon', 'arbitrum']],
 		['WALLET_TX_CHAINS (wallets/[id]/transactions)', WALLET_TX_CHAINS, ['ethereum', 'avalanche', 'polygon']],

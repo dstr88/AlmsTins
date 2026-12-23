@@ -1,90 +1,39 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { PetroTin, SplitsTin } from './types';
+import { useCallback } from 'react';
+import { deleteThing } from './deletedStore';
+import { reloadSheets, useSheets } from './sheetsStore';
+import { reloadTins, useTins } from './tinsStore';
 import DebtTin from './DebtTin';
 import CreditCardChargesGrid from './CreditCardChargesGrid';
 import SharedCCGrid from './SharedCCGrid';
-import BudgetTin from './BudgetTin';
 import SlushTin from './SlushTin';
-import SharedSheet from './SharedSheet';
 import QuickCalcTable from './QuickCalcTable';
 import './PetroTinsGrid.css';
 import { formatUsd } from '@/lib/format';
 
 export default function PetroTinsGrid() {
-  const [tins, setTins] = useState<PetroTin[]>([]);
-  const [splitsTins, setSplitsTins] = useState<SplitsTin[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { tins, status } = useTins();
+  const { sheets } = useSheets();
+  const loading = status === 'loading';
   // The session ended while the page was open: the API answers 401, or 404 while PetroTins is
   // owner-only (the middleware hides it from anyone signed out).
-  const [signedOut, setSignedOut] = useState(false);
+  const signedOut = status === 'signed-out';
 
-  const scrolledToHash = useRef(false);
-
+  /** Reloads everything on the page: the tins every part of it shares, and the shared sheets. */
   const load = useCallback(async () => {
-    try {
-      const [res, splitsRes] = await Promise.all([
-        fetch('/api/petro-tins'),
-        fetch('/api/petro-tins/splits'),
-      ]);
-      if (res.status === 401 || res.status === 404) {
-        setSignedOut(true);
-        return;
-      }
-      if (res.ok) {
-        const data = await res.json();
-        setTins(data.tins ?? []);
-      }
-      if (splitsRes.ok) {
-        const data = await splitsRes.json();
-        setSplitsTins(data.splits ?? []);
-      }
-    } finally {
-      setLoading(false);
-    }
+    await Promise.all([reloadTins(), reloadSheets()]);
   }, []);
-
-  /** Reloads only the shared sheets, skipping the larger tins read that load() waits on too.
-   *  For changes that leave every tin and the budget register as they were. */
-  const loadSheets = useCallback(async () => {
-    const res = await fetch('/api/petro-tins/splits');
-    if (res.status === 401 || res.status === 404) {
-      setSignedOut(true);
-      return;
-    }
-    if (res.ok) {
-      const data = await res.json();
-      setSplitsTins(data.splits ?? []);
-    }
-  }, []);
-
-  // Scroll to #splits after data loads if hash is present
-  useEffect(() => {
-    if (!loading && !scrolledToHash.current && window.location.hash === '#splits') {
-      scrolledToHash.current = true;
-      setTimeout(() => {
-        document.getElementById('splits')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    }
-  }, [loading]);
-
-  useEffect(() => { load(); }, [load]);
-
-  // Listen for tin creation/deletion from modal
-  useEffect(() => {
-    const handleRefresh = () => { load(); };
-    window.addEventListener('petro-tins-changed', handleRefresh);
-    return () => window.removeEventListener('petro-tins-changed', handleRefresh);
-  }, [load]);
 
   const handleEdit   = (id: string) => { (window as any).openEditTin?.(id); };
-  const handleDelete = (id: string) => { (window as any).deleteTin?.(id); };
+  /** The card or slush fund has already asked "Are you sure?" (DeletePrompt.tsx). */
+  const handleDelete = async (id: string) => {
+    const saved = await deleteThing(`/api/petro-tins/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!saved.ok) alert(saved.message);
+    await load();
+  };
   const handleAddEntry = (id: string) => {
     const tin = tins.find(t => t.id === id);
     if (tin) (window as any).openAddEntry?.(id, tin.type);
   };
-  // Opens the same Add Budget dialog as the page's "＋ Budget" button, so a new register
-  // (budget tin) can be added from under the last one.
-  const handleAddRegister = () => { (window as any).openAddTin?.('budget'); };
 
   if (loading) return <p className="pt-grid__loading">Loading…</p>;
   if (signedOut) {
@@ -96,7 +45,6 @@ export default function PetroTinsGrid() {
   }
 
   const debtTins     = tins.filter(t => t.type === 'debt');
-  const budgetTins   = tins.filter(t => t.type === 'budget' && !t.isSlush);
   const businessTins = tins.filter(t => t.type === 'business');
   const slushTins    = tins.filter(t => t.isSlush);
 
@@ -114,32 +62,14 @@ export default function PetroTinsGrid() {
       if (e.kind === 'expense') totalExpense += e.amount;
     }
   }
-  const net = totalIncome - totalExpense;
+  const net = Math.round((totalIncome - totalExpense) * 100) / 100;
 
   return (
     <div className="pt-grid">
-      {/* Row 1: budget (left) + summary (right) */}
-      <div className="pt-grid__top">
-        <div className="pt-grid__budget-slot">
-          {budgetTins.length === 0
-            ? <p className="pt-grid__empty-hint">No budget tin yet.</p>
-            : budgetTins.map(tin => (
-              <BudgetTin
-                key={tin.id}
-                tin={tin}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onRefresh={load}
-              />
-            ))
-          }
-          {budgetTins.length > 0 && (
-            <button type="button" className="pt-grid__add-register" onClick={handleAddRegister}>
-              ＋ Add another register
-            </button>
-          )}
-        </div>
-        <div className="pt-grid__summary">
+      {/* The month's totals, and a calculator beside them. Bills and the register are at the top of
+          the page (BillsAndRegister.tsx); a second box with the same entries used to stand here. */}
+      <div className="pt-grid__summary">
+        <div>
           <div className="pt-summary__title">Cash Flow Summary</div>
           <div className="pt-summary__row">
             <span className="pt-summary__label">Total Income</span>
@@ -152,7 +82,7 @@ export default function PetroTinsGrid() {
           <div className="pt-summary__divider" />
           <div className="pt-summary__row pt-summary__row--net">
             <span className="pt-summary__label">Net Cash Flow</span>
-            <span className={`pt-summary__val ${net >= 0 ? 'gain' : 'loss'}`}>{formatUsd(Math.abs(net))}</span>
+            <span className={`pt-summary__val ${net >= 0 ? 'gain' : 'loss'}`}>{formatUsd(net)}</span>
           </div>
           <div className="pt-summary__divider" />
           <div className="pt-summary__row">
@@ -167,11 +97,11 @@ export default function PetroTinsGrid() {
             <span className="pt-summary__label">Est. Annual Interest</span>
             <span className="pt-summary__val loss">{formatUsd(monthlyInterest * 12)}</span>
           </div>
-          <QuickCalcTable />
         </div>
+        <QuickCalcTable />
       </div>
 
-      {/* Row 2: debt tins */}
+      {/* Debt tins */}
       {debtTins.length > 0 && (
         <div className="pt-grid__zone pt-grid__zone--debt">
           <div className="pt-grid__zone-label">Debt</div>
@@ -218,27 +148,12 @@ export default function PetroTinsGrid() {
         </div>
       ))}
 
-      {/* Splits tins — shared expense calculator */}
-      {splitsTins.length > 0 && (
-        <div id="splits" className="pt-grid__zone pt-grid__zone--splits">
+      {/* Card charges shared with the people on a sheet. The sheets themselves are under the
+          register at the top of the page (SharedSheets.tsx). */}
+      {sheets.length > 0 && (
+        <div className="pt-grid__zone pt-grid__zone--splits">
           <div className="pt-grid__zone-label">Shared Expenses</div>
           <SharedCCGrid debtTins={debtTins} />
-          <div className="pt-grid__splits-grid">
-            {splitsTins.map(tin => (
-              <SharedSheet
-                key={tin.id}
-                tin={tin}
-                budgetEntries={tins.filter(t => t.type === 'budget' && !t.isSlush).flatMap(t => t.entries ?? [])}
-                onRefresh={load}
-                onRefreshSheets={loadSheets}
-                onDelete={async (id) => {
-                  if (!confirm('Delete this splits tin and all its data?')) return;
-                  await fetch('/api/petro-tins/splits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete_splits', splitsId: id }) });
-                  load();
-                }}
-              />
-            ))}
-          </div>
         </div>
       )}
 

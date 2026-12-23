@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Fragment, useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import DeletePrompt from './DeletePrompt';
+import { deleteThing } from './deletedStore';
 import './ReceiptRegistry.css';
 import { formatUsd } from '@/lib/format';
 
@@ -37,6 +39,8 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
   const [file, setFile]       = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError]     = useState<string | null>(null);
+  /** The receipt being asked about. Nothing is deleted yet. */
+  const [asking, setAsking]   = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -51,7 +55,11 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    void load();
+    window.addEventListener('petro-tins-changed', load);
+    return () => window.removeEventListener('petro-tins-changed', load);
+  }, [load]);
 
   // Distinct years present, newest first
   const years = useMemo(() => {
@@ -106,8 +114,9 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Delete this receipt and its photo? This cannot be undone.')) return;
-    await fetch(`/api/petro-tins/receipts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    setAsking(null);
+    const saved = await deleteThing(`/api/petro-tins/receipts?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    setError(saved.ok ? null : saved.message);
     await load();
   }
 
@@ -118,7 +127,7 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
           <h2 className="rcpt__title">🧾 Receipts</h2>
           <p className="rcpt__subtitle">
             Log every receipt and keep the photo for your tax preparer. Stored long-term and never
-            auto-deleted — use <strong>Download all</strong> for a permanent copy to hand over at tax time.
+            auto-deleted. Use <strong>Download all</strong> for a permanent copy to hand over at tax time.
           </p>
         </div>
         <a className="rcpt__export" href={exportUrl} title="Download every receipt photo + a CSV summary as a ZIP">
@@ -207,7 +216,8 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
                 const photoUrl = `/api/petro-tins/receipts/${r.id}/photo`;
                 const isPdf = r.mimeType === 'application/pdf';
                 return (
-                  <tr key={r.id}>
+                  <Fragment key={r.id}>
+                  <tr className={asking === r.id ? 'pt-going pt-going--inside' : undefined}>
                     <td className="col-date">{r.receiptDate}</td>
                     <td className="col-desc">{r.description || <span className="rcpt__muted">—</span>}</td>
                     <td className="col-cat">{r.category || <span className="rcpt__muted">—</span>}</td>
@@ -225,10 +235,20 @@ export default function ReceiptRegistry({ isDemo = false }: { isDemo?: boolean }
                     </td>
                     {!isDemo && (
                       <td className="col-del">
-                        <button className="rcpt__del" title="Delete receipt" onClick={() => handleDelete(r.id)}>✕</button>
+                        <button className="rcpt__del" title="Delete receipt" aria-label={`Delete receipt, ${r.description || formatUsd(r.amount)}`} onClick={() => setAsking(r.id)}>✕</button>
                       </td>
                     )}
                   </tr>
+                  {asking === r.id && (
+                    <tr>
+                      <td colSpan={6} className="rcpt__ask">
+                        <DeletePrompt name="this receipt" onKeep={() => setAsking(null)} onDelete={() => void handleDelete(r.id)}>
+                          Only this receipt, inside the red border, will be deleted{r.hasPhoto ? ', with its photo' : ''}.
+                        </DeletePrompt>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>

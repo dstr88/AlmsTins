@@ -3,41 +3,16 @@
 .pt-grid { display: flex; flex-direction: column; gap: 2rem; }
 .pt-grid__loading { color: var(--text-muted); font-size: 0.85rem; padding: 1rem 0; }
 
-/* Row 1: budget + summary */
-/* Two columns only while each is wide enough for the register's table (it needs about 575px:
-   check box, date field, description, two amount columns, delete). Narrower than that, the
-   summary drops under the register. At a fixed 900px breakpoint the register was about 414px
-   wide and its Income column slid off the right edge, so a deposit's digits were hidden while
-   the total above stayed visible. */
-.pt-grid__top {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 36.5rem), 1fr));
-  gap: 1.5rem;
-  align-items: start;
-}
-
-/* Add another register: sits under the last budget register */
-.pt-grid__add-register {
-  margin-top: 0.75rem;
-  background: var(--surface-card);
-  border: 1px dashed var(--border-bright);
-  color: var(--text-secondary);
-  border-radius: 8px;
-  padding: 0.5rem 1.1rem;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: background 0.15s, color 0.15s;
-}
-.pt-grid__add-register:hover { background: var(--surface-hover); color: var(--accent); }
-.pt-grid__add-register:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
 /* Summary panel */
 .pt-grid__summary {
   background: var(--surface-card);
   border: 1px solid var(--border-bright);
   border-radius: 12px;
   padding: 1.25rem 1.5rem;
-  min-width: 220px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.5rem 3rem;
+  align-items: start;
 }
 .pt-summary__title {
   font-size: 0.68rem;
@@ -99,51 +74,6 @@
   text-align: center;
 }
 
-/* Budget card */
-.pt-budget-card {
-  background: var(--surface-card-2);
-  border: 1px solid var(--border-bright);
-  border-radius: 12px;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.35);
-  overflow: hidden;
-}
-.pt-budget-card__header {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 0.9rem 1.25rem 0.75rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-.pt-budget-card__name {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-.pt-budget-card__meta {
-  font-size: 0.9rem;
-  color: var(--text-secondary);
-}
-.pt-budget-card__meta .gain { color: var(--gain); }
-.pt-budget-card__meta .loss { color: var(--loss); }
-.pt-budget-card__entries { padding: 0.25rem 0; }
-.pt-budget-card__row {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.75rem;
-  align-items: center;
-  padding: 0.5rem 1.25rem;
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: 0.95rem;
-}
-.pt-budget-card__row:last-child { border-bottom: none; }
-.pt-budget-card__date { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
-.pt-budget-card__desc { color: var(--text-primary); }
-.pt-budget-card__amount { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-.pt-budget-card__amount.income  { color: var(--gain); }
-.pt-budget-card__amount.expense { color: var(--loss); }
-.pt-budget-card__empty { color: var(--text-muted); font-size: 0.82rem; padding: 1rem 1.25rem; }
-
 /* Splits zone */
 .pt-grid__zone--splits {
   margin-top: 1.5rem;
@@ -158,16 +88,6 @@
   color: var(--accent);
   margin-bottom: 0.75rem;
 }
-.pt-grid__splits-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  /* Wide enough to seat three expense grids abreast (3 x 16rem + gaps). */
-  max-width: 1080px;
-  margin: 0 auto;
-  width: 100%;
-}
-
 /* Quick Calculator table */
 .qct-wrap { width: 100%; }
 .qct-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }

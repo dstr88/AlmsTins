@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { decodeQrFromImageData, decodeQrFromImageFile } from '../../lib/qrScan';
-import { publicVerifyCard, safetyFlagged } from '../../lib/verifyPublicCard';
-import { runScanCheck, scanValueKind, type ScanLookup, type ScanSafety } from '../../lib/verifyScanCheck';
+import { safetyFlagged } from '../../lib/verifyPublicCard';
+import { runScanCheck, scanValueKind, type ScanCheckResult, type ScanSafety } from '../../lib/verifyScanCheck';
 import { verifyScanCopy, type ScanLang, type ScanNoun } from '../../i18n/verifyScan';
-import { ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';
+import { ScanVerifyAnswer, ScanVerifyCard, SafetyCard, safetySentence } from './ScanResultCards';
+import { VerifyLabelKey } from './labels/VerifyLabelKey';
 import './VerifyScan.css';
 import { findEvmAddress } from '@/lib/addressFormats';
+import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
+import { useEarlyText } from '../ui/useEarlyText';
 
 /**
  * Public customer-scan. A customer scans (or pastes) the address from a merchant's
  * sign/QR and gets two independent answers, no account required:
  *  1. Verification — is this a PROVEN Almstins destination? (via /api/verify/lookup;
- *     src/lib/verifyPublicCard.ts decides what the card may say: never a freeform label,
- *     no name at all on a Claimed result)
+ *     an address gets its label, src/lib/verifyLabels.ts: never a freeform label, no name at
+ *     all on a Claimed result)
  *  2. Safety — is the address itself flagged? (scam/OFAC/honeypot, via /api/wallet-check)
  * When the safety screen flags the value, the warning leads and the Verify fact follows
  * in a neutral style. Read-only: the scanned value is checked, never stored.
@@ -39,7 +42,9 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [done, setDone] = useState(false);
-  const [lookup, setLookup] = useState<ScanLookup | null>(null);
+  const [result, setResult] = useState<ScanCheckResult | null>(null);
+  // The value the last check ran on, for the address-format warning (a bc1…/ltc1… typo or open output).
+  const [checked, setChecked] = useState('');
   const [safety, setSafety] = useState<ScanSafety>('idle');
   // True when GoPlus answered for the safety screen (credited under the card; see lib/goplusCredit.ts).
   const [goplus, setGoplus] = useState(false);
@@ -47,9 +52,12 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   const [isPaymentQr, setIsPaymentQr] = useState(false);
   const [cameraOn, setCameraOn] = useState(false);
   const [scanError, setScanError] = useState('');
+  const fieldRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+
+  useEarlyText(fieldRef, setValue);
 
   // Live camera QR scan — opens the webcam on desktop AND the camera on mobile (unlike a
   // file <input capture>, which silently falls back to the file picker on desktop). Runs
@@ -131,10 +139,11 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
     if (!q) return;
     const kind = scanValueKind(q);
     setIsUrl(kind.isUrl); setIsPaymentQr(kind.isPaymentQr);
-    setBusy(true); setDone(false); setLookup(null); setSafety(kind.isPaymentQr ? 'idle' : 'checking'); setGoplus(false);
+    setChecked(q);
+    setBusy(true); setDone(false); setResult(null); setSafety(kind.isPaymentQr ? 'idle' : 'checking'); setGoplus(false);
     // The one check (src/lib/verifyScanCheck.ts): the Verify lookup and the safety screen.
     const res = await runScanCheck(q);
-    setLookup(res.lookup); setSafety(res.safety); setGoplus(res.goplus);
+    setResult(res); setSafety(res.safety); setGoplus(res.goplus);
     setBusy(false); setDone(true);
   }
 
@@ -169,10 +178,7 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   }
 
   const noun: ScanNoun = isUrl ? 'link' : isPaymentQr ? 'code' : 'address';
-  // What the Verify card may say, and whether the safety warning leads (it does when flagged).
-  const card = done && lookup ? publicVerifyCard(lookup, safety) : null;
-
-  const verifyCard = done && lookup ? <ScanVerifyCard card={card} noun={noun} t={t} /> : null;
+  const verifyCard = done && result ? <ScanVerifyAnswer result={result} noun={noun} t={t} lang={lang} /> : null;
 
   const safetyCard = done && safety !== 'idle' ? (
     <SafetyCard safety={safety} text={safetySentence(safety, noun, t)} isUrl={isUrl} goplus={goplus} t={t} />
@@ -183,10 +189,10 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
   return (
     <main className="vs">
       <h1 className="vs__title">Verify before you pay</h1>
-      <p className="vs__sub">Scan or paste the address from a sign, QR, or checkout. We confirm whether it’s a verified Almstins destination and screen it for scams — no account needed.</p>
+      <p className="vs__sub">Scan or paste the address from a sign, QR, or checkout. We show who stands behind it, if anyone has proven it with Almstins, and screen it for scams. No account needed.</p>
 
       <form className="vs__row" onSubmit={(e) => { e.preventDefault(); void check(); }}>
-        <input className="vs__input" value={value} onChange={(e) => setValue(e.target.value)}
+        <input ref={fieldRef} className="vs__input" value={value} onChange={(e) => setValue(e.target.value)}
           placeholder="Paste an address or payment link" spellCheck={false} autoComplete="off" />
         <button type="button" className="vs__scan" onClick={() => { setScanError(''); setCameraOn((o) => !o); }}>
           {cameraOn ? '✕ Stop' : '📷 Camera'}
@@ -206,9 +212,13 @@ export default function VerifyScan({ initialAddress = '', lang = 'en' }: { initi
       )}
       {scanError && <p className="vs__foot" style={{ color: 'var(--loss)' }}>{scanError}</p>}
 
+      {/* What the address's own format says leads everything: no proof or screen makes a typo payable. */}
+      {done && checked && <AddressFormatWarning address={checked} lang={lang} />}
       {safetyLeads ? <>{safetyCard}{verifyCard}</> : <>{verifyCard}{safetyCard}</>}
+      {/* The key is about wallet addresses, so it steps aside for a payment link or code. */}
+      {!(done && noun !== 'address') && <VerifyLabelKey lang={lang} />}
 
-      <p className="vs__foot">This confirms whether an address is a verified destination and screens it for known scams. It is not financial advice — always confirm the recipient yourself.</p>
+      <p className="vs__foot">This shows who stands behind an address and screens it for known scams. It is not financial advice, so always confirm the recipient yourself.</p>
     </main>
   );
 }

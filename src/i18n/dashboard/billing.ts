@@ -52,6 +52,9 @@ export interface BillingLocale {
   upgradeToPro: string;
   switchToPro: string;
   upgradeToUnlimited: string;
+  /** Any product's plan page (src/components/billing/PlanPage): "Upgrade to {plan}", "Switch to {plan}". */
+  upgradeTo: (plan: string) => string;
+  switchTo: (plan: string) => string;
   finePrint: string;
   contactUs: string;
   // Client-side (script) status messages
@@ -73,7 +76,7 @@ export const en: BillingLocale = {
   upToTins: (n) => `Up to ${n} tins`,
   cancelsOn: (date) => `Cancels on ${date}`,
   renews: (date) => `Renews ${date}`,
-  manageSubscription: 'Manage subscription →',
+  manageSubscription: 'Change plan or cancel →',
   intervalMonthly: 'Monthly',
   intervalYearly: 'Yearly',
   yearlySave: 'Save ~17%',
@@ -96,6 +99,8 @@ export const en: BillingLocale = {
   upgradeToPro: 'Upgrade to Pro',
   switchToPro: 'Switch to Pro',
   upgradeToUnlimited: 'Upgrade to Unlimited',
+  upgradeTo: (plan) => `Upgrade to ${plan}`,
+  switchTo: (plan) => `Switch to ${plan}`,
   finePrint: 'Cancel anytime. Switching plans takes effect immediately. Questions?',
   contactUs: 'Contact us',
   redirecting: 'Redirecting…',
@@ -116,7 +121,7 @@ export const es: BillingLocale = {
   upToTins: (n) => `Hasta ${n} tins`,
   cancelsOn: (date) => `Se cancela el ${date}`,
   renews: (date) => `Se renueva el ${date}`,
-  manageSubscription: 'Gestionar suscripción →',
+  manageSubscription: 'Cambiar de plan o cancelar →',
   intervalMonthly: 'Mensual',
   intervalYearly: 'Anual',
   yearlySave: 'Ahorra ~17%',
@@ -139,6 +144,8 @@ export const es: BillingLocale = {
   upgradeToPro: 'Mejorar a Pro',
   switchToPro: 'Cambiar a Pro',
   upgradeToUnlimited: 'Mejorar a Unlimited',
+  upgradeTo: (plan) => `Mejorar a ${plan}`,
+  switchTo: (plan) => `Cambiar a ${plan}`,
   finePrint: 'Cancela cuando quieras. Los cambios de plan se aplican de inmediato. ¿Preguntas?',
   contactUs: 'Contáctanos',
   redirecting: 'Redirigiendo…',
@@ -159,7 +166,7 @@ export const fr: BillingLocale = {
   upToTins: (n) => `Jusqu'à ${n} tins`,
   cancelsOn: (date) => `Résiliation le ${date}`,
   renews: (date) => `Renouvellement le ${date}`,
-  manageSubscription: "Gérer l'abonnement →",
+  manageSubscription: 'Changer de forfait ou annuler →',
   intervalMonthly: 'Mensuel',
   intervalYearly: 'Annuel',
   yearlySave: 'Économisez ~17%',
@@ -182,6 +189,8 @@ export const fr: BillingLocale = {
   upgradeToPro: 'Passer à Pro',
   switchToPro: 'Changer pour Pro',
   upgradeToUnlimited: 'Passer à Unlimited',
+  upgradeTo: (plan) => `Passer à ${plan}`,
+  switchTo: (plan) => `Changer pour ${plan}`,
   finePrint: 'Annulez à tout moment. Le changement de forfait prend effet immédiatement. Des questions ?',
   contactUs: 'Contactez-nous',
   redirecting: 'Redirection…',

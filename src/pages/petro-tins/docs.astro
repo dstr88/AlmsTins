@@ -33,7 +33,8 @@ const nav = [
       <div class="pt-toc__title">Contents</div>
       <ul class="pt-toc__list">
         <li><a href="#debt-tins">Debt Tins — tracking what you owe</a></li>
-        <li><a href="#budget-tin">Budget Register — your checkbook</a></li>
+        <li><a href="#budget-tin">Bills and Register: what is paid, and what is left</a></li>
+        <li><a href="#deleted">Deleting, and getting it back</a></li>
         <li><a href="#splits-tin">Splits Tin — shared expenses</a></li>
         <li><a href="#slush-tin">Slush Fund — pooled money</a></li>
         <li><a href="#summary">Cash Flow Summary</a></li>
@@ -84,25 +85,44 @@ const nav = [
 
     <section class="pt-section" id="budget-tin">
       <div class="pt-section__label">Feature</div>
-      <h2 class="pt-section__title">📒 Budget Register</h2>
+      <h2 class="pt-section__title">📒 Bills and Register</h2>
       <div class="pt-section__body">
-        <p>The Budget Register works like a physical checkbook. Every income deposit and every expense gets a row. The running balance updates as you go.</p>
-        <p>Ten blank rows are always ready for new entries. Type a date, description, and amount — tab to the next field. Hit <strong>Enter</strong> or click away and the row saves automatically. Saved rows show a ✕ to delete them.</p>
-        <p>Income rows are green. Expense rows are red. The running balance at the bottom tells you exactly where you stand.</p>
+        <p>Two tiles sit at the top of your dashboard: this month's bills on the left, and a register beside them. On a phone the register comes below the bills.</p>
+        <p><strong>Bills.</strong> Every bill in your Budget tins is copied into each new month for you. Check one when you've paid it, and the money comes out of the register that day. Uncheck it and the money goes back. Click an amount to change it, or <strong>Edit</strong> to rename a bill, add its payment link or delete it. Add a new one on the line under the list. Bills you still owe from earlier months fold into one line at the bottom.</p>
+        <p><strong>Register.</strong> It works like a paper checkbook: whatever you enter or check goes on the next line, at the bottom, with a balance after every line. <strong>The balance starts over at each deposit</strong>, so it tells you what is left of your latest one. A green line marks the deposit and says how much was left before it. This balance won't match your bank's.</p>
+        <p>When someone pays you back on a shared sheet, that money adds to the balance without starting it over.</p>
       </div>
       <div class="pt-steps">
         <div class="pt-step">
           <div class="pt-step__num">1</div>
-          <div class="pt-step__text">Click <strong>+ Add Tin</strong> → choose <strong>Budget</strong>. Give it a name like "Home Budget" or "October."</div>
+          <div class="pt-step__text">Click <strong>+ Budget</strong> and give it a name like "Home Budget." The two tiles appear at the top. Type each bill on the line under the bills list.</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">2</div>
-          <div class="pt-step__text">Use the blank rows to log income (paycheck, freelance, refunds) and expenses (rent, groceries, bills). The kind (Income / Expense) is set by a toggle on each row.</div>
+          <div class="pt-step__text">Check each bill at the top of the dashboard as you pay it. When you check the last one, next month's bills are set up for you.</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">3</div>
-          <div class="pt-step__text">The <strong>Cash Flow Summary</strong> panel (top right of your dashboard) aggregates this month's income and expenses across all your tins automatically.</div>
+          <div class="pt-step__text">Use the line under the register for everything else that has come in or gone out, such as groceries. Those lines don't repeat next month, unless you tick <strong>Repeats monthly</strong> on a deposit.</div>
         </div>
+        <div class="pt-step">
+          <div class="pt-step__num">4</div>
+          <div class="pt-step__text">In the months after, a deposit that repeats waits under the register until you click <strong>It arrived</strong>.</div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="pt-rule" />
+
+    <section class="pt-section" id="deleted">
+      <div class="pt-section__label">Feature</div>
+      <h2 class="pt-section__title">↩️ Deleting, and Getting It Back</h2>
+      <div class="pt-section__body">
+        <p>Deleting takes two steps, so a wrong click never loses anything.</p>
+        <p><strong>First step.</strong> When you delete a sheet, a person, a card, the slush fund, a receipt, a bill or anything that repeats, a red border shows what will go, and you're asked if you're sure. A single line, such as groceries in the register, goes at once. Either way, an <strong>Undo</strong> bar appears at the bottom of the screen and stays until you use it, close it, delete something else or leave the page.</p>
+        <p><strong>The Deleted list.</strong> Everything you delete waits at the bottom of the dashboard, with its name and when it went. Click <strong>Bring back</strong> and it returns as it was, with every figure, date and photo. Nothing leaves the list by itself.</p>
+        <p><strong>Second step.</strong> Click <strong>Delete forever</strong> on a line to remove it for good. It asks once more, because there is no way back after that.</p>
+        <p>If you delete a person and then their sheet, bring back the sheet first. The list tells you when that's the case. Changing an amount isn't a delete, so it can't be undone here.</p>
       </div>
     </section>
 

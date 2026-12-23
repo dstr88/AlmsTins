@@ -15,6 +15,11 @@
  * run is not a check that passed. A sanctions lookup that failed (the OFAC mirror unreadable, or
  * Chainalysis asked and silent), a screening source that errored, or a Verify lookup that threw
  * leaves the pill Limited and the destination pending, never trusted.
+ *
+ * Tron has no security screening: no service we use screens a Tron address for scams. A Pass there
+ * takes the sanctions lists, Tether's freeze list and the Verify registry, all three, and the readout
+ * says in `notRun` that scam screening never ran, so every place that shows the Pass can say
+ * "fewer checks". Its `screening` reads 'not_covered', never 'clear'.
  */
 import type { WalletCheckResult } from '@/lib/walletChecker';
 
@@ -24,7 +29,14 @@ export const TRUST_STATUSES: readonly TrustStatus[] = ['trusted', 'flagged', 'pe
 /** The pill. */
 export type TrustResult = 'pass' | 'fail' | 'limited';
 export type CheckState = 'clear' | 'hit' | 'unavailable';
-/** What the Verify registry knows about the address: domain-anchored, control-only, nothing, two accounts
+/** The security screening's state. 'not_covered': the sources do not cover this network (Tron), so nothing ran and nothing is claimed. */
+export type ScreeningState = CheckState | 'not_covered';
+/** A check that other networks get and this one does not. */
+export type NotRunCode = 'scam_screening';
+/** What never runs on Tron. */
+export const TRON_NOT_RUN: readonly NotRunCode[] = ['scam_screening'];
+/** What the Verify registry knows about the address: a website lists it (proven: the Verified and Listed
+ *  labels both, told apart by TrustReadout.tested), control-only (Claimed), nothing, two accounts
  *  standing behind it (disputed: pending, never trusted, until one withdraws), or the lookup failed. */
 export type VerifyState = 'proven' | 'claimed' | 'unknown' | 'disputed' | 'unavailable';
 
@@ -34,13 +46,16 @@ export const SECURITY_FLAGS = [
   'cybercrime', 'moneyLaundering', 'financialCrime', 'blackmail', 'mixer',
 ] as const satisfies ReadonlyArray<keyof WalletCheckResult['flags']>;
 
-export type TrustHit = 'sanctioned' | (typeof SECURITY_FLAGS)[number] | 'claimedElsewhere';
-export type TrustLimit = 'sanctions' | 'screening' | 'verify';
+export type TrustHit = 'sanctioned' | 'tetherFrozen' | (typeof SECURITY_FLAGS)[number] | 'claimedElsewhere';
+export type TrustLimit = 'sanctions' | 'tetherFreeze' | 'screening' | 'verify';
 
-const HIT_CODES: ReadonlySet<string> = new Set(['sanctioned', ...SECURITY_FLAGS, 'claimedElsewhere']);
-const LIMIT_CODES: ReadonlySet<string> = new Set(['sanctions', 'screening', 'verify']);
+export const HIT_CODES: ReadonlySet<string> = new Set(['sanctioned', 'tetherFrozen', ...SECURITY_FLAGS, 'claimedElsewhere']);
+export const LIMIT_CODES: ReadonlySet<string> = new Set(['sanctions', 'tetherFreeze', 'screening', 'verify']);
+const NOT_RUN_CODES: ReadonlySet<string> = new Set(TRON_NOT_RUN);
 const RESULTS: ReadonlySet<string> = new Set(['pass', 'fail', 'limited']);
 const CHECK_STATES: ReadonlySet<string> = new Set(['clear', 'hit', 'unavailable']);
+const SCREENING_STATES: ReadonlySet<string> = new Set([...CHECK_STATES, 'not_covered']);
+const VERIFY_LEVELS: ReadonlySet<string> = new Set(['verified', 'listed', 'claimed', 'disputed']);
 const VERIFY_STATES: ReadonlySet<string> = new Set(['proven', 'claimed', 'unknown', 'disputed', 'unavailable']);
 
 /** The full readout behind a pill: which sources were asked, what each said, and what could not run. */
@@ -56,21 +71,29 @@ export interface TrustReadout {
   /** OFAC mirror, plus Chainalysis and the screening source's own sanctions flag. */
   sanctions: CheckState;
   /** The security screening (blacklists, phishing, drainers, mixers, and so on). */
-  screening: CheckState;
+  screening: ScreeningState;
+  /** Whether Tether has frozen the address: asked of Tether's own USDT contract. Tron only; absent on every other network. */
+  tetherFreeze?: CheckState;
+  /** The checks that never run on this address's network, so a Pass here took fewer. Tron only; absent on every other network. */
+  notRun?: NotRunCode[];
   /** The Verify registry's own state for this address. */
   verify: VerifyState;
   /** The domain that vouches for the address, only when verify is 'proven' (domain-anchored). */
   provenBy: string | null;
+  /** When verify is 'proven': did the owner also pass the satoshi test (the label is Verified), or not
+   *  (Listed)? Null for any other state, and for a readout stored before the two were told apart. */
+  tested: boolean | null;
   /** Community scam reports on file (shown, never part of the pill, as in the public checker). */
   communityReports: number | null;
 }
 
 /** What the Verify registry says about an address, from the lookups the pre-send check already uses. */
 export interface VerifyLookup {
-  /** 'verified': anchored to a proven domain. 'claimed': control proven, no domain behind it. 'disputed': two
+  /** 'verified': a proven domain lists it and its owner passed the satoshi test. 'listed': the domain only.
+   *  'claimed': the test only, no domain behind it. 'disputed': two
    *  accounts stand behind it and the registry answers for neither. null: no record. */
-  level: 'verified' | 'claimed' | 'disputed' | null;
-  /** The domain that vouches for the address (set only when level is 'verified'). */
+  level: 'verified' | 'listed' | 'claimed' | 'disputed' | null;
+  /** The domain that vouches for the address (set only when level is 'verified' or 'listed'). */
   domain: string | null;
   /** Another account holds this address as a proven destination (isClaimedElsewhere). */
   claimedElsewhere: boolean;
@@ -82,6 +105,8 @@ export interface SummarizeInput {
   /** The Verify registry's answer, or null when the lookup failed. */
   verify: VerifyLookup | null;
   checkedAt: string;
+  /** The address is on Tron, which has its own set of checks (see the head of this file). */
+  tron?: boolean;
 }
 
 /**
@@ -91,7 +116,9 @@ export interface SummarizeInput {
  *               Chainalysis, when asked, did not fail; otherwise unavailable.
  *   Screening   hit if any security flag fired (even in a partial answer: a hit is never
  *               cleared); clear only if the screening source ran; otherwise unavailable.
- *   Verify      proven (domain-anchored), claimed (control only), unknown, or unavailable. It is
+ *   Tether      on Tron only: hit if Tether has frozen the address; clear only if its contract
+ *               answered; otherwise unavailable. Elsewhere it is not part of the readout.
+ *   Verify      proven (a website lists it: Verified, or Listed when nobody tested the wallet), claimed (control only), unknown, or unavailable. It is
  *               a hit only for "claimedElsewhere": another account proved control of this
  *               address and no domain stands behind it. Verify itself calls control without a
  *               domain a caution, not an endorsement, because a scammer can prove control of
@@ -99,7 +126,7 @@ export interface SummarizeInput {
  *
  *   Fail if anything hit, else Limited if anything could not run, else Pass.
  */
-export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): TrustReadout {
+export function summarizeChecks({ wallet, verify, checkedAt, tron = false }: SummarizeInput): TrustReadout {
   const hits: TrustHit[] = [];
   const flags: Partial<WalletCheckResult['flags']> = wallet?.flags ?? {};
   const coverage: Partial<WalletCheckResult['coverage']> = wallet?.coverage ?? {};
@@ -114,19 +141,33 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
     }
   }
 
-  let screening: CheckState = 'unavailable';
+  let tetherFreeze: CheckState = 'unavailable';
+  if (tron && wallet) {
+    if (flags.tetherFrozen === true) {
+      tetherFreeze = 'hit';
+      hits.push('tetherFrozen');
+    } else if (coverage.tetherFreeze === 'ran') {
+      tetherFreeze = 'clear';
+    }
+  }
+
+  let screening: ScreeningState = tron ? 'not_covered' : 'unavailable';
   if (wallet) {
     const fired = SECURITY_FLAGS.filter((flag) => flags[flag] === true);
     hits.push(...fired);
-    screening = fired.length ? 'hit' : coverage.goplus === 'ran' ? 'clear' : 'unavailable';
+    if (fired.length) screening = 'hit';
+    else if (!tron) screening = coverage.goplus === 'ran' ? 'clear' : 'unavailable';
   }
 
   let verifyState: VerifyState = 'unavailable';
   let provenBy: string | null = null;
+  let tested: boolean | null = null;
   // An answer that is not the shape the lookup returns is an answer we cannot use: unavailable.
-  if (verify && typeof verify.claimedElsewhere === 'boolean' && (verify.level === null || verify.level === 'verified' || verify.level === 'claimed' || verify.level === 'disputed')) {
-    if (verify.level === 'verified') {
+  if (verify && typeof verify.claimedElsewhere === 'boolean' && (verify.level === null || VERIFY_LEVELS.has(verify.level))) {
+    const vouched = verify.level === 'verified' || verify.level === 'listed';
+    if (vouched) {
       verifyState = 'proven';
+      tested = verify.level === 'verified';
       provenBy = verify.domain ?? null;
     } else if (verify.level === 'disputed') {
       // Two accounts stand behind the address. Not a hit (nobody is accused) and not a pass: the
@@ -135,11 +176,12 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
     } else {
       verifyState = verify.level === 'claimed' ? 'claimed' : 'unknown';
     }
-    if (verify.claimedElsewhere && verify.level !== 'verified' && verify.level !== 'disputed') hits.push('claimedElsewhere');
+    if (verify.claimedElsewhere && !vouched && verify.level !== 'disputed') hits.push('claimedElsewhere');
   }
 
   const limits: TrustLimit[] = [];
   if (sanctions === 'unavailable') limits.push('sanctions');
+  if (tron && tetherFreeze === 'unavailable') limits.push('tetherFreeze');
   if (screening === 'unavailable') limits.push('screening');
   if (verifyState === 'unavailable') limits.push('verify');
 
@@ -151,8 +193,10 @@ export function summarizeChecks({ wallet, verify, checkedAt }: SummarizeInput): 
     limits,
     sanctions,
     screening,
+    ...(tron ? { tetherFreeze, notRun: [...TRON_NOT_RUN] } : {}),
     verify: verifyState,
     provenBy,
+    tested,
     communityReports: typeof wallet?.chainabuseReports === 'number' ? wallet.chainabuseReports : null,
   };
 }
@@ -172,6 +216,12 @@ export function nextTrustStatus(previous: TrustStatus | null, readout: Pick<Trus
   if (readout.result === 'fail') return 'flagged';
   if (previous === 'flagged') return 'flagged';
   return readout.result === 'pass' ? 'trusted' : 'pending';
+}
+
+/** The `notRun` part of something stored or sent, ready to spread: the codes this build knows, or nothing at all when there are none. */
+export function notRunOf(raw: unknown): { notRun?: NotRunCode[] } {
+  const known = Array.isArray(raw) ? raw.filter((x): x is NotRunCode => typeof x === 'string' && NOT_RUN_CODES.has(x)) : [];
+  return known.length ? { notRun: known } : {};
 }
 
 /** A stored status, or 'pending' for anything unrecognized: a damaged value is never read as trusted. */
@@ -196,12 +246,15 @@ export function parseReadout(raw: unknown): TrustReadout | null {
     Array.isArray(list) && list.every((x) => typeof x === 'string' && allowed.has(x)) ? (list as string[]) : null;
   const hits = codes(value.hits, HIT_CODES);
   const limits = codes(value.limits, LIMIT_CODES);
+  const notRun = value.notRun === undefined ? undefined : codes(value.notRun, NOT_RUN_CODES);
   if (
     !hits || !limits ||
     typeof value.checkedAt !== 'string' ||
     !RESULTS.has(value.result) ||
     !CHECK_STATES.has(value.sanctions) ||
-    !CHECK_STATES.has(value.screening) ||
+    !SCREENING_STATES.has(value.screening) ||
+    notRun === null ||
+    (value.tetherFreeze !== undefined && !CHECK_STATES.has(value.tetherFreeze)) ||
     !VERIFY_STATES.has(value.verify)
   ) return null;
   return {
@@ -212,8 +265,11 @@ export function parseReadout(raw: unknown): TrustReadout | null {
     limits: limits as TrustLimit[],
     sanctions: value.sanctions,
     screening: value.screening,
+    ...(value.tetherFreeze !== undefined ? { tetherFreeze: value.tetherFreeze as CheckState } : {}),
+    ...(notRun ? { notRun: notRun as NotRunCode[] } : {}),
     verify: value.verify,
     provenBy: typeof value.provenBy === 'string' ? value.provenBy : null,
+    tested: typeof value.tested === 'boolean' ? value.tested : null,
     communityReports: typeof value.communityReports === 'number' ? value.communityReports : null,
   };
 }

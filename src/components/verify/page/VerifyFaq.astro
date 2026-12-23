@@ -1,0 +1,25 @@
+---
+// The FAQ on /verify: questions that open in place, in two columns from a laptop up.
+import './VerifyFaq.css';
+import type { VerifyCopy } from '../../../i18n/verify';
+
+interface Props {
+  t: VerifyCopy;
+  businessHref: string;
+}
+const { t, businessHref } = Astro.props;
+---
+<section class="vsection vfaq" aria-labelledby="vfaq-h">
+  <h2 id="vfaq-h" class="vsection__heading">{t.faq.heading}</h2>
+  <div class="vfaq__list">
+    {t.faq.items.map((item) => (
+      <details class="vfaq__item">
+        <summary class="vfaq__q">
+          <span>{item.q}</span>
+          <span class="vfaq__chevron" aria-hidden="true">›</span>
+        </summary>
+        <p class="vfaq__a">{item.a}{item.businessLink && <> <a class="vfaq__link" href={businessHref}>{item.businessLink} <span aria-hidden="true">→</span></a></>}</p>
+      </details>
+    ))}
+  </div>
+</section>

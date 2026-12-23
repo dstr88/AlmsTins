@@ -9,7 +9,7 @@
  * Duplicate check (S3): the answer carries duplicateCheck, whether another record at Almstins
  * matches this one. A verified account (verified email, or a Google or GitHub sign-in) gets the
  * full answer plus ownMatches, its own matching records; any other account gets { state } only.
- * The same tiering applies to the 409 id_collision. Creation is never refused because of a match.
+ * Creation is never refused because of a match.
  * Limits: 120 creates an hour per account and 300 an hour per client address (429, Retry-After).
  *
  * The transport document question is required (details.transportDoc): the number with its type,
@@ -21,7 +21,7 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { normalizeTransportDoc } from '@/lib/receivables/transportDoc';
 import { TRANSPORT_DOC_REQUIRED } from '@/lib/receivables/copy/transportDoc';
 import { createReceivable, listReceivables, deleteReceivable } from '@/lib/receivablesRegistry';
-import { stateOnly, type DuplicateCheck } from '@/lib/receivables/duplicateCheck';
+import { tieredDuplicateAnswer } from '@/lib/receivables/duplicateCheck';
 import { isVerifiedViewer } from '@/lib/receivables/server/viewerTier';
 import { kickFingerprintBackfill } from '@/lib/receivables/server/fingerprintBackfill';
 import { createFixedWindowLimiter, clientIpKey } from '@/lib/rateLimit';
@@ -34,13 +34,6 @@ const HOUR_MS = 3_600_000;
 const tenantLimiter = createFixedWindowLimiter({ windowMs: HOUR_MS, max: 120 });
 const ipLimiter = createFixedWindowLimiter({ windowMs: HOUR_MS, max: 300 });
 const RATE_LIMITED = { body: { ok: false, error: 'rate_limited' }, retryAfterSeconds: HOUR_MS / 1000 };
-
-/** The duplicate facts an account may see: everything when verified, the state alone otherwise. */
-function tiered<T extends { duplicateCheck: DuplicateCheck; ownMatches?: unknown }>(result: T, verified: boolean) {
-  if (verified) return result;
-  const { ownMatches: _own, duplicateCheck, ...rest } = result;
-  return { ...rest, duplicateCheck: stateOnly(duplicateCheck) };
-}
 
 // List the receivables this tenant created (so they don't have to keep the IDs).
 // A signed-out visitor simply has no receivables to list, so return an empty list
@@ -89,9 +82,9 @@ export const POST: APIRoute = async ({ request }) => {
   });
 
   // A record this tenant withdrew comes back when it records the same details: 200 with
-  // restored: true. Another tenant's identical record answers id_collision even once withdrawn.
-  if (result.ok) return json(tiered(result, await isVerifiedViewer(request)));
-  if (result.error === 'id_collision') return json(tiered(result, await isVerifiedViewer(request)), 409);
+  // restored: true. Another tenant's identical details get a record of their own, with the
+  // duplicate check warning of the match.
+  if (result.ok) return json(tieredDuplicateAnswer(result, await isVerifiedViewer(request)));
   if (result.error === 'transport_doc_unavailable') return json(result, 503);
   return json(result, 400);
 };

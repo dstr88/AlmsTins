@@ -8,6 +8,7 @@ import {
 } from '@/lib/verifyDestinationInput';
 import { registerDestination } from '@/lib/verifyRegister';
 import { FirstRunSteps } from './FirstRunSteps';
+import { AddressFormatWarning } from '../poisoning/AddressFormatWarning';
 import './VerifyFirstRun.css';
 
 /**
@@ -132,6 +133,8 @@ export function FirstRunCard({ t, limitText, onRegistered, carried = null }: {
             )}
           </div>
         )}
+        {/* A bc1…/ltc1… typo or broken address, said while pasting; the server refuses it too. */}
+        {input.kind === 'address' && <AddressFormatWarning address={input.value} lang={t.lang} compact />}
         {err && <p className="vd-add__err vfr-card__err" role="alert">{err}</p>}
       </form>
       <p id="vfr-card-help" className="vfr-card__help">

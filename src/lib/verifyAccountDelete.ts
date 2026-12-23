@@ -37,8 +37,8 @@
  * Milestone desk: the tenant's own open requests (cairn_invites.from_tenant) are revoked
  * for the same reason, and its download links (cairn_share_links.from_tenant) are revoked
  * the same way; its projects and attestations stay, like the receivable records.
- * Kept on purpose: receivables, claims, attestations, offers, access grants, documents and
- * re-verifications. Other parties' claims, confirmations and access hang off them, and
+ * Kept on purpose: receivables, claims, attestations, offers, access grants, documents,
+ * re-verifications and the dated events on them (claim status, transport document added later). Other parties' claims, confirmations and access hang off them, and
  * removing them would erase a financing record those parties rely on (and could let the
  * same invoice be financed twice). How long they are kept falls under the retention and
  * legal-hold terms of the privacy policy (sections 11 and 16), not under this module.
@@ -70,6 +70,21 @@ const STEPS: ReadonlyArray<{ table: string; sql: string }> = [
   // Domain proofs (the watchman stops re-checking them), then the destinations themselves.
   { table: 'verify_domain_proofs', sql: `DELETE FROM verify_domain_proofs WHERE tenant_id = ?` },
   { table: 'verify_destinations', sql: `DELETE FROM verify_destinations WHERE tenant_id = ?` },
+  // Websites: each one stays locked until its control wallet lets it go, so nobody who breaks into it
+  // can prove it once its owner is gone. What stays is the website's name and a fingerprint of each
+  // control wallet: no account, no wallet address, no email address.
+  {
+    table: 'verify_websites',
+    sql: `UPDATE verify_websites SET tenant_id = NULL, wallet_1_rail = NULL, wallet_1_address = NULL, wallet_2_rail = NULL,
+            wallet_2_address = NULL, second_email = NULL, second_email_lang = NULL, second_email_stop = NULL, tried_told_at = NULL
+          WHERE tenant_id = ?`,
+  },
+  { table: 'verify_website_setups', sql: `DELETE FROM verify_website_setups WHERE tenant_id = ?` },
+  { table: 'verify_control_tests', sql: `DELETE FROM verify_control_tests WHERE tenant_id = ?` },
+  { table: 'verify_website_changes', sql: `DELETE FROM verify_website_changes WHERE asked_by = ?` },
+  { table: 'verify_website_notices', sql: `DELETE FROM verify_website_notices WHERE tenant_id = ?` },
+  // Page watching: the email switches. The record of who changed them is setting_changes (accountDeleteTables.ts).
+  { table: 'verify_watch_settings', sql: `DELETE FROM verify_watch_settings WHERE tenant_id = ?` },
   // Receivable desk: close the tenant's own open requests, drop its read markers.
   {
     table: 'receivable_invites',
@@ -96,7 +111,7 @@ const STEPS: ReadonlyArray<{ table: string; sql: string }> = [
 ];
 
 export interface VerifyAccountDeleteResult {
-  /** Rows affected per table (removed; for the invite and download-link tables, revoked). Missing tables report 0. */
+  /** Rows affected per table (removed; for the invite and download-link tables, revoked; for verify_websites, emptied). Missing tables report 0. */
   affected: Record<string, number>;
 }
 

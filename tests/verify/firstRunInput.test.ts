@@ -162,13 +162,15 @@ describe('registerDestination: the one registration call', () => {
       .toEqual({ ok: false, text: en.addError });
   });
 
-  it('there is no second registration call: both forms and the card go through this one', () => {
+  it('there is no second registration call: the form and the card go through this one', () => {
     const island = read('src/components/verify/VerifyDashboard.tsx');
     const card = read('src/components/verify/FirstRunCard.tsx');
     // The only POST to the registration route in the browser code is the one in verifyRegister.ts.
     expect(island).not.toMatch(/fetch\('\/api\/verify\/destinations',\s*\{/);
     expect(card).not.toContain('fetch(');
-    expect(island).toContain('registerDestination({ kind, rail, value: value.trim(), label: label.trim() || null }, t, limitText)');
+    const form = read('src/components/verify/PaymentAddressForm.tsx');
+    expect(form).not.toContain('fetch(');
+    expect(form).toContain('registerDestination(input!, words, limitText(input!.kind))');
     expect(card).toContain('registerDestination(registration, t, limitText(registration.kind))');
   });
 });

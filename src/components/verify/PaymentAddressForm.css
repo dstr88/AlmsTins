@@ -1,0 +1,43 @@
+/* The one form for adding payment addresses (PaymentAddressForm.tsx). The button is the
+   dashboard's own (.vd-add__btn in VerifyDashboard.css). */
+
+.vpf {
+  background: var(--surface-card); border: 1px solid var(--border-subtle); border-radius: 12px;
+  padding: 1.1rem 1rem; margin-bottom: 2rem;
+}
+.vpf__title { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.3rem; color: var(--text-primary); }
+.vpf__hint { font-size: 0.95rem; color: var(--text-secondary); line-height: 1.55; margin: 0 0 0.85rem; max-width: 62ch; }
+.vpf__box {
+  display: block; width: 100%; box-sizing: border-box; resize: vertical;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.95rem; line-height: 1.6; padding: 0.65rem 0.75rem;
+  background: var(--surface-card-2); border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-primary);
+}
+.vpf__box::placeholder, .vpf__name::placeholder { color: var(--text-muted); }
+.vpf__box:focus-visible, .vpf__network:focus-visible, .vpf__name:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.vpf__read, .vpf__problems { margin-top: 1.1rem; }
+.vpf__subtitle { font-size: 0.95rem; font-weight: 700; margin: 0 0 0.5rem; color: var(--text-primary); }
+.vpf__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem; }
+.vpf__item, .vpf__problem {
+  background: var(--surface-card-2); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0.7rem 0.8rem; min-width: 0;
+}
+.vpf__problem { border-color: var(--loss-border); }
+.vpf__value {
+  display: block; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 0.95rem; line-height: 1.5;
+  color: var(--text-primary); overflow-wrap: anywhere;
+}
+.vpf__row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.55rem; }
+.vpf__network, .vpf__name {
+  font-family: inherit; font-size: 0.95rem; padding: 0.45rem 0.6rem; min-width: 0;
+  background: var(--surface-card); border: 1px solid var(--border-bright); border-radius: 8px; color: var(--text-primary);
+}
+.vpf__name { flex: 1 1 180px; }
+.vpf__kind {
+  font-size: 0.85rem; font-weight: 600; color: var(--accent); background: var(--accent-soft);
+  border-radius: 999px; padding: 0.2rem 0.7rem;
+}
+.vpf__note, .vpf__why { font-size: 0.9rem; line-height: 1.5; color: var(--text-secondary); margin: 0.5rem 0 0; }
+.vpf__refused { font-size: 0.9rem; line-height: 1.5; color: var(--loss); margin: 0.5rem 0 0; }
+.vpf__actions { display: flex; flex-wrap: wrap; gap: 0.6rem 0.9rem; align-items: center; margin-top: 1rem; }
+.vpf__waiting { font-size: 0.9rem; color: var(--text-secondary); }
+.vpf__added { font-size: 0.95rem; line-height: 1.5; color: var(--gain); }

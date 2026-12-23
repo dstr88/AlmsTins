@@ -5,18 +5,15 @@ import AlmstinsLogo from '../assets/logo.jpeg';
 import VerifyLogo from '../assets/verify-logo.svg?url';
 import { receivablesPath, receivablesLogin } from '../lib/receivables/paths';
 import { LANDING_PRICE, CONTRACT_DEFINITION } from '../lib/receivables/copy/plan';
-import AccountMenu from '../components/verify/AccountMenu.astro';
-import { requireTenantSession } from '../lib/requireTenantSession';
-import { getAuthSession } from '../lib/authSession';
+import VisitorAccount from '../components/account/VisitorAccount.astro';
+import { readVisitor } from '../lib/visitor';
 
 // One or the other, never both: a signed-in visitor (a real account, never the demo cookie)
 // gets the account menu and "Open the desk"; everyone else gets a single way to sign in.
 // Demos are for visitors who are not signed in: a signed-in account sees none of them.
-// The page now differs per visitor, so no proxy or browser may cache it.
-Astro.response.headers.set('Cache-Control', 'private, no-store');
-const sess = await requireTenantSession(Astro.request);
-const signedIn = !!sess && !sess.isDemo;
-const email = signedIn ? ((await getAuthSession(Astro.request))?.user?.email ?? null) : null;
+// The page differs per visitor, so readVisitor (src/lib/visitor.ts) marks it private, never stored.
+const visitor = await readVisitor(Astro);
+const signedIn = visitor.signedIn;
 
 const title = 'Receivables · Almstins Verify';
 const description =
@@ -135,9 +132,7 @@ const trust = [
       <span class="rnav__tag">Receivables</span>
     </a>
     <div class="rnav__right">
-      {signedIn && sess
-        ? <AccountMenu tenantId={sess.tenantId} email={email} current="landing" />
-        : <a class="rnav__login" href={receivablesLogin()}>Sign in</a>}
+      <VisitorAccount visitor={visitor} desk="landing" signInHref={receivablesLogin()} signInLabel="Sign in" signInClass="rnav__login" />
       <a class="rnav__logo" href="/" aria-label="Almstins home">
         <img src={AlmstinsLogo.src} alt="Almstins" width="960" height="1104" loading="eager" decoding="async" />
       </a>
