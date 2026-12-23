@@ -12,6 +12,7 @@ import { blogArticleJsonLd, blogBreadcrumbJsonLd, blogFaqItems, blogFaqPageJsonL
 import { blogDateLabel } from '../../src/lib/blog/dates';
 import { buildBlogRss } from '../../src/lib/blog/rss';
 import { blogUi } from '../../src/i18n/blog/ui';
+import { SOCIAL_LINKS, X_HANDLE } from '../../src/lib/socialLinks';
 import { parseInline, plainText, linksIn } from '../../src/lib/guides/inline';
 import { sitemapFilter } from '../../src/lib/seo/sitemapFilter.mjs';
 import { isPublicPath } from '../../src/middleware/auth';
@@ -181,6 +182,17 @@ describe('JSON-LD built from the copy the page shows', () => {
 		expect(head).toContain('set:html={ldJson(blogArticleJsonLd(a))}');
 		expect(head).toContain('set:html={ldJson(blogBreadcrumbJsonLd(a))}');
 		expect(head).toContain('{faq && <script type="application/ld+json" set:html={ldJson(faq)} />}');
+	});
+});
+
+describe('profile links', () => {
+	it('the byline and the footer card use the shared addresses, and the X link matches the handle shown', () => {
+		expect(SOCIAL_LINKS.x).toBe('https://x.com/Almstin4Crypto');
+		expect(SOCIAL_LINKS.x).toBe(`https://x.com/${X_HANDLE.slice(1)}`);
+		expect(read('src/components/blog/BlogArticlePage.astro')).toContain('href={SOCIAL_LINKS.x}');
+		const card = read('src/components/Welcome.astro');
+		for (const k of Object.keys(SOCIAL_LINKS)) expect(card).toContain(`href={SOCIAL_LINKS.${k}}`);
+		expect(card).not.toMatch(/href="https?:/);
 	});
 });
 

@@ -13,6 +13,7 @@ import { absolute, blogArticlePath } from '@/lib/blog/paths';
 import { blogDateLabel } from '@/lib/blog/dates';
 import { blogArticleJsonLd, blogBreadcrumbJsonLd, blogFaqPageJsonLd, ldJson } from '@/lib/blog/jsonLd';
 import { blogUi } from '@/i18n/blog/ui';
+import { SOCIAL_LINKS, X_HANDLE } from '@/lib/socialLinks';
 import BlogFrame from './BlogFrame.astro';
 import BlogBreadcrumbs from './BlogBreadcrumbs.astro';
 import BlogTags from './BlogTags.astro';
@@ -44,7 +45,9 @@ const t = blogUi.article;
 		<header class="blog-article__head">
 			<BlogBreadcrumbs article={a} />
 			<h1>{a.h1}</h1>
-			<p class="blog-article__byline">{t.byline(a.author)}</p>
+			<p class="blog-article__byline">
+				{t.byline(a.author)}<span aria-hidden="true"> · </span><a href={SOCIAL_LINKS.x} rel="noopener">{t.onX(X_HANDLE)}</a>
+			</p>
 			<p class="blog-article__dates">
 				<time datetime={a.published}>{t.published(blogDateLabel(a.published))}</time>
 				{a.reviewed !== a.published && <Fragment><span aria-hidden="true"> · </span><time datetime={a.reviewed}>{t.reviewed(blogDateLabel(a.reviewed))}</time></Fragment>}

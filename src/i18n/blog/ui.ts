@@ -33,6 +33,7 @@ export const blogUi = {
 	},
 	article: {
 		byline: (author: string) => `By ${author}`,
+		onX: (handle: string) => `${handle} on X`,
 		published: (date: string) => `Published ${date}`,
 		reviewed: (date: string) => `Last reviewed ${date}`,
 		firstPublished: (on: string, date: string) => `First published on ${on} on ${date}`,
