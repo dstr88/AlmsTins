@@ -2,10 +2,10 @@
  * Blog article: How to Spot a Double-Financed Invoice: 9 Red Flags Lenders Miss (2026).
  * Public at /blog/double-financed-invoice-red-flags-2026. Tags: receivables.
  *
- * First published on LinkedIn on November 30, 2026, under Donnie Starkey's byline. The text is the
- * draft (AlmstinsMarketing/Blogs/article-receivables-red-flags-draft.md) word for word; only markup
- * was added: the draft's LINK placeholder points to the first article's page on this site, and each
- * source URL is a link. meta.description is new, written for the site.
+ * First published on LinkedIn on November 30, 2026, under Donnie Starkey's byline, with the title
+ * "The Invoice Fraud Signs Were in the File". The text matches the LinkedIn version, compared on
+ * December 23, 2026. The first article's link goes to its page on this site, and each source URL is
+ * a link. meta.description is new, written for the site.
  *
  * Generated from the draft and checked by hand; edit it here from now on. Product claims are
  * re-checked against the live code on the review date. Rendered by BlogArticlePage.astro.
@@ -27,6 +27,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 	firstPublished: {
 		on: 'LinkedIn',
 		date: '2026-11-30',
+		url: 'https://www.linkedin.com/pulse/invoice-fraud-signs-were-file-donnie-starkey-vjatc',
 	},
 	intro: [
 		{
@@ -63,7 +64,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 				},
 				{
 					kind: 'p',
-					md: 'The client offers to handle confirmation, supplies the only contact details, asks you not to call, or sends invoice data in a spreadsheet it prepared itself. This is the flag that switches off every other check. The court-appointed examiner in the First Brands bankruptcy reported in April 2026 that North American lenders worked from spreadsheets the company uploaded and "typically did not see the actual underlying invoices," as reported by Global Trade Review. By the bankruptcy, lenders were owed an estimated $2.3 billion under the company\'s factoring programs. Those are allegations, and the case is still in court.',
+					md: 'The client offers to handle confirmation, supplies the only contact details, asks you not to call, or sends invoice data in a spreadsheet it prepared itself. This is the flag that switches off every other check. The court-appointed examiner in the First Brands bankruptcy reported in April 2026 that North American lenders worked from spreadsheets the company uploaded and "typically did not see the actual underlying invoices," as reported by Global Trade Review. By the time First Brands filed for bankruptcy, lenders were owed an estimated $2.3 billion under the company\'s factoring programs. Those are allegations, and the case is still in court.',
 				},
 				{
 					kind: 'p',
@@ -139,7 +140,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 				},
 				{
 					kind: 'p',
-					md: "Suppose your client sells about 2 million a year to one customer, and in six months you've financed 3 million of invoices against that same customer. A customer doesn't buy more just because a client needs more cash. When the invoices outrun the trade, some of them are either counted twice or not owed at all.",
+					md: "Suppose your client sells about 2 million a year to one customer, and in six months you've financed 3 million of invoices against that same customer. A customer doesn't buy more just because a client needs more cash. When the invoices outrun the trade, some of them are usually counted twice or not owed at all.",
 				},
 				{
 					kind: 'p',
@@ -196,7 +197,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 				},
 				{
 					kind: 'p',
-					md: "Credit notes, disputes and short payments cluster on the invoices you financed instead of spreading across the client's book. Dilution is the gap between what an invoice says and what the customer pays. A jump means either a quality problem at the client or invoices that were never fully owed.",
+					md: "Credit notes, disputes and short payments cluster on the invoices you financed instead of spreading across the client's book. Dilution is the gap between what an invoice says and what the customer pays. A jump usually means either a quality problem at the client or invoices that were never fully owed.",
 				},
 				{
 					kind: 'p',
@@ -224,7 +225,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 				{
 					kind: 'ol',
 					items: [
-						'Search the lien records at onboarding, at least once a year after that, and at once after any other flag.',
+						'Search the lien records at onboarding, at least once a year after that, and right away after any other flag.',
 						'Record your own claim where a shared check exists, so the next lender sees you before they lend.',
 					],
 				},
@@ -267,7 +268,7 @@ export const doubleFinancedRedFlags: BlogArticle = {
 					items: [
 						{
 							q: 'Which red flag matters most?',
-							a: "The client keeping you away from the customer. It's the one that disables the other eight, because every other check depends on information the client can no longer filter.",
+							a: "The client keeping you away from the customer. It's the one that disables the other eight, because every other check then depends on information the client has already filtered.",
 						},
 						{
 							q: 'Do these flags apply to factoring and supply chain finance too?',

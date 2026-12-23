@@ -109,8 +109,16 @@ describe('the first two articles, copied from LinkedIn', () => {
 		const two = blogArticle('double-financed-invoice-red-flags-2026')!;
 		expect(one.h1).toBe('How to Check Whether an Invoice Has Already Been Financed: 5 Ways Compared (2026)');
 		expect(two.h1).toBe('How to Spot a Double-Financed Invoice: 9 Red Flags Lenders Miss (2026)');
-		expect(one.firstPublished).toEqual({ on: 'LinkedIn', date: '2026-11-06' });
-		expect(two.firstPublished).toEqual({ on: 'LinkedIn', date: '2026-11-30' });
+		expect(one.firstPublished).toEqual({
+			on: 'LinkedIn',
+			date: '2026-11-06',
+			url: 'https://www.linkedin.com/pulse/how-check-whether-invoice-has-already-been-financed-5-donnie-starkey-gk47c',
+		});
+		expect(two.firstPublished).toEqual({
+			on: 'LinkedIn',
+			date: '2026-11-30',
+			url: 'https://www.linkedin.com/pulse/invoice-fraud-signs-were-file-donnie-starkey-vjatc',
+		});
 		expect(one.published).toBe('2026-11-06');
 		expect(two.published).toBe('2026-11-30');
 		expect(one.tags).toEqual(['receivables']);

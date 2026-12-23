@@ -2,10 +2,10 @@
  * Blog article: How to Check Whether an Invoice Has Already Been Financed: 5 Ways Compared (2026).
  * Public at /blog/invoice-already-financed-checks-2026. Tags: receivables.
  *
- * First published on LinkedIn on November 6, 2026, under Donnie Starkey's byline. The text is the
- * draft (AlmstinsMarketing/Blogs/article-receivables-double-financing-draft.md) word for word; only
- * markup was added (the closing almstins.com/receivables is a link). The LinkedIn version also
- * carries a Sources list that this draft does not have. meta.description is new, written for the site.
+ * First published on LinkedIn on November 6, 2026, under Donnie Starkey's byline. The text and the
+ * Sources list match the LinkedIn version, compared on December 23, 2026, except two sentences under
+ * method 5 corrected to match the product: what a recorded claim needs, and when an entry lapses.
+ * The closing almstins.com/receivables is a link. meta.description is new, written for the site.
  *
  * Generated from the draft and checked by hand; edit it here from now on. Product claims are
  * re-checked against the live code on the review date. Rendered by BlogArticlePage.astro.
@@ -27,6 +27,7 @@ export const invoiceAlreadyFinanced: BlogArticle = {
 	firstPublished: {
 		on: 'LinkedIn',
 		date: '2026-11-06',
+		url: 'https://www.linkedin.com/pulse/how-check-whether-invoice-has-already-been-financed-5-donnie-starkey-gk47c',
 	},
 	intro: [
 		{
@@ -156,11 +157,11 @@ export const invoiceAlreadyFinanced: BlogArticle = {
 				},
 				{
 					kind: 'p',
-					md: "This is the one I built. In the Almstins receivables registry, a banker records a claim against an invoice: the customer, the invoice number or the customer's own reference, the amount and the currency. When a second banker enters the same invoice, the registry warns them that a matching record already exists, while they are still typing and before anything is saved. A banker holding a record's ID can also look up every claim standing against it, with amounts and dates, without signing in.",
+					md: "This is the one I built. In the Almstins receivables registry, a banker records a claim against an invoice: the client, the customer, the invoice number, the amount and the currency, plus the customer's own reference if there is one. When a second banker enters the same invoice, the registry warns them that a matching record already exists, while they are still typing and before anything is saved. A banker holding a record's ID can also look up every claim standing against it, with amounts and dates, without signing in.",
 				},
 				{
 					kind: 'p',
-					md: "The client's customer can confirm the debt through a secure link sent to them, which puts the strongest evidence from method 2 into the same record. Every entry is signed with a published key, and its date can be anchored to the Bitcoin blockchain, so nobody can quietly rewrite who claimed what, or when. If the lender who made a claim stops maintaining it for 180 days, the entry lapses. A lapsed entry says only that the lender stopped maintaining it. It never says the claim was paid or released.",
+					md: "The client's customer can confirm the debt through a secure link sent to them, which puts the strongest evidence from method 2 into the same record. Every entry is signed with a published key, and its date can be anchored to the Bitcoin blockchain, so nobody can quietly rewrite who claimed what, or when. If the lender who made a claim stops maintaining it for 180 days, the entry lapses. If the record has a promised payment date, that date must also be 180 days past. A lapsed entry says only that the lender stopped maintaining it. It never says the claim was paid or released.",
 				},
 				{
 					kind: 'ul',
@@ -253,6 +254,22 @@ export const invoiceAlreadyFinanced: BlogArticle = {
 				{
 					kind: 'p',
 					md: 'If you finance invoices, which of these five checks do you run before every advance, and which one do you skip?',
+				},
+			],
+		},
+		{
+			id: 'sources',
+			h2: 'Sources',
+			blocks: [
+				{
+					kind: 'ul',
+					items: [
+						'First Brands: Global Trade Review, "First Brands faces investigation into double financing of receivables, inventory" (gtreview.com)',
+						'First Brands: American Bar Association, Business Law Today, "First Brands: How to Avoid Being Two-Timed by Your Collateral" (February 2026)',
+						'Tricolor: American Banker, "Auto lender\'s bankruptcy sets off scramble after alleged fraud"',
+						'Qingdao: Global Trade Review, "Qingdao fraud probe ends with jail term"',
+						'TReDS: Reserve Bank of India, TReDS guidelines (rbi.org.in)',
+					],
 				},
 			],
 		},
