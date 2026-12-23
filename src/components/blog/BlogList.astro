@@ -1,0 +1,29 @@
+---
+/*
+ * A ranked blog list (src/lib/blog/rank.ts): the recent articles, then an "Older posts" divider
+ * and the older ones. The divider shows only when there are older articles.
+ */
+import './BlogList.css';
+import type { BlogArticle } from '@/i18n/blog/types';
+import type { RankedList } from '@/lib/blog/rank';
+import { blogUi } from '@/i18n/blog/ui';
+import BlogListItem from './BlogListItem.astro';
+
+interface Props {
+	ranked: RankedList<BlogArticle>;
+}
+const { recent, older } = Astro.props.ranked;
+---
+{recent.length > 0 && (
+	<ol class="blog-list">
+		{recent.map((a) => <BlogListItem article={a} />)}
+	</ol>
+)}
+{older.length > 0 && (
+	<Fragment>
+		<h2 class="blog-list__divider">{blogUi.olderPosts}</h2>
+		<ol class="blog-list">
+			{older.map((a) => <BlogListItem article={a} />)}
+		</ol>
+	</Fragment>
+)}

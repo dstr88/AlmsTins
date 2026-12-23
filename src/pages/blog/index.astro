@@ -1,0 +1,25 @@
+---
+// /blog: every article, newest first, with an "Older posts" divider at 12 months.
+// Rendered per request on purpose: the 12-month split uses the request's date, and a
+// prerendered page would skip the request-time middleware, including the sanctions geoblock.
+import BlogListPage from '@/components/blog/BlogListPage.astro';
+import { BLOG_ARTICLES, blogToolsShown } from '@/lib/blog/articles';
+import { absolute, BLOG_PATH } from '@/lib/blog/paths';
+import { isoDay, rankAll } from '@/lib/blog/rank';
+import { blogUi } from '@/i18n/blog/ui';
+
+export const prerender = false;
+
+const ranked = rankAll(BLOG_ARTICLES, isoDay(new Date()));
+const t = blogUi.index;
+---
+<BlogListPage
+	title={t.title}
+	description={t.description}
+	canonical={absolute(BLOG_PATH)}
+	h1={t.h1}
+	lede={t.lede}
+	tools={blogToolsShown()}
+	current={{ kind: 'all' }}
+	ranked={ranked}
+/>

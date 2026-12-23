@@ -1,0 +1,34 @@
+---
+// /blog/<slug>: a tool's list (/blog/receivables) or an article (/blog/<article-slug>).
+// A tool with no tagged article, and any other name, is a 404 until it has one.
+// Rendered per request on purpose, like /blog (the 12-month split and the geoblock).
+// The sitemap lists these pages through customPages (src/lib/blog/paths.ts, astro.config.mjs).
+import BlogListPage from '@/components/blog/BlogListPage.astro';
+import BlogArticlePage from '@/components/blog/BlogArticlePage.astro';
+import { BLOG_ARTICLES, blogArticle, blogToolsShown, blogToolWithArticles } from '@/lib/blog/articles';
+import { absolute, blogToolPath } from '@/lib/blog/paths';
+import { isoDay, rankForTool } from '@/lib/blog/rank';
+import { blogUi } from '@/i18n/blog/ui';
+
+export const prerender = false;
+
+const slug = String(Astro.params.slug ?? '');
+const tool = blogToolWithArticles(slug);
+const article = tool ? undefined : blogArticle(slug);
+if (!tool && !article) return new Response(null, { status: 404 });
+const tools = blogToolsShown();
+const t = blogUi.tool;
+---
+{tool && (
+	<BlogListPage
+		title={t.title(tool.name)}
+		description={t.description(tool.name)}
+		canonical={absolute(blogToolPath(tool.slug))}
+		h1={t.h1(tool.name)}
+		lede={t.lede(tool.name)}
+		tools={tools}
+		current={{ kind: 'tool', slug: tool.slug }}
+		ranked={rankForTool(BLOG_ARTICLES, tool.slug, isoDay(new Date()))}
+	/>
+)}
+{article && <BlogArticlePage article={article} tools={tools} />}

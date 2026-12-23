@@ -21,6 +21,8 @@ export interface Props {
   image?: string;
   /** Alt text for a page's own preview image. */
   imageAlt?: string;
+  /** The author meta tag. Defaults to "AlmsTins"; a blog article passes its byline. */
+  author?: string;
 }
 
 const {
@@ -32,6 +34,7 @@ const {
   favicon = '/favicon.webp',
   image,
   imageAlt,
+  author = 'AlmsTins',
 } = Astro.props;
 const ogImage = image ?? 'https://almstins.com/og-default.png';
 const canonicalHref = canonical ?? canonicalUrl(Astro.url.pathname);
@@ -58,7 +61,7 @@ const canonicalHref = canonical ?? canonicalUrl(Astro.url.pathname);
 		<meta name="twitter:description" content={description} />
 		<meta name="twitter:image" content={ogImage} />
 		{image && imageAlt && <meta name="twitter:image:alt" content={imageAlt} />}
-		<meta name="author" content="AlmsTins" />
+		<meta name="author" content={author} />
 		<meta property="article:author" content="https://www.linkedin.com/company/almstins/" />
 		<link rel="canonical" href={canonicalHref} />
 		<slot name="head" />

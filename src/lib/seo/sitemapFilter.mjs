@@ -6,6 +6,8 @@
 // it. The allowlist names only public paths, so it never spells a private one.
 //
 // Every page under /guides/ is submitted: guides are public, indexable pages by design.
+// So is every page under /blog/, except the RSS feed (a feed, not a page). The tool pages and the
+// articles come in as customPages (src/lib/blog/paths.ts), since one dynamic route serves them.
 //
 // Everywhere else the existing denylist applies unchanged.
 //
@@ -79,5 +81,7 @@ export function sitemapFilter(page) {
 	// Guides are public by design, so a slug that happens to hold a denylisted word
 	// ("welcome", "success", "cancel", ...) is still submitted.
 	if (withSlash.startsWith('/guides/')) return true;
+	if (withSlash.toLowerCase() === '/blog/rss.xml/') return false;
+	if (withSlash.startsWith('/blog/')) return true;
 	return !DENY_SUBSTRINGS.some((s) => page.includes(s));
 }

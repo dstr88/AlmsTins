@@ -99,6 +99,9 @@ export function isPublicPath(pathname: string): boolean {
 		// Guides: public, indexable informational pages (the weekly search series, English first)
 		pathname === '/guides' ||
 		pathname.startsWith('/guides/') ||
+		// Blog: public, indexable articles (/blog, /blog/<tool>, /blog/<article>, /blog/rss.xml)
+		pathname === '/blog' ||
+		pathname.startsWith('/blog/') ||
 		// All @auth/core routes — callbacks, CSRF, providers, sessions, etc.
 		pathname === '/api/auth' ||
 		pathname.startsWith('/api/auth/') ||

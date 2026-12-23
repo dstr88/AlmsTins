@@ -1,0 +1,40 @@
+---
+/*
+ * The body blocks of a blog article: paragraphs, lists, H3 subheadings, tables and questions.
+ * Inline markup is rendered by the guides' GuideInline.astro (no set:html).
+ */
+import './BlogBlocks.css';
+import type { BlogBlock } from '@/i18n/blog/types';
+import GuideInline from '@/components/guides/GuideInline.astro';
+
+interface Props {
+	blocks: BlogBlock[];
+}
+const { blocks } = Astro.props;
+---
+{blocks.map((b) => {
+	if (b.kind === 'p') return <p class="blog-p"><GuideInline md={b.md} /></p>;
+	if (b.kind === 'ul') return <ul class="blog-listing">{b.items.map((it) => <li><GuideInline md={it} /></li>)}</ul>;
+	if (b.kind === 'ol') return <ol class="blog-listing">{b.items.map((it) => <li><GuideInline md={it} /></li>)}</ol>;
+	if (b.kind === 'h3') return <h3 class="blog-h3">{b.text}</h3>;
+	if (b.kind === 'table')
+		return (
+			<div class="blog-table" role="region" aria-label={b.caption ?? b.head.join(', ')} tabindex="0">
+				<table>
+					{b.caption && <caption>{b.caption}</caption>}
+					<thead><tr>{b.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+					<tbody>{b.rows.map((r) => <tr>{r.map((c) => <td><GuideInline md={c} /></td>)}</tr>)}</tbody>
+				</table>
+			</div>
+		);
+	return (
+		<dl class="blog-faq">
+			{b.items.map((f) => (
+				<Fragment>
+					<dt>{f.q}</dt>
+					<dd><GuideInline md={f.a} /></dd>
+				</Fragment>
+			))}
+		</dl>
+	);
+})}

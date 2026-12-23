@@ -1,0 +1,18 @@
+---
+/* One article in a blog list: title, first-published date, description and its tags. */
+import type { BlogArticle } from '@/i18n/blog/types';
+import { blogArticlePath } from '@/lib/blog/paths';
+import { blogDateLabel } from '@/lib/blog/dates';
+import BlogTags from './BlogTags.astro';
+
+interface Props {
+	article: BlogArticle;
+}
+const { article: a } = Astro.props;
+---
+<li class="blog-item">
+	<h2 class="blog-item__title"><a href={blogArticlePath(a.slug)}>{a.h1}</a></h2>
+	<p class="blog-item__date"><time datetime={a.published}>{blogDateLabel(a.published)}</time></p>
+	<p class="blog-item__desc">{a.meta.description}</p>
+	<BlogTags tags={a.tags} />
+</li>

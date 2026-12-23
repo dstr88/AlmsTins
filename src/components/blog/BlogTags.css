@@ -1,0 +1,33 @@
+/* Tool tags on a list item and an article (BlogTags.astro). Tokens only. */
+.blog-tags {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+.blog-tags__tag {
+	display: inline-block;
+	padding: 0.2rem 0.65rem;
+	border-radius: 999px;
+	border: 1px solid var(--border-bright);
+	color: var(--text-secondary);
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+.blog-tags__tag--main {
+	background: var(--accent-soft);
+	border-color: var(--accent-glow);
+	color: var(--accent);
+}
+.blog-tags__tag:hover,
+.blog-tags__tag:focus-visible {
+	color: var(--text-primary);
+	border-color: var(--accent);
+}
+.blog-tags__tag:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
