@@ -39,7 +39,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 						"**Has the business proven this address is its own?** That's Almstins Verify. It shows the proof the business set up before you arrived, if there is one.",
 					],
 				},
-				{ kind: 'p', md: 'The scam check looks for a bad history. Verify shows whether a business has proven the address. An address can pass one and fail the other, which is why the page shows both.' },
+				{ kind: 'p', md: 'An address can pass one and fail the other, which is why the page shows both.' },
 			],
 		},
 		{
@@ -71,7 +71,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'could-the-thief-change-the-proof-too',
 			h2: 'Could the thief change the proof too?',
 			blocks: [
-				{ kind: 'p', md: "The Optimizely script couldn't. It ran in each visitor's browser and changed what that person saw. The proof file sits on the supplier's server, and Almstins reads it directly from there without running any of the page's scripts." },
+				{ kind: 'p', md: "Say the business is a supplier you pay. The Optimizely script couldn't change its proof. It ran in each visitor's browser and changed what that person saw. The proof file sits on the supplier's server, and Almstins reads it directly from there without running any of the page's scripts." },
 				{ kind: 'p', md: 'Suppose a thief went further and broke into the server. Replacing the file still wouldn\'t make their wallet "Verified" under the supplier\'s name:' },
 				{
 					kind: 'ul',
@@ -89,7 +89,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'the-same-attack-with-both-checks',
 			h2: 'The same attack, with both checks',
 			blocks: [
-				{ kind: 'p', md: "Suppose a supplier on that list had proven its address with Verify and told its customers so. A customer copies the address from the supplier's page, and the script hands over the thief's address instead." },
+				{ kind: 'p', md: "Suppose a supplier caught up in the Optimizely attack had proven its address with Verify and told its customers so. A customer copies the address from the supplier's page, and the script hands over the thief's address instead." },
 				{ kind: 'p', md: 'Before paying, the customer pastes it into the checker. The scam check may find nothing, since the address is new to the lists. Verify shows "No record," when the customer was expecting "Verified" with the supplier\'s website beside it. That mismatch is the warning. The customer stops and contacts the supplier another way.' },
 				{ kind: 'p', md: "The script was running on the supplier's page. It had no way to change the answer on ours." },
 				{ kind: 'p', md: 'Now turn it around. Suppose a scammer builds a website, proves a wallet they really do control and earns a "Verified" label. Verify is telling the truth about who controls the address, but that says nothing about honesty. If the address has been reported, the scam check\'s warning appears first, and a note says the label doesn\'t cancel it.' },
@@ -102,8 +102,8 @@ export const websiteRealAddressSwapped: BlogArticle = {
 				{
 					kind: 'ul',
 					items: [
-						'**Scam warning, any label:** don\'t pay. A "Verified" label doesn\'t cancel the warning.',
-						'**No warning, "Verified":** read the website name on the card. Make sure it\'s the business you mean to pay, then check the amount.',
+						'**Scam warning, any label:** don\'t pay.',
+						'**No warning, "Verified":** read the website name in the result. Make sure it\'s the business you mean to pay, then check the amount.',
 						'**No warning, "Claimed":** someone controls the wallet, but no website says who. Confirm it another way.',
 						'**No warning, "Listed":** a website lists the address, but nobody has tested who controls the wallet. Check the website name, and confirm before a large payment.',
 						'**No warning, "No record":** if the business told you it uses Verify, stop. If it didn\'t, this tells you nothing bad about the address, but you still need to confirm it another way.',
@@ -116,7 +116,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			h2: "If you've paid this supplier before, or an agent pays for you",
 			blocks: [
 				{ kind: 'p', md: 'A free Almstins account on the main site includes an address book that lists every address you\'ve dealt with, and when you last used it. [almstins.com/agentics](/agentics) keeps its own list, the addresses you\'ve approved for your agent. You can label the addresses in both, and both flag look-alikes. When a supplier\'s address should be there but isn\'t, stop and ask why it changed.' },
-				{ kind: 'p', md: 'If an AI agent makes the payment, it needs the same check. With Almstins Agentics, you list the addresses your agent may pay, and it asks about an address before it sends. It should also give the supplier\'s website, taken from your own records. The swapped address would come back "unknown." Almstins does not stop the payment; we just warn. When an agent is set up to ask and to follow the rules you set, we monitor its wallet and record every direct transfer, including whether it asked first, the answer it received and whether it paid.' },
+				{ kind: 'p', md: 'If an AI agent makes the payment, it needs the same check. With Almstins Agentics, your agent asks about an address before it sends. It should also give the supplier\'s website, taken from your own records. The swapped address would come back "unknown." When an agent is set up to ask and to follow the rules you set, we monitor its wallet and record every direct transfer, including whether it asked first, the answer it received and whether it paid.' },
 			],
 		},
 		{
@@ -135,7 +135,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			blocks: [
 				{ kind: 'p', md: "If you're paying, paste the address into the scam checker after you copy it, and read both answers. For someone you pay often, save the address in the address book once you've confirmed it, label it, and use the saved copy. We've made it convenient with a QR code inside the address book." },
 				{ kind: 'p', md: 'If you\'re getting paid, prove your address, list it on your website, and then educate your customers so they know to check it and what to expect. "No record" is only a clear warning to someone who was expecting "Verified."' },
-				{ kind: 'p', md: 'The checker is free and needs no account: [almstins.com/wallet-checker](/wallet-checker). Businesses can prove an address at [almstins.com/verify/business](/verify/business). The free plan covers two wallet addresses and one payment link or QR code.' },
+				{ kind: 'p', md: 'The checker is free and needs no account: [almstins.com/wallet-checker](/wallet-checker). Businesses can prove an address at [almstins.com/verify/business](/verify/business). Verify\'s free plan covers two wallet addresses and one payment link or QR code.' },
 			],
 		},
 		{
