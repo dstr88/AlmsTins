@@ -115,7 +115,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'if-youve-paid-before-or-an-agent-pays',
 			h2: "If you've paid this supplier before, or an agent pays for you",
 			blocks: [
-				{ kind: 'p', md: 'A free Almstins account on the main site includes an address book that lists every address you\'ve dealt with, and when you last used it. You can label the addresses as well. When a supplier\'s address should be there but isn\'t, stop and ask why it changed. The address book also flags look-alikes.' },
+				{ kind: 'p', md: 'A free Almstins account on the main site includes an address book that lists every address you\'ve dealt with, and when you last used it. [almstins.com/agentics](/agentics) keeps its own list, the addresses you\'ve approved for your agent. You can label the addresses in both, and both flag look-alikes. When a supplier\'s address should be there but isn\'t, stop and ask why it changed.' },
 				{ kind: 'p', md: 'If an AI agent makes the payment, it needs the same check. With Almstins Agentics, you list the addresses your agent may pay, and it asks about an address before it sends. It should also give the supplier\'s website, taken from your own records. The swapped address would come back "unknown." Almstins does not stop the payment; we just warn. When an agent is set up to ask and to follow the rules you set, we monitor its wallet and record every direct transfer, including whether it asked first, the answer it received and whether it paid.' },
 			],
 		},
