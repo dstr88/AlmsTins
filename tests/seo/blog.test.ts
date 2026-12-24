@@ -212,9 +212,9 @@ describe('pages, tool bar and access', () => {
 	});
 
 	it('only tools with an article get a page; any other name is a 404', () => {
-		expect(blogToolsShown().map((t) => t.slug)).toEqual(['receivables']);
+		expect(blogToolsShown().map((t) => t.slug)).toEqual(['checker', 'verify', 'receivables']);
 		expect(blogToolWithArticles('receivables')?.name).toBe('Receivables');
-		for (const empty of ['checker', 'wallet-watcher', 'verify', 'agentics', 'nope']) expect(blogToolWithArticles(empty)).toBeUndefined();
+		for (const empty of ['wallet-watcher', 'agentics', 'nope']) expect(blogToolWithArticles(empty)).toBeUndefined();
 		expect(read('src/pages/blog/[slug].astro')).toContain('if (!tool && !article) return new Response(null, { status: 404 });');
 	});
 
@@ -241,9 +241,12 @@ describe('sitemap and RSS', () => {
 	it('customPages lists the tool pages with articles and every article, never an empty tool or the feed', () => {
 		const pages = blogSitemapPages('https://almstins.com');
 		expect(pages).toEqual([
+			'https://almstins.com/blog/checker',
+			'https://almstins.com/blog/verify',
 			'https://almstins.com/blog/receivables',
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
+			'https://almstins.com/blog/website-real-wallet-address-swapped',
 		]);
 		for (const p of pages) expect(sitemapFilter(p), p).toBe(true);
 		expect(read('astro.config.mjs')).toContain('customPages: blogSitemapPages(site)');
@@ -261,6 +264,7 @@ describe('sitemap and RSS', () => {
 		expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
 		const links = [...xml.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map((m) => m[1]);
 		expect(links).toEqual([
+			'https://almstins.com/blog/website-real-wallet-address-swapped',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
 		]);

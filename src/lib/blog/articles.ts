@@ -7,9 +7,10 @@
 import type { BlogArticle } from '../../i18n/blog/types';
 import { invoiceAlreadyFinanced } from '../../i18n/blog/invoiceAlreadyFinanced';
 import { doubleFinancedRedFlags } from '../../i18n/blog/doubleFinancedRedFlags';
+import { websiteRealAddressSwapped } from '../../i18n/blog/websiteRealAddressSwapped';
 import { blogTool, toolsWithArticles, type BlogTool } from './tools';
 
-export const BLOG_ARTICLES: readonly BlogArticle[] = [invoiceAlreadyFinanced, doubleFinancedRedFlags];
+export const BLOG_ARTICLES: readonly BlogArticle[] = [invoiceAlreadyFinanced, doubleFinancedRedFlags, websiteRealAddressSwapped];
 
 export function blogArticle(slug: string): BlogArticle | undefined {
 	return BLOG_ARTICLES.find((a) => a.slug === slug);
