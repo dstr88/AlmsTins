@@ -134,7 +134,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			h2: 'Before your next payment',
 			blocks: [
 				{ kind: 'p', md: "If you're paying, paste the address into the scam checker after you copy it, and read both answers. For someone you pay often, save the address in the address book once you've confirmed it, label it, and use the saved copy. We've made it convenient with a QR code inside the address book." },
-				{ kind: 'p', md: 'If you\'re getting paid, prove your address and tell your customers what they should see when they check it. "No record" is only a clear warning to someone who was expecting "Verified."' },
+				{ kind: 'p', md: 'If you\'re getting paid, prove your address, list it on your website, and then educate your customers so they know to check it and what to expect. "No record" is only a clear warning to someone who was expecting "Verified."' },
 				{ kind: 'p', md: 'The checker is free and needs no account: [almstins.com/wallet-checker](/wallet-checker). Businesses can prove an address at [almstins.com/verify/business](/verify/business). The free plan covers two wallet addresses and one payment link or QR code.' },
 			],
 		},
