@@ -71,27 +71,27 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'could-the-thief-change-the-proof-too',
 			h2: 'Could the thief change the proof too?',
 			blocks: [
-				{ kind: 'p', md: "The Optimizely script couldn't. It ran in each visitor's browser and changed what that person saw. The proof file sits on the store's server, and Almstins reads it directly from there without running any of the page's scripts." },
-				{ kind: 'p', md: 'Suppose a thief went further and broke into the server. Replacing the file still wouldn\'t make their wallet "Verified" under the store\'s name:' },
+				{ kind: 'p', md: "The Optimizely script couldn't. It ran in each visitor's browser and changed what that person saw. The proof file sits on the supplier's server, and Almstins reads it directly from there without running any of the page's scripts." },
+				{ kind: 'p', md: 'Suppose a thief went further and broke into the server. Replacing the file still wouldn\'t make their wallet "Verified" under the supplier\'s name:' },
 				{
 					kind: 'ul',
 					items: [
-						"**The file needs the right code.** Almstins rejects a file that doesn't carry the code issued to the store's account. If the store encrypts its list, the code is sealed inside with the addresses. Opening it takes a private key that only Almstins has, so a thief can't read the code from the file, and any list they make without it is rejected.",
-						"**A new address needs the store's approval.** Even with the code, putting a wallet in the file doesn't add it to the store's account. Someone signed in to that account has to add it.",
-						'**The wallet still has to pass the test.** The tiny self-payment, which we call the satoshi test, starts inside the store\'s account. A thief could open their own account and pass the test with their own wallet, but the result would say "Claimed," with no business name.',
+						"**The file needs the right code.** Almstins rejects a file that doesn't carry the code issued to the supplier's account. If the supplier encrypts its list, the code is sealed inside with the addresses. Opening it takes a private key that only Almstins has, so a thief can't read the code from the file, and any list they make without it is rejected.",
+						"**A new address needs the supplier's approval.** Even with the code, putting a wallet in the file doesn't add it to the supplier's account. Someone signed in to that account has to add it.",
+						'**The wallet still has to pass the test.** The tiny self-payment, which we call the satoshi test, starts inside the supplier\'s account. A thief could open their own account and pass the test with their own wallet, but the result would say "Claimed," with no business name.',
 						"**A website belongs to one account.** The first account to prove a website keeps it. Moving it to another account takes 14 days and requires the owner's control wallet.",
 					],
 				},
-				{ kind: 'p', md: 'A thief with that much access could still do damage. Deleting or breaking the file would cost the store\'s real address its "Verified" label. That\'s a real problem for the store, but it doesn\'t put the store\'s name on the thief\'s wallet.' },
+				{ kind: 'p', md: 'A thief with that much access could still do damage. Deleting or breaking the file would cost the supplier\'s real address its "Verified" label. That\'s a real problem for the supplier, but it doesn\'t put the supplier\'s name on the thief\'s wallet.' },
 			],
 		},
 		{
 			id: 'the-same-attack-with-both-checks',
 			h2: 'The same attack, with both checks',
 			blocks: [
-				{ kind: 'p', md: "Suppose a store on that list had proven its address with Verify and told its customers so. A customer copies the address from the store's page, and the script hands over the thief's address instead." },
-				{ kind: 'p', md: 'Before paying, the customer pastes it into the checker. The scam check may find nothing, since the address is new to the lists. Verify shows "No record," when the customer was expecting "Verified" with the store\'s website beside it. That mismatch is the warning. The customer stops and contacts the store another way.' },
-				{ kind: 'p', md: "The script was running on the store's page. It had no way to change the answer on ours." },
+				{ kind: 'p', md: "Suppose a supplier on that list had proven its address with Verify and told its customers so. A customer copies the address from the supplier's page, and the script hands over the thief's address instead." },
+				{ kind: 'p', md: 'Before paying, the customer pastes it into the checker. The scam check may find nothing, since the address is new to the lists. Verify shows "No record," when the customer was expecting "Verified" with the supplier\'s website beside it. That mismatch is the warning. The customer stops and contacts the supplier another way.' },
+				{ kind: 'p', md: "The script was running on the supplier's page. It had no way to change the answer on ours." },
 				{ kind: 'p', md: 'Now turn it around. Suppose a scammer builds a website, proves a wallet they really do control and earns a "Verified" label. Verify is telling the truth about who controls the address, but that says nothing about honesty. If the address has been reported, the scam check\'s warning appears first, and a note says the label doesn\'t cancel it.' },
 			],
 		},
@@ -115,8 +115,8 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'if-youve-paid-before-or-an-agent-pays',
 			h2: "If you've paid this supplier before, or an agent pays for you",
 			blocks: [
-				{ kind: 'p', md: 'If you have a free Almstins account, your address book shows the addresses you\'ve saved. The addresses in your wallet history are there too, with the date each was last used. If you\'ve paid a store before and today\'s address isn\'t there, stop and ask why it changed. Our address book also flags address look-alikes.' },
-				{ kind: 'p', md: 'If an AI agent makes the payment, it needs the same check. With Almstins Agentics, you list the addresses your agent may pay, and it asks about an address before it sends. It should also give the store\'s website, taken from your own records. The swapped address would come back "unknown." Almstins does not stop the payment; we just warn. When an agent is set up to ask and to follow the rules you set, we monitor its wallet and record every direct transfer, including whether it asked first, the answer it received and whether it paid.' },
+				{ kind: 'p', md: 'If you have a free Almstins account, your address book shows the addresses you\'ve saved. The addresses in your wallet history are there too, with the date each was last used. If you\'ve paid a supplier before and today\'s address isn\'t there, stop and ask why it changed. Our address book also flags address look-alikes.' },
+				{ kind: 'p', md: 'If an AI agent makes the payment, it needs the same check. With Almstins Agentics, you list the addresses your agent may pay, and it asks about an address before it sends. It should also give the supplier\'s website, taken from your own records. The swapped address would come back "unknown." Almstins does not stop the payment; we just warn. When an agent is set up to ask and to follow the rules you set, we monitor its wallet and record every direct transfer, including whether it asked first, the answer it received and whether it paid.' },
 			],
 		},
 		{
