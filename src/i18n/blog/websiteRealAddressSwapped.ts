@@ -36,10 +36,10 @@ export const websiteRealAddressSwapped: BlogArticle = {
 					kind: 'ul',
 					items: [
 						"**Has anyone reported this address?** That's the scam check. It compares the address with public scam data and the U.S. Treasury's sanctions list.",
-						"**Has the business proven this address is its own?** That's Almstins Verify. It looks for a proof the business set up before you arrived.",
+						"**Has the business proven this address is its own?** That's Almstins Verify. It shows the proof the business set up before you arrived, if there is one.",
 					],
 				},
-				{ kind: 'p', md: 'The first looks for a bad history, and the second looks for the right owner. An address can pass one and fail the other, which is why the page shows both.' },
+				{ kind: 'p', md: 'The scam check looks for a bad history. Verify shows whether a business has proven the address. An address can pass one and fail the other, which is why the page shows both.' },
 			],
 		},
 		{
@@ -48,8 +48,8 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			blocks: [
 				{ kind: 'p', md: 'StepSecurity published the wallet addresses hidden in the script. On December 24, more than five weeks after the attack, five of them went through the Almstins checker: Ethereum, Bitcoin, Litecoin, Tron and Solana.' },
 				{ kind: 'p', md: 'The scam check flagged the Ethereum address as high risk, "blacklisted" and "stealing / drainer." It didn\'t flag the other four. The main scam database we use doesn\'t cover those networks in our checker, and we haven\'t found a suitable free public one to add, at least not yet. So the result reads "Limited check, not a clean bill."' },
-				{ kind: 'p', md: 'Verify gave the same answer for all five: "No record." Nobody had proven any of them.' },
-				{ kind: 'p', md: "A scam list can only contain what someone has already reported and added. On the morning of an attack, a thief's address may not be on any list. Verify doesn't have to wait for a report, because it's looking for the real business's proof, and a swapped address doesn't have one." },
+				{ kind: 'p', md: 'Verify showed the same result for all five: "No record." Nobody had proven any of them.' },
+				{ kind: 'p', md: "A scam list can only contain what someone has already reported and added. On the morning of an attack, a thief's address may not be on any list. Verify doesn't have to wait for a report, because it shows the real business's proof, and a swapped address has none to show." },
 			],
 		},
 		{
@@ -90,7 +90,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			h2: 'The same attack, with both checks',
 			blocks: [
 				{ kind: 'p', md: "Suppose a store on that list had proven its address with Verify and told its customers so. A customer copies the address from the store's page, and the script hands over the thief's address instead." },
-				{ kind: 'p', md: 'Before paying, the customer pastes it into the checker. The scam check may find nothing, since the address is new to the lists. Verify says "No record," when the customer was expecting "Verified" with the store\'s website beside it. That mismatch is the warning. The customer stops and contacts the store another way.' },
+				{ kind: 'p', md: 'Before paying, the customer pastes it into the checker. The scam check may find nothing, since the address is new to the lists. Verify shows "No record," when the customer was expecting "Verified" with the store\'s website beside it. That mismatch is the warning. The customer stops and contacts the store another way.' },
 				{ kind: 'p', md: "The script was running on the store's page. It had no way to change the answer on ours." },
 				{ kind: 'p', md: 'Now turn it around. Suppose a scammer builds a website, proves a wallet they really do control and earns a "Verified" label. Verify is telling the truth about who controls the address, but that says nothing about honesty. If the address has been reported, the scam check\'s warning appears first, and a note says the label doesn\'t cancel it.' },
 			],
