@@ -123,7 +123,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			id: 'what-these-checks-cant-do',
 			h2: "What these checks can't do",
 			blocks: [
-				{ kind: 'p', md: 'These checks can\'t stop all bad actors, and they don\'t pretend to. Put an "r" and an "n" together in a URL, and "rn" will still look like an "m" to someone in a hurry.' },
+				{ kind: 'p', md: 'These checks can\'t stop all bad actors, and they don\'t pretend to. Put an "r" and an "n" together in a URL, and "rn" will still look like an "m" to someone in a hurry. Type the URL yourself, and don\'t trust a link.' },
 				{ kind: 'p', md: 'Almstins is just a tool that warns users. It can\'t stop a payment or bring one back, and somebody has to run the check before sending.' },
 				{ kind: 'p', md: 'Verify only helps with businesses that have already proven their addresses, and most haven\'t. "Verified" ties a wallet to a website; it doesn\'t show who legally owns the business or whether they\'re honest. If an attacker damages the file on a business\'s website, that can go unnoticed until the next hourly check. And if someone gets into the business\'s Almstins account, the safeguards above no longer hold, so that login needs guarding. The scam check has gaps of its own, as those four unflagged addresses show.' },
 				{ kind: 'p', md: 'The Optimizely script also stole card numbers typed into some of the affected sites. Neither check would have caught that.' },
