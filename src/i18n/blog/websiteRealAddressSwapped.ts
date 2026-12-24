@@ -47,7 +47,7 @@ export const websiteRealAddressSwapped: BlogArticle = {
 			h2: "What the checker says about the attacker's addresses",
 			blocks: [
 				{ kind: 'p', md: 'StepSecurity published the wallet addresses hidden in the script. On December 24, more than five weeks after the attack, five of them went through the Almstins checker: Ethereum, Bitcoin, Litecoin, Tron and Solana.' },
-				{ kind: 'p', md: 'The scam check flagged the Ethereum address as high risk, "blacklisted" and "stealing / drainer." It didn\'t flag the other four. The main scam database we use doesn\'t cover those networks in our checker, so the result reads "Limited check, not a clean bill."' },
+				{ kind: 'p', md: 'The scam check flagged the Ethereum address as high risk, "blacklisted" and "stealing / drainer." It didn\'t flag the other four. The main scam database we use doesn\'t cover those networks in our checker, and we haven\'t found a suitable public one to add, at least not yet. So the result reads "Limited check, not a clean bill."' },
 				{ kind: 'p', md: 'Verify gave the same answer for all five: "No record." Nobody had proven any of them.' },
 				{ kind: 'p', md: "A scam list can only contain what someone has already reported and added. On the morning of an attack, a thief's address may not be on any list. Verify doesn't have to wait for a report, because it's looking for the real business's proof, and a swapped address doesn't have one." },
 			],
