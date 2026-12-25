@@ -445,8 +445,15 @@ d('the daily limit of recorded checks, on a real Postgres', () => {
   let tinId = '';
   const DAY = '2026-10-19';
   const at = (iso: string) => new Date(iso);
+  // The database is real here; the outside scam services are not. When honeypot.is stopped answering
+  // (Dec 25, 2026) every check waited 8 s for it and these tests ran out of time.
+  const screening = {
+    screen: async () => { throw new Error('no outside services in this test'); },
+    warm: { take: async () => null, put: async () => undefined, evict: async () => undefined },
+    spend: async () => true,
+  };
   const ask = (iso: string, over: Record<string, unknown> = {}) =>
-    checkLog.recordKeyedCheck({ keyId, value: addr(1), status: 'proven', level: 'verified', domain: 'acme.example', proofAgeDays: 3, sourceIp: '203.0.113.9', now: at(iso), ...over } as never, { onAlert: () => undefined });
+    checkLog.recordKeyedCheck({ keyId, value: addr(1), status: 'proven', level: 'verified', domain: 'acme.example', proofAgeDays: 3, sourceIp: '203.0.113.9', now: at(iso), ...over } as never, { onAlert: () => undefined, screening });
   const rows = async () => (await db.execute({ sql: `SELECT id, detail_json, occurred_at FROM agent_events WHERE tenant_id = ? AND tin_id = ? ORDER BY occurred_at, id`, args: [tenant, tinId] })).rows as unknown as Array<{ id: string; detail_json: string; occurred_at: string }>;
   const markers = async () => (await rows()).filter((r) => /"limit":\{"reached":true/.test(r.detail_json));
 
