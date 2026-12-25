@@ -29,6 +29,10 @@ export interface AddAssetTinLocale {
   fieldChain: string;
   fieldAddress: string;
   btnAddWallet: string;
+  /** The camera button beside the address field (its spoken name and tooltip). */
+  btnScan: string;
+  /** After a scan filled the address field. */
+  scanFilled: string;
   demoSamplesLabel: string;
 
   // Exchange panel
@@ -73,6 +77,8 @@ export const en: AddAssetTinLocale = {
   fieldChain: 'Chain',
   fieldAddress: 'Address',
   btnAddWallet: 'Add Wallet',
+  btnScan: 'Scan a QR code with the camera',
+  scanFilled: 'Address filled in. Compare it with your wallet, then press Add Wallet.',
   demoSamplesLabel: 'Try another wallet — enter any public address above.',
 
   exchangeHint:
@@ -116,6 +122,8 @@ export const es: AddAssetTinLocale = {
   fieldChain: "Red",
   fieldAddress: "Dirección",
   btnAddWallet: "Agregar wallet",
+  btnScan: "Escanear un código QR con la cámara",
+  scanFilled: "Dirección lista. Compárala con tu wallet y luego pulsa Agregar wallet.",
   demoSamplesLabel: "Prueba otra wallet — ingresa cualquier dirección pública arriba.",
 
   exchangeHint:
@@ -159,6 +167,8 @@ export const fr: AddAssetTinLocale = {
   fieldChain: "Reseau",
   fieldAddress: "Adresse",
   btnAddWallet: "Ajouter un wallet",
+  btnScan: "Scanner un code QR avec la caméra",
+  scanFilled: "Adresse remplie. Comparez-la avec votre wallet, puis appuyez sur Ajouter un wallet.",
   demoSamplesLabel: "Essayez un autre wallet — saisissez une adresse publique ci-dessus.",
 
   exchangeHint:

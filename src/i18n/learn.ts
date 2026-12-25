@@ -159,6 +159,7 @@ export const en: LearnCopy = {
         points: [
           'Wallets on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network and Tron; Arbitrum balances',
           'New transactions read on their own, about once a day while you use Almstins and about once a week while you are away, on Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron and XPR Network; each wallet shows the date it was read through',
+          'Add a wallet by pasting its public address or scanning its QR code with your camera',
           'Aave and Sovryn DeFi positions',
           'Exchange imports: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App and Venmo',
           'Cost basis and realized gains (FIFO), short and long term',
@@ -426,6 +427,7 @@ export const es: LearnCopy = {
         points: [
           'Billeteras en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network y Tron; saldos en Arbitrum',
           'Las transacciones nuevas se leen solas, más o menos una vez al día mientras usas Almstins y una vez por semana mientras no entras, en Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron y XPR Network; cada billetera muestra hasta qué fecha se leyó',
+          'Agrega una wallet pegando su dirección pública o escaneando su código QR con la cámara',
           'Posiciones DeFi en Aave y Sovryn',
           'Importaciones de exchanges: Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App y Venmo',
           'Costo base y ganancias realizadas (FIFO), a corto y largo plazo',
@@ -686,6 +688,7 @@ export const fr: LearnCopy = {
         points: [
           'Portefeuilles sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Sui, Rootstock, XPR Network et Tron ; soldes sur Arbitrum',
           'Les nouvelles transactions sont lues d’elles-mêmes, environ une fois par jour quand vous utilisez Almstins et une fois par semaine en votre absence, sur Ethereum, Polygon, Avalanche, Bitcoin, Litecoin, Solana, Tron et XPR Network ; chaque portefeuille indique la date jusqu’à laquelle il a été lu',
+          "Ajoutez un wallet en collant son adresse publique ou en scannant son code QR avec la caméra",
           'Positions DeFi sur Aave et Sovryn',
           'Imports de plateformes : Coinbase, Kraken, Gemini, Crypto.com, Robinhood, Exodus, Cash App et Venmo',
           'Prix de revient et gains réalisés (FIFO), à court et à long terme',

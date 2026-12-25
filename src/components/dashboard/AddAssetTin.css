@@ -133,6 +133,37 @@
 	opacity: 0.4;
 }
 
+/* The address field and its camera button, side by side */
+.add-tin__address-row {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.add-tin__address-row .add-tin__input {
+	flex: 1;
+	min-width: 0;
+}
+
+.add-tin__scan {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.75rem;
+	min-height: 2.75rem;
+	padding: 0;
+	border: 1px solid var(--accent-dim);
+	border-radius: 0.6rem;
+	background: var(--accent-soft);
+	color: var(--accent);
+	cursor: pointer;
+}
+
+.add-tin__scan:hover,
+.add-tin__scan:focus-visible {
+	border-color: var(--accent);
+}
+
 .add-tin__submit {
 	border-radius: 0.65rem;
 	border: 1px solid var(--loss-border);
@@ -183,6 +214,23 @@
 	line-height: 1.45;
 	text-transform: none;
 	letter-spacing: normal;
+}
+
+/* After a scan: compare the address before adding it */
+.add-tin__scan-msg {
+	opacity: 1;
+	color: var(--text-primary);
+	font-size: 1rem;
+	line-height: 1.45;
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+.add-tin__scan-address {
+	display: block;
+	margin-top: 0.35rem;
+	font-family: monospace;
+	overflow-wrap: anywhere;
 }
 
 /* Chain auto-detect hint (below the chain selector) */

@@ -35,6 +35,10 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          También puedes pulsar el botón de la cámara junto al campo de la dirección y apuntar la cámara al código QR que aparece en Recibir en tu wallet, o subir una imagen del código. La dirección pasa al campo y no se guarda nada hasta que pulsas Agregar wallet, así que compárala antes con tu wallet. El código se lee en tu dispositivo, y no se guarda ni se envía ninguna imagen. Nunca escanees una frase de recuperación ni una clave privada: Almstins nunca las necesita. Si un código parece serlo, no se pone en el campo y un mensaje te lo dice.
+        </p>
+
+        <p>
           Cuando agregas una wallet, la página se recarga, dice qué wallet se agregó y se desplaza hasta ella. Mientras no le cambies el nombre, una wallet aparece con los últimos cinco caracteres de su dirección.
         </p>`,
   },
