@@ -5,7 +5,7 @@
  * Generated from the draft and checked by hand; edit it here from now on. The attack facts come
  * from the two sources listed at the end. Product claims were checked against the live code on the
  * review date, and the checker's answers for the five published addresses are from that day.
- * When the LinkedIn version is up, add firstPublished. Rendered by BlogArticlePage.astro.
+ * Rendered by BlogArticlePage.astro.
  */
 import type { BlogArticle } from './types';
 
@@ -19,6 +19,11 @@ export const websiteRealAddressSwapped: BlogArticle = {
 	author: 'Donnie Starkey',
 	published: '2026-12-24',
 	reviewed: '2026-12-24',
+	firstPublished: {
+		on: 'LinkedIn',
+		date: '2026-12-24',
+		url: 'https://www.linkedin.com/pulse/website-real-wallet-address-wasnt-donnie-starkey-sme1e/',
+	},
 	tags: ['verify', 'checker'],
 	intro: [
 		{ kind: 'p', md: 'On November 16, 2026, someone copying a crypto address from a company\'s real website could have ended up paying a thief. The site was genuine, and it had a valid TLS certificate (often called an SSL certificate), the thing behind the "https" in the address bar. A script running on the page had replaced the address.' },
