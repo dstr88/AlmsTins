@@ -56,6 +56,8 @@ export interface WalletRisksLocale {
 	/** "Unlimited · contract unused for 16 months · given Jul 30, 2025" (the date in UTC, the same on the server and in the browser) */
 	why: (i: ChainApprovalToCancel) => string;
 	moreToCancel: (n: number) => string;
+	/** Opens the list of approvals to cancel where it starts closed. */
+	showList: string;
 	/** A stored check counted them without keeping which ones. */
 	namesMissing: string;
 	// The checker
@@ -159,6 +161,7 @@ export const en: WalletRisksLocale = {
 	},
 	why: (i) => whyParts(i, 'en', { unlimited: 'unlimited', collection: 'whole collection', unused: (m) => `contract unused for ${m} months`, given: (d) => `given ${d}` }),
 	moreToCancel: (n) => `and ${n} more`,
+	showList: 'Show the list',
 	namesMissing: "Open this wallet's Details and press Check approvals to see which ones.",
 	checkerTitle: (name) => `This is your own wallet, ${name}`,
 	vaultTitle: 'You have coins in a wallet with a security risk',
@@ -243,6 +246,7 @@ export const es: WalletRisksLocale = {
 	},
 	why: (i) => whyParts(i, 'es', { unlimited: 'ilimitada', collection: 'toda la colección', unused: (m) => `contrato sin uso desde hace ${m} meses`, given: (d) => `otorgada el ${d}` }),
 	moreToCancel: (n) => `y ${n} más`,
+	showList: 'Mostrar la lista',
 	namesMissing: 'Abre los Detalles de esta wallet y pulsa Revisar aprobaciones para ver cuáles.',
 	checkerTitle: (name) => `Esta es tu propia wallet, ${name}`,
 	vaultTitle: 'Tienes monedas en una wallet con un riesgo de seguridad',
@@ -327,6 +331,7 @@ export const fr: WalletRisksLocale = {
 	},
 	why: (i) => whyParts(i, 'fr', { unlimited: 'illimitée', collection: 'toute la collection', unused: (m) => `contrat inutilisé depuis ${m} mois`, given: (d) => `donnée le ${d}` }),
 	moreToCancel: (n) => `et ${n} de plus`,
+	showList: 'Afficher la liste',
 	namesMissing: 'Ouvrez les Détails de ce portefeuille et appuyez sur Vérifier les autorisations pour voir lesquelles.',
 	checkerTitle: (name) => `C'est votre propre portefeuille, ${name}`,
 	vaultTitle: 'Vous avez des fonds dans un portefeuille qui présente un risque de sécurité',

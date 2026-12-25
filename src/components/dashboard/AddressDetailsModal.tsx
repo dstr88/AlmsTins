@@ -2,8 +2,8 @@
  * AddressDetailsModal: one address from the address book, opened by clicking it or by a link from
  * another screen. In order:
  *
- *   0. On one of the user's own wallets, its security warnings (src/components/walletRisks/). A red
- *      one hides the QR code and Copy until the user asks for them.
+ *   0. On one of the user's own wallets, a red security warning (src/components/walletRisks/), which
+ *      hides the QR code and Copy until the user asks for them. An amber one comes after the code.
  *   1. Where to send: the QR code, the full address and Copy, only for an address coins are meant
  *      for (the user's own wallets, the ones they named, and unnamed ones). An exchange's address
  *      and an app's contract get a sentence instead; one in the Danger zone gets neither a QR code
@@ -438,25 +438,31 @@ function QrSection({ address, network, label, t }: { address: string; network: A
 }
 
 /**
- * The user's own wallet: its security warnings first, then the QR code. A red warning hides the QR
- * code and the copy button until the user asks for them (owner decision, Dec 17, 2026); amber never does.
+ * The user's own wallet. A red warning comes first and hides the QR code and the copy button until
+ * the user asks for them (owner decision, Dec 17, 2026). An amber one never hides them, so it comes
+ * after them with its list of approvals closed: above, 48 approvals pushed the code out of sight
+ * (owner decision, Dec 25, 2026). The full list is in the wallet's Details.
  */
 function OwnWalletSend({ risk, children }: { risk: WalletRiskView | null | 'failed'; children: React.ReactNode }) {
 	const lang = getClientLang();
 	const t = getWalletRisks(lang);
 	const [shown, setShown] = useState(false);
 	if (risk === 'failed' || risk === null) return <>{children}<p style={mutedText}>{risk === null ? t.noChecksHere : t.unavailable}</p></>;
-	const hidden = !shown && risk.risks.some((r) => r.level === 'red');
+	const red = risk.risks.some((r) => r.level === 'red');
+	const hidden = red && !shown;
+	const question = <BrowserQuestion view={risk} lang={lang} />;
 	return (
 		<>
-			<RiskBoxes view={risk} lang={lang} />
-			<BrowserQuestion view={risk} lang={lang} />
+			<RiskBoxes view={risk} lang={lang} level="red" />
+			{red && question}
 			{hidden ? (
 				<div className="wrisk-hidden">
 					<p>{t.qrHidden}</p>
 					<button type="button" className="wrisk-show" onClick={() => setShown(true)}>{t.showAnyway}</button>
 				</div>
 			) : children}
+			<RiskBoxes view={risk} lang={lang} level="amber" foldList />
+			{!red && question}
 			<RiskStatus view={risk} lang={lang} />
 		</>
 	);

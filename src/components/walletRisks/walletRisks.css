@@ -76,6 +76,7 @@
 
 /* The approvals behind an amber "Revoke first" warning, one by one (ToCancel.tsx). */
 .wrisk__cancel { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.1rem 0 0.2rem; padding: 0 0 0 1.1rem; }
+.wrisk__fold summary { padding: 0.35rem 0; color: var(--accent); font-weight: 600; cursor: pointer; }
 .wrisk__cancel a { color: var(--text-primary); font-weight: 700; }
 .wrisk__why { display: block; font-size: 0.86rem; color: var(--text-secondary); }
 .wrisk__more { list-style: none; margin-left: -1.1rem; font-size: 0.88rem; color: var(--text-secondary); }

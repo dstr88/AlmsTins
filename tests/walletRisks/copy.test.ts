@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { en, es, fr, getWalletRisks } from '@/i18n/walletRisks';
 import { getWalletRiskEmail } from '@/i18n/emails/walletRisk';
 import type { ChainApprovalToCancel, WalletRisk, WalletRiskView } from '@/lib/walletRisks/rules';
-import { WalletRiskNotice } from '@/components/walletRisks/WalletRiskNotice';
+import { RiskBoxes, WalletRiskNotice } from '@/components/walletRisks/WalletRiskNotice';
 import { AmberPill, tipLines, TIP_ITEMS } from '@/components/walletRisks/ToCancel';
 import { shortenAddress } from '@/lib/addressDisplay';
 import { VaultWalletRisksView } from '@/components/walletRisks/VaultWalletRisks';
@@ -104,6 +104,16 @@ for (const lang of ['en', 'es', 'fr'] as const) {
 			expect(html).toContain(t.moreToCancel(1));
 		});
 
+		it('the list of approvals can start closed, with every approval still in it', () => {
+			const t = getWalletRisks(lang);
+			const html = renderToStaticMarkup(React.createElement(RiskBoxes, { view: VIEW, lang, level: 'amber', foldList: true })).replace(/&#x27;/g, "'");
+			expect(html).toContain(`<details class="wrisk__fold"><summary>${t.showList}</summary>`);
+			for (const i of ITEMS) expect(html).toContain(t.canTake(i));
+			expect(html).not.toContain(t.risk(RISKS[0]).what);
+			const open = renderToStaticMarkup(React.createElement(WalletRiskNotice, { view: VIEW, lang }));
+			expect(open).not.toContain('<details');
+		});
+
 		it('a stored check with only a count says how to see which ones', () => {
 			const t = getWalletRisks(lang);
 			const view = { ...VIEW, risks: [{ ...RISKS[3], items: null } as WalletRisk] };
@@ -155,8 +165,18 @@ describe('the screens', () => {
 	const src = (p: string) => readFileSync(path.resolve(__dirname, '../..', p), 'utf8');
 	it('a red warning hides the QR code in the window until asked for; amber does not', () => {
 		const modal = src('src/components/dashboard/AddressDetailsModal.tsx');
-		expect(modal).toContain("!shown && risk.risks.some((r) => r.level === 'red')");
+		expect(modal).toContain("const red = risk.risks.some((r) => r.level === 'red')");
+		expect(modal).toContain('const hidden = red && !shown;');
 		expect(modal).toContain('entry.walletId ? <OwnWalletSend');
+	});
+	it('the QR code comes after a red warning and before an amber one, whose list starts closed', () => {
+		const modal = src('src/components/dashboard/AddressDetailsModal.tsx');
+		const red = modal.indexOf('level="red" />');
+		const code = modal.indexOf(') : children}');
+		const amber = modal.indexOf('level="amber" foldList />');
+		expect(red).toBeGreaterThan(-1);
+		expect(code).toBeGreaterThan(red);
+		expect(amber).toBeGreaterThan(code);
 	});
 	it('the checker asks for the warnings without naming the address', () => {
 		expect(src('src/components/walletRisks/riskEvents.ts')).toContain("fetch('/api/wallet-risks',");
