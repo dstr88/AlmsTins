@@ -1,0 +1,27 @@
+---
+/**
+ * The camera window that reads a wallet's QR code. Put it once on a page and open it with
+ * scanWalletQr() from walletQrDialog.client.ts, which answers with the public address or null.
+ */
+import '@/styles/dialog.css';
+import './WalletQrDialog.css';
+import { getLang } from '@/lib/i18n/locale';
+import { getWalletQrDialog } from '@/i18n/components/walletQrDialog';
+
+const t = getWalletQrDialog(getLang(Astro.request));
+---
+
+<dialog class="dialog-shell dialog-shell--layer wallet-qr" aria-labelledby="wallet-qr-title" data-wallet-qr data-dialog-backdrop="stay">
+	<div class="wallet-qr__panel">
+		<h2 class="wallet-qr__title" id="wallet-qr-title">{t.title}</h2>
+		<p class="wallet-qr__hint">{t.hint}</p>
+		<video class="wallet-qr__video" data-wallet-qr-video playsinline muted aria-hidden="true"></video>
+		<p class="wallet-qr__message" data-wallet-qr-message role="alert"></p>
+		<div class="wallet-qr__actions">
+			<button class="wallet-qr__btn" type="button" data-wallet-qr-upload>{t.upload}</button>
+			<button class="wallet-qr__btn" type="button" data-wallet-qr-cancel>{t.cancel}</button>
+		</div>
+		<input type="file" accept="image/*" hidden data-wallet-qr-file />
+		<p class="wallet-qr__privacy">{t.privacy}</p>
+	</div>
+</dialog>

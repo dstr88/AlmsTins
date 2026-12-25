@@ -1,0 +1,95 @@
+/* The camera window of WalletQrDialog.astro. The dialog behavior and resets are in src/styles/dialog.css. */
+.wallet-qr[open] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem;
+	background: rgba(0, 0, 0, 0.75);
+}
+
+.wallet-qr__panel {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: 100%;
+	max-width: 26rem;
+	margin: auto;
+	padding: 1.25rem;
+	box-sizing: border-box;
+	border: 1px solid var(--border-bright);
+	border-radius: 0.75rem;
+	background: var(--surface-card);
+	color: var(--text-primary);
+}
+
+.wallet-qr__title {
+	margin: 0;
+	font-size: 1.25rem;
+}
+
+.wallet-qr__hint,
+.wallet-qr__message,
+.wallet-qr__privacy {
+	margin: 0;
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+.wallet-qr__hint,
+.wallet-qr__privacy {
+	color: var(--text-secondary);
+}
+
+.wallet-qr__privacy {
+	font-size: 0.875rem;
+}
+
+.wallet-qr__message {
+	color: var(--loss);
+	font-weight: 600;
+}
+
+.wallet-qr__message:empty {
+	display: none;
+}
+
+.wallet-qr__video {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	border-radius: 0.6rem;
+	background: var(--surface-bg);
+}
+
+.wallet-qr__video.is-off {
+	display: none;
+}
+
+.wallet-qr__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+}
+
+.wallet-qr__btn {
+	flex: 1;
+	min-height: 2.75rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--border-bright);
+	border-radius: 0.65rem;
+	background: transparent;
+	color: var(--text-primary);
+	font-size: 1rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.wallet-qr__btn:hover {
+	background: var(--surface-hover);
+}
+
+.wallet-qr__btn:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}

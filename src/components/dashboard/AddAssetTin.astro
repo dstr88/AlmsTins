@@ -5,11 +5,13 @@ import { getAddAssetTin } from '@/i18n/components/addAssetTin';
 import { EVM_ADDRESS, LITECOIN_LEGACY_ADDRESS, TRON_ADDRESS } from '@/lib/addressFormats';
 import { DEFAULT_WALLET_CHAINS } from '@/lib/chains';
 import { ADDED_WALLET_KEY } from '@/lib/vault/addedWallet';
+import WalletQrDialog from '@/components/ui/WalletQrDialog.astro';
+import { Camera } from 'lucide-react';
 /**
  * AddAssetTin — compact "Add +" control tin.
  *
  * Two tabs:
- *   Wallet   — chain selector (ETH / AVAX / Polygon) + address input + submit
+ *   Wallet   — chain selector (ETH / AVAX / Polygon) + address input + camera button + submit
  *   Exchange — list of supported exchanges pointing to CSV import tins below
  *
  * Handles the POST /api/wallets call internally via an inline script tag.
@@ -77,18 +79,24 @@ const t = getAddAssetTin(lang);
 			</select>
 			<p class="add-tin__chain-hint" data-chain-hint aria-live="polite"></p>
 		</label>
-		<label class="add-tin__field">
-			<span class="add-tin__field-label">{t.fieldAddress}</span>
-			<input
-				class="add-tin__input"
-				type="text"
-				placeholder="0x…"
-				data-add-address
-				autocomplete="off"
-				spellcheck="false"
-				maxlength="90"
-			/>
-		</label>
+		<div class="add-tin__field">
+			<label class="add-tin__field-label" for="add-tin-address">{t.fieldAddress}</label>
+			<div class="add-tin__address-row">
+				<input
+					class="add-tin__input"
+					id="add-tin-address"
+					type="text"
+					placeholder="0x…"
+					data-add-address
+					autocomplete="off"
+					spellcheck="false"
+					maxlength="90"
+				/>
+				<button class="add-tin__scan" type="button" data-add-scan aria-label={t.btnScan} title={t.btnScan}>
+					<Camera size={20} aria-hidden="true" />
+				</button>
+			</div>
+		</div>
 		<button class="add-tin__submit" type="button" data-add-submit>
 			{t.btnAddWallet}
 		</button>
@@ -149,6 +157,12 @@ const t = getAddAssetTin(lang);
 	</div>
 </div>
 
+<WalletQrDialog />
+
+<script>
+	import { wireAddWalletScan } from './addWalletScan.client';
+	wireAddWalletScan();
+</script>
 
 <script is:inline define:vars={{ __addAssetI18n: {
 	enterAddressFirst:  t.enterAddressFirst,
@@ -346,6 +360,7 @@ const t = getAddAssetTin(lang);
 			messageEl.textContent = text;
 			messageEl.classList.toggle('add-tin__limit-msg', kind === 'limit');
 			messageEl.classList.toggle('add-tin__error-msg', kind === 'error');
+			messageEl.classList.toggle('add-tin__scan-msg', false);
 		}
 
 		// The page reloads after an add; it then says which wallet was added and scrolls to it
