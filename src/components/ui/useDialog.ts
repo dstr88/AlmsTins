@@ -128,6 +128,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>({ onClose, ini
 
 		function onKeyDown(e: KeyboardEvent) {
 			if (!stack.isTop(token)) return;
+			// A browser <dialog> open over this one (the QR camera window) handles its own Escape and Tab.
+			if (document.querySelector('dialog:modal')) return;
 			if (e.key === 'Escape') {
 				e.preventDefault();
 				onCloseRef.current();

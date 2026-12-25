@@ -476,6 +476,19 @@
 
 .ab-edit { display: flex; flex-direction: column; gap: 0.6rem; }
 .ab-edit > .ab-input { flex: none; width: 100%; }
+.ab-scan-row { display: flex; gap: 0.5rem; }
+.ab-scan {
+	flex-shrink: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.75rem;
+	min-height: 2.75rem;
+	padding: 0;
+}
+.ab-scanned { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--text-primary); }
+.ab-scanned:empty { display: none; }
+.ab-scanned__address { display: block; margin-top: 0.3rem; font-family: monospace; overflow-wrap: anywhere; }
 .ab-edit textarea { resize: vertical; }
 .ab-edit__notes,
 .ab-edit__field { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }

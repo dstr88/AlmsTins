@@ -81,7 +81,19 @@ describe('a wallet\'s network', () => {
 		expect(chainsForNewWallet('', 'ltc1qxyz')).toEqual(['litecoin']);
 		expect(chainsForNewWallet('', 'bc1qxyz')).toEqual(['bitcoin']);
 		expect(chainsForNewWallet('btc', 'anything')).toEqual(['bitcoin']);
+		expect(chainsForNewWallet('', `1${'ex4mp'.repeat(6)}abc`)).toEqual(['bitcoin']);
+		expect(chainsForNewWallet('', `0x${'c3'.repeat(32)}`)).toEqual(['sui']);
+		expect(chainsForNewWallet('', 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t')).toEqual(['tron']);
 		expect(chainsForNewWallet('', REAL).length).toBeGreaterThan(1);
+	});
+	it('does not save a Solana or an older Litecoin address as an Ethereum one (Dec 25, 2026)', () => {
+		expect(chainsForNewWallet('', '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin')).toEqual(['solana']);
+		expect(chainsForNewWallet('', `L${'Ex4mp'.repeat(6)}abc`)).toEqual(['litecoin']);
+		expect(chainsForNewWallet('', `M${'Ex4mp'.repeat(6)}abc`)).toEqual(['litecoin']);
+		// Starts like an older Bitcoin address, but is too long to be one.
+		expect(chainsForNewWallet('', `3${'xQeWvG816b'.repeat(4)}xyz`)).toEqual(['solana']);
+		expect(chainsForNewWallet('', `bc1q${'w7'.repeat(19)}`)).toEqual(['bitcoin']);
+		expect(chainsForNewWallet('sol', REAL)).toEqual(['solana']);
 	});
 });
 
