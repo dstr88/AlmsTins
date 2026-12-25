@@ -38,6 +38,8 @@ export interface WalletOverviewLocale {
   addBtnAdd: string;
   /** Shown under the add form: an XPR Network account is a name, added by typing the symbol XPR. */
   addXprHint: string;
+  /** After a scan filled the address field; the whole address follows on its own line. */
+  addScanFilled: string;
 
   // Add-wallet status messages
   addStatusAddressRequired: string;
@@ -73,6 +75,7 @@ export const en: WalletOverviewLocale = {
   addBtnAdding: 'Adding…',
   addBtnAdd: 'Add Wallet',
   addXprHint: 'To add an XPR Network account, type its account name and the symbol XPR.',
+  addScanFilled: 'Address filled in. Compare it with your wallet, add a label, then press Add Wallet.',
 
   addStatusAddressRequired: 'Address is required',
   addStatusLabelRequired: 'Label is required',
@@ -107,6 +110,7 @@ export const es: WalletOverviewLocale = {
   addBtnAdding: "Añadiendo…",
   addBtnAdd: "Añadir billetera",
   addXprHint: "Para añadir una cuenta de XPR Network, escribe el nombre de la cuenta y el símbolo XPR.",
+  addScanFilled: "Dirección lista. Compárala con tu billetera, escribe una etiqueta y pulsa Añadir billetera.",
 
   addStatusAddressRequired: "Se requiere una dirección",
   addStatusLabelRequired: "Se requiere una etiqueta",
@@ -141,6 +145,7 @@ export const fr: WalletOverviewLocale = {
   addBtnAdding: "Ajout…",
   addBtnAdd: "Ajouter le portefeuille",
   addXprHint: "Pour ajouter un compte XPR Network, saisissez son nom de compte et le symbole XPR.",
+  addScanFilled: "Adresse remplie. Comparez-la avec votre portefeuille, ajoutez un libellé, puis appuyez sur Ajouter le portefeuille.",
 
   addStatusAddressRequired: "Une adresse est requise",
   addStatusLabelRequired: "Un libellé est requis",

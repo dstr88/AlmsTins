@@ -30,6 +30,14 @@ const t = getChangelog(lang);
         <article class="entry">
           <time class="entry-date">December 25, 2026</time>
           <div class="entry-body">
+            <p>The camera button is now in the "Add a wallet" window on the Addresses page too. It fills in the address only: you compare it, add a label and press Add Wallet.</p>
+            <p>That window also picks the right network for Solana addresses and for older Litecoin addresses, the ones that start with L or M, when you leave the symbol blank. Until now it saved them as Ethereum wallets. If you added one of these there without a symbol, delete that wallet and add the address again.</p>
+          </div>
+        </article>
+
+        <article class="entry">
+          <time class="entry-date">December 25, 2026</time>
+          <div class="entry-body">
             <p>You can now add a wallet to the Vault by scanning its QR code. Press the camera button beside the address field and point your camera at the code under Receive in your wallet, or upload a picture of it. The address goes into the field, and nothing is saved until you compare it and press Add Wallet.</p>
             <p>The code is read on your device, and no picture is saved or sent. If a code looks like a recovery phrase or a private key, it isn't filled in and a message says so. A Sui address looks the same as one kind of private key, so most Sui codes have to be pasted instead.</p>
           </div>

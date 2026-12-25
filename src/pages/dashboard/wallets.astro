@@ -6,6 +6,7 @@ import { requireTenantSession } from '../../lib/requireTenantSession';
 import { getLang } from '@/lib/i18n/locale';
 import { getWallets } from '@/i18n/dashboard/wallets';
 import HistoryDownload from '../../components/dashboard/HistoryDownload.astro';
+import WalletQrDialog from '@/components/ui/WalletQrDialog.astro';
 import WalletsUpdating from '@/components/dashboard/WalletsUpdating';
 import { getActivePlan } from '../../lib/subscriptions';
 import { canDownloadHistoryByWallet } from '../../lib/historyAccess';
@@ -76,5 +77,7 @@ const directory = await finishDirectory({ wallets, labels: addressLabels, quaran
 		<AddressLabels client:load labels={addressLabels} wallets={wallets} quarantine={quarantine} directory={directory} risks={risks}>
 			<HistoryDownload slot="download" lang={lang} canDownload={canDownloadHistory} />
 		</AddressLabels>
+		{/* The camera window "Add a wallet" opens. */}
+		<WalletQrDialog />
 	</section>
 </Layout>

@@ -1,10 +1,12 @@
 /** "Add a wallet": the window that adds one of the user's own wallets by its address. It closes once the wallet is saved. */
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useRef, useState, type MouseEvent } from 'react';
+import { Camera } from 'lucide-react';
 import { getClientLang } from '@/lib/i18n/clientLang';
 import { getAddressBook } from '@/i18n/components/addressBook';
 import { getAddressLabels } from '@/i18n/components/addressLabels';
 import { getWalletOverview } from '@/i18n/components/walletOverview';
+import { getWalletQrDialog } from '@/i18n/components/walletQrDialog';
 import { AddressFormatWarning } from '@/components/poisoning/AddressFormatWarning';
 import { Modal } from '@/components/ui/Modal';
 import { chainsForNewWallet } from '@/lib/walletNetwork';
@@ -20,7 +22,20 @@ export function AddWalletWindow({ add, onAdded, onClose }: { add: WalletsState['
 	const [symbol, setSymbol] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [scanned, setScanned] = useState<string | null>(null);
 	const typed = address.replace(/\s+/g, '');
+	const scanName = getWalletQrDialog(lang).title;
+
+	/** Fills in the address only. The window it opens is <WalletQrDialog />, on the page (wallets.astro). */
+	async function scan(e: MouseEvent<HTMLButtonElement>) {
+		const button = e.currentTarget;
+		const { scanWalletQr } = await import('@/components/ui/walletQrDialog.client');
+		const found = await scanWalletQr(button);
+		if (!found) return;
+		setAddress(found);
+		setScanned(found);
+		setError(null);
+	}
 
 	async function submit() {
 		if (!typed) return setError(t.addStatusAddressRequired);
@@ -40,7 +55,12 @@ export function AddWalletWindow({ add, onAdded, onClose }: { add: WalletsState['
 				<button type="button" className="ab-btn" onClick={onClose}>{getAddressLabels(lang).details.close}</button>
 			</header>
 			<form className="ab-edit" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-				<input ref={addressRef} className="ab-input" type="text" autoComplete="off" aria-label={t.addPlaceholderAddress} placeholder={t.addPlaceholderAddress} value={address} onChange={(e) => setAddress(e.target.value)} />
+				<div className="ab-scan-row">
+					<input ref={addressRef} className="ab-input" type="text" autoComplete="off" aria-label={t.addPlaceholderAddress} placeholder={t.addPlaceholderAddress} value={address} onChange={(e) => setAddress(e.target.value)} />
+					<button type="button" className="ab-btn ab-btn--accent ab-scan" aria-label={scanName} title={scanName} onClick={scan}><Camera size={20} aria-hidden="true" /></button>
+				</div>
+				{/* The field cuts a long address off, so a scanned one is written out to compare. */}
+				<p className="ab-scanned" role="status">{scanned && scanned === typed && <>{t.addScanFilled}<span className="ab-scanned__address">{scanned}</span></>}</p>
 				{/* A bc1…/ltc1… typo or broken address, said while pasting; /api/wallets refuses it too. */}
 				<AddressFormatWarning address={typed} lang={lang} compact />
 				<input className="ab-input" type="text" aria-label={t.addPlaceholderLabel} placeholder={t.addPlaceholderLabel} value={label} onChange={(e) => setLabel(e.target.value)} />
