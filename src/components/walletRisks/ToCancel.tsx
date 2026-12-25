@@ -40,6 +40,17 @@ export function ToCancelList({ risk, lang }: { risk: RevokeFirst; lang: Lang }) 
 	);
 }
 
+/** The same list, closed until the user opens it, where something else on the screen matters more. */
+export function FoldedToCancelList({ risk, lang }: { risk: RevokeFirst; lang: Lang }) {
+	if (!risk.items) return <ToCancelList risk={risk} lang={lang} />;
+	return (
+		<details className="wrisk__fold">
+			<summary>{getWalletRisks(lang).showList}</summary>
+			<ToCancelList risk={risk} lang={lang} />
+		</details>
+	);
+}
+
 /** At most this many in the pill's hover list. */
 export const TIP_ITEMS = 5;
 

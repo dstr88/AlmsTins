@@ -11,7 +11,7 @@ import { explorerAddressUrl, revokeCashUrl } from '@/lib/approvals/links';
 import { formatDate } from '@/lib/format';
 import type { WalletRisk, WalletRiskView } from '@/lib/walletRisks/rules';
 import { answerQuestion } from './riskEvents';
-import { ToCancelList } from './ToCancel';
+import { FoldedToCancelList, ToCancelList } from './ToCancel';
 import './walletRisks.css';
 
 function RiskLinks({ risk, address, lang }: { risk: WalletRisk; address: string; lang: Lang }) {
@@ -28,8 +28,11 @@ function RiskLinks({ risk, address, lang }: { risk: WalletRisk; address: string;
 	);
 }
 
-/** The boxes: one for the red risks, one for the amber ones. Nothing when there are none. */
-export function RiskBoxes({ view, lang, level }: { view: WalletRiskView; lang: Lang; level?: WalletRisk['level'] }) {
+/**
+ * The boxes: one for the red risks, one for the amber ones. Nothing when there are none. `foldList`
+ * keeps a long list of approvals closed until the user opens it.
+ */
+export function RiskBoxes({ view, lang, level, foldList = false }: { view: WalletRiskView; lang: Lang; level?: WalletRisk['level']; foldList?: boolean }) {
 	const t = getWalletRisks(lang);
 	return (
 		<>
@@ -45,7 +48,7 @@ export function RiskBoxes({ view, lang, level }: { view: WalletRiskView; lang: L
 								return (
 									<li key={r.key}>
 										<p>{what}</p>
-										{r.code === 'revoke_first' && <ToCancelList risk={r} lang={lang} />}
+										{r.code === 'revoke_first' && (foldList ? <FoldedToCancelList risk={r} lang={lang} /> : <ToCancelList risk={r} lang={lang} />)}
 										<p className="wrisk__fix">{fix}</p>
 										<RiskLinks risk={r} address={view.address} lang={lang} />
 									</li>
