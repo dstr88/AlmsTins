@@ -17,6 +17,8 @@ export const blogUi = {
 	breadcrumbLabel: 'Breadcrumb',
 	tagsLabel: 'Tools this article covers, main subject first',
 	olderPosts: 'Older posts',
+	readNext: 'Read next',
+	allArticles: 'See all articles',
 	rssLabel: 'RSS feed',
 	index: {
 		title: 'Blog | Almstins',

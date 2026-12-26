@@ -7,7 +7,7 @@ import BlogListPage from '@/components/blog/BlogListPage.astro';
 import BlogArticlePage from '@/components/blog/BlogArticlePage.astro';
 import { BLOG_ARTICLES, blogArticle, blogToolsShown, blogToolWithArticles } from '@/lib/blog/articles';
 import { absolute, blogToolPath } from '@/lib/blog/paths';
-import { isoDay, rankForTool } from '@/lib/blog/rank';
+import { isoDay, rankForTool, readNext } from '@/lib/blog/rank';
 import { blogUi } from '@/i18n/blog/ui';
 
 export const prerender = false;
@@ -31,4 +31,4 @@ const t = blogUi.tool;
 		ranked={rankForTool(BLOG_ARTICLES, tool.slug, isoDay(new Date()))}
 	/>
 )}
-{article && <BlogArticlePage article={article} tools={tools} />}
+{article && <BlogArticlePage article={article} tools={tools} next={readNext(BLOG_ARTICLES, article)} />}

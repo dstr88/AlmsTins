@@ -1,5 +1,6 @@
 ---
-/* One article in a blog list: title, first-published date, description and its tags. */
+/* One article in a blog list: title, first-published date, description and its tags. The title is an
+   h2, or an h3 when the list sits under its own h2 (BlogReadNext.astro). */
 import type { BlogArticle } from '@/i18n/blog/types';
 import { blogArticlePath } from '@/lib/blog/paths';
 import { blogDateLabel } from '@/lib/blog/dates';
@@ -7,11 +8,12 @@ import BlogTags from './BlogTags.astro';
 
 interface Props {
 	article: BlogArticle;
+	heading?: 'h2' | 'h3';
 }
-const { article: a } = Astro.props;
+const { article: a, heading: Heading = 'h2' } = Astro.props;
 ---
 <li class="blog-item">
-	<h2 class="blog-item__title"><a href={blogArticlePath(a.slug)}>{a.h1}</a></h2>
+	<Heading class="blog-item__title"><a href={blogArticlePath(a.slug)}>{a.h1}</a></Heading>
 	<p class="blog-item__date"><time datetime={a.published}>{blogDateLabel(a.published)}</time></p>
 	<p class="blog-item__desc">{a.meta.description}</p>
 	<BlogTags tags={a.tags} />
