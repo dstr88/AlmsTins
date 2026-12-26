@@ -247,6 +247,7 @@ describe('sitemap and RSS', () => {
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
 			'https://almstins.com/blog/website-real-wallet-address-swapped',
+			'https://almstins.com/blog/is-that-call-really-from-coinbase-2026',
 		]);
 		for (const p of pages) expect(sitemapFilter(p), p).toBe(true);
 		expect(read('astro.config.mjs')).toContain('customPages: blogSitemapPages(site)');
@@ -264,6 +265,7 @@ describe('sitemap and RSS', () => {
 		expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
 		const links = [...xml.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map((m) => m[1]);
 		expect(links).toEqual([
+			'https://almstins.com/blog/is-that-call-really-from-coinbase-2026',
 			'https://almstins.com/blog/website-real-wallet-address-swapped',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
