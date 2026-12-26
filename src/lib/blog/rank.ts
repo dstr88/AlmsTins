@@ -12,6 +12,8 @@
  *
  * All (/blog): every article, newest first, with the same split.
  *
+ * Read next (under an article): the articles closest in subject, then newest first; see readNext.
+ *
  * Ties on the same date fall back to the slug, so the order never depends on file order.
  * Pure: no clock of its own, the caller passes today.
  */
@@ -73,4 +75,16 @@ export function rankForTool<T extends Rankable>(articles: readonly T[], tool: st
 	const byTag = (a: T, b: T) => a.tags.indexOf(tool) - b.tags.indexOf(tool) || newestFirst(a, b);
 	const { recent, older } = split(tagged, today);
 	return { recent: [...recent].sort(byTag), older: [...older].sort(byTag) };
+}
+
+/** How far apart two articles' subjects are: 0 when they share a main tag, Infinity when they share none. */
+function tagDistance(from: Rankable, to: Rankable): number {
+	return Math.min(...from.tags.map((tag, i) => (to.tags.includes(tag) ? i + to.tags.indexOf(tag) : Infinity)));
+}
+
+/** The articles to offer under one article: closest subject first, then newest; never the article itself. */
+export function readNext<T extends Rankable>(articles: readonly T[], current: Rankable, limit = 3): T[] {
+	const others = articles.filter((a) => a.slug !== current.slug).map((a) => ({ a, d: tagDistance(current, a) }));
+	others.sort((x, y) => (x.d === y.d ? newestFirst(x.a, y.a) : x.d < y.d ? -1 : 1));
+	return others.slice(0, limit).map((x) => x.a);
 }

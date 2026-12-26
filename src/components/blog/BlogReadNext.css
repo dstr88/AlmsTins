@@ -1,0 +1,21 @@
+/* The list at the end of an article (BlogReadNext.astro). Tokens only. */
+.blog-next {
+	border-top: 2px solid var(--border-bright);
+	padding-top: 1.4rem;
+}
+.blog-next__heading {
+	margin: 0 0 0.9rem;
+	font-size: 1.35rem;
+	line-height: 1.3;
+	font-weight: 700;
+	color: var(--text-primary);
+}
+.blog-next__all {
+	margin: 0;
+	padding-top: 1.25rem;
+	border-top: 1px solid var(--border-subtle);
+}
+.blog-next__all a {
+	color: var(--accent);
+	font-weight: 650;
+}

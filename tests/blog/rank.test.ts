@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isRecent, rankAll, rankForTool, recentCutoff, isoDay } from '../../src/lib/blog/rank';
+import { isRecent, rankAll, rankForTool, recentCutoff, isoDay, readNext } from '../../src/lib/blog/rank';
 import { toolsWithArticles, BLOG_TOOLS } from '../../src/lib/blog/tools';
 
 /**
@@ -90,6 +90,29 @@ describe('All', () => {
 		const r = rankAll(list, TODAY);
 		expect(slugs(r.recent)).toEqual(['a', 'b']);
 		expect(slugs(r.older)).toEqual(['c']);
+	});
+});
+
+describe('read next', () => {
+	const cur = a('cur', '2026-12-26', 'checker', 'verify');
+	const list = [
+		cur,
+		a('none-new', '2026-12-25', 'receivables'),
+		a('second-tag', '2026-12-24', 'verify'),
+		a('main-old', '2025-01-01', 'checker'),
+		a('main-new', '2026-12-01', 'checker'),
+		a('none-old', '2026-11-06', 'receivables'),
+	];
+
+	it('closest subject first, then newest, and never the article itself', () => {
+		expect(slugs(readNext(list, cur, 9))).toEqual(['main-new', 'main-old', 'second-tag', 'none-new', 'none-old']);
+	});
+
+	it('stops at three, copes with an only article, and leaves the input alone', () => {
+		const copy = [...list];
+		expect(readNext(list, cur)).toHaveLength(3);
+		expect(readNext([cur], cur)).toEqual([]);
+		expect(list).toEqual(copy);
 	});
 });
 

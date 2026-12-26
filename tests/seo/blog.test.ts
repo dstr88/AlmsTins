@@ -9,6 +9,7 @@ import { BLOG_ARTICLES, blogArticle, blogToolsShown, blogToolWithArticles } from
 import { BLOG_TOOLS } from '../../src/lib/blog/tools';
 import { blogSitemapPages } from '../../src/lib/blog/paths';
 import { blogArticleJsonLd, blogBreadcrumbJsonLd, blogFaqItems, blogFaqPageJsonLd } from '../../src/lib/blog/jsonLd';
+import { readNext } from '../../src/lib/blog/rank';
 import { blogDateLabel } from '../../src/lib/blog/dates';
 import { buildBlogRss } from '../../src/lib/blog/rss';
 import { blogUi } from '../../src/i18n/blog/ui';
@@ -234,6 +235,26 @@ describe('pages, tool bar and access', () => {
 		}
 		expect(isPublicPath('/blogx')).toBe(false);
 		expect(isPublicPath('/blog-admin')).toBe(false);
+	});
+});
+
+describe('read next', () => {
+	it('every article ends with up to three others, never itself, under a labeled nav with a link to all', () => {
+		for (const a of BLOG_ARTICLES) {
+			const next = readNext(BLOG_ARTICLES, a);
+			expect(next.length).toBe(Math.min(3, BLOG_ARTICLES.length - 1));
+			expect(next.map((n) => n.slug)).not.toContain(a.slug);
+		}
+		expect(readNext(BLOG_ARTICLES, blogArticle('is-that-call-really-from-coinbase-2026')!)[0].slug).toBe('website-real-wallet-address-swapped');
+		expect(read('src/pages/blog/[slug].astro')).toContain('next={readNext(BLOG_ARTICLES, article)}');
+		expect(read('src/components/blog/BlogArticlePage.astro')).toContain('<BlogReadNext articles={next} />');
+		const src = read('src/components/blog/BlogReadNext.astro');
+		expect(src).toContain('<nav class="blog-next" aria-labelledby="read-next-h">');
+		expect(src).toContain('<a href={BLOG_PATH}>{blogUi.allArticles}</a>');
+	});
+
+	it('titles in a list look like links before anyone points at them', () => {
+		expect(read('src/components/blog/BlogList.css')).toMatch(/\.blog-item__title a \{[^}]*color: var\(--accent\);/);
 	});
 });
 

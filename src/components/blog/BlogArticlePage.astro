@@ -1,7 +1,7 @@
 ---
 /*
  * One blog article (/blog/<slug>): breadcrumbs, title, byline, dates, the "first published"
- * line, tags and the body. Head: Article, BreadcrumbList and (when the article has questions)
+ * line, tags, the body and "Read next". Head: Article, BreadcrumbList and (when the article has questions)
  * FAQPage JSON-LD, all built from the same BlogArticle the page shows.
  *
  * The "Last reviewed" line shows only when the review date differs from the first-published one.
@@ -18,12 +18,15 @@ import BlogFrame from './BlogFrame.astro';
 import BlogBreadcrumbs from './BlogBreadcrumbs.astro';
 import BlogTags from './BlogTags.astro';
 import BlogBlocks from './BlogBlocks.astro';
+import BlogReadNext from './BlogReadNext.astro';
 
 interface Props {
 	article: BlogArticle;
 	tools: BlogTool[];
+	/** The articles offered at the end. */
+	next: BlogArticle[];
 }
-const { article: a, tools } = Astro.props;
+const { article: a, tools, next } = Astro.props;
 const faq = blogFaqPageJsonLd(a);
 const t = blogUi.article;
 ---
@@ -72,5 +75,7 @@ const t = blogUi.article;
 				<BlogBlocks blocks={s.blocks} />
 			</section>
 		))}
+
+		<BlogReadNext articles={next} />
 	</article>
 </BlogFrame>

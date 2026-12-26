@@ -20,12 +20,11 @@
 	font-weight: 700;
 }
 .blog-item__title a {
-	color: var(--text-primary);
+	color: var(--accent);
 	text-decoration: none;
 }
 .blog-item__title a:hover,
 .blog-item__title a:focus-visible {
-	color: var(--accent);
 	text-decoration: underline;
 }
 .blog-item__date,

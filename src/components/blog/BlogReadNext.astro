@@ -1,0 +1,26 @@
+---
+/*
+ * "Read next" at the end of an article: the closest articles (readNext in src/lib/blog/rank.ts),
+ * each under a clickable title, then a link to every article.
+ */
+import './BlogList.css';
+import './BlogReadNext.css';
+import type { BlogArticle } from '@/i18n/blog/types';
+import { BLOG_PATH } from '@/lib/blog/paths';
+import { blogUi } from '@/i18n/blog/ui';
+import BlogListItem from './BlogListItem.astro';
+
+interface Props {
+	articles: BlogArticle[];
+}
+const { articles } = Astro.props;
+---
+{articles.length > 0 && (
+	<nav class="blog-next" aria-labelledby="read-next-h">
+		<h2 class="blog-next__heading" id="read-next-h">{blogUi.readNext}</h2>
+		<ul class="blog-list">
+			{articles.map((a) => <BlogListItem article={a} heading="h3" />)}
+		</ul>
+		<p class="blog-next__all"><a href={BLOG_PATH}>{blogUi.allArticles}</a></p>
+	</nav>
+)}
