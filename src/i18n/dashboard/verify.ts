@@ -180,6 +180,8 @@ export interface VerifyDashboardLocale {
   ssBaseUnits: string; // "… {n} {unit} …"
   ssCommaNote: string;
   ssFeeNote: string; // "… {coin} …"
+  /** Bitcoin and Litecoin only (VERIFY_KEY_NOTE_RAILS): what the send makes visible. */
+  ssKeyNote: string;
   ssNeverNote: string;
   ssEvmNote: string; // "… {chain} …"
   ssValidUntil: string; // "… {time} …"
@@ -495,6 +497,7 @@ export const en: VerifyDashboardLocale = {
   ssBaseUnits: 'That is {n} {unit}.',
   ssCommaNote: 'The amount copies with a dot. If your wallet uses a comma for decimals, type it with a comma.',
   ssFeeNote: 'The coins come straight back to you. You pay only the normal network fee, in {coin}. Send it in {coin}, not USDT or another token.',
+  ssKeyNote: 'After this test, anyone can see this address’s public key on the chain. That happens with any payment you send from it. You can keep getting paid here. It’s a good habit to move what you receive to an address you haven’t used before.',
   ssNeverNote: 'Almstins never asks you to connect a wallet or sign anything for us, and we will never give you an address to send to.',
   ssEvmNote: 'Send it on {chain}. Turn off gasless or sponsored-fee mode for this send.',
   ssValidUntil: 'This amount is valid until {time}.',
@@ -806,6 +809,7 @@ export const es: VerifyDashboardLocale = {
   ssBaseUnits: 'Son {n} {unit}.',
   ssCommaNote: 'La cantidad se copia con punto. Si tu billetera usa coma para los decimales, escríbela con coma.',
   ssFeeNote: 'Las monedas vuelven directamente a ti. Solo pagas la comisión normal de la red, en {coin}. Envíala en {coin}, no en USDT ni en otro token.',
+  ssKeyNote: 'Después de esta prueba, cualquiera puede ver en la cadena la clave pública de esta dirección. Eso pasa con cualquier pago que envías desde ella. Puedes seguir cobrando aquí. Es una buena costumbre mover lo que recibes a una dirección que no hayas usado antes.',
   ssNeverNote: 'Almstins nunca te pide conectar una billetera ni firmar nada para nosotros, y nunca te daremos una dirección a la que enviar.',
   ssEvmNote: 'Envíala en {chain}. Desactiva el modo sin gas o de comisión patrocinada para este envío.',
   ssValidUntil: 'Esta cantidad es válida hasta {time}.',
@@ -1117,6 +1121,7 @@ export const fr: VerifyDashboardLocale = {
   ssBaseUnits: 'Soit {n} {unit}.',
   ssCommaNote: 'Le montant est copié avec un point. Si votre portefeuille utilise une virgule pour les décimales, tapez-le avec une virgule.',
   ssFeeNote: 'Les fonds vous reviennent directement. Vous ne payez que les frais de réseau habituels, en {coin}. Envoyez-le en {coin}, pas en USDT ni dans un autre jeton.',
+  ssKeyNote: 'Après ce test, tout le monde peut voir la clé publique de cette adresse sur la chaîne. C’est le cas de tout paiement que vous envoyez depuis celle-ci. Vous pouvez continuer à y être payé. C’est une bonne habitude de déplacer ce que vous recevez vers une adresse que vous n’avez jamais utilisée.',
   ssNeverNote: 'Almstins ne vous demande jamais de connecter un portefeuille ni de signer quoi que ce soit pour nous, et nous ne vous donnerons jamais d’adresse vers laquelle envoyer.',
   ssEvmNote: 'Envoyez-le sur {chain}. Désactivez le mode sans gaz ou à frais sponsorisés pour cet envoi.',
   ssValidUntil: 'Ce montant est valable jusqu’au {time}.',

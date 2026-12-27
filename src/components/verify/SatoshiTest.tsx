@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { VERIFY_EVM_RAILS, VERIFY_RECEIVER_RAILS } from '@/lib/chains';
 import { formatDateTime, formatTime } from '@/lib/format';
 import { CopyButton } from '@/components/ui/CopyButton';
+import { KeyVisibleNote } from './KeyVisibleNote';
 import type { VerifyDashboardLocale } from '@/i18n/dashboard/verify';
 import type { Lang } from '@/lib/i18n/locale';
 import './VerifyDashboard.css';
@@ -282,6 +283,7 @@ export function SatoshiTest({ testKey, rail, value, chain, t, api, again = false
       )}
       <p className="vd-ss__note">{t.ssCommaNote}</p>
       <p className="vd-prove__hint">{toReceiver ? t.ssTronFeeNote : fill(t.ssFeeNote, { coin: challenge.unit })}</p>
+      <KeyVisibleNote rail={rail} t={t} />
       {VERIFY_EVM_RAILS.has(rail) && <p className="vd-prove__hint">{fill(t.ssEvmNote, { chain })}</p>}
       <p className="vd-ss__note">{t.ssNeverNote}</p>
       <p className="vd-prove__hint">{fillBold(t.ssValidUntil, { time: validUntil })}</p>

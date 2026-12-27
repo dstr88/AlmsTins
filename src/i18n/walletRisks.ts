@@ -124,7 +124,7 @@ export const en: WalletRisksLocale = {
 				};
 			case 'key_visible':
 				return {
-					what: "This address's public key is already on the chain, and coins are still there. No computer can use that today. A future quantum computer might.",
+					what: "This address's public key is already on the chain, and coins are still there. No public method can use it to take them. If one is ever found, addresses like this would be exposed first.",
 					fix: 'Move the coins to a new address when it suits you.',
 				};
 		}
@@ -209,7 +209,7 @@ export const es: WalletRisksLocale = {
 				};
 			case 'key_visible':
 				return {
-					what: 'La clave pública de esta dirección ya está en la cadena y todavía hay monedas ahí. Hoy ningún ordenador puede aprovecharla. Un futuro ordenador cuántico quizá sí.',
+					what: 'La clave pública de esta dirección ya está en la cadena y todavía hay monedas ahí. Ningún método público permite usarla para quitártelas. Si algún día se encuentra uno, las direcciones como esta serían las primeras expuestas.',
 					fix: 'Mueve las monedas a una dirección nueva cuando te convenga.',
 				};
 		}
@@ -294,7 +294,7 @@ export const fr: WalletRisksLocale = {
 				};
 			case 'key_visible':
 				return {
-					what: "La clé publique de cette adresse est déjà sur la chaîne, et des fonds s'y trouvent encore. Aucun ordinateur ne peut s'en servir aujourd'hui. Un futur ordinateur quantique le pourrait peut-être.",
+					what: "La clé publique de cette adresse est déjà sur la chaîne, et des fonds s'y trouvent encore. Aucune méthode publique ne permet de s'en servir pour les prendre. Si l'on en trouve une un jour, les adresses comme celle-ci seraient exposées en premier.",
 					fix: 'Transférez les fonds vers une nouvelle adresse quand cela vous convient.',
 				};
 		}
