@@ -282,6 +282,12 @@ export const VERIFY_ADDRESS_RAILS = ['ethereum', 'polygon', 'avalanche', 'bitcoi
  */
 export const VERIFY_RECEIVER_RAILS: ReadonlySet<string> = new Set<string>(['tron']);
 
+/**
+ * The Verify rails whose satoshi test shows the note about the public key: a send makes the key of
+ * most Bitcoin and Litecoin addresses visible, and their owners can easily use a fresh address.
+ */
+export const VERIFY_KEY_NOTE_RAILS: ReadonlySet<string> = new Set<string>(['bitcoin', 'litecoin']);
+
 /** The Verify address rails on EVM: one 0x address, the same key on each. */
 export const VERIFY_EVM_RAILS: ReadonlySet<string> = new Set(VERIFY_ADDRESS_RAILS.filter((c) => CHAINS[c].family === 'evm'));
 
