@@ -1,0 +1,30 @@
+/* The four totals at the top of the page (SummaryBanner.tsx). */
+.pt-banner {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  overflow: hidden;
+}
+@media (min-width: 860px) {
+  .pt-banner { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pt-banner__item { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 1rem 1.25rem; background: var(--surface-card); }
+.pt-banner__label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+.pt-banner__value { font-size: 1.25rem; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.pt-banner__value.loss { color: var(--loss); }
+.pt-banner__value.gain { color: var(--gain); }
+
+.pt-banner__change { font-size: 0.9rem; font-weight: 600; color: var(--text-secondary); }
+.pt-banner__change.better { color: var(--gain); }
+.pt-banner__change.worse { color: var(--warning); }
+.pt-banner__note { font-size: 0.85rem; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
+
+.pt-banner__months { margin: 0.5rem 0 0; padding-top: 0.4rem; border-top: 1px solid var(--border-subtle); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.pt-banner__months div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; padding: 0.15rem 0; }
+.pt-banner__months dt { color: var(--text-secondary); }
+.pt-banner__months dd { margin: 0; color: var(--text-primary); }
+.pt-banner__months div:first-child dd { font-weight: 650; }
+@media (max-width: 480px) { .pt-banner__item { padding: 0.9rem 0.8rem; } }

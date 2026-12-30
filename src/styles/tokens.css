@@ -13,6 +13,7 @@
  *  - Blue (--listed) for one thing: on an Almstins Verify label, a website lists the address.
  *    It is not a second accent: no links, buttons, focus rings or charts.
  *  - Yellow (--warning) for warnings only, never for a Verify label.
+ *  - Blue (--owed) for one thing: what is owed, on PetroTins' bars and charts.
  */
 
 @import './rootSize.css';
@@ -59,4 +60,8 @@
 	/* ── Verify labels: a website lists this address (1) ─────────────────── */
 	/* Read only through components/verify/labels/verifyLabels.css.            */
 	--listed: #7dd3fc;
+
+	/* ── PetroTins: what is owed, on its bars and charts (1) ─────────────── */
+	/* Marks only: no text, links, buttons or focus rings.                     */
+	--owed: #4a90e2;
 }

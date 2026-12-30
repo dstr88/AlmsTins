@@ -71,6 +71,18 @@ export interface SplitsTin {
   carriedBalances: Record<string, number>; // personId → amount they still owe from prior months
 }
 
+// ── Cards and loans ───────────────────────────────────────────────────────────
+
+export type DebtKind = 'card' | 'loan';
+
+/** What is saved for a card or loan in one month. */
+export interface DebtMonth {
+  month: string;                  // YYYY-MM
+  balance: number | null;         // the last balance typed that month
+  interestCharged: number | null; // typed from the statement
+  interestEstimate: number | null; // balance × APR ÷ 12, as it was that month
+}
+
 // ── Core Tin ──────────────────────────────────────────────────────────────────
 
 export interface PetroTin {
@@ -79,7 +91,7 @@ export interface PetroTin {
   type: 'debt' | 'budget' | 'business';
   name: string;
   balance?: number;
-  creditLimit?: number;
+  creditLimit?: number; // a card's credit limit, or a loan's original amount
   apr?: number;
   minPayment?: number;
   goalRevenue?: number;
@@ -87,5 +99,10 @@ export interface PetroTin {
   sortOrder: number;
   surplusMode: 'none' | 'slush';
   isSlush: boolean;
+  createdAt?: string;
+  debtKind?: DebtKind;
+  paysInFull?: boolean; // a card paid off every month, so it is charged no interest
+  months?: DebtMonth[];
+  yearInterest?: Record<string, number>; // a year's interest, typed from its statements: { '2026': 412.5 }
   entries: PetroTinEntry[];
 }

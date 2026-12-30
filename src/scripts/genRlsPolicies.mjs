@@ -15,7 +15,7 @@ const TENANT = [
   'global_address_label_votes','import_raw_rows','import_transactions','lookalike_alert_accounts','lookalike_alerts','manual_cost_basis','memberships',
   'monthly_digests','nft_hidden','nft_whitelist','own_address_suggestions','petro_deleted','petro_shared_cc','petro_splits','petro_splits_assignments',
   'petro_splits_bills','petro_splits_carried','petro_splits_payments','petro_splits_people','petro_subscriptions',
-  'petro_tin_entries','petro_tins','petro_visits','portfolio_reconciliation','portfolio_reconciliation_assets',
+  'petro_tin_balances','petro_tin_entries','petro_tins','petro_visits','portfolio_reconciliation','portfolio_reconciliation_assets',
   'price_alert_preferences','promo_redemptions','protocol_positions','receivables_subscriptions','reconciliation_notes','setting_changes','subscriptions',
   'sui_transactions','support_messages','tax_1099_reconciliation','tax_1099_uploads','tax_classifications',
   'tax_disposals','tax_documents','tax_lot_pins','tax_lots','tax_pipeline_runs','tax_review_items',

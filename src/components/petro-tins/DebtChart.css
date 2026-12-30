@@ -1,0 +1,41 @@
+/* Six months of cards, or of loans (DebtChart.tsx). */
+.pt-six { padding: 1rem 1.25rem 0.5rem; }
+.pt-six__sum { margin: 0.4rem 0 1.1rem; font-size: 1rem; color: var(--text-secondary); }
+.pt-six__change { font-weight: 600; color: var(--text-secondary); }
+.pt-six__change.down { color: var(--gain); }
+.pt-six__change.up { color: var(--warning); }
+
+.pt-six__columns { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1.1rem; }
+.pt-six__column { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.pt-six__column > span { height: 1.3em; line-height: 1.3; white-space: nowrap; }
+.pt-six__blank { color: var(--text-secondary); }
+.pt-six__short { display: none; }
+.pt-six__column svg { display: block; width: 100%; max-width: 56px; }
+.pt-six__column small { font-size: 0.85rem; color: var(--text-secondary); }
+.pt-six__bar { fill: var(--owed); }
+.pt-six__bar--later { opacity: 0.5; }
+.pt-six__note { margin: 0 0 1rem; font-size: 0.9rem; line-height: 1.45; color: var(--text-secondary); }
+
+.pt-six__line { display: grid; grid-template-columns: minmax(6rem, 1fr) 160px auto auto minmax(6.5rem, auto); align-items: center; gap: 0.3rem 1rem; padding: 0.7rem 0; border-top: 1px solid var(--border-subtle); font-size: 0.95rem; }
+.pt-six__line b { font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.pt-six__trend { display: block; width: 160px; height: 38px; }
+.pt-six__trend path { fill: none; stroke: var(--owed); stroke-width: 2; stroke-linejoin: round; }
+.pt-six__trend circle { fill: var(--owed); }
+.pt-six__value { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.pt-six__value small { margin-right: 0.35rem; font-size: 0.85rem; color: var(--text-secondary); }
+.pt-six__line .pt-six__change { text-align: right; font-variant-numeric: tabular-nums; }
+
+@container (max-width: 640px) {
+  .pt-six__line { grid-template-columns: minmax(0, 1fr) auto; }
+  .pt-six__line b { grid-column: 1; grid-row: 1; }
+  .pt-six__line .pt-six__change { grid-column: 2; grid-row: 1; }
+  .pt-six__trend { grid-column: 1; grid-row: 2 / span 2; }
+  .pt-six__value { grid-column: 2; }
+}
+@container (max-width: 440px) {
+  .pt-six__columns { gap: 0.3rem; }
+  .pt-six__column, .pt-six__column small { font-size: 0.78rem; }
+  .pt-six__column > span { display: flex; align-items: end; height: 2.6em; font-size: 0.7rem; text-align: center; white-space: normal; }
+  .pt-six__full { display: none; }
+  .pt-six__short { display: inline; }
+}

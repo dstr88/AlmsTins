@@ -18,7 +18,7 @@ const d = OPT_IN ? describe : describe.skip;
 const A = 'account-a';
 const B = 'account-b';
 const KEYS: Record<string, string> = {
-	petro_tins: 'id', petro_tin_entries: 'id', petro_receipts: 'id', petro_shared_cc: 'id', petro_splits: 'id', petro_splits_people: 'id',
+	petro_tins: 'id', petro_tin_entries: 'id', petro_tin_balances: 'id', petro_receipts: 'id', petro_shared_cc: 'id', petro_splits: 'id', petro_splits_people: 'id',
 	petro_splits_bills: 'id', petro_splits_assignments: 'id', petro_splits_payments: 'id', petro_splits_carried: 'id',
 };
 const PHOTO = Buffer.from(Array.from({ length: 300_000 }, (_, i) => (i * 7) % 256)).toString('base64');
@@ -49,6 +49,7 @@ d('deleting in PetroTins, and bringing back, on a real Postgres', () => {
 			`CREATE TABLE IF NOT EXISTS petro_splits_payments (id TEXT PRIMARY KEY, splits_id TEXT NOT NULL, person_id TEXT NOT NULL, bill_id TEXT NOT NULL, tenant_id TEXT NOT NULL, month TEXT NOT NULL, amount REAL NOT NULL, paid_date TEXT NOT NULL, budget_entry_id TEXT, created_at ${ts})`,
 			`CREATE TABLE IF NOT EXISTS petro_splits_carried (id TEXT PRIMARY KEY, splits_id TEXT NOT NULL, person_id TEXT NOT NULL, tenant_id TEXT NOT NULL, month TEXT NOT NULL, balance REAL NOT NULL DEFAULT 0, UNIQUE(splits_id, person_id, month))`,
 		]) await run(sql);
+		await (await import('../src/lib/petro-tins/server/balancesTable')).ensureBalances();
 		lib = await import('../src/lib/petro-tins/server/deleted');
 		await lib.listDeleted(A);
 	});
@@ -67,6 +68,9 @@ d('deleting in PetroTins, and bringing back, on a real Postgres', () => {
 				await run(`INSERT INTO petro_tin_entries (id, tin_id, tenant_id, entry_date, kind, amount, description, checked, is_default, created_at, url, paid_on, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '2026-11-30 23:59:58', ?, ?, ?)`,
 					[id(x), id(tin), t, date, kind, amount, desc, checked, def, x === 'rent' ? 'https://example.com/pay?a=1&b=2' : null, checked ? '2026-12-18' : null, checked ? '2026-12-18 15:00:00.123' : null]);
 			}
+			for (const [period, balance, charged] of [['2026', null, 88.4], ['2026-12', 931.17, null], ['2027-01', 880.02, 17.06]] as const) {
+				await run(`INSERT INTO petro_tin_balances (id, tenant_id, tin_id, period, balance, interest_charged, interest_estimate, updated_at) VALUES (?, ?, ?, ?, ?, ?, 16.13, '2027-01-04 10:00:00.000')`, [`${id('card')}:${period}`, t, id('card'), period, balance, charged]);
+			}
 			await run(`INSERT INTO petro_receipts (id, tenant_id, receipt_date, amount, description, mime_type, data, file_size) VALUES (?, ?, '2026-12-02', 262144.37, 'Desk', 'image/png', ?, 300000)`, [id('receipt'), t, PHOTO]);
 			await run(`INSERT INTO petro_shared_cc (id, tenant_id, tin_id, description, amount) VALUES (?, ?, ?, 'Groceries', 63.2)`, [id('shared'), t, id('card')]);
 			await run(`INSERT INTO petro_splits (id, tenant_id, name) VALUES (?, ?, 'House')`, [id('house'), t]);
@@ -82,7 +86,7 @@ d('deleting in PetroTins, and bringing back, on a real Postgres', () => {
 
 	const kinds: [string, (l: typeof lib) => Promise<{ id: string; name: string } | null>, Record<string, number>, string, string][] = [
 		['a register with its entries', (l) => l.removeTin(A, `${A}:home`), { petro_tins: 1, petro_tin_entries: 3 }, 'Donna\'s "Home" ?', 'Bills and register: 3 entries'],
-		['a card', (l) => l.removeTin(A, `${A}:card`), { petro_tins: 1, petro_tin_entries: 1 }, 'Store card', 'Card or loan: $931.17 balance, 1 entry'],
+		['a card with its saved months', (l) => l.removeTin(A, `${A}:card`), { petro_tins: 1, petro_tin_entries: 1, petro_tin_balances: 3 }, 'Store card', 'Card or loan: $931.17 balance, 1 entry'],
 		['the slush fund', (l) => l.removeTin(A, `${A}:slush`), { petro_tins: 1, petro_tin_entries: 1 }, 'Slush Fund', 'Slush fund: 1 entry'],
 		['a paid bill', (l) => l.removeEntry(A, `${A}:rent`), { petro_tin_entries: 1 }, 'Rent, $1,400.00', 'Bill for December 2026, paid'],
 		['a deposit', (l) => l.removeEntry(A, `${A}:pay`), { petro_tin_entries: 1 }, 'Paycheck, $1,500.10', 'Deposit, Dec 18, 2026'],

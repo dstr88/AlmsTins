@@ -2,12 +2,16 @@ import { Fragment, useState, useCallback, useMemo } from 'react';
 import type { PetroTin, PetroTinEntry } from './types';
 import DeletePrompt from './DeletePrompt';
 import { deleteEntry as removeEntry } from './deletedStore';
-import './DebtTin.css';
+import { STATEMENT_YEAR, debtKind } from '@/lib/petro-tins/debts';
+import { plainPercent } from '@/lib/petro-tins/debtText';
 import { formatUsd } from '@/lib/format';
+import AmountBox from './AmountBox';
+import PastMonths from './PastMonths';
+import type { DebtActions } from './DebtLine';
+import { saveMonth, saveSetting } from './saveDebt';
+import { reloadTins } from './tinsStore';
+import './DebtDetails.css';
 
-function fmtPct(r: number) {
-  return (r * 100).toFixed(2) + '%';
-}
 function evalFormula(input: string): number {
   const s = input.trim().startsWith('=') ? input.trim().slice(1) : input.trim();
   if (!s) return NaN;
@@ -18,22 +22,17 @@ function evalFormula(input: string): number {
 const today = () => new Date().toISOString().slice(0, 10);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 
-interface Props {
+interface Props extends DebtActions {
   tin: PetroTin;
-  onEdit: (id: string) => void;
-  onDelete: (id: string) => void;
-  onAddEntry: (id: string) => void;
-  onRefresh: () => void;
+  month: string;
+  /** The question about deleting the whole card is open. The line draws the red border. */
+  asking: boolean;
+  setAsking: (asking: boolean) => void;
+  onError: (message: string | null) => void;
 }
 
-export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }: Props) {
-  const bal     = tin.balance ?? 0;
-  const limit   = tin.creditLimit ?? 0;
-  const apr     = tin.apr ?? 0;
-  const pct     = limit > 0 ? Math.min(100, (bal / limit) * 100) : 0;
-  const monthly = bal * (apr / 12);
-  const isSample = tin.notes === '__sample__';
-
+/** What a card's or loan's name opens: its settings, its earlier figures, its charges and payments. */
+export default function DebtDetails({ tin, month, asking, setAsking, onError, onEdit, onDelete, onAddEntry, onRefresh }: Props) {
   const curMonth = thisMonth();
 
   const [editingEntry, setEditingEntry] = useState<{ id: string; amount: string; desc: string } | null>(null);
@@ -99,17 +98,15 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
     onRefresh();
   }, [recurring, tin.id, onRefresh]);
 
-  /** The delete being asked about: the card, or one charge by id. A payment or one-time charge goes at once. */
-  const [asking, setAsking] = useState<'card' | { charge: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const isAsking = (id: string) => typeof asking === 'object' && asking?.charge === id;
+  /** The charge whose delete is being asked about. A payment or one-time charge goes at once. */
+  const [askingCharge, setAskingCharge] = useState<string | null>(null);
 
   const deleteEntry = useCallback(async (entryId: string) => {
-    setAsking(null);
+    setAskingCharge(null);
     const saved = await removeEntry(entryId);
-    setError(saved.ok ? null : saved.message);
+    onError(saved.ok ? null : saved.message);
     onRefresh();
-  }, [onRefresh]);
+  }, [onRefresh, onError]);
 
   const saveEditEntry = useCallback(async () => {
     if (!editingEntry) return;
@@ -147,59 +144,35 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className={`pt-debt-tin${asking === 'card' ? ' pt-going' : ''}`} data-tin-id={tin.id}>
-      {isSample && <span className="pt-debt-tin__sample">sample</span>}
-      <span className="pt-debt-tin__label">Debt</span>
-
-      {/* Header */}
-      <div className="pt-debt-tin__header">
-        <span className="pt-debt-tin__name">{tin.name}</span>
-        <div className="pt-debt-tin__actions">
-          <button className="pt-debt-tin__icon-btn" title="Edit" onClick={() => onEdit(tin.id)}>✏️</button>
-          <button className="pt-debt-tin__icon-btn pt-debt-tin__icon-btn--del" title={`Delete ${tin.name}`} aria-label={`Delete ${tin.name}`} onClick={() => setAsking('card')}>🗑</button>
-        </div>
-      </div>
-
-      {asking === 'card' && (
-        <DeletePrompt name={tin.name} onKeep={() => setAsking(null)} onDelete={() => { setAsking(null); onDelete(tin.id); }}>
-          Everything inside the red border will be deleted: {tin.name}, with every charge and payment on it. Your other cards and your register stay as they are.
+    <div className="pt-more">
+      {asking && (
+        <DeletePrompt name={tin.name} onKeep={() => setAsking(false)} onDelete={() => { setAsking(false); onDelete(tin.id); }}>
+          Everything inside the red border will be deleted: {tin.name}, with every charge and payment on it and every month saved for it. Your other cards and loans and your register stay as they are.
         </DeletePrompt>
       )}
-      {error && <p className="pt-pair__error" role="alert">{error}</p>}
 
-      {/* Utilization bar */}
-      {limit > 0 && (
-        <div className="pt-debt-tin__progress-wrap">
-          <div className="pt-debt-tin__progress-track">
-            <div className="pt-debt-tin__progress-fill" style={{ width: `${pct.toFixed(1)}%` }} />
-          </div>
-          <div className="pt-debt-tin__progress-labels">
-            <span className="pt-debt-tin__progress-pct">{pct.toFixed(0)}% of {formatUsd(limit)}</span>
-          </div>
-        </div>
-      )}
+      {debtKind(tin) === 'card' && <PaysInFull tin={tin} onError={onError} />}
 
-      {/* Key numbers */}
-      <div className="pt-debt-tin__nums">
-        <div className="pt-debt-tin__num-row">
-          <span className="pt-debt-tin__num-label">Balance</span>
-          <span className="pt-debt-tin__num-value loss">{formatUsd(bal)}</span>
+      <div className="pt-more__facts">
+        <dl>
+          <div><dt>Interest rate (APR)</dt><dd>{tin.apr == null ? 'Not entered' : plainPercent(tin.apr)}</dd></div>
+          <div><dt>Minimum payment</dt><dd>{tin.minPayment == null ? 'Not entered' : formatUsd(tin.minPayment)}</dd></div>
+        </dl>
+        <label className="pt-more__field">
+          Total interest charged in {STATEMENT_YEAR}
+          <AmountBox
+            value={tin.yearInterest?.[STATEMENT_YEAR] ?? null} placeholder="From your statements" clears
+            label={`${tin.name}: total interest charged in ${STATEMENT_YEAR}`} onError={onError}
+            save={(interestCharged) => saveMonth(tin.id, { year: STATEMENT_YEAR, interestCharged })}
+          />
+        </label>
+        <div className="pt-more__buttons">
+          <button type="button" className="pt-bills__plain" aria-label={`Edit ${tin.name}`} onClick={() => onEdit(tin.id)}>Edit</button>
+          <button type="button" className="pt-bills__plain pt-more__delete" aria-label={`Delete ${tin.name}`} onClick={() => setAsking(true)}>Delete</button>
         </div>
-        <div className="pt-debt-tin__num-row">
-          <span className="pt-debt-tin__num-label">APR</span>
-          <span className="pt-debt-tin__num-value">{apr ? fmtPct(apr) : '—'}</span>
-        </div>
-        <div className="pt-debt-tin__num-row">
-          <span className="pt-debt-tin__num-label">Monthly interest</span>
-          <span className="pt-debt-tin__num-value loss">{formatUsd(monthly)}</span>
-        </div>
-        {tin.minPayment != null && (
-          <div className="pt-debt-tin__num-row">
-            <span className="pt-debt-tin__num-label">Min payment</span>
-            <span className="pt-debt-tin__num-value">{formatUsd(tin.minPayment)}</span>
-          </div>
-        )}
       </div>
+
+      {debtKind(tin) === 'loan' && <PastMonths tin={tin} month={month} onError={onError} />}
 
       {/* ── Recurring charges register ── */}
       <div className="pt-debt-register">
@@ -214,14 +187,14 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
           <p className="pt-debt-register__empty">No recurring charges yet — add one below.</p>
         )}
 
-        <div className="pt-debt-register__sort-header" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', fontSize: '0.75rem' }}>
-          <button onClick={() => toggleSort('checked')} style={{ flex: 0 }} title="Sort by completion">
+        <div className="pt-debt-register__sort-header">
+          <button onClick={() => toggleSort('checked')} title="Sort by completion">
             Done {getSortArrow('checked')}
           </button>
           <button onClick={() => toggleSort('date')} title="Sort by date">
             Date {getSortArrow('date')}
           </button>
-          <button onClick={() => toggleSort('amount')} style={{ marginLeft: 'auto' }} title="Sort by amount">
+          <button onClick={() => toggleSort('amount')} className="pt-debt-register__sort-last" title="Sort by amount">
             Amount {getSortArrow('amount')}
           </button>
         </div>
@@ -230,7 +203,7 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
           const isEditing = editingEntry?.id === e.id;
           return (
             <Fragment key={e.id}>
-            <div className={`pt-debt-register__row${e.checked ? ' checked' : ''}${isAsking(e.id) ? ' pt-going pt-going--inside' : ''}`}>
+            <div className={`pt-debt-register__row${e.checked ? ' checked' : ''}${askingCharge === e.id ? ' pt-going pt-going--inside' : ''}`}>
               <input type="checkbox" className="pt-debt-register__chk"
                 checked={e.checked} onChange={() => toggleChecked(e.id, e.checked)}
                 title="Mark as posted to card this month" />
@@ -256,12 +229,12 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
                     onClick={() => setEditingEntry({ id: e.id, amount: String(e.amount), desc: e.description ?? '' })}>
                     {formatUsd(e.amount)}
                   </span>
-                  <button className="pt-debt-register__del-btn" onClick={() => setAsking({ charge: e.id })} title="Delete">✕</button>
+                  <button className="pt-debt-register__del-btn" onClick={() => setAskingCharge(e.id)} title="Delete">✕</button>
                 </>
               )}
             </div>
-            {isAsking(e.id) && (
-              <DeletePrompt name={e.description || 'this charge'} onKeep={() => setAsking(null)} onDelete={() => void deleteEntry(e.id)}>
+            {askingCharge === e.id && (
+              <DeletePrompt name={e.description || 'this charge'} onKeep={() => setAskingCharge(null)} onDelete={() => void deleteEntry(e.id)}>
                 Only this charge, inside the red border, will be deleted. It stops repeating. The balance on {tin.name} stays as it is.
               </DeletePrompt>
             )}
@@ -317,7 +290,7 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
                     <span className="pt-debt-tin__entry-desc">{e.description}</span>
                     <span className="pt-debt-tin__entry-date">{e.entryDate}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <div className="pt-debt-tin__entry-right">
                     <span className={`pt-debt-tin__entry-amount ${e.kind}`}>{formatUsd(e.amount)}</span>
                     <button className="pt-debt-register__del-btn" onClick={() => deleteEntry(e.id)} title="Delete">✕</button>
                   </div>
@@ -334,5 +307,28 @@ export default function DebtTin({ tin, onEdit, onDelete, onAddEntry, onRefresh }
         </button>
       </div>
     </div>
+  );
+}
+
+/** Whether this card costs interest at all. Every card starts on carrying a balance. */
+function PaysInFull({ tin, onError }: { tin: PetroTin; onError: (message: string | null) => void }) {
+  const [saving, setSaving] = useState<boolean | null>(null);
+  const paid = saving ?? tin.paysInFull === true;
+
+  async function choose(paysInFull: boolean) {
+    setSaving(paysInFull);
+    const saved = await saveSetting(tin.id, { paysInFull });
+    onError(saved.ok ? null : saved.message);
+    if (saved.ok) await reloadTins();
+    setSaving(null);
+  }
+
+  return (
+    <fieldset className="pt-more__choice" disabled={saving !== null}>
+      <legend>How do you pay this card?</legend>
+      <label><input type="radio" name={`pays-${tin.id}`} checked={!paid} onChange={() => void choose(false)} /> I'm carrying a balance</label>
+      <label><input type="radio" name={`pays-${tin.id}`} checked={paid} onChange={() => void choose(true)} /> I pay this off every month</label>
+      <p className="pt-more__hint">{paid ? 'No interest if you pay it all by the due date.' : 'Interest is charged on the whole balance, new purchases included.'}</p>
+    </fieldset>
   );
 }

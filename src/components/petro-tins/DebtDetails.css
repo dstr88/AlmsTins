@@ -1,130 +1,25 @@
-/* ── DebtTin ─────────────────────────────────────────────────────────────── */
+/* What a card's or loan's name opens (DebtDetails.tsx, PastMonths.tsx). */
+.pt-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.pt-more > .pt-sure { margin: 0; }
+.pt-more__hint { margin: 0; font-size: 0.9rem; color: var(--text-secondary); }
 
-.pt-debt-tin {
-  position: relative;
-  background: var(--surface-card);
-  border: 2px solid var(--loss);
-  border-radius: 12px;
-  overflow: visible;
-  display: flex;
-  flex-direction: column;
-  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.3);
-  margin-top: 1.2rem;
-}
+.pt-more__choice { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pt-more__choice legend { padding: 0 0 0.4rem; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
+.pt-more__choice label { display: flex; align-items: center; gap: 0.5rem; min-height: 2rem; font-size: 1rem; color: var(--text-primary); cursor: pointer; }
+.pt-more__choice input { width: 20px; height: 20px; accent-color: var(--accent); }
+.pt-more__choice .pt-more__hint { flex-basis: 100%; }
 
-/* Floating "Debt" label above the card */
-.pt-debt-tin__label {
-  position: absolute;
-  top: -14px;
-  left: 1rem;
-  background: var(--loss);
-  color: var(--surface-bg);
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 3px 12px;
-  border-radius: 99px;
-  z-index: 2;
-}
+.pt-more__facts { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem 2rem; }
+.pt-more__facts dl { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 0; }
+.pt-more__facts dt { font-size: 0.9rem; color: var(--text-secondary); }
+.pt-more__facts dd { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.pt-more__field { display: grid; gap: 0.3rem; font-size: 0.9rem; color: var(--text-secondary); }
+.pt-more__buttons { display: flex; gap: 0.4rem; margin-left: auto; }
+.pt-more__delete { color: var(--loss); }
+.pt-more__delete:hover { background: var(--loss-bg); color: var(--loss); }
 
-.pt-debt-tin__sample {
-  position: absolute;
-  top: -14px;
-  right: 1rem;
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid var(--accent-glow);
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 2px 8px;
-  border-radius: 99px;
-  z-index: 2;
-}
-
-.pt-debt-tin__header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.9rem 1rem 0.75rem;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.pt-debt-tin__name {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.pt-debt-tin__actions {
-  display: flex;
-  gap: 0.25rem;
-  flex-shrink: 0;
-}
-
-.pt-debt-tin__icon-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 3px 5px;
-  border-radius: 5px;
-  font-size: 0.8rem;
-  line-height: 1;
-  transition: background 0.12s, color 0.12s;
-}
-.pt-debt-tin__icon-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
-.pt-debt-tin__icon-btn--del:hover { color: var(--loss); }
-
-/* Progress bar */
-.pt-debt-tin__progress-wrap {
-  padding: 0.75rem 1rem 0.25rem;
-}
-.pt-debt-tin__progress-track {
-  height: 6px;
-  background: var(--surface-card-2);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.pt-debt-tin__progress-fill {
-  height: 100%;
-  background: var(--loss);
-  border-radius: 3px;
-  transition: width 0.4s ease;
-}
-.pt-debt-tin__progress-labels {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-.pt-debt-tin__progress-pct {
-  font-size: 0.72rem;
-  color: var(--text-muted);
-}
-
-/* Key numbers */
-.pt-debt-tin__nums {
-  padding: 0.5rem 1rem;
-}
-.pt-debt-tin__num-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: 0.92rem;
-}
-.pt-debt-tin__num-row:last-child { border-bottom: none; }
-.pt-debt-tin__num-label { color: var(--text-secondary); }
-.pt-debt-tin__num-value { color: var(--text-primary); font-weight: 600; }
-.pt-debt-tin__num-value.loss { color: var(--loss); }
-.pt-debt-tin__num-value.gain { color: var(--gain); }
+.pt-past summary { padding: 0.3rem 0; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); cursor: pointer; }
+.pt-past__months { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.75rem; margin-top: 0.75rem; }
 
 /* Accordion */
 .pt-debt-tin__accordion {
@@ -137,7 +32,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.65rem 1rem;
+  padding: 0.65rem 0;
   font-size: 0.88rem;
   color: var(--text-secondary);
   cursor: pointer;
@@ -151,7 +46,7 @@ details[open] .pt-debt-tin__summary::after { content: '▴'; }
 .pt-debt-tin__summary:hover { background: var(--surface-hover); }
 
 .pt-debt-tin__entries {
-  padding: 0 1rem 0.5rem;
+  padding: 0 0 0.5rem;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -188,7 +83,7 @@ details[open] .pt-debt-tin__summary::after { content: '▴'; }
 
 .pt-debt-register {
   border-top: 1px solid var(--border-subtle);
-  padding: 0.65rem 1rem 0.75rem;
+  padding: 0.65rem 0 0.75rem;
 }
 
 .pt-debt-register__header {
@@ -361,9 +256,13 @@ details[open] .pt-debt-tin__summary::after { content: '▴'; }
   cursor: pointer;
 }
 
+.pt-debt-register__sort-header { display: flex; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.75rem; }
+.pt-debt-register__sort-last { margin-left: auto; }
+.pt-debt-tin__entry-right { display: flex; align-items: center; gap: 0.4rem; }
+
 /* Footer */
 .pt-debt-tin__footer {
-  padding: 0.65rem 1rem;
+  padding: 0.65rem 0 0;
   border-top: 1px solid var(--border-subtle);
 }
 .pt-debt-tin__add-btn {

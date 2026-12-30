@@ -2,13 +2,14 @@ import { useCallback } from 'react';
 import { deleteThing } from './deletedStore';
 import { reloadSheets, useSheets } from './sheetsStore';
 import { reloadTins, useTins } from './tinsStore';
-import DebtTin from './DebtTin';
+import Debts from './Debts';
 import CreditCardChargesGrid from './CreditCardChargesGrid';
 import SharedCCGrid from './SharedCCGrid';
 import SlushTin from './SlushTin';
 import QuickCalcTable from './QuickCalcTable';
 import './PetroTinsGrid.css';
 import { formatUsd } from '@/lib/format';
+import { cents, dollars, interestTotal, owed } from '@/lib/petro-tins/debts';
 
 export default function PetroTinsGrid() {
   const { tins, status } = useTins();
@@ -50,18 +51,17 @@ export default function PetroTinsGrid() {
 
   // Summary numbers
   const thisMonth = new Date().toISOString().slice(0, 7);
-  let totalIncome = 0, totalExpense = 0, totalDebt = 0, monthlyInterest = 0;
+  let totalIncome = 0, totalExpense = 0;
   for (const tin of tins) {
-    if (tin.type === 'debt') {
-      totalDebt += tin.balance ?? 0;
-      monthlyInterest += (tin.balance ?? 0) * ((tin.apr ?? 0) / 12);
-    }
     for (const e of (tin.entries ?? [])) {
       if (!e.entryDate.startsWith(thisMonth)) continue;
       if (e.kind === 'income')  totalIncome  += e.amount;
       if (e.kind === 'expense') totalExpense += e.amount;
     }
   }
+  // The same rules as the banner and the lines, so the three always agree.
+  const totalDebt = dollars(debtTins.map(owed));
+  const monthlyInterest = interestTotal(debtTins, thisMonth, thisMonth).amount;
   const net = Math.round((totalIncome - totalExpense) * 100) / 100;
 
   return (
@@ -95,29 +95,18 @@ export default function PetroTinsGrid() {
           </div>
           <div className="pt-summary__row">
             <span className="pt-summary__label">Est. Annual Interest</span>
-            <span className="pt-summary__val loss">{formatUsd(monthlyInterest * 12)}</span>
+            <span className="pt-summary__val loss">{formatUsd(cents(monthlyInterest) * 12 / 100)}</span>
           </div>
         </div>
         <QuickCalcTable />
       </div>
 
-      {/* Debt tins */}
+      {/* Cards and loans */}
       {debtTins.length > 0 && (
         <div className="pt-grid__zone pt-grid__zone--debt">
           <div className="pt-grid__zone-label">Debt</div>
           <CreditCardChargesGrid debtTins={debtTins} />
-          <div className="pt-grid__debt-grid">
-            {debtTins.map(tin => (
-              <DebtTin
-                key={tin.id}
-                tin={tin}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onAddEntry={handleAddEntry}
-                onRefresh={load}
-              />
-            ))}
-          </div>
+          <Debts tins={debtTins} onEdit={handleEdit} onDelete={handleDelete} onAddEntry={handleAddEntry} onRefresh={load} />
         </div>
       )}
 

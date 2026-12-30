@@ -9,8 +9,11 @@ import { requireTenantSession } from '@/lib/requireTenantSession';
 import { getPetroSubscription } from '@/lib/petroSubscription';
 import { randomUUID } from 'crypto';
 import { json } from '@/lib/http';
+import { cents } from '@/lib/petro-tins/debts';
 import { monthOf } from '@/lib/petro-tins/months';
 import { copyRepeatingEntries } from '@/lib/petro-tins/server/copyMonth';
+import { findDebt, isDebtKind, kindOf, readHistory, recordBalances, saveFirstMonths } from '@/lib/petro-tins/server/balances';
+import { ensureBalances } from '@/lib/petro-tins/server/balancesTable';
 import { ensurePaidOnColumn } from '@/lib/petro-tins/server/paidOnColumn';
 
 const FREE_LIMITS: Record<string, number> = { debt: 1, budget: 1, business: 0 };
@@ -67,6 +70,7 @@ async function ensureTables() {
   await db.execute({ sql: `ALTER TABLE petro_tins        ADD COLUMN surplus_mode TEXT NOT NULL DEFAULT 'none'`, args: [] }).catch(() => {});
   await db.execute({ sql: `ALTER TABLE petro_tins        ADD COLUMN is_slush    INTEGER NOT NULL DEFAULT 0`, args: [] }).catch(() => {});
   await ensurePaidOnColumn();
+  await ensureBalances();
   tablesEnsured = true;
 }
 
@@ -122,7 +126,7 @@ export const GET: APIRoute = async ({ request }) => {
 
   const tinsRes = await db.execute({
     sql: `SELECT id, type, name, balance, credit_limit, apr, min_payment, goal_revenue,
-                 notes, sort_order, surplus_mode, is_slush, created_at, updated_at
+                 notes, sort_order, surplus_mode, is_slush, debt_kind, pays_in_full, created_at, updated_at
           FROM petro_tins
           WHERE tenant_id = ?
           ORDER BY sort_order ASC, created_at ASC`,
@@ -142,6 +146,7 @@ export const GET: APIRoute = async ({ request }) => {
     sortOrder:   Number(r.sort_order),
     surplusMode: String(r.surplus_mode ?? 'none'),
     isSlush:     Number(r.is_slush ?? 0) === 1,
+    ...(r.type === 'debt' ? { debtKind: kindOf(r.debt_kind, String(r.name)), paysInFull: Number(r.pays_in_full ?? 0) === 1 } : {}),
     createdAt:   String(r.created_at),
     updatedAt:   String(r.updated_at),
   }));
@@ -185,7 +190,12 @@ export const GET: APIRoute = async ({ request }) => {
     });
   }
 
-  const result = tins.map(t => ({ ...t, entries: entriesByTin[t.id] ?? [] }));
+  // Each card's and loan's saved months. One that has none yet starts with the balance it has now.
+  const debts = tins.flatMap((t) => (t.debtKind ? [{ ...t, kind: t.debtKind, paysInFull: t.paysInFull === true }] : []));
+  let history = await readHistory(tenantId);
+  if (await saveFirstMonths(tenantId, debts, history)) history = await readHistory(tenantId);
+
+  const result = tins.map(t => ({ ...t, ...(t.debtKind ? history.get(t.id) ?? { months: [], yearInterest: {} } : {}), entries: entriesByTin[t.id] ?? [] }));
   return json({ ok: true, tins: result });
 };
 
@@ -230,8 +240,8 @@ export const POST: APIRoute = async ({ request }) => {
   const isSlush = body.isSlush ? 1 : 0;
   await db.execute({
     sql: `INSERT INTO petro_tins (id, tenant_id, type, name, balance, credit_limit, apr, min_payment,
-                                  goal_revenue, notes, sort_order, surplus_mode, is_slush)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                  goal_revenue, notes, sort_order, surplus_mode, is_slush, debt_kind)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id, tenantId, type === 'slush' ? 'budget' : type, name,
       body.balance ?? null,
@@ -243,8 +253,14 @@ export const POST: APIRoute = async ({ request }) => {
       body.sortOrder ?? 0,
       body.surplusMode ?? 'none',
       isSlush,
+      type === 'debt' && isDebtKind(body.debtKind) ? body.debtKind : null,
     ],
   });
+
+  // The balance a debt is added with is this month's balance.
+  const balance = Number(body.balance ?? NaN);
+  const debt = type === 'debt' && balance >= 0 ? await findDebt(tenantId, id) : null;
+  if (debt) await recordBalances(tenantId, debt, { [monthOf()]: cents(balance) / 100 });
 
   return json({ ok: true, id });
 };

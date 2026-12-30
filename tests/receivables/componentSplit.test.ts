@@ -145,8 +145,8 @@ describe('private-product pin', () => {
 });
 
 describe('tokens', () => {
-	it('the parser sees the 23 tokens, the --warning trio included', () => {
-		expect(TOKENS.size).toBe(23);
+	it('the parser sees the 24 tokens, the --warning trio included', () => {
+		expect(TOKENS.size).toBe(24);
 		for (const t of ['--warning', '--warning-bg', '--warning-border']) expect(TOKENS.has(t)).toBe(true);
 	});
 	it('canary: the undefined --warn-* pair on desk L89 is caught', () => {

@@ -7,7 +7,8 @@
  * The server copies the bills into each new month by itself, so the answer was always yes: every
  * bill showed as logged and its box was locked.
  *
- * A card payment is not a bill: logging one lowers the card's balance. It is listed when the same
+ * A card payment is not a bill. Logging one is a record: the card's balance is the one typed on its
+ * line (debts.ts), which no payment, charge or checked bill changes. It is listed when the same
  * payment was made last month, and is logged once this month has a payment of that name.
  */
 import type { PetroTin, PetroTinEntry } from '@/components/petro-tins/types';

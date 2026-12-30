@@ -154,7 +154,7 @@ function Bill({ row: { tin, entry }, month, showMonth, showRegister, onError }: 
   );
 }
 
-/** Logging a card payment lowers the card's balance, so it is a button with an amount, not a box. */
+/** A payment made on a card, kept as a record. It does not change the card's balance, which is typed on its line. */
 function CardPayment({ row, onError }: { row: CardPaymentRow; onError: (message: string | null) => void }) {
   const [typed, setTyped] = useState(row.amount.toFixed(2));
   const [saving, setSaving] = useState(false);
