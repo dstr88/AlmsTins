@@ -542,6 +542,11 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          <strong>Sincronizar direcciones ahora, en la página Direcciones:</strong><br />
+          Hace la misma lectura y el mismo recálculo, y después te dice si apareció una imitación nueva. La respuesta sobre el Address Book, más abajo, explica qué dice.
+        </p>
+
+        <p>
           <strong>Lo que Almstins actualiza por su cuenta:</strong><br />
           Si has usado Almstins en los últimos 30 días, lee las transacciones nuevas de cada uno de esos wallets más o menos una vez al día y después pone al día tu cost basis. Si llevas más tiempo sin entrar, las lee más o menos una vez por semana y se pone al día cuando vuelves: una línea en la parte superior de las páginas Bóveda, Direcciones y Contabilidad muestra cuánto ha avanzado. Los <strong>Detalles</strong> de cada wallet, en la página Direcciones, muestran hasta qué fecha se leyó. Si un wallet no se pudo leer, esa fecha se queda como estaba y Almstins lo intenta de nuevo unas horas después. Los wallets de Sui y Rootstock, y las transacciones en Arbitrum, no forman parte de esto. Los registros de exchanges siguen viniendo de los archivos que subes.
         </p>`,
@@ -872,6 +877,22 @@ export const items: FaqItem[] = [
           Almstins encuentra la dirección de un exchange cuando tu billetera y el archivo del exchange incluyen la misma transacción. Cuando solo coinciden la moneda, la cantidad y la hora, pregunta <em>¿Es esta tu dirección de Coinbase?</em> y no guarda nada hasta que digas que sí. Todo sale de tus propios registros. Almstins nunca averigua quién está detrás de una dirección; los nombres son los que tú pones. Si tu historial tiene más de 20.000 filas, las direcciones guardadas aparecen sin fechas, cantidades ni conexiones, y la página lo dice.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Sincronizar direcciones ahora</h2>
+
+        <p>
+          El botón de la parte superior de la página lee enseguida las transacciones nuevas de tus billeteras, sin esperar a la actualización diaria, y después vuelve a cargar la página con el resultado. Puede tardar hasta un minuto.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Todo al día. No hay imitaciones nuevas:</strong> se leyeron todas las billeteras, y nada en el historial se parece a una dirección que guardaste o a la que enviaste dinero, aparte de las imitaciones que la página ya te mostraba.</li>
+          <li><strong>Se encontró 1 imitación nueva:</strong> el enlace de al lado te lleva a la Zona de peligro, donde la dirección aparece completa.</li>
+          <li><strong>Cualquier otra cosa:</strong> dice qué falta, como una billetera que no se pudo leer, una que no dio tiempo a terminar o una red que no lee. Pulsa el botón otra vez para seguir con las billeteras sin terminar.</li>
+        </ul>
+
+        <p>
+          Solo puede encontrar lo que ya está en tu historial: una imitación que llega después de pulsarlo aparece en la siguiente actualización. No lee billeteras de Sui ni de Rootstock, ni las transacciones en Arbitrum. Si tu historial tiene más de 20.000 filas, no puede buscar imitaciones, y lo dice.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Cómo recibe nombre una dirección</h2>
 
         <p>Hay cuatro formas en que una dirección termina etiquetada:</p>
@@ -927,7 +948,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Cuando aparece una imitación nueva en el historial de una billetera, recibes un correo. Dice a cuál de tus contactos imita la dirección, en qué billetera y cuándo llegó, y dice primero si le enviaste dinero. La dirección nunca está en el correo, para que nadie la copie de ahí; la ves en la Zona de peligro. Las billeteras se leen una vez al día más o menos, así que puede tardar eso. Cada imitación recibe un solo correo, y las que ya están en el historial cuando añades una billetera no reciben ninguno. Puedes desactivar estos correos en la <a href="/dashboard/alerts">página Alertas</a>. Cada cambio de ese interruptor aparece allí con el inicio de sesión que lo hizo, y se te envía por correo. En Almstins Agentics el correo tiene su propio interruptor, junto a los correos de informes.
+          Cuando aparece una imitación nueva en el historial de una billetera, recibes un correo. Dice a cuál de tus contactos imita la dirección, en qué billetera y cuándo llegó, y dice primero si le enviaste dinero. La dirección nunca está en el correo, para que nadie la copie de ahí; la ves en la Zona de peligro. Las billeteras se leen una vez al día más o menos, así que puede tardar eso; <strong>Sincronizar direcciones ahora</strong>, en la página Direcciones, busca enseguida. Cada imitación recibe un solo correo, y las que ya están en el historial cuando añades una billetera no reciben ninguno. Puedes desactivar estos correos en la <a href="/dashboard/alerts">página Alertas</a>. Cada cambio de ese interruptor aparece allí con el inicio de sesión que lo hizo, y se te envía por correo. En Almstins Agentics el correo tiene su propio interruptor, junto a los correos de informes.
         </p>
 
         <p>

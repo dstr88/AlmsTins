@@ -550,6 +550,11 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          <strong>Synchroniser les adresses maintenant, sur la page Adresses :</strong><br />
+          Le bouton fait la même lecture et le même recalcul, puis vous dit si une nouvelle imitation est apparue. La réponse sur l'Address Book, plus bas, explique ce qu'il indique.
+        </p>
+
+        <p>
           <strong>Ce qu'Almstins met à jour de lui-même :</strong><br />
           Si vous avez utilisé Almstins au cours des 30 derniers jours, il lit les nouvelles transactions de chacun de ces wallets environ une fois par jour, puis met à jour votre cost basis. Si vous êtes resté absent plus longtemps, il les lit environ une fois par semaine et rattrape le retard à votre retour : une ligne en haut des pages Coffre, Adresses et Comptabilité indique où il en est. Les <strong>Détails</strong> de chaque wallet, sur la page Adresses, indiquent la date jusqu'à laquelle il a été lu. Si un wallet n'a pas pu être lu, cette date ne bouge pas et Almstins réessaie quelques heures plus tard. Les wallets Sui et Rootstock, ainsi que les transactions sur Arbitrum, n'en font pas partie. Les données des exchanges viennent toujours des fichiers que vous téléversez.
         </p>`,
@@ -880,6 +885,22 @@ export const items: FaqItem[] = [
           Almstins trouve l'adresse d'un exchange quand votre portefeuille et le fichier de l'exchange contiennent la même transaction. Quand seuls la crypto, le montant et l'heure concordent, il demande <em>Est-ce votre adresse Coinbase ?</em> et n'enregistre rien avant votre oui. Tout vient de vos propres enregistrements. Almstins ne cherche jamais qui se trouve derrière une adresse ; les noms sont ceux que vous donnez. Si votre historique dépasse 20 000 lignes, les adresses enregistrées sont listées sans dates, nombres ni liens, et la page l'indique.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Synchroniser les adresses maintenant</h2>
+
+        <p>
+          Le bouton en haut de la page lit tout de suite les nouvelles transactions de vos portefeuilles, sans attendre la mise à jour quotidienne, puis recharge la page avec le résultat. Cela peut prendre jusqu'à une minute.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>À jour. Aucune nouvelle imitation :</strong> tous les portefeuilles ont été lus, et rien dans l'historique ne ressemble à une adresse que vous avez enregistrée ou à laquelle vous avez envoyé de l'argent, à part les imitations que la page vous montrait déjà.</li>
+          <li><strong>1 nouvelle imitation trouvée :</strong> le lien à côté vous mène à la Zone de danger, où l'adresse est affichée en entier.</li>
+          <li><strong>Tout autre message :</strong> il dit ce qui manque, comme un portefeuille qui n'a pas pu être lu, un autre qu'il n'a pas eu le temps de terminer ou un réseau qu'il ne lit pas. Appuyez de nouveau sur le bouton pour continuer avec les portefeuilles non terminés.</li>
+        </ul>
+
+        <p>
+          Il ne peut trouver que ce qui est déjà dans votre historique : une imitation qui arrive après votre appui apparaît à la mise à jour suivante. Il ne lit pas les portefeuilles Sui et Rootstock, ni les transactions sur Arbitrum. Si votre historique dépasse 20 000 lignes, il ne peut pas y chercher d'imitations, et il l'indique.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Comment une adresse reçoit un nom</h2>
 
         <p>Il y a quatre façons dont une adresse se retrouve étiquetée :</p>
@@ -935,7 +956,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          Quand une nouvelle imitation apparaît dans l'historique d'un portefeuille, vous recevez un e-mail. Il dit lequel de vos contacts l'adresse imite, dans quel portefeuille et quand elle est arrivée, et il dit d'abord si vous lui avez envoyé de l'argent. L'adresse n'est jamais dans l'e-mail, pour que personne ne la copie de là ; vous la voyez dans la Zone de danger. Les portefeuilles sont lus environ une fois par jour, cela peut donc prendre ce temps. Chaque imitation donne un seul e-mail, et celles qui sont déjà dans l'historique quand vous ajoutez un portefeuille n'en donnent aucun. Vous pouvez désactiver ces e-mails sur la <a href="/dashboard/alerts">page Alertes</a>. Chaque changement de ce réglage y est listé avec la connexion qui l'a fait, et vous est envoyé par e-mail. Dans Almstins Agentics, l'e-mail a son propre réglage, avec les e-mails de rapports.
+          Quand une nouvelle imitation apparaît dans l'historique d'un portefeuille, vous recevez un e-mail. Il dit lequel de vos contacts l'adresse imite, dans quel portefeuille et quand elle est arrivée, et il dit d'abord si vous lui avez envoyé de l'argent. L'adresse n'est jamais dans l'e-mail, pour que personne ne la copie de là ; vous la voyez dans la Zone de danger. Les portefeuilles sont lus environ une fois par jour, cela peut donc prendre ce temps ; <strong>Synchroniser les adresses maintenant</strong>, sur la page Adresses, cherche tout de suite. Chaque imitation donne un seul e-mail, et celles qui sont déjà dans l'historique quand vous ajoutez un portefeuille n'en donnent aucun. Vous pouvez désactiver ces e-mails sur la <a href="/dashboard/alerts">page Alertes</a>. Chaque changement de ce réglage y est listé avec la connexion qui l'a fait, et vous est envoyé par e-mail. Dans Almstins Agentics, l'e-mail a son propre réglage, avec les e-mails de rapports.
         </p>
 
         <p>

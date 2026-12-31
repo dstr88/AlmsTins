@@ -151,7 +151,7 @@ describe('the Addresses page', () => {
 		const { readFileSync } = await import('node:fs');
 		const page = readFileSync('src/pages/dashboard/wallets.astro', 'utf8');
 		expect(page.match(/accountHistory\(/g)).toHaveLength(1);
-		expect(page).toMatch(/loadQuarantine\(tenantId, \{ history \}\)/);
+		expect(page).toMatch(/loadQuarantineOrNull\(tenantId, \{ history \}\)/);
 		expect(page).toMatch(/startAddressDirectory\(tenantId, \{ history \}\)/);
 		expect(page.match(/await /g)).toHaveLength(3); // the session, the reads together, the address book
 	});

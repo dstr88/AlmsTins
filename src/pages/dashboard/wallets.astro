@@ -12,7 +12,7 @@ import { getActivePlan } from '../../lib/subscriptions';
 import { canDownloadHistoryByWallet } from '../../lib/historyAccess';
 import { loadOwnerIndex, ownerForWalletAddress, type OwnerIndex } from '../../lib/walletIdentity';
 import { safeParseChains } from '../../lib/wallets-service';
-import { loadQuarantine } from '../../lib/quarantine';
+import { loadQuarantineOrNull } from '../../lib/quarantine';
 import { loadAddressBook } from '../../lib/addressLabels/server/addressBook';
 import { loadWalletRisksOrNull } from '../../lib/walletRisks/server/views';
 import { startAddressDirectory } from '../../lib/addressLabels/server/addressDirectory';
@@ -34,7 +34,7 @@ history.catch(() => {});
 // The address book's own reads (its wallet names, Almstins' well-known names) start now too.
 const finishDirectory = startAddressDirectory(tenantId, { history });
 
-const [activePlan, walletResult, owners, addressLabels, quarantine, risks] = await Promise.all([
+const [activePlan, walletResult, owners, addressLabels, quarantineRead, risks] = await Promise.all([
 	getActivePlan(tenantId),
 	db.execute({
 		sql: 'SELECT id, address, label, chains FROM wallets WHERE tenant_id = ? ORDER BY created_at ASC',
@@ -49,11 +49,14 @@ const [activePlan, walletResult, owners, addressLabels, quarantine, risks] = awa
 	// send" mark is still there after a reload.
 	loadAddressBook(tenantId),
 	// Quarantine: addresses the poisoning rules flagged, or the user quarantined (src/lib/quarantine.ts).
-	// Shown behind each wallet's Quarantine button and in the Danger zone; a failure shows nothing.
-	loadQuarantine(tenantId, { history }),
+	// Shown behind each wallet's Quarantine button and in the Danger zone. A failure shows nothing
+	// there, and "Sync addresses now" says the look-alikes couldn't be checked.
+	loadQuarantineOrNull(tenantId, { history }),
 	// Security warnings on the user's own wallets, from the stored checks (src/lib/walletRisks).
 	loadWalletRisksOrNull(tenantId),
 ]);
+
+const quarantine = quarantineRead ?? [];
 
 // History by wallet: any paid plan and the owner; Free sees the button locked.
 const canDownloadHistory = canDownloadHistoryByWallet(activePlan.id, tenantId);
@@ -74,7 +77,7 @@ const directory = await finishDirectory({ wallets, labels: addressLabels, quaran
 <Layout title={t.pageTitle} noindex={true}>
 	<section class="ab-page">
 		<WalletsUpdating client:only="react" />
-		<AddressLabels client:load labels={addressLabels} wallets={wallets} quarantine={quarantine} directory={directory} risks={risks}>
+		<AddressLabels client:load labels={addressLabels} wallets={wallets} quarantine={quarantine} quarantineKnown={quarantineRead !== null} directory={directory} risks={risks}>
 			<HistoryDownload slot="download" lang={lang} canDownload={canDownloadHistory} />
 		</AddressLabels>
 		{/* The camera window "Add a wallet" opens. */}

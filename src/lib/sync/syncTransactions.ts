@@ -36,7 +36,7 @@ export type WalletSyncChainStats = {
 	highestTimestamp: string | null;
 	error?: string | null;
 	ok?: boolean;
-	/** False when the read stopped part-way and goes on from there next time (Tron, XPR, Solana). */
+	/** False when the read stopped part-way and goes on from there next time (an EVM listing past its page limit, Tron, XPR, Solana). */
 	complete?: boolean;
 };
 
@@ -220,6 +220,7 @@ export async function fetchTransactionsSince(wallet: Wallet, chain: ScanChain, m
 		fetchedNative: txlist.length,
 		fetchedInternal: txlistinternal.length,
 		fetchedToken: tokentx.length,
+		complete: reads.every((r) => r.complete),
 	};
 }
 
@@ -246,7 +247,7 @@ export async function syncWalletChain(tenantId: string, wallet: Wallet, chain: s
 	}
 
 	const marker = await getLastSyncedCursorForWallet(tenantId, wallet.id, normalizedChain);
-	const { txs, highestBlock, highestTimestamp, fetchedNative, fetchedInternal, fetchedToken } = await fetchTransactionsSince(
+	const { txs, highestBlock, highestTimestamp, fetchedNative, fetchedInternal, fetchedToken, complete } = await fetchTransactionsSince(
 		wallet,
 		normalizedChain,
 		marker,
@@ -291,6 +292,7 @@ export async function syncWalletChain(tenantId: string, wallet: Wallet, chain: s
 		highestBlock,
 		highestTimestamp: highestTimestamp ?? marker.timestamp,
 		ok: true,
+		...(complete ? {} : { complete: false }),
 	};
 }
 

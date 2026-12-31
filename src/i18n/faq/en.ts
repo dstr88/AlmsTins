@@ -539,6 +539,11 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
+          <strong>Sync addresses now, on the Addresses page:</strong><br />
+          It does the same reading and the same rebuild, then tells you whether a new look-alike turned up. The Address Book answer below explains what it says.
+        </p>
+
+        <p>
           <strong>What Almstins updates on its own:</strong><br />
           If you've used Almstins in the last 30 days, it reads the new transactions of each of those wallets about once a day, then brings your cost basis up to date. If you've been away longer, it reads them about once a week, and catches up when you come back: a line at the top of the Vault, Addresses and Bookkeeping pages shows how far it has got. Each wallet's <strong>Details</strong> on the Addresses page shows the date it was read through. If a wallet couldn't be read, that date stays where it was and Almstins tries again a few hours later. Sui and Rootstock wallets, and transactions on Arbitrum, are not part of this. Exchange records still come from the files you upload.
         </p>`,
@@ -869,6 +874,22 @@ export const items: FaqItem[] = [
           Almstins finds an exchange's address when your wallet and the exchange's file both list the same transaction. When only the coin, the amount and the time agree, it asks <em>Is this your Coinbase address?</em> and saves nothing until you say yes. All of it comes from your own records. Almstins never works out who is behind an address; the names are the ones you give. If your history has more than 20,000 rows, saved addresses are listed without dates, counts and connections, and the page says so.
         </p>
 
+        <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">Sync addresses now</h2>
+
+        <p>
+          The button at the top of the page reads your wallets' new transactions right away instead of waiting for the daily update, then loads the page again with the result. It can take up to a minute.
+        </p>
+
+        <ul style="line-height: 1.9; margin: 0.75rem 0 0.75rem 1.25rem;">
+          <li><strong>Up to date. No new look-alikes:</strong> every wallet was read, and nothing in the history looks like an address you saved or sent money to, apart from any look-alikes the page already showed you.</li>
+          <li><strong>1 new look-alike found:</strong> the link beside it takes you to the Danger zone, where the address is shown in full.</li>
+          <li><strong>Anything else:</strong> it says what is missing, such as a wallet that couldn't be read, one it had no time to finish, or a network it doesn't read. Press the button again to go on with wallets that aren't finished.</li>
+        </ul>
+
+        <p>
+          It can only find what is already in your history: a look-alike that arrives after you press it shows up at the next update. It does not read Sui or Rootstock wallets, or transactions on Arbitrum. If your history has more than 20,000 rows, it can't check for look-alikes, and it says so.
+        </p>
+
         <h2 style="font-size: 1rem; margin: 1.25rem 0 0.5rem;">How an address gets a name</h2>
 
         <p>There are four ways an address ends up labeled:</p>
@@ -924,7 +945,7 @@ export const items: FaqItem[] = [
         </p>
 
         <p>
-          When a new look-alike turns up in a wallet's history, you get an email. It says which of your contacts the address imitates, in which wallet and when it arrived, and it says first if you have sent money to it. The address itself is never in the email, so nobody can copy it from there; you see it in the Danger zone. Wallets are read about once a day, so it can take that long. Each look-alike gets one email, and the ones already in your history when a wallet is added get none. You can turn these emails off on the <a href="/dashboard/alerts">Alerts page</a>. Every change of that switch is listed there with the sign-in that made it, and emailed to you. In Almstins Agentics the email has its own switch, with the report emails.
+          When a new look-alike turns up in a wallet's history, you get an email. It says which of your contacts the address imitates, in which wallet and when it arrived, and it says first if you have sent money to it. The address itself is never in the email, so nobody can copy it from there; you see it in the Danger zone. Wallets are read about once a day, so it can take that long; <strong>Sync addresses now</strong> on the Addresses page looks right away. Each look-alike gets one email, and the ones already in your history when a wallet is added get none. You can turn these emails off on the <a href="/dashboard/alerts">Alerts page</a>. Every change of that switch is listed there with the sign-in that made it, and emailed to you. In Almstins Agentics the email has its own switch, with the report emails.
         </p>
 
         <p>

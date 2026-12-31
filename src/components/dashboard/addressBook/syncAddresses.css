@@ -1,0 +1,34 @@
+/* "Sync addresses now" at the top of the Addresses page (./SyncAddresses.tsx). The button is .ab-btn
+   (./addressBook.css). Below 640px it takes the full width, with its line under it. */
+
+.ab-sync { display: flex; flex-direction: column; gap: 0.6rem; }
+
+.ab-sync__row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
+
+.ab-sync__btn { min-height: 44px; white-space: normal; }
+
+.ab-sync__result {
+	margin: 0;
+	padding: 0.7rem 0.9rem;
+	border: 1px solid var(--border-bright);
+	border-left-width: 4px;
+	border-radius: 8px;
+	background: var(--surface-card);
+	font-size: 0.95rem;
+	line-height: 1.5;
+	color: var(--text-primary);
+}
+
+.ab-sync__result--good { border-left-color: var(--gain); }
+.ab-sync__result--warn { border-color: var(--warning-border); border-left-color: var(--warning); background: var(--warning-bg); }
+.ab-sync__result--danger { border-color: var(--loss-border); border-left-color: var(--loss); background: var(--loss-bg); }
+
+.ab-sync__link { color: inherit; font-weight: 700; text-decoration: underline; }
+.ab-sync__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The link lands below the page's fixed header. */
+#ab-danger-title { scroll-margin-top: 7rem; }
+
+@media (max-width: 640px) {
+	.ab-sync__btn { width: 100%; }
+}
