@@ -239,6 +239,12 @@ export const CREATE_WALLET_FALLBACK_CHAINS = ['ethereum', 'avalanche'] as const 
 export const WALLET_SYNC_EVM_CHAINS = ['ethereum', 'polygon', 'avalanche'] as const satisfies readonly ChainId[];
 
 /**
+ * The chains whose transactions /api/wallets/sync-all reads (src/lib/sync/syncWalletByChain.ts). A
+ * wallet tagged with any other chain is not fully checked by "Sync addresses now".
+ */
+export const SYNC_ALL_CHAINS = [...WALLET_SYNC_EVM_CHAINS, 'bitcoin', 'litecoin', 'solana', 'tron', 'xpr'] as const satisfies readonly ChainId[];
+
+/**
  * The chains whose full token list is read from Alchemy (src/lib/evmTokenDiscovery.ts). Arbitrum
  * is read only for a wallet that lists it.
  */

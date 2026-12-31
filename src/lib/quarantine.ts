@@ -113,14 +113,18 @@ export function buildQuarantine(
 	return [...out.values()].sort((a, b) => (b.firstAt ?? '').localeCompare(a.firstAt ?? '') || rank(a) - rank(b));
 }
 
+type QuarantineReads = { history?: Promise<HistoryRow[] | null> };
+
 /**
  * The account's quarantine. Never throws: on failure the screens show nothing. A page that reads the
  * history for something else as well passes that read as `history`, so it is read once.
  */
-export async function loadQuarantine(
-	tenantId: string,
-	opts: { history?: Promise<HistoryRow[] | null> } = {},
-): Promise<QuarantineEntry[]> {
+export async function loadQuarantine(tenantId: string, opts: QuarantineReads = {}): Promise<QuarantineEntry[]> {
+	return (await loadQuarantineOrNull(tenantId, opts)) ?? [];
+}
+
+/** The same list, or null when it couldn't be read: for a page that must not take a failure for "no look-alikes". */
+export async function loadQuarantineOrNull(tenantId: string, opts: QuarantineReads = {}): Promise<QuarantineEntry[] | null> {
 	try {
 		const [transfers, bookRes, walletRes, marks, labeled] = await Promise.all([
 			opts.history ? opts.history.then((rows) => (rows ? transfersFromHistory(rows) : null)) : accountTransfers(tenantId),
@@ -138,7 +142,7 @@ export async function loadQuarantine(
 		return buildQuarantine(transfers ?? [], book, rows(walletRes).map((r) => String(r.address ?? '')), marks, labeled);
 	} catch (err) {
 		console.error('[quarantine]', err instanceof Error ? err.message : 'failed');
-		return [];
+		return null;
 	}
 }
 

@@ -3,6 +3,7 @@
  * (src/lib/addressLabels/directory.ts). This is the one place an address is named; every other
  * screen links here (src/lib/addressLabels/addressLink.ts). From the top (owner decision, Dec 17, 2026):
  *
+ *   0. The search, and "Sync addresses now" (SyncAddresses.tsx).
  *   1. Your wallets on the left and exchanges on the right; on a phone, your wallets first.
  *   2. The people and wallets the user named.
  *   3. Folded closed: addresses not named yet, why naming them helps, and apps.
@@ -21,7 +22,7 @@ import { getWalletOverview } from '@/i18n/components/walletOverview';
 import { QuarantinePrompt } from '@/components/poisoning/QuarantinePrompt';
 import { addressFromHash, walletFromHash } from '@/lib/addressLabels/addressLink';
 import { allEntries, buildAddressBook, entryFor, searchSections, EMPTY_DIRECTORY, type AddressLabel, type DirectoryData, type DirectoryEntry } from '@/lib/addressLabels/directory';
-import type { QuarantineEntry } from '@/lib/quarantineEntry';
+import { countsOnButton, type QuarantineEntry } from '@/lib/quarantineEntry';
 import { AddressDetailsModal } from './AddressDetailsModal';
 import { AddAddressWindow, type FormSeed } from './addressBook/AddressForm';
 import { AddWalletWindow } from './addressBook/AddWalletWindow';
@@ -29,6 +30,7 @@ import { DangerZone } from './addressBook/DangerZone';
 import { codeOf, dismiss, readDismissed } from './addressBook/dismissedGuesses';
 import { EntryCard } from './addressBook/EntryCard';
 import { ExchangeRow } from './addressBook/ExchangeRow';
+import { SyncAddresses } from './addressBook/SyncAddresses';
 import { useAddressBook } from './addressBook/useAddressBook';
 import { useWallets, type OwnWallet } from './addressBook/useWallets';
 import { WalletCard } from './addressBook/WalletCard';
@@ -49,6 +51,8 @@ type Props = {
 	wallets?: OwnWallet[];
 	/** The quarantine (src/lib/quarantine.ts): the Danger zone, and the link to the rest. */
 	quarantine?: QuarantineEntry[];
+	/** False when the quarantine couldn't be read, so an empty one says nothing about look-alikes. */
+	quarantineKnown?: boolean;
 	/** What the account's history says about every address (addressDirectory.ts). */
 	directory?: DirectoryData;
 	/** Security warnings on the user's own wallets (src/lib/walletRisks), or null when they couldn't be read. */
@@ -101,7 +105,7 @@ function Entries({ entries, first, className = 'ab-grid', card }: { entries: Dir
 
 const NO_WALLETS: OwnWallet[] = [];
 
-export function AddressLabels({ labels: initial, wallets: initialWallets = NO_WALLETS, quarantine: initialQuarantine = NO_QUARANTINE, directory = EMPTY_DIRECTORY, risks: initialRisks = null, download }: Props) {
+export function AddressLabels({ labels: initial, wallets: initialWallets = NO_WALLETS, quarantine: initialQuarantine = NO_QUARANTINE, quarantineKnown = true, directory = EMPTY_DIRECTORY, risks: initialRisks = null, download }: Props) {
 	const lang = getClientLang();
 	const t = getAddressBook(lang);
 	const book = useAddressBook(initial, initialQuarantine);
@@ -189,6 +193,14 @@ export function AddressLabels({ labels: initial, wallets: initialWallets = NO_WA
 				<h1 className="ab-title">{t.heading}</h1>
 				<p className="ab-section__intro">{t.description}</p>
 				<input className="ab-input ab-search" type="search" aria-label={t.searchLabel} placeholder={t.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} />
+				{own.wallets.length > 0 && (
+					<SyncAddresses
+						wallets={own.wallets}
+						lookalikes={{ checked: directory.known && quarantineKnown, tooLarge: directory.tooLarge, codes: book.quarantine.filter(countsOnButton).map((e) => codeOf(e.address)) }}
+						busy={Boolean(open || walletId || adding || asking)}
+						onSeeDanger={() => setQuery('')}
+					/>
+				)}
 			</header>
 
 			{status && <p className="ab-status ab-status--good" role="status">✓ {status}</p>}
