@@ -13,11 +13,12 @@ import { randomUUID } from 'node:crypto';
 import { db } from '@/lib/db';
 import { entryText, personText, receiptText, rowText, sharedCardText, sheetText, tinKind, tinText, type DeletedKind, type DeletedText } from '../deletedText';
 import { momentOf } from '../months';
+import { ensureBalances } from './balancesTable';
 import { ensureDeletedTable } from './deletedTable';
 
 /** The tables a copy may come from and go back to. Names in SQL come only from this list. */
 const TABLES = [
-  'petro_tins', 'petro_tin_entries', 'petro_receipts', 'petro_shared_cc', 'petro_splits', 'petro_splits_people',
+  'petro_tins', 'petro_tin_entries', 'petro_tin_balances', 'petro_receipts', 'petro_shared_cc', 'petro_splits', 'petro_splits_people',
   'petro_splits_bills', 'petro_splits_assignments', 'petro_splits_payments', 'petro_splits_carried',
 ] as const;
 type Table = (typeof TABLES)[number];
@@ -64,8 +65,9 @@ async function move(tenantId: string, m: Move): Promise<DeletedRef | null> {
 
 const one = async (sql: string, args: string[]) => (await db.execute({ sql, args })).rows[0] as any | undefined;
 
-/** A register, card, loan, slush fund or business, with its entries. */
+/** A register, card, loan, slush fund or business, with its entries and its saved months. */
 export async function removeTin(tenantId: string, tinId: string): Promise<DeletedRef | null> {
+  await ensureBalances();
   const t = await one(
     `SELECT name, type, is_slush, balance, (SELECT COUNT(*) FROM petro_tin_entries e WHERE e.tin_id = petro_tins.id AND e.tenant_id = petro_tins.tenant_id) AS entries
      FROM petro_tins WHERE id = ? AND tenant_id = ?`, [tinId, tenantId]);
@@ -74,7 +76,10 @@ export async function removeTin(tenantId: string, tinId: string): Promise<Delete
   return move(tenantId, {
     kind: tinKind(facts), ...tinText(facts), parents: [],
     item: { table: 'petro_tins', id: tinId },
-    parts: [{ table: 'petro_tin_entries', where: 'tin_id = ?', args: [tinId] }],
+    parts: [
+      { table: 'petro_tin_entries', where: 'tin_id = ?', args: [tinId] },
+      { table: 'petro_tin_balances', where: 'tin_id = ?', args: [tinId] },
+    ],
   });
 }
 
@@ -225,6 +230,7 @@ export async function bringBack(tenantId: string, id: string): Promise<BringBack
   if (missing) return { ok: false, error: 'needs', name: missing.name };
   if (found.has(`${item.table}:${item.id}`)) return { ok: false, error: 'already_there' };
 
+  await ensureBalances();
   const kept = readKept(row.kept, tenantId).filter((p) => p.rows.length);
   const columns = (await db.execute({
     sql: `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN (${TABLES.map(() => '?').join(', ')})`,

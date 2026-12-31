@@ -1,5 +1,6 @@
 /**
- * POST   /api/petro-tins/entries   — add an entry to a tin
+ * POST   /api/petro-tins/entries   — add an entry to a tin. A payment or charge on a card is a record:
+ *                                    only the balance typed on the card's line changes what is owed
  * PATCH  /api/petro-tins/entries   — toggle checked state on an entry, with the day it was paid
  * DELETE /api/petro-tins/entries   — move an entry to the Deleted list, by id
  */
@@ -36,7 +37,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   // Verify tin belongs to this tenant
   const tinCheck = await db.execute({
-    sql: `SELECT id, type, balance FROM petro_tins WHERE id = ? AND tenant_id = ?`,
+    sql: `SELECT id, type FROM petro_tins WHERE id = ? AND tenant_id = ?`,
     args: [tinId, tenantId],
   });
   if (!tinCheck.rows.length) return json({ ok: false, error: 'Tin not found' }, 404);
@@ -67,18 +68,6 @@ export const POST: APIRoute = async ({ request }) => {
            isDefault,
            body.url ?? null],
   });
-
-  // Auto-update debt tin balance on payment/charge
-  if (tin.type === 'debt') {
-    const currentBalance = Number(tin.balance ?? 0);
-    let newBalance = currentBalance;
-    if (kind === 'payment')  newBalance = Math.max(0, currentBalance - amount);
-    if (kind === 'charge')   newBalance = currentBalance + amount;
-    await db.execute({
-      sql: `UPDATE petro_tins SET balance = ?, updated_at = to_char(now() AT TIME ZONE 'UTC','YYYY-MM-DD HH24:MI:SS') WHERE id = ? AND tenant_id = ?`,
-      args: [newBalance, tinId, tenantId],
-    });
-  }
 
   return json({ ok: true, id });
 };

@@ -14,7 +14,11 @@ export const PETRO_FAQ: FaqItem[] = [
   },
   {
     q: 'Does the balance update automatically when I log a payment?',
-    a: 'Yes — for Debt Tins. When you log a Payment entry, the balance drops by that amount. When you log a Charge, it goes up. The utilization bar and interest calculations update immediately.',
+    a: "No. A card's or loan's balance is the one you type on its line, and the bar and the interest estimate follow it. Payments and charges you log are kept as a record. After you pay, type the new balance from the company's site or your statement.",
+  },
+  {
+    q: 'Is the interest I see what I was really charged?',
+    a: 'It is once you type it from your statement. Until then you see an estimate that starts with "about": the balance times the APR, divided by 12. A card you pay off every month shows no interest.',
   },
   {
     q: 'Can I use PetroTins and Almstins with the same account?',
@@ -26,7 +30,7 @@ export const PETRO_FAQ: FaqItem[] = [
   },
   {
     q: 'What happens if I delete a tin?',
-    a: 'All entries in that tin are deleted permanently. The dashboard totals update immediately. This cannot be undone.',
+    a: 'The tin moves to the Deleted list at the bottom of the dashboard with everything in it, including the months saved for a card or loan, and the totals update right away. Bring back returns it as it was. It is gone for good only when you choose Delete forever.',
   },
   {
     q: 'Can multiple people share one account?',

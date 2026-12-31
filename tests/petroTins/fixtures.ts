@@ -17,3 +17,13 @@ export const tin = (over: Partial<PetroTin>): PetroTin => ({
 export const dueTin = () => tin({
   entries: [entry({ id: 'rent', description: 'Rent', amount: 1000 }), entry({ id: 'electric', description: 'Electric', amount: 120 })],
 });
+
+/** A card or loan. `months` is { '2026-12': 900 }, or [balance, charged, estimate]. */
+export const debt = (id: string, over: Partial<PetroTin> = {}, months: Record<string, number | null | [number | null, number | null, number | null]> = {}): PetroTin => tin({
+  id, type: 'debt', name: id, debtKind: 'card', createdAt: '2026-05-01 10:00:00',
+  months: Object.entries(months).map(([month, m]) => {
+    const [balance, interestCharged, interestEstimate] = Array.isArray(m) ? m : [m, null, null];
+    return { month, balance, interestCharged, interestEstimate };
+  }),
+  ...over,
+});

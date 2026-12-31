@@ -1,0 +1,83 @@
+/* Cards and loans, one line each (Debts.tsx, DebtLine.tsx). Tile, box and button rules: BillsAndRegister.css. */
+.pt-lines__group + .pt-lines__group { margin-top: 1rem; border-top: 1px solid var(--border-bright); }
+.pt-lines__sum { font-size: 1rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pt-lines__all { margin: 0; padding: 1rem 1.25rem; border-top: 1px solid var(--border-bright); font-size: 1rem; color: var(--text-primary); }
+
+.pt-line, .pt-lines__columns {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) 9rem minmax(0, 1fr) 11rem;
+  gap: 0.5rem 1.5rem;
+  padding: 0 1.25rem;
+}
+.pt-lines__columns { padding-bottom: 0.4rem; font-size: 0.85rem; color: var(--text-secondary); }
+.pt-lines__columns span:nth-child(2), .pt-lines__columns span:nth-child(4) { text-align: right; }
+.pt-line { align-items: start; padding-top: 0.9rem; padding-bottom: 0.9rem; border-top: 1px solid var(--border-subtle); }
+.pt-line__label { display: none; font-size: 0.85rem; color: var(--text-secondary); }
+
+.pt-line__name {
+  min-height: 2.5rem;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.pt-line__name::before { content: '▸'; display: inline-block; width: 1.1rem; color: var(--text-secondary); font-weight: 400; }
+.pt-line__name[aria-expanded='true']::before { content: '▾'; }
+.pt-line__name:hover { color: var(--accent); }
+.pt-line__name:focus-visible, .pt-line__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pt-line__sample { margin-left: 0.5rem; font-size: 0.75rem; font-weight: 400; color: var(--text-secondary); }
+
+.pt-line__balance, .pt-line__interest { min-width: 0; text-align: right; }
+.pt-amount::placeholder { color: var(--text-secondary); opacity: 0.75; }
+.pt-line__todo, .pt-line__rate { display: block; margin-top: 0.3rem; font-size: 0.85rem; color: var(--text-secondary); }
+.pt-line__free { margin: 0; font-size: 0.95rem; line-height: 1.4; color: var(--text-secondary); }
+
+.pt-line__max { min-width: 0; padding-top: 0.55rem; }
+.pt-line__bar { appearance: none; display: block; width: 100%; height: 14px; border: 0; border-radius: 7px; background: var(--surface-hover); overflow: hidden; }
+.pt-line__bar::-webkit-progress-bar { background: var(--surface-hover); }
+.pt-line__bar::-webkit-progress-value { background: var(--owed); border-radius: 7px; }
+.pt-line__bar::-moz-progress-bar { background: var(--owed); border-radius: 7px; }
+.pt-line__bar--near::-webkit-progress-value { background: var(--warning); }
+.pt-line__bar--near::-moz-progress-bar { background: var(--warning); }
+.pt-line__bar--over::-webkit-progress-value { background: var(--loss); }
+.pt-line__bar--over::-moz-progress-bar { background: var(--loss); }
+.pt-line__bar-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; margin: 0.35rem 0 0; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.pt-line__bar-text b { font-weight: 600; color: var(--text-primary); }
+.pt-line__link { margin-top: 0.35rem; padding: 0; background: none; border: 0; color: var(--text-primary); font: inherit; font-size: 0.95rem; text-decoration: underline; text-align: left; cursor: pointer; }
+.pt-line__rate .pt-line__link { margin: 0; font-size: inherit; }
+.pt-line__max .pt-amount { max-width: 12rem; margin-top: 0.4rem; }
+
+.pt-line__year, .pt-line__error, .pt-line__more { grid-column: 1 / -1; margin: 0; }
+.pt-line__year { font-size: 0.95rem; color: var(--text-secondary); }
+.pt-line__error { border: 1px solid var(--loss-border); border-radius: 6px; }
+.pt-line__more { padding: 1rem; background: var(--surface-card-2); border-radius: 8px; }
+
+/* On a phone: the name and its balance, the bar under them, then the interest. */
+@container (max-width: 760px) {
+  .pt-lines__columns { display: none; }
+  .pt-line { grid-template-columns: minmax(0, 1fr) 9rem; gap: 0.6rem 1rem; }
+  .pt-line__label { display: block; margin-bottom: 0.2rem; }
+  .pt-line__name { align-self: center; }
+  .pt-line__max { grid-column: 1 / -1; padding-top: 0; }
+  .pt-line__interest { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center; gap: 0 1rem; text-align: left; }
+  .pt-line__interest .pt-line__label { grid-column: 1; margin: 0; align-self: end; font-size: 0.95rem; }
+  .pt-line__interest .pt-line__rate { grid-column: 1; margin: 0; align-self: start; }
+  .pt-line__interest .pt-amount { grid-column: 2; grid-row: 1 / span 2; }
+  .pt-line__free { display: block; }
+}
+@container (max-width: 440px) {
+  .pt-line, .pt-lines__all, .pt-lines .pt-pair__head { padding-left: 0.9rem; padding-right: 0.9rem; }
+  .pt-line, .pt-line__interest { grid-template-columns: minmax(0, 1fr) 8.5rem; }
+  .pt-line__more { padding: 0.8rem; }
+}
+
+/* The charts: cards beside loans, stacked on a phone. */
+.pt-sixes { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1.5rem; }
+@media (min-width: 1100px) { .pt-sixes { grid-template-columns: repeat(auto-fit, minmax(30rem, 1fr)); } }

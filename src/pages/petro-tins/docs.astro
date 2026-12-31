@@ -18,7 +18,7 @@ const nav = [
 ---
 <PetroTinsLayout
   title="PetroTins Docs — How it works"
-  description="How to use PetroTins — debt tins, budget register, splits, and more."
+  description="How to use PetroTins: cards and loans, budget register, splits, and more."
 >
   <div class="pt-content-wrap">
     <SiteHeader sub="Docs" nav={nav} />
@@ -32,7 +32,7 @@ const nav = [
     <div class="pt-toc">
       <div class="pt-toc__title">Contents</div>
       <ul class="pt-toc__list">
-        <li><a href="#debt-tins">Debt Tins — tracking what you owe</a></li>
+        <li><a href="#debt-tins">Debt Tins: your cards and loans</a></li>
         <li><a href="#budget-tin">Bills and Register: what is paid, and what is left</a></li>
         <li><a href="#deleted">Deleting, and getting it back</a></li>
         <li><a href="#splits-tin">Splits Tin — shared expenses</a></li>
@@ -49,27 +49,30 @@ const nav = [
       <div class="pt-section__body">
         <p>A Debt Tin represents one credit card, loan, or line of credit. Add one for each debt you're tracking.</p>
         <p>Most people know roughly what they owe. Few know what that debt actually <em>costs</em> them while they sit on it. That's the number that changes behavior.</p>
-        <p>Each tin shows your <strong>current balance</strong>, <strong>credit limit</strong>, <strong>APR</strong>, and a <strong>utilization bar</strong> that fills as you use more of your limit. More importantly, it shows the exact dollar amount of interest you're paying <strong>per day, per month, and per year</strong> at your current balance — not buried in a statement, right on your dashboard.</p>
-        <p>A $6,000 balance at 24% APR doesn't feel that bad until you see it's costing you $3.95 <em>today</em>. And tomorrow. And every day after that whether you think about it or not.</p>
+        <p>Each card and loan has one line, with cards in one section and loans in the other. The line shows the balance you typed, a bar that measures it against the max, and the interest. A card's max is its credit limit; a loan's is the original amount. The bar is blue. A card's bar turns orange at 90% of the limit, and any bar turns red once you owe more than the max.</p>
+        <p><strong>Only the balance you type counts.</strong> Type it as often as you like, and the last one you type in a month is saved as that month's balance. Payments and charges you log are a record, so they never change it, and neither does checking a bill. When a new month starts, last month's balance shows faded until you enter the new one.</p>
+        <p><strong>Interest charged</strong> is the figure from your statement. Until you type it, you see an estimate marked "about" (balance × APR ÷ 12). The figures you type add up to what each company has charged you this year, and there's one total for all of them.</p>
+        <p>Click a name to open the rest: the APR, the minimum payment, the interest charged in all of 2026, your charges and payments, Edit and Delete. A card also asks how you pay it. Choose <strong>I pay this off every month</strong> and it shows no interest, as long as you pay it all by the due date.</p>
+        <p><strong>Last six months.</strong> Under the lines, one chart adds up your cards and another your loans, month by month, with a line for each debt that says how far it has gone up or down. If a balance is missing for a month, that month stays blank. Cards start in December 2026. For a loan, open its name to type balances from the past five months.</p>
       </div>
 
       <div class="pt-steps">
         <div class="pt-step">
           <div class="pt-step__num">1</div>
-          <div class="pt-step__text">Click <strong>+ Add Tin</strong> → choose <strong>Debt</strong>. Enter the card name, current balance, credit limit, and APR (as a percentage, e.g. <code>21.99</code>).</div>
+          <div class="pt-step__text">Click <strong>+ Debt Tin</strong>. Say whether it's a card or a loan, then enter the name, current balance, credit limit or original amount, and APR (as a percentage, e.g. <code>21.99</code>).</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">2</div>
-          <div class="pt-step__text">Each month, open the tin and log a <strong>Payment</strong> entry — your balance drops automatically. Log a <strong>Charge</strong> if you add to the balance.</div>
+          <div class="pt-step__text">After you make a payment, type the new balance on the card's line. When the statement comes, type the interest it charged beside it.</div>
         </div>
         <div class="pt-step">
           <div class="pt-step__num">3</div>
-          <div class="pt-step__text">Watch the utilization bar shrink and the daily interest number fall. That's the whole point.</div>
+          <div class="pt-step__text">Look at the totals at the top. Once every balance is in, they show how much less (or more) you owe than the month before.</div>
         </div>
       </div>
 
       <div class="pt-callout">
-        <strong>APR math:</strong> Monthly interest = balance × (APR ÷ 12). Daily interest = monthly ÷ 30. If your balance is $6,000 at 24% APR, you're paying $120/month or $3.95/day just in interest — before any principal comes down.
+        <strong>APR math:</strong> Estimated monthly interest = balance × (APR ÷ 12). If your balance is $6,000 at 24% APR, that's about $120 a month in interest before any principal comes down. Your statement can differ a little, because most companies charge by the day.
       </div>
 
       <div class="pt-section__body" style="margin-top: 1.5rem;">
@@ -184,11 +187,12 @@ const nav = [
           <strong>Total Income</strong> — all income entries logged this month across every budget tin.<br/>
           <strong>Total Expenses</strong> — all expense entries logged this month.<br/>
           <strong>Net Cash Flow</strong> — income minus expenses. Green if positive, red if not.<br/>
-          <strong>Total Debt</strong> — the sum of all balances across your debt tins right now.<br/>
-          <strong>Monthly Interest</strong> — what you're paying in interest across all cards this month at current balances.<br/>
-          <strong>Est. Annual Interest</strong> — monthly interest × 12, so you can see the year-over-year cost of carrying your current debt load.
+          <strong>Total Debt</strong>: the last balance you typed for every card and loan, added up.<br/>
+          <strong>Monthly Interest</strong>: the interest you typed from your statements this month, with an estimate for any you haven't typed yet.<br/>
+          <strong>Est. Annual Interest</strong>: monthly interest × 12.
         </p>
         <p>Nothing to configure — it updates automatically as you log entries.</p>
+        <p><strong>The totals at the top of the page</strong> show Total Debt, Monthly Interest, Est. Annual Interest and Net Cash Flow for the last three months, and the change from the month before. A month's debt and interest appear once every balance is in; until then you see how many are left. The change compares the same debts in both months, so a card you just added is named and left out of it.</p>
       </div>
     </section>
 

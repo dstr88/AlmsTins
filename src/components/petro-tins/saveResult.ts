@@ -14,6 +14,7 @@ function refusal(status: number, detail: string | null, name?: unknown): WriteOu
   if (detail === 'needs') return { ok: false, message: `Bring back ${typeof name === 'string' ? name : 'what it belongs to'} first.` };
   if (detail === 'already_there') return { ok: false, message: 'That is already on the page.' };
   if (detail === 'not_found') return { ok: false, message: 'That is not on the Deleted list anymore.' };
+  if (detail === 'new_month') return { ok: false, message: 'A new month has started, so this was not saved. Reload the page and enter it for the new month.' };
   // 404 is what the owner-only gate answers once the session is gone.
   if (status === 401 || status === 404) {
     return { ok: false, message: 'Your session has ended, so your change was not saved. Sign in again.' };

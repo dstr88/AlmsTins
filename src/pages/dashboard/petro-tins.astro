@@ -2,6 +2,7 @@
 import '@/styles/dialog.css';
 import Layout from '../../layouts/Layout.astro';
 import NetWorthHero from '../../components/dashboard/NetWorthHero.astro';
+import SummaryBanner from '@/components/petro-tins/SummaryBanner';
 import BillsAndRegister from '../../components/petro-tins/BillsAndRegister';
 import PetroTinsGrid from '../../components/petro-tins/PetroTinsGrid';
 import Deleted from '@/components/petro-tins/Deleted';
@@ -29,25 +30,8 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
     <!-- Content wrapper adds breathing room without breaking full-width hero -->
     <div class="dt-content">
 
-      <!-- Summary bar -->
-      <div class="dt-summary-bar">
-        <div class="dt-summary-item">
-          <span class="dt-summary-label">Total Debt</span>
-          <span class="dt-summary-value loss" id="dt-total-debt">—</span>
-        </div>
-        <div class="dt-summary-item">
-          <span class="dt-summary-label">Monthly Interest</span>
-          <span class="dt-summary-value loss" id="dt-monthly-interest">—</span>
-        </div>
-        <div class="dt-summary-item">
-          <span class="dt-summary-label">Est. Annual Interest</span>
-          <span class="dt-summary-value loss" id="dt-annual-interest">—</span>
-        </div>
-        <div class="dt-summary-item">
-          <span class="dt-summary-label">Net Cash Flow</span>
-          <span class="dt-summary-value" id="dt-net-cashflow">—</span>
-        </div>
-      </div>
+      <!-- The four totals, each with its last three months -->
+      <SummaryBanner client:load />
 
       <!-- This month's bills, and the register they are paid from -->
       <BillsAndRegister client:load />
@@ -113,11 +97,18 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
         <!-- Debt fields -->
         <div class="dt-fields-debt" style="display:none">
           <label class="dt-label">
+            Card or loan
+            <select class="dt-input" id="dt-debt-kind">
+              <option value="card">Card</option>
+              <option value="loan">Loan (car, student, any other)</option>
+            </select>
+          </label>
+          <label class="dt-label" id="dt-debt-balance-field">
             Current Balance ($)
             <input class="dt-input" id="dt-debt-balance" type="number" step="0.01" min="0" placeholder="0.00" />
           </label>
           <label class="dt-label">
-            Credit Limit ($) <span class="dt-optional">(optional)</span>
+            <span><span id="dt-debt-limit-label">Credit Limit ($)</span> <span class="dt-optional">(the max on its bar)</span></span>
             <input class="dt-input" id="dt-debt-limit" type="number" step="0.01" min="0" placeholder="0.00" />
           </label>
           <label class="dt-label">
@@ -230,40 +221,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       .dt-content { padding: 2rem 2.5rem 0; }
     }
 
-    /* Summary bar */
-    .dt-summary-bar {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 1px;
-      background: var(--border-subtle);
-      border: 1px solid var(--border-subtle);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    @media (min-width: 640px) {
-      .dt-summary-bar { grid-template-columns: repeat(4, 1fr); }
-    }
-    .dt-summary-item {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 1rem 1.25rem;
-      background: var(--surface-card);
-    }
-    .dt-summary-label {
-      font-size: 0.72rem;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--text-muted);
-    }
-    .dt-summary-value {
-      font-size: 1.25rem;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .dt-summary-value.loss { color: var(--loss); }
-    .dt-summary-value.gain { color: var(--gain); }
-
     /* Add buttons */
     .dt-add-row {
       display: flex;
@@ -325,37 +282,6 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
     @media (min-width: 900px) {
       .dt-zone-top { grid-template-columns: 1fr auto; align-items: start; }
     }
-
-    /* Summary side panel */
-    .dt-summary-side {
-      background: var(--surface-card);
-      border: 1px solid var(--border-bright);
-      border-radius: 12px;
-      padding: 1.25rem 1.5rem;
-      min-width: 220px;
-    }
-    .dt-summary-side__title {
-      font-size: 0.7rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-      margin-bottom: 1rem;
-    }
-    .dt-summary-side__row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 1.5rem;
-      padding: 0.35rem 0;
-    }
-    .dt-summary-side__row--net .dt-summary-side__label { color: var(--text-primary); font-weight: 600; }
-    .dt-summary-side__row--net .dt-summary-side__val   { font-size: 1.1rem; font-weight: 700; }
-    .dt-summary-side__label { font-size: 0.8rem; color: var(--text-secondary); white-space: nowrap; }
-    .dt-summary-side__val   { font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-primary); }
-    .dt-summary-side__val.gain { color: var(--gain); }
-    .dt-summary-side__val.loss { color: var(--loss); }
-    .dt-summary-side__divider { border-top: 1px solid var(--border-subtle); margin: 0.6rem 0; }
 
     /* Debt zone */
     .dt-zone-debt { margin-bottom: 2rem; margin-left: 3rem; }
@@ -923,90 +849,15 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       renderAll();
     }
 
-    // The check-in and the grid load the tins (tinsStore.ts) and say so here, so the banner
-    // always shows the same figures they do, after every change made in either.
+    // The parts of the page load the tins once (tinsStore.ts) and say so here, so the edit window
+    // opens with the same figures they show, after every change.
     window.addEventListener('petro-tins-loaded', e => {
       _tins = e.detail ?? [];
       renderAll();
     });
 
-    // ── Summaries ──────────────────────────────────────────────────────────────
-    function computeSummary() {
-      let totalDebt = 0, monthlyInterest = 0, annualInterest = 0;
-      let totalIncome = 0, totalExpense = 0;
-      const now = new Date();
-      const thisMonth = now.toISOString().slice(0, 7); // YYYY-MM
-
-      for (const tin of _tins) {
-        if (tin.type === 'debt') {
-          const bal = tin.balance ?? 0;
-          const apr = tin.apr ?? 0;
-          totalDebt += bal;
-          monthlyInterest += bal * (apr / 12);
-          annualInterest  += bal * apr;
-        }
-        if (tin.type === 'budget' || tin.type === 'business') {
-          for (const e of (tin.entries ?? [])) {
-            if (!e.entryDate.startsWith(thisMonth)) continue;
-            if (e.kind === 'income')  totalIncome  += e.amount;
-            if (e.kind === 'expense') totalExpense += e.amount;
-          }
-        }
-      }
-      return { totalDebt, monthlyInterest, annualInterest, netCashflow: Math.round((totalIncome - totalExpense) * 100) / 100 };
-    }
-
-    function renderSummary() {
-      const { totalDebt, monthlyInterest, annualInterest, netCashflow } = computeSummary();
-      // Top stats bar
-      const debtEl = document.getElementById('dt-total-debt');
-      const miEl   = document.getElementById('dt-monthly-interest');
-      const aiEl   = document.getElementById('dt-annual-interest');
-      const cfEl   = document.getElementById('dt-net-cashflow');
-      if (debtEl) debtEl.textContent = fmt(totalDebt);
-      if (miEl)   miEl.textContent   = fmt(monthlyInterest);
-      if (aiEl)   aiEl.textContent   = fmt(annualInterest);
-      if (cfEl) {
-        cfEl.textContent = fmt(netCashflow);
-        cfEl.classList.toggle('gain', netCashflow >= 0);
-        cfEl.classList.toggle('loss', netCashflow < 0);
-      }
-      // Side summary panel
-      const { totalIncome, totalExpense } = (() => {
-        const now = new Date();
-        const thisMonth = now.toISOString().slice(0, 7);
-        let inc = 0, exp = 0;
-        for (const tin of _tins) {
-          if (tin.type === 'budget' || tin.type === 'business') {
-            for (const e of (tin.entries ?? [])) {
-              if (!e.entryDate.startsWith(thisMonth)) continue;
-              if (e.kind === 'income')  inc += e.amount;
-              if (e.kind === 'expense') exp += e.amount;
-            }
-          }
-        }
-        return { totalIncome: inc, totalExpense: exp };
-      })();
-      const netEl  = document.getElementById('dss-net');
-      const incEl  = document.getElementById('dss-income');
-      const expEl  = document.getElementById('dss-expense');
-      const sdEl   = document.getElementById('dss-debt');
-      const siEl   = document.getElementById('dss-interest');
-      const saEl   = document.getElementById('dss-annual');
-      if (incEl)  incEl.textContent  = fmt(totalIncome);
-      if (expEl)  expEl.textContent  = fmt(totalExpense);
-      if (netEl) {
-        netEl.textContent = fmt(netCashflow);
-        netEl.className = 'dt-summary-side__val ' + (netCashflow >= 0 ? 'gain' : 'loss');
-      }
-      if (sdEl) sdEl.textContent  = fmt(totalDebt);
-      if (siEl) siEl.textContent  = fmt(monthlyInterest);
-      if (saEl) saEl.textContent  = fmt(annualInterest);
-    }
-
     // ── Render all tins ────────────────────────────────────────────────────────
     function renderAll() {
-      renderSummary();
       const emptyMsg    = document.getElementById('dt-empty');
       const budgetSlot  = document.getElementById('dt-budget-slot');
       const debtGrid    = document.getElementById('dt-debt-grid');
@@ -1368,6 +1219,13 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       document.getElementById(id)?.close();
     }
 
+    // A card's max is its credit limit; a loan's is what it was at the start.
+    function setDebtKind(kind) {
+      document.getElementById('dt-debt-kind').value = kind;
+      document.getElementById('dt-debt-limit-label').textContent = kind === 'loan' ? 'Original Amount ($)' : 'Credit Limit ($)';
+    }
+    document.getElementById('dt-debt-kind')?.addEventListener('change', e => setDebtKind(e.target.value));
+
     // ── Modal: Add / Edit Tin ─────────────────────────────────────────────────
     function openAddTin(type) {
       // Splits tins use a dedicated modal
@@ -1383,6 +1241,8 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       document.getElementById('dt-modal-type').value = type;
       document.getElementById('dt-modal-title').textContent = type === 'debt' ? 'Add Debt Tin' : type === 'budget' ? 'Add Budget' : 'Add Business Tin';
       document.getElementById('dt-modal-name').value = '';
+      setDebtKind('card');
+      document.getElementById('dt-debt-balance-field').style.display = 'flex';
       document.getElementById('dt-debt-balance').value = '';
       document.getElementById('dt-debt-limit').value = '';
       document.getElementById('dt-debt-apr').value = '';
@@ -1401,7 +1261,10 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       document.getElementById('dt-modal-type').value = tin.type;
       document.getElementById('dt-modal-title').textContent = 'Edit ' + tin.name;
       document.getElementById('dt-modal-name').value = tin.name;
-      document.getElementById('dt-debt-balance').value = tin.balance ?? '';
+      setDebtKind(tin.debtKind ?? 'card');
+      // The balance is typed on the debt's own line, where it is saved for the month.
+      document.getElementById('dt-debt-balance-field').style.display = 'none';
+      document.getElementById('dt-debt-balance').value = '';
       document.getElementById('dt-debt-limit').value = tin.creditLimit ?? '';
       document.getElementById('dt-debt-apr').value = tin.apr ? (tin.apr * 100).toFixed(2) : '';
       document.getElementById('dt-debt-min').value = tin.minPayment ?? '';
@@ -1458,10 +1321,13 @@ const logoutRedirect = PETRO_TINS_PUBLIC ? '/petro-tins' : undefined;
       const name = document.getElementById('dt-modal-name').value.trim();
       const aprRaw = parseFloat(document.getElementById('dt-debt-apr').value);
 
+      const balance = parseFloat(document.getElementById('dt-debt-balance').value);
       const body = {
         name,
         type,
-        balance:     parseFloat(document.getElementById('dt-debt-balance').value) || null,
+        // Only when adding, and a balance of 0 is a balance.
+        ...(id ? {} : { balance: isNaN(balance) ? null : balance }),
+        ...(type === 'debt' ? { debtKind: document.getElementById('dt-debt-kind').value } : {}),
         creditLimit: parseFloat(document.getElementById('dt-debt-limit').value)   || null,
         apr:         isNaN(aprRaw) ? null : aprRaw / 100,  // store as decimal
         minPayment:  parseFloat(document.getElementById('dt-debt-min').value)     || null,
