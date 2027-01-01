@@ -136,6 +136,20 @@ describe('the first two articles, copied from LinkedIn', () => {
 	});
 });
 
+describe('the two articles that open with a short answer', () => {
+	it.each(['verify-crypto-payment-address-before-you-send', 'how-to-keep-track-of-crypto-wallets'])('%s answers first, has questions, and says where it first appeared', (slug) => {
+		const a = blogArticle(slug)!;
+		const first = a.intro[0];
+		expect(first.kind === 'p' && first.md.startsWith('**Short answer:** ')).toBe(true);
+		expect(blogFaqItems(a).length).toBeGreaterThanOrEqual(4);
+		expect(a.firstPublished?.date).toBe(a.published);
+	});
+
+	it('the Verify page links the address article, in every language', () => {
+		expect(read('src/components/verify/page/VerifyFaq.astro')).toContain('href={blogArticlePath(verifyPaymentAddress.slug)}>{t.faq.article}');
+	});
+});
+
 describe('JSON-LD built from the copy the page shows', () => {
 	it('Article: the author is a Person, the publisher the Almstins Organization, at the canonical URL', () => {
 		for (const a of BLOG_ARTICLES) {
@@ -213,9 +227,9 @@ describe('pages, tool bar and access', () => {
 	});
 
 	it('only tools with an article get a page; any other name is a 404', () => {
-		expect(blogToolsShown().map((t) => t.slug)).toEqual(['checker', 'verify', 'receivables']);
+		expect(blogToolsShown().map((t) => t.slug)).toEqual(['checker', 'wallet-watcher', 'verify', 'receivables']);
 		expect(blogToolWithArticles('receivables')?.name).toBe('Receivables');
-		for (const empty of ['wallet-watcher', 'agentics', 'nope']) expect(blogToolWithArticles(empty)).toBeUndefined();
+		for (const empty of ['agentics', 'nope']) expect(blogToolWithArticles(empty)).toBeUndefined();
 		expect(read('src/pages/blog/[slug].astro')).toContain('if (!tool && !article) return new Response(null, { status: 404 });');
 	});
 
@@ -263,12 +277,15 @@ describe('sitemap and RSS', () => {
 		const pages = blogSitemapPages('https://almstins.com');
 		expect(pages).toEqual([
 			'https://almstins.com/blog/checker',
+			'https://almstins.com/blog/wallet-watcher',
 			'https://almstins.com/blog/verify',
 			'https://almstins.com/blog/receivables',
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
 			'https://almstins.com/blog/website-real-wallet-address-swapped',
 			'https://almstins.com/blog/is-that-call-really-from-coinbase-2026',
+			'https://almstins.com/blog/verify-crypto-payment-address-before-you-send',
+			'https://almstins.com/blog/how-to-keep-track-of-crypto-wallets',
 		]);
 		for (const p of pages) expect(sitemapFilter(p), p).toBe(true);
 		expect(read('astro.config.mjs')).toContain('customPages: blogSitemapPages(site)');
@@ -286,8 +303,10 @@ describe('sitemap and RSS', () => {
 		expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
 		const links = [...xml.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)].map((m) => m[1]);
 		expect(links).toEqual([
+			'https://almstins.com/blog/how-to-keep-track-of-crypto-wallets',
 			'https://almstins.com/blog/is-that-call-really-from-coinbase-2026',
 			'https://almstins.com/blog/website-real-wallet-address-swapped',
+			'https://almstins.com/blog/verify-crypto-payment-address-before-you-send',
 			'https://almstins.com/blog/double-financed-invoice-red-flags-2026',
 			'https://almstins.com/blog/invoice-already-financed-checks-2026',
 		]);

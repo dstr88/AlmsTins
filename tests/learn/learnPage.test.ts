@@ -10,6 +10,7 @@ import { isPublicPath } from '../../src/middleware/auth';
 import { sitemapFilter } from '../../src/lib/seo/sitemapFilter.mjs';
 import { en as footerEn, es as footerEs, fr as footerFr } from '../../src/i18n/footer';
 import { brightLineViolations } from '../helpers/brightLineWording';
+import { blogArticle } from '../../src/lib/blog/articles';
 
 const COPIES = [en, es, fr] as const;
 
@@ -56,6 +57,8 @@ const KNOWN_ROUTES = new Set([
 
 function routeExists(href: string): boolean {
 	if (KNOWN_ROUTES.has(href)) return true;
+	// Blog articles share one dynamic route (src/pages/blog/[slug].astro).
+	if (href.startsWith('/blog/')) return Boolean(blogArticle(href.slice('/blog/'.length)));
 	const p = href.replace(/\/$/, '');
 	const candidates = [
 		`src/pages${p}.astro`,
