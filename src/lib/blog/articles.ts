@@ -9,9 +9,18 @@ import { invoiceAlreadyFinanced } from '../../i18n/blog/invoiceAlreadyFinanced';
 import { doubleFinancedRedFlags } from '../../i18n/blog/doubleFinancedRedFlags';
 import { websiteRealAddressSwapped } from '../../i18n/blog/websiteRealAddressSwapped';
 import { isThatCallFromCoinbase } from '../../i18n/blog/isThatCallFromCoinbase';
+import { verifyPaymentAddress } from '../../i18n/blog/verifyPaymentAddress';
+import { howManyWallets } from '../../i18n/blog/howManyWallets';
 import { blogTool, toolsWithArticles, type BlogTool } from './tools';
 
-export const BLOG_ARTICLES: readonly BlogArticle[] = [invoiceAlreadyFinanced, doubleFinancedRedFlags, websiteRealAddressSwapped, isThatCallFromCoinbase];
+export const BLOG_ARTICLES: readonly BlogArticle[] = [
+	invoiceAlreadyFinanced,
+	doubleFinancedRedFlags,
+	websiteRealAddressSwapped,
+	isThatCallFromCoinbase,
+	verifyPaymentAddress,
+	howManyWallets,
+];
 
 export function blogArticle(slug: string): BlogArticle | undefined {
 	return BLOG_ARTICLES.find((a) => a.slug === slug);

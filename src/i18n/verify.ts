@@ -118,7 +118,8 @@ export interface VerifyCopy {
     earlyNote: string; // developer-controlled; contains a mailto link → rendered with set:html
   };
   /** businessLink: when set, the answer ends with a link, in this label, to the business page in the page's language. */
-  faq: { heading: string; items: { q: string; a: string; businessLink?: string }[] };
+  /** article: under the questions, the label of the link to the blog article on checking an address (English only). */
+  faq: { heading: string; items: { q: string; a: string; businessLink?: string }[]; article: string };
 }
 
 const en: VerifyCopy = {
@@ -315,6 +316,7 @@ const en: VerifyCopy = {
   },
   faq: {
     heading: 'FAQ',
+    article: 'Paying a business in crypto? Read 5 ways to verify its address before you send',
     items: [
       { q: 'Which of the three tools is right for me?', a: "If you're building something that sends payments automatically, start with Agents. If you take crypto in one or two wallets and want to prove they're really yours, use Proven wallet. If you have several receiving addresses to prove at once, or you'd rather publish through your own domain, use Domain-verified." },
       { q: 'I put a crypto address on my invoices. Where do I start?', a: `Verify for business walks through it: how to prove the address on your invoices, what a payer sees when they check it, and what payment systems and AI agents get from the check API. The Free plan covers ${FREE.address} wallet addresses and ${FREE.qr} payment link or QR.`, businessLink: 'Open Verify for business' },
@@ -528,6 +530,7 @@ const es: VerifyCopy = {
   },
   faq: {
     heading: 'Preguntas frecuentes',
+    article: '¿Vas a pagar a un negocio en cripto? Lee 5 formas de verificar su dirección antes de enviar (en inglés)',
     items: [
       { q: '¿Cuál de las tres herramientas es para mí?', a: '¿Estás construyendo algo que envía pagos automáticamente? Empieza con Agentes. ¿Recibes cripto en una o dos billeteras y quieres demostrar que son realmente tuyas? Usa Billetera probada. ¿Tienes varias direcciones de cobro que probar a la vez, o prefieres publicar a través de tu propio dominio? Usa Dominio verificado.' },
       { q: 'Pongo una dirección cripto en mis facturas. ¿Por dónde empiezo?', a: `Verify para empresas lo explica paso a paso: cómo demostrar la dirección de tus facturas, qué ve quien paga cuando la comprueba y qué obtienen los sistemas de pago y los agentes de IA de la API de comprobación. El plan Free cubre ${FREE.address} direcciones de billetera y ${FREE.qr} enlace de pago o QR.`, businessLink: 'Abrir Verify para empresas' },
@@ -741,6 +744,7 @@ const fr: VerifyCopy = {
   },
   faq: {
     heading: 'FAQ',
+    article: 'Vous payez une entreprise en crypto ? Lisez 5 façons de vérifier son adresse avant d’envoyer (en anglais)',
     items: [
       { q: 'Quel outil, parmi les trois, est fait pour moi ?', a: 'Vous construisez quelque chose qui envoie des paiements automatiquement ? Commencez par Agents. Vous acceptez la crypto sur un ou deux portefeuilles et voulez prouver qu’ils sont bien à vous ? Utilisez Portefeuille prouvé. Vous avez plusieurs adresses de réception à prouver à la fois, ou préférez publier via votre propre domaine ? Utilisez Domaine vérifié.' },
       { q: 'Je mets une adresse crypto sur mes factures. Par où commencer ?', a: `Verify pour les entreprises explique tout : comment prouver l’adresse de vos factures, ce que voit un payeur quand il la vérifie, et ce que les systèmes de paiement et les agents IA obtiennent de l’API de vérification. Le plan Free couvre ${FREE.address} adresses de portefeuille et ${FREE.qr} lien de paiement ou QR.`, businessLink: 'Ouvrir Verify pour les entreprises' },

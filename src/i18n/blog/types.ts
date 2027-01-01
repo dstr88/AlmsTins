@@ -52,7 +52,7 @@ export interface BlogArticle {
 	/** Ordered by relevance: the first tag is the main subject. Only tools the article covers. */
 	tags: BlogToolSlug[];
 	/** Where the article appeared before this site, shown under the byline. url is optional. */
-	firstPublished?: { on: 'LinkedIn'; date: string; url?: string };
+	firstPublished?: { on: 'LinkedIn' | 'Medium'; date: string; url?: string };
 	/** Blocks before the first section. */
 	intro: BlogBlock[];
 	sections: BlogSection[];

@@ -184,6 +184,7 @@ export const en: LearnCopy = {
         learnMore: [
           { label: 'Try the demo account, with guided tours', href: '/api/demo/start' },
           { label: 'Guide: proving when you bought crypto after a transfer', href: '/guides/crypto-holding-period-after-transfer' },
+          { label: 'Article: how to keep track of several wallets', href: '/blog/how-to-keep-track-of-crypto-wallets' },
           { label: 'Verify a signed Year Summary', href: '/verify-record' },
         ],
       },
@@ -211,6 +212,7 @@ export const en: LearnCopy = {
         open: { label: 'Open Verify', href: '/verify' },
         learnMore: [
           { label: 'Verify for businesses that invoice', href: VERIFY_BUSINESS_HREF.en },
+          { label: 'Article: 5 ways to verify a payment address before you send', href: '/blog/verify-crypto-payment-address-before-you-send' },
           { label: 'Verify sandbox: try a proof in the browser', href: '/artifacts/sandbox' },
           { label: 'The check API and its decision rule', href: '/agentics/docs' },
           { label: 'Verify, in Spanish and French', href: '/verify/es' },
@@ -453,6 +455,7 @@ export const es: LearnCopy = {
         learnMore: [
           { label: 'Prueba la cuenta demo, con recorridos guiados', href: '/api/demo/start' },
           { label: 'Guía: probar cuándo compraste cripto después de una transferencia (en inglés)', href: '/guides/crypto-holding-period-after-transfer' },
+          { label: 'Artículo: cómo llevar el control de varias billeteras (en inglés)', href: '/blog/how-to-keep-track-of-crypto-wallets' },
           { label: 'Verificar un resumen anual firmado', href: '/verify-record' },
         ],
       },
@@ -480,6 +483,7 @@ export const es: LearnCopy = {
         open: { label: 'Abrir Verify', href: '/verify/es' },
         learnMore: [
           { label: 'Verify para empresas que facturan', href: VERIFY_BUSINESS_HREF.es },
+          { label: 'Artículo: 5 formas de verificar una dirección de pago antes de enviar (en inglés)', href: '/blog/verify-crypto-payment-address-before-you-send' },
           { label: 'Sandbox de Verify: prueba una demostración de control en el navegador', href: '/artifacts/sandbox' },
           { label: 'La API de comprobación y su regla de decisión (en inglés)', href: '/agentics/docs' },
           { label: 'Verify en inglés', href: '/verify' },
@@ -715,6 +719,7 @@ export const fr: LearnCopy = {
         learnMore: [
           { label: 'Essayer le compte démo, avec des visites guidées', href: '/api/demo/start' },
           { label: 'Guide : prouver quand vous avez acheté une crypto après un transfert (en anglais)', href: '/guides/crypto-holding-period-after-transfer' },
+          { label: 'Article : comment suivre plusieurs portefeuilles (en anglais)', href: '/blog/how-to-keep-track-of-crypto-wallets' },
           { label: 'Vérifier une synthèse annuelle signée', href: '/verify-record' },
         ],
       },
@@ -742,6 +747,7 @@ export const fr: LearnCopy = {
         open: { label: 'Ouvrir Verify', href: '/verify/fr' },
         learnMore: [
           { label: 'Verify pour les entreprises qui facturent', href: VERIFY_BUSINESS_HREF.fr },
+          { label: 'Article : 5 façons de vérifier une adresse de paiement avant d’envoyer (en anglais)', href: '/blog/verify-crypto-payment-address-before-you-send' },
           { label: 'Bac à sable Verify : essayez une preuve dans le navigateur', href: '/artifacts/sandbox' },
           { label: 'L’API de vérification et sa règle de décision (en anglais)', href: '/agentics/docs' },
           { label: 'Verify en anglais', href: '/verify' },

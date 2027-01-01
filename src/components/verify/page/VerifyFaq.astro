@@ -2,6 +2,8 @@
 // The FAQ on /verify: questions that open in place, in two columns from a laptop up.
 import './VerifyFaq.css';
 import type { VerifyCopy } from '../../../i18n/verify';
+import { verifyPaymentAddress } from '../../../i18n/blog/verifyPaymentAddress';
+import { blogArticlePath } from '../../../lib/blog/paths';
 
 interface Props {
   t: VerifyCopy;
@@ -22,4 +24,5 @@ const { t, businessHref } = Astro.props;
       </details>
     ))}
   </div>
+  <p class="vfaq__article"><a href={blogArticlePath(verifyPaymentAddress.slug)}>{t.faq.article} <span aria-hidden="true">→</span></a></p>
 </section>
