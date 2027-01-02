@@ -100,6 +100,21 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-share-file",
+    q: "¿Cómo envío un archivo a alguien desde Almstins?",
+    a: `<p>
+          En cualquier plan de pago, abre la página <a href="/dashboard/shares">Shared files</a>, elige un archivo y pulsa <strong>Create link</strong>. Acepta archivos CSV, PDF, JSON, de texto sin formato y Markdown de hasta 5 MB. Mostramos el enlace una sola vez, así que cópialo enseguida. Si escribes una dirección de correo, también lo enviamos allí.
+        </p>
+
+        <p>
+          La otra persona no necesita una cuenta. Cualquiera que tenga el enlace puede descargar el archivo, así que envíalo solo a alguien a quien se lo confiarías. El enlace deja de funcionar después de 7 días o 3 descargas, lo que ocurra primero, y puedes tener hasta 20 enlaces activos a la vez.
+        </p>
+
+        <p>
+          <strong>Turn off</strong> desactiva un enlace antes de tiempo y borra nuestra copia del archivo. Si el enlace deja de funcionar por sí solo, nuestra copia permanece en tu cuenta, así que desactívalo en cuanto la otra persona tenga el archivo.
+        </p>`,
+  },
+  {
     id: "faq-privacy",
     q: "¿Es privado?",
     a: `<p>

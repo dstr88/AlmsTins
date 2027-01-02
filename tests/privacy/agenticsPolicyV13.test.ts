@@ -26,9 +26,9 @@ import { VAULT_CHAINS } from '../../src/lib/agentVault/addresses';
 const LANGS = ['en', 'es', 'fr'] as const;
 type Lang = (typeof LANGS)[number];
 
-/** The version both documents carry, and the day it took effect, as each language writes it (v1.33, Dec 20, 2026: a registry receives the name of a website being checked). */
-const VERSION = '1.33';
-const EFFECTIVE: Record<Lang, string> = { en: 'December 20, 2026', es: '20 de diciembre de 2026', fr: '20 décembre 2026' };
+/** The version both documents carry, and the day it took effect, as each language writes it (v1.34, Jan 2, 2027: files shared by link). */
+const VERSION = '1.34';
+const EFFECTIVE: Record<Lang, string> = { en: 'January 2, 2027', es: '2 de enero de 2027', fr: '2 janvier 2027' };
 
 const policyBodies: Record<Lang, string> = { en: policy.en.body, es: policy.es.body, fr: policy.fr.body };
 const termsBodies: Record<Lang, string> = { en: terms.en.body, es: terms.es.body, fr: terms.fr.body };
