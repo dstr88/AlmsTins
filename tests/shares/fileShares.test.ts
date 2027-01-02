@@ -15,6 +15,7 @@ import {
 	MAX_SIZE_BYTES,
 	expiryFrom,
 	hashToken,
+	isShareToken,
 	newToken,
 	shareLink,
 	shareStatus,
@@ -112,8 +113,25 @@ describe('the routes keep the rules', () => {
 	it('the landing page only reads the share and never counts a download', () => {
 		const page = read('src/pages/shares/[token].astro');
 		expect(page).not.toMatch(/UPDATE|takeDownload|logShareEvent/);
-		expect(page).toMatch(/X-Robots-Tag/);
-		expect(page).toMatch(/Referrer-Policy/);
+	});
+
+	it('the landing page reports nothing to Google Analytics and loads nothing from another site', () => {
+		const page = read('src/pages/shares/[token].astro');
+		expect(page).not.toMatch(/<Analytics\b|gtag|<(Layout|LoginLayout)\b|layouts\//);
+		expect(page).not.toMatch(/(src|href|action)=["'{`]*https?:/);
+	});
+
+	it('the download is limited per network before the token is read', () => {
+		const src = read('src/pages/api/shares/download/[token].ts');
+		expect(src.indexOf('admitByIp(limiter')).toBeGreaterThan(-1);
+		expect(src.indexOf('admitByIp(limiter')).toBeLessThan(src.indexOf('params.token'));
+	});
+
+	it('only a token of the right shape reaches the database', () => {
+		expect(isShareToken(newToken())).toBe(true);
+		for (const bad of ['', 'abc', `${newToken()}x`, `${newToken().slice(0, 42)}/`, `${newToken().slice(0, 42)}%`]) {
+			expect(isShareToken(bad), bad).toBe(false);
+		}
 	});
 
 	it('a download is counted only while the share is still usable, in one update', () => {

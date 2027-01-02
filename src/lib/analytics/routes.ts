@@ -4,6 +4,8 @@ export function normalizeRouteKey(pathname: string): string {
 	if (pathname === '/favicon.ico') return '/favicon.ico';
 	if (pathname === '/wallet') return '/wallet';
 	if (pathname.startsWith('/wallet/')) return '/wallet/:address';
+	// The path is the key to the file, so it is never kept in the request counts.
+	if (pathname.startsWith('/shares/')) return '/shares/:token';
 	if (pathname.startsWith('/dashboard/')) return '/dashboard/*';
 	if (pathname === '/login') return '/login';
 	if (pathname.startsWith('/api/')) return '/api/*';

@@ -19,6 +19,7 @@ vi.mock('../../src/middleware/app', () => ({
 
 import { onRequest } from '../../src/middleware';
 import { isPublicPath } from '../../src/middleware/auth';
+import { normalizeRouteKey } from '../../src/lib/analytics/routes';
 
 const run = async (path: string, init: RequestInit = {}) => {
 	const request = new Request(`https://almstins.com${path}`, init);
@@ -177,5 +178,32 @@ describe('the Agentics landing, docs and sign-in are public, and the old docs UR
 		expect(res.headers.get('Location')).toBe('/agentics/docs?utm_source=linkedin');
 		expect(next).not.toHaveBeenCalled();
 		expect(appCalls.n).toBe(0);
+	});
+});
+
+describe('a shared file opens without an account', () => {
+	const token = 'A'.repeat(43);
+
+	it('a signed-out visitor reaches the landing page and the download', async () => {
+		expect((await run(`/shares/${token}`)).next).toHaveBeenCalledTimes(1);
+		expect((await run(`/api/shares/download/${token}`, { method: 'POST' })).next).toHaveBeenCalledTimes(1);
+		expect(appCalls.n).toBe(0);
+	});
+
+	it('the landing page is not indexed and its URL is not sent to other sites', async () => {
+		const { res } = await run(`/shares/${token}`);
+		expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+		expect(res.headers.get('Referrer-Policy')).toBe('same-origin');
+		expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+	});
+
+	it("the owner's own share routes stay behind sign-in", () => {
+		for (const p of ['/dashboard/shares', '/api/shares', '/api/shares/', '/api/shares/some-id', '/api/shares/download', '/shares']) {
+			expect(isPublicPath(p), p).toBe(false);
+		}
+	});
+
+	it('the request counts never keep the token', () => {
+		expect(normalizeRouteKey(`/shares/${token}`)).toBe('/shares/:token');
 	});
 });

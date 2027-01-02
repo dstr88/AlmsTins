@@ -62,6 +62,11 @@ function isFinancingPage(pathname: string): boolean {
 	return FINANCING_VERIFY_PATHS.has(p) || p.startsWith('/receivables/');
 }
 
+/** A shared file's landing page (/shares/:token). Its path carries the token that opens the file. */
+function isSharePage(pathname: string): boolean {
+	return pathname.startsWith('/shares/');
+}
+
 /** Public pages that get the full security headers even though they skip app.ts. */
 export function needsPublicHeaders(pathname: string): boolean {
 	const p = strip(pathname);
@@ -73,6 +78,8 @@ export function needsPublicHeaders(pathname: string): boolean {
 		p === '/verify/agent-keys' ||
 		// The answer to a website question (its URL carries the emailed link's token).
 		p === '/verify/website' ||
+		// A shared file's landing page (its path carries the share's token).
+		isSharePage(p) ||
 		// The sign-up confirmation page (its URL carries the verification token).
 		p === '/verify-email'
 	);
@@ -91,13 +98,13 @@ export function withNotFoundHeaders(response: Response): Response {
 }
 
 /**
- * applySecurityHeaders, plus for financing pages: never index them, and never send their
- * URL (which can carry a single-use token or a receivable ID) to another site. same-origin
+ * applySecurityHeaders, plus for financing and share pages: never index them, and never send their
+ * URL (which can carry a single-use token, a receivable ID or a share's token) to another site. same-origin
  * rather than no-referrer, so same-origin POSTs keep a real Origin header.
  */
 export function withPublicHeaders(response: Response, pathname: string): Response {
 	const res = applySecurityHeaders(response);
-	if (isFinancingPage(pathname)) {
+	if (isFinancingPage(pathname) || isSharePage(pathname)) {
 		res.headers.set('Referrer-Policy', 'same-origin');
 		res.headers.set('X-Robots-Tag', 'noindex, nofollow');
 	}

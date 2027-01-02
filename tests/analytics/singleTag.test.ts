@@ -59,6 +59,8 @@ describe('every document that renders its own <html> carries the tag', () => {
       'the sign-up confirmation link carries a token; the page says "no analytics" on purpose',
     'src/pages/verify/website.astro':
       'the link in the website question carries a token; no page it opens reports its address anywhere',
+    'src/pages/shares/[token].astro':
+      'the path carries the token that opens the shared file, and the tag reports the path',
     'src/pages/dashboard/yearEnd/report.astro':
       'its <html> is the downloadable export built as a string; the page itself renders through Layout',
   };

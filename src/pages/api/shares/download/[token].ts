@@ -4,7 +4,7 @@
  * POST, not GET: mail scanners open links before a person does, and a GET would use up the
  * downloads. The landing page at /shares/:token shows the share and holds this button.
  *
- * The token is the only key. An unknown token answers 404 with no detail; a share that has expired,
+ * Public (isPublicPath): the recipient has no account. The token is the only key. An unknown token answers 404 with no detail; a share that has expired,
  * was revoked or used up answers 410. Each attempt is logged against the share.
  */
 import type { APIRoute } from 'astro';
@@ -12,18 +12,30 @@ import { db } from '@/lib/db';
 import {
 	ensureShareTables,
 	hashToken,
+	isShareToken,
 	logShareEvent,
 	shareStatus,
 	takeDownload,
 	type ShareRow,
 } from '@/lib/fileShares';
 import { json } from '@/lib/http';
+import { admitByIp } from '@/lib/http/publicApi';
+import { createFixedWindowLimiter } from '@/lib/rateLimit';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ params }) => {
+const WINDOW_MS = 60_000;
+const limiter = createFixedWindowLimiter({ windowMs: WINDOW_MS, max: 20 });
+
+export const POST: APIRoute = async ({ params, request }) => {
+	const limited = admitByIp(limiter, request, {
+		body: { error: 'Too many requests. Please wait a minute and try again.' },
+		retryAfterSeconds: WINDOW_MS / 1000,
+	});
+	if (limited) return limited;
+
 	const token = String(params.token ?? '');
-	if (!token) return json({ error: 'Not found' }, 404, { noStore: true });
+	if (!isShareToken(token)) return json({ error: 'Not found' }, 404, { noStore: true });
 	await ensureShareTables();
 
 	const r = await db.execute({
