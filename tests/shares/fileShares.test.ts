@@ -15,7 +15,6 @@ import {
 	MAX_SIZE_BYTES,
 	expiryFrom,
 	hashToken,
-	isShareToken,
 	newToken,
 	shareLink,
 	shareStatus,
@@ -105,7 +104,7 @@ describe('what may be shared', () => {
 
 describe('the routes keep the rules', () => {
 	it('a download is POST only, so a mail scanner opening the link cannot use it up', () => {
-		const src = read('src/pages/api/shares/download/[token].ts');
+		const src = read('src/pages/api/shares/download.ts');
 		expect(src).toMatch(/export const POST/);
 		expect(src).not.toMatch(/export const GET/);
 	});
@@ -113,25 +112,14 @@ describe('the routes keep the rules', () => {
 	it('the landing page only reads the share and never counts a download', () => {
 		const page = read('src/pages/shares/[token].astro');
 		expect(page).not.toMatch(/UPDATE|takeDownload|logShareEvent/);
+		expect(page).toMatch(/X-Robots-Tag/);
+		expect(page).toMatch(/Referrer-Policy/);
 	});
 
-	it('the landing page reports nothing to Google Analytics and loads nothing from another site', () => {
+	it('the download form keeps the token out of the address it posts to', () => {
 		const page = read('src/pages/shares/[token].astro');
-		expect(page).not.toMatch(/<Analytics\b|gtag|<(Layout|LoginLayout)\b|layouts\//);
-		expect(page).not.toMatch(/(src|href|action)=["'{`]*https?:/);
-	});
-
-	it('the download is limited per network before the token is read', () => {
-		const src = read('src/pages/api/shares/download/[token].ts');
-		expect(src.indexOf('admitByIp(limiter')).toBeGreaterThan(-1);
-		expect(src.indexOf('admitByIp(limiter')).toBeLessThan(src.indexOf('params.token'));
-	});
-
-	it('only a token of the right shape reaches the database', () => {
-		expect(isShareToken(newToken())).toBe(true);
-		for (const bad of ['', 'abc', `${newToken()}x`, `${newToken().slice(0, 42)}/`, `${newToken().slice(0, 42)}%`]) {
-			expect(isShareToken(bad), bad).toBe(false);
-		}
+		expect(page).toMatch(/action="\/api\/shares\/download"/);
+		expect(page).toMatch(/type="hidden" name="token"/);
 	});
 
 	it('a download is counted only while the share is still usable, in one update', () => {

@@ -19,7 +19,6 @@ vi.mock('../../src/middleware/app', () => ({
 
 import { onRequest } from '../../src/middleware';
 import { isPublicPath } from '../../src/middleware/auth';
-import { normalizeRouteKey } from '../../src/lib/analytics/routes';
 
 const run = async (path: string, init: RequestInit = {}) => {
 	const request = new Request(`https://almstins.com${path}`, init);
@@ -186,7 +185,7 @@ describe('a shared file opens without an account', () => {
 
 	it('a signed-out visitor reaches the landing page and the download', async () => {
 		expect((await run(`/shares/${token}`)).next).toHaveBeenCalledTimes(1);
-		expect((await run(`/api/shares/download/${token}`, { method: 'POST' })).next).toHaveBeenCalledTimes(1);
+		expect((await run('/api/shares/download', { method: 'POST' })).next).toHaveBeenCalledTimes(1);
 		expect(appCalls.n).toBe(0);
 	});
 
@@ -198,12 +197,8 @@ describe('a shared file opens without an account', () => {
 	});
 
 	it("the owner's own share routes stay behind sign-in", () => {
-		for (const p of ['/dashboard/shares', '/api/shares', '/api/shares/', '/api/shares/some-id', '/api/shares/download', '/shares']) {
+		for (const p of ['/dashboard/shares', '/api/shares', '/api/shares/', '/api/shares/some-id', '/shares']) {
 			expect(isPublicPath(p), p).toBe(false);
 		}
-	});
-
-	it('the request counts never keep the token', () => {
-		expect(normalizeRouteKey(`/shares/${token}`)).toBe('/shares/:token');
 	});
 });

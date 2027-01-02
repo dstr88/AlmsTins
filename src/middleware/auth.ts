@@ -106,10 +106,10 @@ export function isPublicPath(pathname: string): boolean {
 		pathname === '/api/auth' ||
 		pathname.startsWith('/api/auth/') ||
 		// A shared file's landing page, and the download its button posts to. The recipient has no
-		// account: the random token in the path is the capability. Prefixes with a trailing slash, so
-		// the owner's own routes (/dashboard/shares, /api/shares, /api/shares/:id) stay gated.
+		// account: the random token is the capability. The owner's own routes (/dashboard/shares,
+		// /api/shares, /api/shares/:id) stay gated.
 		pathname.startsWith('/shares/') ||
-		pathname.startsWith('/api/shares/download/') ||
+		pathname === '/api/shares/download' ||
 		// Logout — must be public so the session cookie can be cleared even when expired
 		pathname === '/api/logout' ||
 		// Demo mode — set/clear cookie without requiring an auth session

@@ -41,11 +41,6 @@ export function newToken(): string {
 	return randomBytes(32).toString('base64url');
 }
 
-/** Whether a string has the shape newToken() makes, so junk in a public URL never reaches the database. */
-export function isShareToken(token: string): boolean {
-	return /^[A-Za-z0-9_-]{43}$/.test(token);
-}
-
 export function hashToken(token: string): string {
 	return createHash('sha256').update(token).digest('hex');
 }

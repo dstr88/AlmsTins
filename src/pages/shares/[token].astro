@@ -1,48 +1,35 @@
 ---
 /**
  * /shares/:token   the landing page for a shared file. Viewing it does not use a download: only the
- * button, which POSTs to /api/shares/download/:token, does (see that route).
- *
- * Public (isPublicPath): the recipient has no account. It renders its own document instead of a
- * layout, because the layouts carry Google Analytics and this URL carries the token that opens the
- * file. Nothing on this page loads from another company's server.
+ * button, which POSTs to /api/shares/download, does (see that route). Public (isPublicPath): the
+ * recipient has no account.
  */
-import '@/styles/tokens.css';
-import '@/components/shares/ShareLanding.css';
+import Layout from '@/layouts/Layout.astro';
 import { db } from '@/lib/db';
-import { ensureShareTables, hashToken, isShareToken, shareStatus, type ShareRow } from '@/lib/fileShares';
+import { ensureShareTables, hashToken, shareStatus, type ShareRow } from '@/lib/fileShares';
 
 export const prerender = false;
 
 const token = String(Astro.params.token ?? '');
-let row: ShareRow | undefined;
-if (isShareToken(token)) {
-	await ensureShareTables();
-	const r = await db.execute({
-		sql: `SELECT id, tenant_id, label, filename, mime_type, file_size, expires_at, max_downloads, downloads, revoked_at
-		      FROM file_shares WHERE token_hash = ?`,
-		args: [hashToken(token)],
-	});
-	row = r.rows[0] as unknown as ShareRow | undefined;
-}
+await ensureShareTables();
+const r = token
+	? await db.execute({
+			sql: `SELECT id, tenant_id, label, filename, mime_type, file_size, expires_at, max_downloads, downloads, revoked_at
+			      FROM file_shares WHERE token_hash = ?`,
+			args: [hashToken(token)],
+		})
+	: { rows: [] };
+const row = r.rows[0] as unknown as ShareRow | undefined;
 const status = row ? shareStatus(row, new Date()) : 'missing';
 const left = row ? Math.max(0, row.max_downloads - row.downloads) : 0;
-// noindex and the Referrer-Policy come from src/middleware/securityHeaders.ts.
-Astro.response.headers.set('Cache-Control', 'no-store');
+// Headers, not meta tags: a share link should not be indexed, and the token in the path should not
+// leak to any site this page links to.
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 ---
-<!doctype html>
-<html lang="en">
-<head>
-	<meta charset="UTF-8" />
-	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<meta name="robots" content="noindex, nofollow" />
-	<meta name="referrer" content="same-origin" />
-	<title>Shared file · Almstins</title>
-	<link rel="icon" type="image/webp" href="/favicon.webp" />
-</head>
-<body class="share-page">
+
+<Layout title="Shared file · Almstins">
 	<main class="share-landing">
-		<p class="share-landing__brand">Almstins</p>
 		{
 			status === 'active' && row ? (
 				<>
@@ -51,7 +38,8 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 					<p>
 						This link works until {row.expires_at.slice(0, 10)} and for {left} more download{left === 1 ? '' : 's'}.
 					</p>
-					<form method="post" action={`/api/shares/download/${token}`}>
+					<form method="post" action="/api/shares/download">
+						<input type="hidden" name="token" value={token} />
 						<button type="submit">Download file</button>
 					</form>
 				</>
@@ -63,5 +51,22 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 			)
 		}
 	</main>
-</body>
-</html>
+</Layout>
+
+<style>
+	.share-landing {
+		max-width: 32rem;
+		margin: 4rem auto;
+		padding: 0 1rem;
+		color: var(--text-primary);
+	}
+	.share-landing button {
+		margin-top: 1rem;
+		padding: 0.6rem 1.2rem;
+		border: 1px solid var(--accent);
+		background: var(--accent-soft);
+		color: var(--accent);
+		border-radius: 6px;
+		cursor: pointer;
+	}
+</style>
