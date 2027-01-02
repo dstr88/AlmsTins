@@ -102,6 +102,21 @@ export const items: FaqItem[] = [
         </p>`,
   },
   {
+    id: "faq-share-file",
+    q: "How do I send someone a file from Almstins?",
+    a: `<p>
+          On any paid plan, open the <a href="/dashboard/shares">Shared files</a> page, choose a file and press <strong>Create link</strong>. It takes CSV, PDF, JSON, plain text and Markdown files up to 5 MB. We show the link only once, so copy it right away. If you type an email address, we send the link there too.
+        </p>
+
+        <p>
+          The other person doesn't need an account. Anyone who has the link can download the file, so send it only to someone you trust with it. The link stops working after 7 days or 3 downloads, whichever comes first, and you can have up to 20 working links at a time.
+        </p>
+
+        <p>
+          <strong>Turn off</strong> ends a link early and deletes our copy of the file. If the link runs out on its own, our copy stays in your account, so turn it off as soon as the other person has the file.
+        </p>`,
+  },
+  {
     id: "faq-privacy",
     q: "Is it private",
     a: `<p>

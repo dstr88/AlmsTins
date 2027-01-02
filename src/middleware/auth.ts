@@ -105,6 +105,11 @@ export function isPublicPath(pathname: string): boolean {
 		// All @auth/core routes — callbacks, CSRF, providers, sessions, etc.
 		pathname === '/api/auth' ||
 		pathname.startsWith('/api/auth/') ||
+		// A shared file's landing page, and the download its button posts to. The recipient has no
+		// account: the random token is the capability. The owner's own routes (/dashboard/shares,
+		// /api/shares, /api/shares/:id) stay gated.
+		pathname.startsWith('/shares/') ||
+		pathname === '/api/shares/download' ||
 		// Logout — must be public so the session cookie can be cleared even when expired
 		pathname === '/api/logout' ||
 		// Demo mode — set/clear cookie without requiring an auth session

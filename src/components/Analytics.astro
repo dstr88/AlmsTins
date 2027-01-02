@@ -43,7 +43,7 @@ const gaSession = owner || newAccount
   gtag('js', new Date());
   // Google signals and ad personalization stay off whatever the GA property says: the
   // privacy policy promises no cookies for advertising. Last, so nothing overrides them.
-  gtag('config', GA_ID, Object.assign({}, window.__gaPage || {}, demo ? { page_path: '/demo' + window.location.pathname } : {},
+  gtag('config', GA_ID, Object.assign({}, window.__gaPage || {}, demo ? { page_path: '/demo' + (window.__gaPath || window.location.pathname) } : {},
     { allow_google_signals: false, allow_ad_personalization_signals: false }));
   // A new account's first visit (decided in AnalyticsPageContext): a bare count, never who.
   if (window.__gaSignUp) gtag('event', 'sign_up');
@@ -51,7 +51,7 @@ const gaSession = owner || newAccount
     gtag('set', 'user_properties', { demo_user: 'true' });
     gtag('event', 'demo_page_view', {
       event_category: 'demo',
-      event_label: window.location.pathname,
+      event_label: window.__gaPath || window.location.pathname,
     });
   }
 </script>

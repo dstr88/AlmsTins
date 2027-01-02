@@ -1,7 +1,8 @@
 ---
 /**
  * /shares/:token   the landing page for a shared file. Viewing it does not use a download: only the
- * button, which POSTs to /api/shares/download/:token, does (see that route).
+ * button, which POSTs to /api/shares/download, does (see that route). Public (isPublicPath): the
+ * recipient has no account.
  */
 import Layout from '@/layouts/Layout.astro';
 import { db } from '@/lib/db';
@@ -37,7 +38,8 @@ Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 					<p>
 						This link works until {row.expires_at.slice(0, 10)} and for {left} more download{left === 1 ? '' : 's'}.
 					</p>
-					<form method="post" action={`/api/shares/download/${token}`}>
+					<form method="post" action="/api/shares/download">
+						<input type="hidden" name="token" value={token} />
 						<button type="submit">Download file</button>
 					</form>
 				</>

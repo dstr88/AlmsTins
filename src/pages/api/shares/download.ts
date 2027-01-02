@@ -1,10 +1,11 @@
 /**
- * POST /api/shares/download/:token   the recipient's download. Counts one download and returns the file.
+ * POST /api/shares/download (form field: token)   the recipient's download. Counts one download and returns the file.
  *
  * POST, not GET: mail scanners open links before a person does, and a GET would use up the
  * downloads. The landing page at /shares/:token shows the share and holds this button.
  *
- * The token is the only key. An unknown token answers 404 with no detail; a share that has expired,
+ * Public (isPublicPath): the recipient has no account. The token is the only key. It comes in the form
+ * body, not the address, because Google Analytics can report the address a form posts to. An unknown token answers 404 with no detail; a share that has expired,
  * was revoked or used up answers 410. Each attempt is logged against the share.
  */
 import type { APIRoute } from 'astro';
@@ -21,8 +22,9 @@ import { json } from '@/lib/http';
 
 export const prerender = false;
 
-export const POST: APIRoute = async ({ params }) => {
-	const token = String(params.token ?? '');
+export const POST: APIRoute = async ({ request }) => {
+	const form = await request.formData().catch(() => null);
+	const token = String(form?.get('token') ?? '');
 	if (!token) return json({ error: 'Not found' }, 404, { noStore: true });
 	await ensureShareTables();
 

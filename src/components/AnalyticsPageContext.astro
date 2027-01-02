@@ -8,7 +8,8 @@
 // path (?next=), or an address someone scanned (?address=). None of that may leave for a
 // third party. So both values are rebuilt from an allowlist: origin + path, plus only the
 // campaign parameters (utm_*). Anything added later is dropped by default. (gclid, a
-// Google Ads click ID, was dropped too: the site runs no ads.)
+// Google Ads click ID, was dropped too: the site runs no ads.) A shared file's link carries its
+// token in the path itself, so that page is reported as /shares/file.
 //
 // Three more things GA is told, all anonymous:
 //  - traffic_type "internal" on the owner's own traffic, so GA4's built-in "Internal Traffic"
@@ -22,7 +23,9 @@
 ---
 <script is:inline>
   (function () {
-    var page = { page_location: location.origin + location.pathname, page_referrer: '' };
+    var safePath = function (path) { return path.replace(/^\/shares\/.+/, '/shares/file'); };
+    window.__gaPath = safePath(location.pathname);
+    var page = { page_location: location.origin + window.__gaPath, page_referrer: '' };
     try {
       var keep = new URLSearchParams();
       new URL(location.href).searchParams.forEach(function (v, k) {
@@ -32,7 +35,7 @@
       if (q) page.page_location += '?' + q;
       // Drop only the query and fragment. Keep the scheme and host as-is, so app referrers
       // like android-app://com.google.android.gm/ (Gmail, LinkedIn) still attribute.
-      if (document.referrer) page.page_referrer = document.referrer.split(/[?#]/)[0];
+      if (document.referrer) page.page_referrer = document.referrer.split(/[?#]/)[0].replace(/\/shares\/.+/, '/shares/file');
     } catch (e) { /* keep the path-only defaults */ }
 
     // Internal traffic. GA4's built-in "Internal Traffic" data filter drops events whose

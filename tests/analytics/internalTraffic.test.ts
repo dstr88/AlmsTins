@@ -84,6 +84,11 @@ describe('what GA may learn about a page (the privacy allowlist stays)', () => {
     expect(page.page_referrer).toBe('https://www.google.com/search');
   });
 
+  it("reports a shared file's page without the token in its path, as the page and as the referrer", () => {
+    expect(load({ url: 'https://almstins.com/shares/SECRET' }).page.page_location).toBe('https://almstins.com/shares/file');
+    expect(load({ referrer: 'https://almstins.com/shares/SECRET' }).page.page_referrer).toBe('https://almstins.com/shares/file');
+  });
+
   it('marks an ordinary visitor as nothing special', () => {
     expect(load().page.traffic_type).toBeUndefined();
     expect(load({ url: 'https://ledgerlense-production.onrender.com/' }).page.traffic_type).toBeUndefined();

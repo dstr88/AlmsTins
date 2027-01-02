@@ -179,3 +179,26 @@ describe('the Agentics landing, docs and sign-in are public, and the old docs UR
 		expect(appCalls.n).toBe(0);
 	});
 });
+
+describe('a shared file opens without an account', () => {
+	const token = 'A'.repeat(43);
+
+	it('a signed-out visitor reaches the landing page and the download', async () => {
+		expect((await run(`/shares/${token}`)).next).toHaveBeenCalledTimes(1);
+		expect((await run('/api/shares/download', { method: 'POST' })).next).toHaveBeenCalledTimes(1);
+		expect(appCalls.n).toBe(0);
+	});
+
+	it('the landing page is not indexed and its URL is not sent to other sites', async () => {
+		const { res } = await run(`/shares/${token}`);
+		expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+		expect(res.headers.get('Referrer-Policy')).toBe('same-origin');
+		expect(res.headers.get('X-Frame-Options')).toBe('DENY');
+	});
+
+	it("the owner's own share routes stay behind sign-in", () => {
+		for (const p of ['/dashboard/shares', '/api/shares', '/api/shares/', '/api/shares/some-id', '/shares']) {
+			expect(isPublicPath(p), p).toBe(false);
+		}
+	});
+});
